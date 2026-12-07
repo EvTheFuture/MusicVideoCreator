@@ -1,0 +1,1250 @@
+#!/usr/bin/env python3
+"""
+Lyric video with MurekaPlayer's lyric drum (the web view's landscape look).
+
+The player's own src/shared/lyrics.js runs in headless Chromium, in the
+frame page mvg_drum.html (next to this script). Each video frame sets a
+virtual clock, calls cylShow() like the web view does, pins every Web
+Animation to that clock, draws the optional effects from the audio at that
+time, and takes a screenshot. The frames and the song go to ffmpeg, which
+encodes on the GPU (VAAPI) when it can, else on the CPU.
+
+Layout: blurred cover background, the cover on the left, title, the
+creator's round picture and name, and the drum on the right.
+
+Optional, off by default:
+  --fx stars    a slow warp of stars out from behind the cover
+  --fx bokeh    soft out of focus lights in the cover's colours, drifting up
+  --glow        a soft halo of the cover's shape breathing with the bass, a
+                small pulse of the cover on kicks (--no-pulse keeps it
+                still, --glow-smooth 0 - 1 how calmly both follow)
+  --spectrum [bars|wave|ring, several comma separated: ring,wave]
+                bars under the cover, a mirrored glowing wave along the
+                bottom, or bars radiating around the cover (left channel
+                on the left half, right on the right; --ring-mirror right
+                (default) bass at the bottom middle on both sides, left
+                bass at the top middle, none both run clockwise); colours from
+                the cover, peak caps, auto gain (--smooth 0 - 1, --gain)
+
+Lyrics: <folder>/lyrics.txt (written from Mureka's lyrics on the first
+run, never overwritten) is used when there: edit the words and the times
+there. --lyrics takes another file (that format or .lrc), --mureka-lyrics
+ignores the edits, --lyrics-offset moves every line. Lines too wide for the
+panel shrink to fit (--fit-min), the title wraps to two lines and shrinks.
+
+Opening and end: in from black (--fade-in, 1 s) and out to black with the
+audio (--fade-out, 3 s). A title card (title, the creator's picture and
+name, --intro TEXT adds a line) shows over the song's first seconds while
+the music plays; at its end the title and artist slide and shrink into
+their places in the layout with ease in and out while the rest fades in
+(--intro-length, 4 s, ending 1.5 s before the first sung line; --no-intro
+for none).
+
+Quality: -q low|normal|high|max (default max) sets the frames from
+Chromium (JPEG 88 / 92 / 97, lossless PNG at max), the encoder's quality
+and a little grain on the background against banding. --codec hevc
+(default, 10 bit, about half the size of h264), av1 (smaller still) or
+h264 (plays everywhere), on the GPU (VAAPI) when it works, else the CPU.
+
+Speed: --jobs renders stretches in parallel (one Chromium each, joined
+without re-encoding, identical to a straight render), the GPU's video
+encoder (VAAPI) is used when it works. On a Ryzen 7 with Radeon 780M:
+8 workers + VAAPI about 50 fps at 1080p, faster than real time. --gpu
+(Chromium drawing with Vulkan) works but gave no gain there.
+
+Needs: python3 (stdlib only), ffmpeg, ffprobe, Chromium or Chrome.
+Alpine: apk add python3 ffmpeg chromium font-noto font-noto-thai
+Ubuntu: apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
+
+Usage:
+  mvg_drum.py https://www.mureka.ai/song-detail/<share key>
+  mvg_drum.py songs/<id>-<title> --start 20 --duration 30
+  mvg_drum.py songs/<id>-<title> --fx bokeh --glow --spectrum
+
+A link (or share key or id) is fetched with mvg_song.py into songs/<id>-<title>/:
+song.json, lyrics.lrc, the real cover and the audio. A folder is used as it
+is. The tempo comes from the song when it names one ("112 BPM" in the style),
+lyrics.js from a MurekaPlayer checkout, else from GitHub once into
+~/.cache/mvg/.
+"""
+
+import argparse
+import base64
+import glob
+import json
+import os
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+
+# Chromium binaries tried in order when --chrome is not given
+CHROMES = ["chromium", "chromium-browser", "google-chrome", "google-chrome-stable",
+           "chrome-headless-shell", "chrome"]
+
+# The drum's code, used when no MurekaPlayer checkout is found
+LYRICS_JS_URL = "https://raw.githubusercontent.com/EvTheFuture/MurekaPlayer/master/src/shared/lyrics.js"
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# The analyser's audio rate: 11 kHz of spectrum is plenty for the effects
+SAMPLE_RATE = 22050
+
+# --quality: frames from Chromium (JPEG quality, or lossless PNG) and grain
+# on the blurred background against banding
+QUALITY = {
+    "low": {"frame": 88, "grain": 0},
+    "normal": {"frame": 92, "grain": 0},
+    "high": {"frame": 97, "grain": 2},
+    "max": {"frame": "png", "grain": 2},
+}
+
+# Encoders per codec: the GPU's (VAAPI) and the CPU's, with their settings
+# per quality level. CPU: CRF and preset; VAAPI: constant QP (AV1: base
+# quantiser index 0 - 255). HEVC and AV1 at the same level look like H.264
+# at that level in about half (HEVC) or a quarter (AV1) of the size
+CODECS = {
+    "h264": {
+        "vaapi": "h264_vaapi", "cpu": "libx264", "bits": 8,
+        "crf": {"low": 23, "normal": 18, "high": 15, "max": 11},
+        "preset": {"low": "veryfast", "normal": "veryfast", "high": "medium", "max": "slow"},
+        "qp": {"low": 26, "normal": 21, "high": 17, "max": 13},
+    },
+    "hevc": {
+        "vaapi": "hevc_vaapi", "cpu": "libx265", "bits": 10,
+        "crf": {"low": 26, "normal": 22, "high": 19, "max": 16},
+        "preset": {"low": "fast", "normal": "fast", "high": "medium", "max": "medium"},
+        "qp": {"low": 27, "normal": 22, "high": 18, "max": 14},
+    },
+    "av1": {
+        "vaapi": "av1_vaapi", "cpu": "libsvtav1", "bits": 10,
+        "crf": {"low": 40, "normal": 34, "high": 29, "max": 24},
+        "preset": {"low": "10", "normal": "9", "high": "8", "max": "7"},
+        "qp": {"low": 150, "normal": 120, "high": 95, "max": 70},
+    },
+}
+
+
+class Cdp:
+    """Minimal Chrome DevTools Protocol client over a plain websocket."""
+
+    def __init__(self, ws_url):
+        """Connect to ws://host:port/path with the websocket handshake."""
+
+        rest = ws_url.split("://", 1)[1]
+        hostport, path = rest.split("/", 1)
+        host, port = hostport.split(":")
+        self.sock = socket.create_connection((host, int(port)), timeout=60)
+        key = base64.b64encode(os.urandom(16)).decode()
+        req = ("GET /%s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+               "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % (path, hostport, key))
+        self.sock.sendall(req.encode())
+        head = b""
+
+        while b"\r\n\r\n" not in head:
+            head += self.sock.recv(1)
+
+        if b" 101 " not in head.split(b"\r\n", 1)[0]:
+            raise RuntimeError("websocket handshake failed: " + head.decode(errors="replace"))
+
+        self.next_id = 0
+
+    def _recv_exact(self, n):
+        """Read exactly n bytes."""
+
+        buf = bytearray()
+
+        while len(buf) < n:
+            chunk = self.sock.recv(n - len(buf))
+
+            if not chunk:
+                raise RuntimeError("devtools connection closed")
+
+            buf += chunk
+
+        return bytes(buf)
+
+    def _send(self, text):
+        """Send one masked text frame."""
+
+        data = text.encode()
+        head = bytearray([0x81])
+        n = len(data)
+
+        if n < 126:
+            head.append(0x80 | n)
+        elif n < 65536:
+            head.append(0x80 | 126)
+            head += struct.pack(">H", n)
+        else:
+            head.append(0x80 | 127)
+            head += struct.pack(">Q", n)
+
+        mask = os.urandom(4)
+        body = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+        self.sock.sendall(bytes(head) + mask + body)
+
+    def _recv(self):
+        """Receive one whole message, joining fragments."""
+
+        out = bytearray()
+
+        while True:
+            b0, b1 = self._recv_exact(2)
+            n = b1 & 0x7F
+
+            if n == 126:
+                n = struct.unpack(">H", self._recv_exact(2))[0]
+            elif n == 127:
+                n = struct.unpack(">Q", self._recv_exact(8))[0]
+
+            out += self._recv_exact(n)
+
+            if b0 & 0x80:
+                return out.decode()
+
+    def call(self, method, **params):
+        """Send a command and wait for its result, skipping events."""
+
+        self.next_id += 1
+        my = self.next_id
+        self._send(json.dumps({"id": my, "method": method, "params": params}))
+
+        while True:
+            msg = json.loads(self._recv())
+
+            # The page's renderer died: say so rather than wait
+            if msg.get("method") == "Inspector.targetCrashed":
+                raise RuntimeError("the page's renderer crashed (during %s)" % method)
+
+            if msg.get("id") != my:
+                continue
+
+            if "error" in msg:
+                raise RuntimeError("%s: %s" % (method, msg["error"]))
+
+            return msg.get("result", {})
+
+    def eval(self, expr):
+        """Evaluate an expression in the page, awaiting promises."""
+
+        res = self.call("Runtime.evaluate", expression=expr, awaitPromise=True, returnByValue=True)
+
+        if "exceptionDetails" in res:
+            raise RuntimeError("page error: %s" % json.dumps(res["exceptionDetails"])[:800])
+
+        return res.get("result", {}).get("value")
+
+
+def find_chrome(given):
+    """The Chromium binary to run."""
+
+    if given:
+        return given
+
+    for name in CHROMES:
+        path = shutil.which(name)
+
+        if path:
+            return path
+
+    sys.exit("No Chromium found, give one with --chrome")
+
+
+def start_chrome(binary, width, height, profile, log, no_sandbox=False, gpu=False, extra=()):
+    """Start headless Chromium and return the process and the page's websocket."""
+
+    args = [binary, "--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile,
+            "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
+            "--force-device-scale-factor=1", "--window-size=%d,%d" % (width, height),
+            "--allow-file-access-from-files", "--disable-dev-shm-usage",
+            "--disable-features=Translate,MediaRouter,OptimizationHints",
+            "--enable-logging=stderr", "--v=0", "--disable-crash-reporter", "--disable-breakpad"]
+
+    # Software compositing by default: headless needs no GPU, and the drum's
+    # 3D CSS renders the same in software. With gpu, Vulkan through ANGLE,
+    # the way Chromium's docs name for headless Linux without X11 (Mesa RADV
+    # on AMD): no surface extension, copies instead of a swapchain
+    if gpu:
+        args += ["--enable-gpu", "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface",
+                 "--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
+    else:
+        args += ["--disable-gpu", "--disable-gpu-compositing"]
+
+    # The GPU process composites even with --disable-gpu, and its seccomp
+    # policy kills it on musl (Alpine): musl writes with pwritev2, which the
+    # policy does not allow. The page's own sandbox stays
+    args.append("--disable-gpu-sandbox")
+
+    # Chromium's sandbox does not run as root, containers often are
+    if no_sandbox or os.geteuid() == 0:
+        args.append("--no-sandbox")
+
+    args += list(extra) + ["about:blank"]
+    proc = subprocess.Popen(args, stdout=log, stderr=log)
+    port_file = os.path.join(profile, "DevToolsActivePort")
+
+    for _ in range(200):
+
+        if os.path.exists(port_file) and os.path.getsize(port_file) > 0:
+            break
+
+        time.sleep(0.05)
+    else:
+        proc.kill()
+        sys.exit("Chromium did not start")
+
+    port = open(port_file).read().split()[0]
+
+    for _ in range(100):
+
+        try:
+            targets = json.load(urllib.request.urlopen("http://127.0.0.1:%s/json/list" % port))
+            pages = [t for t in targets if t.get("type") == "page"]
+
+            if pages:
+                return proc, pages[0]["webSocketDebuggerUrl"]
+        except OSError:
+            pass
+
+        time.sleep(0.05)
+
+    proc.kill()
+    sys.exit("No page target in Chromium")
+
+
+def lyric_rows(path):
+    """Rows as the player builds them: {t, text, s, e}, sorted, in ms."""
+
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+
+    for key in ("data", "song"):
+
+        if isinstance(data, dict) and not isinstance(data.get("lyrics"), list) and isinstance(data.get(key), dict):
+            data = data[key]
+
+    segs = data.get("lyrics") if isinstance(data, dict) else data
+    rows = []
+
+    for n, seg in enumerate(segs or []):
+
+        for r in (seg or {}).get("rows") or []:
+            text = r.get("text") if isinstance(r, dict) else None
+            t = r.get("start") if isinstance(r, dict) else None
+
+            if not isinstance(text, str) or not text or not isinstance(t, (int, float)):
+                continue
+
+            row = {"t": t, "text": text, "s": n}
+            e = r.get("end")
+
+            if isinstance(e, (int, float)) and e > t:
+                row["e"] = e
+
+            rows.append(row)
+
+    rows.sort(key=lambda x: x["t"])
+
+    # Timestamps in seconds when far too small to be ms, like the player
+    if rows and rows[-1]["t"] < 600:
+
+        for r in rows:
+            r["t"] *= 1000
+
+            if "e" in r:
+                r["e"] *= 1000
+
+    return rows
+
+
+# One lyrics.txt line: start, optional end, the text
+TXT_LINE = re.compile(r"^\s*(\d+(?::\d+){0,2}(?:\.\d+)?)\s*(?:-\s*(\d+(?::\d+){0,2}(?:\.\d+)?))?\s+(\S.*?)\s*$")
+TXT_SECTION = re.compile(r"^\s*\[([^\]]*)\]\s*$")
+LRC_TAG = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
+
+
+def parse_time(text):
+    """m:ss.cc, h:mm:ss.cc or plain seconds to milliseconds."""
+
+    sec = 0.0
+
+    for part in text.split(":"):
+        sec = sec * 60 + float(part)
+
+    return sec * 1000
+
+
+def txt_rows(path):
+    """Rows from an edited lyrics.txt: [Section] lines and timed lines."""
+
+    rows = []
+    sec = -1
+    bad = []
+
+    with open(path, encoding="utf-8") as fh:
+
+        for n, line in enumerate(fh, 1):
+
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+
+            if TXT_SECTION.match(line):
+                sec += 1
+                continue
+
+            m = TXT_LINE.match(line)
+
+            if not m:
+                bad.append(n)
+                continue
+
+            row = {"t": parse_time(m.group(1)), "text": m.group(3), "s": max(0, sec)}
+
+            if m.group(2):
+                e = parse_time(m.group(2))
+
+                if e > row["t"]:
+                    row["e"] = e
+                else:
+                    bad.append(n)
+
+            rows.append(row)
+
+    if bad:
+        print("%s: lines %s not understood (start - end  text), left out"
+              % (path, ", ".join(str(n) for n in bad)), file=sys.stderr)
+
+    return sorted(rows, key=lambda r: r["t"])
+
+
+def lrc_rows(path):
+    """Rows from a plain LRC file, a blank line or # comment starts a section."""
+
+    rows = []
+    sec = 0
+
+    with open(path, encoding="utf-8") as fh:
+
+        for line in fh:
+            text = LRC_TAG.sub("", line).strip()
+
+            if not LRC_TAG.search(line):
+
+                if rows and (not line.strip() or line.lstrip().startswith("#")):
+                    sec += 1 if rows[-1]["s"] == sec else 0
+
+                continue
+
+            for mm, ss in LRC_TAG.findall(line):
+
+                if text:
+                    rows.append({"t": (int(mm) * 60 + float(ss)) * 1000, "text": text, "s": sec})
+
+    return sorted(rows, key=lambda r: r["t"])
+
+
+def load_rows(opts, folder):
+    """The lyric rows: --lyrics, else an edited lyrics.txt, else Mureka's."""
+
+    path = opts.lyrics or ("" if opts.mureka_lyrics else os.path.join(folder, "lyrics.txt"))
+
+    # A song folder from before lyrics.txt existed gets one now
+    if not opts.lyrics and not opts.mureka_lyrics and not os.path.exists(path):
+        sys.path.insert(0, HERE)
+        import mvg_song
+
+        with open(opts.song, encoding="utf-8") as fh:
+            mvg_song.write_lyrics_txt(json.load(fh), path)
+
+        print("wrote %s: edit it to change the words or the timing" % path, file=sys.stderr)
+
+    if path and os.path.exists(path):
+        rows = lrc_rows(path) if path.lower().endswith(".lrc") else txt_rows(path)
+        source = path
+    else:
+        rows = lyric_rows(opts.song)
+        source = "Mureka"
+
+    # Mureka marks pauses with ;, left out as the player's "no ;" setting
+    # does: a ; and the spaces around it become one space
+    if not opts.keep_semicolons:
+
+        for r in rows:
+            r["text"] = re.sub(r"\s{2,}", " ", re.sub(r"\s*;\s*", " ", r["text"])).strip()
+
+        rows = [r for r in rows if r["text"]]
+
+    # Everything earlier or later by the offset
+    if opts.lyrics_offset:
+
+        for r in rows:
+            r["t"] += opts.lyrics_offset
+
+            if "e" in r:
+                r["e"] += opts.lyrics_offset
+
+    return [r for r in rows if r["t"] >= 0], source
+
+
+def song_info(path):
+    """Title, artist's stage name and avatar path from song.json."""
+
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+
+    song = data.get("song") if isinstance(data.get("song"), dict) else data
+    user = data.get("user") if isinstance(data.get("user"), dict) else {}
+    artist = user.get("stage_name") or user.get("nickname") or song.get("username") or ""
+
+    return song.get("title", ""), artist, user.get("profile_image") or ""
+
+
+def ensure_avatar(folder, remote):
+    """avatar.* in the folder, downloaded from Mureka when missing."""
+
+    have = first_file(folder, "avatar")
+
+    if have or not remote:
+        return have
+
+    sys.path.insert(0, HERE)
+    import mvg_song
+
+    # The original picture, not the resized webp the query asks for
+    url = mvg_song.full_url(remote.split("?", 1)[0])
+
+    try:
+        return mvg_song.save_file(url, os.path.join(folder, "avatar" + mvg_song.ext_of(url, ".jpg")), True)
+    except OSError as err:
+        print("no avatar: %s" % err, file=sys.stderr)
+        return ""
+
+
+def palette(cover):
+    """The cover's average colour, a bright accent and a light colour."""
+
+    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", cover, "-vf", "scale=4:4:flags=area",
+                                   "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+    px = [tuple(raw[i:i + 3]) for i in range(0, len(raw) - 2, 3)]
+    avg = [round(sum(p[c] for p in px) / len(px)) for c in range(3)]
+
+    def sat(p):
+        return max(p) - min(p) + max(p) * 0.25
+
+    # Accent: the most colourful patch, lifted so it reads on a dark frame
+    acc = list(max(px, key=sat))
+    top = max(acc) or 1
+    acc = [min(255, round(v * 230 / top)) for v in acc] if top < 230 else acc
+    lit = list(max(px, key=lambda p: sum(p)))
+
+    return {"avg": avg, "accent": acc, "light": lit}
+
+
+def edge_colours(cover, n=192, depth=2):
+    """The cover's colours along its four edges, n each, a few pixels deep
+    averaged: top and bottom left to right, left and right top to bottom."""
+
+    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", cover, "-vf",
+                                   "scale=%d:%d:flags=area" % (n, n), "-frames:v", "1",
+                                   "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+
+    def px(x, y):
+        i = (y * n + x) * 3
+        return raw[i:i + 3]
+
+    def strip(points):
+        cols = [px(x, y) for x, y in points]
+        return [round(sum(c[k] for c in cols) / len(cols)) for k in range(3)]
+
+    return {
+        "top": [strip([(i, d) for d in range(depth)]) for i in range(n)],
+        "bottom": [strip([(i, n - 1 - d) for d in range(depth)]) for i in range(n)],
+        "left": [strip([(d, i) for d in range(depth)]) for i in range(n)],
+        "right": [strip([(n - 1 - d, i) for d in range(depth)]) for i in range(n)],
+    }
+
+
+def prepare(opts, work):
+    """Blurred background picture, and the audio as raw floats for the analyser."""
+
+    bg = os.path.join(work, "bg.jpg")
+    w, h = opts.width, opts.height
+    grain = ",noise=alls=%d:allf=u" % opts.grain if opts.grain else ""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.cover, "-vf",
+                    "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,boxblur=40:2,"
+                    "eq=brightness=-0.28:saturation=1.15%s" % (w, h, w, h, grain),
+                    "-frames:v", "1", "-q:v", "1", bg], check=True)
+    pcm = ""
+
+    if opts.fx != "none" or opts.glow or opts.spectrum:
+        # Two channels, interleaved, for the ring's left and right halves
+        pcm = os.path.join(work, "audio.f32")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.audio, "-ac", str(opts.channels),
+                        "-ar", str(SAMPLE_RATE), "-f", "f32le", pcm], check=True)
+
+    return bg, pcm
+
+
+def page_html(template, lyrics_js, cfg):
+    """The frame page with its config and the player's lyrics.js filled in."""
+
+    # A </script> inside the data would end the script early
+    data = json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/")
+
+    return template.replace("/*LYRICS_JS*/", lyrics_js).replace("/*CFG*/", data)
+
+
+class Progress:
+    """Frames done, speed and time left: one updating line on a terminal."""
+
+    def __init__(self, total, fps):
+        """Start the clock."""
+
+        self.total = total
+        self.fps = fps
+        self.tty = sys.stderr.isatty()
+        self.t0 = time.time()
+        self.shown = -1
+
+    @staticmethod
+    def clock(s):
+        """Seconds as m:ss or h:mm:ss."""
+
+        s = int(max(0, s))
+        h, s = divmod(s, 3600)
+        m, s = divmod(s, 60)
+
+        return "%d:%02d:%02d" % (h, m, s) if h else "%d:%02d" % (m, s)
+
+    def update(self, done):
+        """Report after a frame; often on a terminal, every 5 % otherwise."""
+
+        pct = done * 100 // max(1, self.total)
+
+        if self.tty:
+
+            if done % 5 and done != self.total:
+                return
+        elif pct // 5 == self.shown // 5 and done != self.total:
+            return
+
+        self.shown = pct
+        spent = time.time() - self.t0
+        rate = done / spent if spent > 0 else 0
+        left = (self.total - done) / rate if rate else 0
+        bar = "#" * (pct // 4) + "-" * (25 - pct // 4)
+        line = "[%s] %3d%%  %d/%d frames  video %s/%s  %.1f fps  %s spent  %s left" % (
+            bar, pct, done, self.total, self.clock(done / self.fps), self.clock(self.total / self.fps),
+            rate, self.clock(spent), self.clock(left))
+
+        if self.tty:
+            sys.stderr.write("\r" + line + "\x1b[K")
+        else:
+            sys.stderr.write(line + "\n")
+
+        sys.stderr.flush()
+
+    def end(self):
+        """Close the line and give the total time."""
+
+        if self.tty:
+            sys.stderr.write("\n")
+
+        spent = time.time() - self.t0
+        print("rendered %d frames in %s (%.1f fps)" % (self.total, self.clock(spent), self.total / max(spent, 1e-6)),
+              file=sys.stderr)
+
+
+def spectrum_styles(text):
+    """--spectrum: one style or several, comma separated."""
+
+    styles = []
+
+    for part in text.replace(" ", "").split(","):
+
+        if part not in ("bars", "wave", "ring"):
+            raise argparse.ArgumentTypeError("%r: use bars, wave, ring or several of them, like ring,wave" % part)
+
+        if part not in styles:
+            styles.append(part)
+
+    return styles
+
+
+def song_folder(source, refresh):
+    """A folder with song.json: the one given, or the song fetched into one."""
+
+    if os.path.isdir(source) and os.path.exists(os.path.join(source, "song.json")):
+        return source
+
+    sys.path.insert(0, HERE)
+    import mvg_song
+
+    return mvg_song.fetch(source, keep=not refresh)
+
+
+def first_file(folder, stem):
+    """folder/stem.* when there is one."""
+
+    found = sorted(f for f in glob.glob(os.path.join(folder, stem + ".*")) if not f.endswith(".part"))
+
+    return found[0] if found else ""
+
+
+def song_bpm(path):
+    """A tempo the song names: a bpm field, or "112 BPM" in its style text."""
+
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+
+    song = data.get("song") if isinstance(data.get("song"), dict) else data
+
+    for key in ("bpm", "tempo"):
+        v = song.get(key)
+
+        if isinstance(v, (int, float)) and 40 <= v <= 240:
+            return float(v)
+
+    # Search everything but the lyrics, the style prompt often says it
+    rest = {k: v for k, v in song.items() if k != "lyrics"}
+    m = re.search(r"\b(\d{2,3}(?:\.\d+)?)\s*bpm\b", json.dumps(rest, ensure_ascii=False), re.I)
+
+    return float(m.group(1)) if m and 40 <= float(m.group(1)) <= 240 else 0
+
+
+def find_lyrics_js(given):
+    """The player's src/shared/lyrics.js: given, nearby checkout, cache or GitHub."""
+
+    places = [given, os.environ.get("MVG_LYRICS_JS")]
+
+    for base in (os.getcwd(), HERE, os.path.expanduser("~"), os.path.expanduser("~/src")):
+        places.append(os.path.join(base, "MurekaPlayer", "src", "shared", "lyrics.js"))
+
+    cache = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "mvg", "lyrics.js")
+    places.append(cache)
+
+    for path in places:
+
+        if path and os.path.exists(path):
+            return path
+
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    print("fetching lyrics.js from GitHub", file=sys.stderr)
+    req = urllib.request.Request(LYRICS_JS_URL, headers={"User-Agent": "mvg/0.1"})
+
+    with urllib.request.urlopen(req, timeout=30) as res, open(cache, "wb") as fh:
+        fh.write(res.read())
+
+    return cache
+
+
+def slug(text):
+    """A file name from a title."""
+
+    s = re.sub(r"[^\w\s.-]", "", text, flags=re.UNICODE).strip()
+
+    return re.sub(r"\s+", "_", s) or "video"
+
+
+def probe_duration(audio):
+    """Length of the audio in seconds."""
+
+    out = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                   "-of", "csv=p=0", audio])
+
+    return float(out.strip())
+
+
+def vaapi_works(device, codec, bits):
+    """Whether ffmpeg can encode this codec on the GPU: one tiny test frame."""
+
+    if not os.access(device, os.R_OK | os.W_OK):
+        return False
+
+    fmt = "p010" if bits == 10 else "nv12"
+    profile = ["-profile:v", "main10"] if codec == "hevc" and bits == 10 else []
+
+    try:
+        res = subprocess.run(["ffmpeg", "-v", "error", "-vaapi_device", device, "-f", "lavfi",
+                              "-i", "color=c=black:s=256x256:d=0.1", "-vf", "format=%s,hwupload" % fmt,
+                              "-c:v", CODECS[codec]["vaapi"]] + profile + ["-frames:v", "1", "-f", "null", "-"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+    return res.returncode == 0
+
+
+def cpu_encoder_works(codec):
+    """Whether this ffmpeg has the codec's CPU encoder."""
+
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+
+    return (" " + CODECS[codec]["cpu"] + " ") in out
+
+
+def segment_cmd(opts, frames, path):
+    """ffmpeg encoding one worker's frames from stdin to a video only file."""
+
+    head = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    gop = ["-r", str(opts.fps), "-g", str(opts.fps * 2)]
+    src = ["-f", "image2pipe", "-c:v", "png" if opts.frame == "png" else "mjpeg",
+           "-framerate", str(opts.fps), "-i", "-", "-frames:v", str(frames)]
+    ten = opts.bits == 10
+
+    tag = []
+
+    # VAAPI: the GPU's encoder, frames uploaded as NV12 (8 bit) or P010
+    if opts.encoder == "vaapi":
+        profile = {"h264": ["-profile:v", "high"], "hevc": ["-profile:v", "main10" if ten else "main"]}
+        return head + ["-vaapi_device", opts.vaapi_device] + src + [
+            "-vf", "scale=out_range=tv,format=%s,hwupload" % ("p010" if ten else "nv12"),
+            "-c:v", CODECS[opts.codec]["vaapi"]] + profile.get(opts.codec, []) + [
+            "-rc_mode", "CQP", "-qp", str(opts.qp)] + gop + tag + ["-an", path]
+
+    fmt = "yuv420p10le" if ten else "yuv420p"
+    vf = ["-vf", "scale=out_range=tv,format=%s" % fmt]
+
+    if opts.codec == "hevc":
+        return head + src + vf + ["-c:v", "libx265", "-preset", opts.preset, "-crf", str(opts.crf),
+                                  "-x265-params", "log-level=error"] + gop + tag + ["-an", path]
+
+    if opts.codec == "av1":
+        return head + src + vf + ["-c:v", "libsvtav1", "-preset", opts.preset, "-crf", str(opts.crf)] + gop + [
+            "-an", path]
+
+    return head + src + vf + ["-c:v", "libx264", "-profile:v", "high", "-preset", opts.preset,
+                              "-crf", str(opts.crf)] + gop + ["-an", path]
+
+
+def mux_cmd(opts, parts, length, fade_out):
+    """Join the workers' parts without re-encoding and add the song."""
+
+    af = ["-af", "afade=t=out:st=%.3f:d=%.3f" % (max(0, length - fade_out), fade_out)] if fade_out > 0 else []
+
+    return ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "concat", "-safe", "0", "-i", parts,
+            "-ss", "%.3f" % opts.start, "-t", "%.3f" % length, "-i", opts.audio,
+            "-map", "0:v", "-map", "1:a", "-c:v", "copy"] + (
+            # HEVC in MP4 tagged hvc1, so Apple players and browsers take it
+            ["-tag:v", "hvc1"] if opts.codec == "hevc" else []) + af + [
+            "-c:a", "aac", "-b:a", "320k", "-t", "%.3f" % length, "-movflags", "+faststart", opts.output]
+
+
+def chrome_tail(path, code):
+    """The end of a Chromium log without crashpad's musl noise."""
+
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        lines = [ln for ln in fh.read().splitlines() if ln.strip() and "sched_getscheduler" not in ln]
+
+    tail = []
+
+    for ln in lines:
+
+        if not tail or tail[-1] != ln:
+            tail.append(ln)
+
+    return "Chromium exited with %s, last lines of its log:\n%s" % (code, "\n".join("  " + ln for ln in tail[-30:]))
+
+
+def render_part(n, i0, i1, ctx):
+    """One worker: its own Chromium renders frames i0 up to i1 into a part file."""
+
+    opts = ctx["opts"]
+    work = ctx["work"]
+    log_path = os.path.join(work, "chrome-%d.log" % n)
+    log = open(log_path, "wb")
+    proc, ws = start_chrome(ctx["chrome"], opts.width, opts.height, os.path.join(work, "profile-%d" % n),
+                            log, opts.no_sandbox, opts.gpu, opts.chrome_flag)
+    enc = None
+
+    try:
+        cdp = Cdp(ws)
+        cdp.call("Emulation.setDeviceMetricsOverride", width=opts.width, height=opts.height,
+                 deviceScaleFactor=1, mobile=False)
+        cdp.call("Inspector.enable")
+        cdp.call("Page.enable")
+        cdp.call("Page.navigate", url="file://" + ctx["page"])
+
+        for _ in range(200):
+
+            if cdp.eval("document.readyState") == "complete":
+                break
+
+            time.sleep(0.05)
+
+        ready = cdp.eval("window.ready")
+
+        if n == 0:
+            ctx["info"] = {"samples": ready["samples"], "steps": ready["steps"], "renderer": cdp.eval("renderer()")}
+            ctx["info_ready"].set()
+
+        # Earlier frames first, so this part starts where a straight render would be
+        if i0:
+            cdp.eval("warm(%d)" % i0)
+
+        # SVT-AV1 prints a banner per encoder unless told to keep to errors
+        enc = subprocess.Popen(segment_cmd(opts, i1 - i0, ctx["parts"][n]), stdin=subprocess.PIPE,
+                               env=dict(os.environ, SVT_LOG="1"))
+
+        for i in range(i0, i1):
+
+            if ctx["stop"].is_set():
+                return
+
+            cdp.eval("frameAt(%d)" % i)
+
+            if opts.frame == "png":
+                shot = cdp.call("Page.captureScreenshot", format="png", optimizeForSpeed=True)
+            else:
+                shot = cdp.call("Page.captureScreenshot", format="jpeg", quality=opts.frame, optimizeForSpeed=True)
+
+            enc.stdin.write(base64.b64decode(shot["data"]))
+            ctx["tick"]()
+
+        enc.stdin.close()
+
+        if enc.wait() != 0:
+            raise RuntimeError("ffmpeg failed on part %d" % n)
+
+        enc = None
+    except (RuntimeError, OSError) as err:
+        code = proc.poll()
+        msg = "part %d: %s" % (n, err)
+
+        if code is not None:
+            log.flush()
+            msg += "\n" + chrome_tail(log_path, code)
+            shutil.copy(log_path, os.path.join(ctx["folder"], "chrome.log"))
+
+        ctx["errors"].append(msg)
+        ctx["stop"].set()
+    finally:
+
+        if enc:
+            enc.kill()
+
+        proc.kill()
+        proc.wait()
+        log.close()
+        ctx["info_ready"].set()
+
+
+def main():
+    """Command line entry point."""
+
+    p = argparse.ArgumentParser(description="Lyric video with MurekaPlayer's lyric drum")
+    p.add_argument("source", help="Mureka song link, share key, id, or a folder with song.json")
+    p.add_argument("--audio", help="default: audio.* in the song folder")
+    p.add_argument("--cover", help="default: cover.* in the song folder")
+    p.add_argument("--avatar", help="default: avatar.* in the song folder, else the creator's picture")
+    p.add_argument("--lyrics", help="lyrics file: lyrics.txt format or .lrc, default <folder>/lyrics.txt")
+    p.add_argument("--mureka-lyrics", action="store_true", help="Mureka's lyrics, not the edited lyrics.txt")
+    p.add_argument("--keep-semicolons", action="store_true",
+                   help="keep the ; Mureka puts in lyrics as pause marks (left out by default, like the "
+                        "player's setting)")
+    p.add_argument("--lyrics-offset", type=float, default=0, help="ms added to every lyric time, minus is earlier")
+    p.add_argument("--fit-min", type=float, default=0.6, help="smallest size a long line shrinks to, 0.3 - 1")
+    p.add_argument("--lyrics-js", help="MurekaPlayer src/shared/lyrics.js")
+    p.add_argument("-o", "--output", help="default: <folder>/<title>.mp4")
+    p.add_argument("--bpm", type=float, help="tempo, default from the song, 0 for none")
+    p.add_argument("--refresh", action="store_true", help="download cover and audio again")
+    p.add_argument("--fx", choices=["none", "stars", "bokeh"], default="none",
+                   help="moving background behind the cover")
+    p.add_argument("--spectrum-opacity", type=float, default=0.7,
+                   help="opacity of the bars and the ring, 0 - 1, lower is more subtle (default 0.7)")
+    p.add_argument("--wave-height", type=float, default=236,
+                   help="the wave's tallest peak, px at 1080p (default 236)")
+    p.add_argument("--wave-opacity", type=float,
+                   help="opacity of the wave, 0 - 1 (default: as --spectrum-opacity)")
+    p.add_argument("--spectrum-color", choices=["edge", "gradient"], default="edge",
+                   help="edge: ring and bars in the colours of the cover's edge where they leave it, an "
+                        "extension of the artwork (default); gradient: the accent colour gradient")
+    p.add_argument("--bands", type=int, default=0,
+                   help="spectrum bands, 8 - 128 (default 48, 64 for the wave alone); the ring has 4 bars per "
+                        "band round the cover")
+    p.add_argument("--ring-mirror", choices=["right", "left", "none"], default="right",
+                   help="ring: which channel's half runs mirrored; right: bass at the bottom middle on both "
+                        "sides, left: bass at the top middle, none: both run clockwise the same way")
+    p.add_argument("--ring-from", choices=["edge", "center"], default="edge",
+                   help="ring bars: straight out from the cover's edge, or center: 3D beams from deep behind the "
+                        "cover's centre, at the cover's depth at its edge and nearer the viewer further out")
+    p.add_argument("--ring-depth", type=float, default=1.0,
+                   help="with --ring-from center: strength of the perspective, 0.5 subtle - 2 strong (default 1)")
+    p.add_argument("--ring-offset", type=float, default=19,
+                   help="ring: room between the cover and the bars, px at 1080p (default 19)")
+    p.add_argument("--ring-shadow", type=float, default=0.6,
+                   help="ring: darkness of the cover's shadow over where the bars come out from under it, 0 - 1 "
+                        "(default 0.6)")
+    p.add_argument("--ring-rest", type=float, default=5,
+                   help="ring: how far a silent bar's tip sticks out past the cover's edge, px at 1080p "
+                        "(default 5: just peeking out; 0 hidden behind the cover)")
+    p.add_argument("--ring-length", type=float, default=80,
+                   help="ring: how much a bar grows past its rest position at full level, px at 1080p (default 80); "
+                        "bars towards the lyrics stop short of them")
+    p.add_argument("--fx-speed", type=float, default=1.0, help="speed of the effect, 1 is calm")
+    p.add_argument("--fx-over-text", type=float, default=0.3, help="effect strength over the lyrics, 0 - 1")
+    p.add_argument("--glow", action="store_true", help="halo behind the cover, breathing with the bass")
+    p.add_argument("--no-pulse", action="store_true", help="with --glow: keep the cover still on kicks")
+    p.add_argument("--glow-smooth", type=float, default=0.75,
+                   help="with --glow: how slowly the halo and the cover's pulse follow the music, 0 lively - "
+                        "1 calm (default 0.75)")
+    p.add_argument("--spectrum", nargs="?", const=["bars"], type=spectrum_styles, default=[],
+                   help="spectrum styles, one or several comma separated: bars (under the cover, the default), "
+                        "wave (along the bottom), ring (around the cover, stereo)")
+    p.add_argument("--gain", type=float, default=1.0, help="spectrum height")
+    p.add_argument("--smooth", type=float, default=0.7, help="spectrum smoothing, 0 lively - 1 calm")
+    p.add_argument("--intro", nargs="?", const="", default="", metavar="TEXT",
+                   help="title card over the song's first seconds (on by default), whose title and artist then "
+                        "slide into the layout; TEXT adds a small line under it, e.g. --intro 'Lyric video'")
+    p.add_argument("--no-intro", action="store_true", help="no title card at the start")
+    p.add_argument("--intro-length", type=float, default=4, help="intro card seconds (default 4)")
+    p.add_argument("--fade-in", type=float, default=1.0, help="seconds in from black at the start (0: none)")
+    p.add_argument("--fade-out", type=float, default=3.0, help="seconds out to black, audio too, at the end")
+    p.add_argument("--title")
+    p.add_argument("--artist")
+    p.add_argument("--size", default="1920x1080")
+    p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--lyric-size", type=int, default=0, help="text px, default height / 22")
+    p.add_argument("--drum", type=float, default=2, help="drum radius in rows, 0.6 - 3.5")
+    p.add_argument("--ahead", type=int, default=500, help="ms each line rolls in early")
+    p.add_argument("--font", default="'Noto Sans'")
+    p.add_argument("--cover-size", type=float, default=0.62, help="cover height as part of the frame")
+    p.add_argument("--start", type=float, default=0, help="seconds, for quick tests")
+    p.add_argument("--duration", type=float, default=0, help="seconds, for quick tests")
+    p.add_argument("-q", "--quality", choices=list(QUALITY), default="max",
+                   help="output quality: frames, encoder quality and grain together (default max)")
+    p.add_argument("--codec", choices=list(CODECS), default="hevc",
+                   help="hevc (default): about half the size of h264 at the same quality, 10 bit; av1: smaller "
+                        "still; h264: plays everywhere")
+    p.add_argument("--bits", type=int, choices=[8, 10],
+                   help="colour depth, default 10 for hevc and av1 (no banding), 8 for h264")
+    p.add_argument("-j", "--jobs", type=int, default=0,
+                   help="Chromium workers rendering in parallel, default half the CPU threads (max 8)")
+    p.add_argument("--gpu", action="store_true", help="Chromium draws on the GPU (Vulkan, Mesa RADV on AMD)")
+    p.add_argument("--encoder", choices=["auto", "cpu", "vaapi", "x264"], default="auto",
+                   help="auto: the GPU's encoder (VAAPI) when a test encode works, else the CPU's "
+                        "(x264, x265, SVT-AV1)")
+    p.add_argument("--vaapi-device", default="/dev/dri/renderD128")
+    p.add_argument("--chrome")
+    p.add_argument("--no-sandbox", action="store_true", help="run Chromium without its sandbox")
+    p.add_argument("--chrome-flag", action="append", default=[], help="extra Chromium flag, repeatable")
+    p.add_argument("--preset", help="CPU encoder preset, default from --quality")
+    p.add_argument("--crf", type=int, help="CPU encoder CRF, default from --quality and --codec")
+    p.add_argument("--qp", type=int, help="VAAPI QP (AV1: 0 - 255), default from --quality and --codec")
+    opts = p.parse_args()
+
+    # Codec and encoder: the GPU's when it works, else the CPU's; a codec this
+    # ffmpeg cannot encode falls back to H.264
+    opts.encoder = "cpu" if opts.encoder == "x264" else opts.encoder
+    opts.bits = opts.bits or CODECS[opts.codec]["bits"]
+
+    if opts.codec == "h264":
+        opts.bits = 8
+
+    if opts.encoder in ("auto", "vaapi") and vaapi_works(opts.vaapi_device, opts.codec, opts.bits):
+        opts.encoder = "vaapi"
+    elif opts.encoder == "vaapi" and opts.bits == 10 and vaapi_works(opts.vaapi_device, opts.codec, 8):
+        print("the GPU does not encode 10 bit %s, using 8 bit" % opts.codec, file=sys.stderr)
+        opts.encoder, opts.bits = "vaapi", 8
+    elif opts.encoder == "vaapi":
+        sys.exit("the GPU cannot encode %s here (VAAPI test encode failed)" % opts.codec)
+    elif cpu_encoder_works(opts.codec):
+        opts.encoder = "cpu"
+    else:
+        print("no %s encoder in this ffmpeg, using h264" % opts.codec, file=sys.stderr)
+        opts.codec, opts.bits = "h264", 8
+        opts.encoder = "vaapi" if vaapi_works(opts.vaapi_device, "h264", 8) else "cpu"
+
+    opts.channels = 2 if "ring" in opts.spectrum else 1
+
+    if opts.bands and not 8 <= opts.bands <= 128:
+        sys.exit("--bands: 8 - 128")
+    level = QUALITY[opts.quality]
+    opts.frame = level["frame"]
+    opts.grain = level["grain"]
+    codec = CODECS[opts.codec]
+    opts.crf = codec["crf"][opts.quality] if opts.crf is None else opts.crf
+    opts.qp = codec["qp"][opts.quality] if opts.qp is None else opts.qp
+    opts.preset = opts.preset or codec["preset"][opts.quality]
+
+    folder = song_folder(opts.source, opts.refresh)
+    opts.song = os.path.join(folder, "song.json")
+    opts.audio = opts.audio or first_file(folder, "audio")
+    opts.cover = opts.cover or first_file(folder, "cover")
+
+    if not opts.audio or not opts.cover:
+        sys.exit("No audio or cover in %s" % folder)
+
+    if opts.bpm is None:
+        opts.bpm = song_bpm(opts.song)
+
+    title, artist, avatar_remote = song_info(opts.song)
+    opts.title = opts.title if opts.title is not None else title
+    opts.artist = opts.artist if opts.artist is not None else artist
+    opts.avatar = opts.avatar or ensure_avatar(folder, avatar_remote)
+    opts.width, opts.height = (int(x) for x in opts.size.split("x"))
+    opts.lyric_size = opts.lyric_size or round(opts.height / 22)
+    opts.output = opts.output or os.path.join(folder, slug(title) + ".mp4")
+    effects = [x for x in (opts.fx != "none" and opts.fx, opts.glow and "glow",
+                           opts.spectrum and "+".join(opts.spectrum) + " spectrum") if x]
+    print("song %s by %s, tempo %s, effects: %s" % (title, opts.artist or "?", opts.bpm or "none",
+                                                     ", ".join(effects) or "none"), file=sys.stderr)
+
+    rows, source = load_rows(opts, folder)
+
+    if not rows:
+        sys.exit("No timed lyrics from " + source)
+
+    print("lyrics from %s, %d lines" % (source, len(rows)), file=sys.stderr)
+
+    with open(find_lyrics_js(opts.lyrics_js), encoding="utf-8") as fh:
+        lyrics_js = fh.read()
+
+    with open(os.path.join(HERE, "mvg_drum.html"), encoding="utf-8") as fh:
+        template = fh.read()
+
+    total = probe_duration(opts.audio)
+    length = min(opts.duration or total, total - opts.start)
+    frames = int(length * opts.fps + 0.5)
+    # Fade in when the render starts at the song's start, out when it ends at
+    # the song's end, so a test stretch from 0 shows the opening as it will be
+    fade_in = opts.fade_in if opts.start <= 0 else 0
+    fade_out = opts.fade_out if opts.start + length >= total - 0.05 else 0
+
+    # The intro card ends 1.5 s before the first sung line, none if that
+    # leaves less than 2 s
+    intro = 0.0
+
+    if not opts.no_intro and opts.start <= 0:
+        intro = min(opts.intro_length, rows[0]["t"] / 1000 - 1.5)
+
+        if intro < 2:
+            print("no intro: the first line is sung at %.1f s" % (rows[0]["t"] / 1000), file=sys.stderr)
+            intro = 0.0
+
+    # Each worker is a Chromium (a few threads) plus an encoder; parts of
+    # at least 4 s so the warm-up does not outweigh the work
+    jobs = opts.jobs or max(1, min(8, (os.cpu_count() or 2) // 2))
+    jobs = max(1, min(jobs, frames // (opts.fps * 4) or 1))
+    work = tempfile.mkdtemp(prefix="mvg-drum-")
+    print("preparing background%s" % (" and audio analysis" if effects else ""), file=sys.stderr)
+    bg, pcm = prepare(opts, work)
+
+    def url(path):
+        return "file://" + os.path.abspath(path) if path else ""
+
+    cfg = {
+        "width": opts.width, "height": opts.height, "fps": opts.fps, "start": opts.start,
+        "end": opts.start + length, "fadeIn": fade_in, "fadeOut": fade_out,
+        "intro": intro, "introText": opts.intro or "",
+        "title": opts.title, "artist": opts.artist,
+        "bg": url(bg), "cover": url(opts.cover), "avatar": url(opts.avatar), "pcm": url(pcm),
+        "rows": rows, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
+        "font": opts.font, "coverSize": opts.cover_size,
+        "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
+        "glowSmooth": opts.glow_smooth,
+        "spectrum": opts.spectrum, "smooth": opts.smooth, "gain": opts.gain, "fxOverText": opts.fx_over_text,
+        "bands": opts.bands or (64 if opts.spectrum == ["wave"] else 48), "floorDb": -70, "sampleRate": SAMPLE_RATE,
+        "fitMin": max(0.3, min(1.0, opts.fit_min)), "channels": opts.channels,
+        "ringMirror": opts.ring_mirror, "specOpacity": opts.spectrum_opacity,
+        "ringFrom": opts.ring_from, "ringOffset": max(0, opts.ring_offset), "ringDepth": opts.ring_depth,
+        "ringLength": max(5, opts.ring_length), "ringShadow": max(0.0, min(1.0, opts.ring_shadow)),
+        "ringRest": max(0.0, opts.ring_rest),
+        "palette": palette(opts.cover), "edge": edge_colours(opts.cover),
+        "specColor": opts.spectrum_color,
+        "waveOpacity": opts.spectrum_opacity if opts.wave_opacity is None else opts.wave_opacity,
+        "waveHeight": max(20.0, opts.wave_height),
+    }
+    page = os.path.join(work, "frame.html")
+
+    with open(page, "w", encoding="utf-8") as fh:
+        fh.write(page_html(template, lyrics_js, cfg))
+
+    # Contiguous stretches, one per worker
+    cuts = [round(frames * k / jobs) for k in range(jobs + 1)]
+    # H.264 and HEVC parts as MPEG-TS: the encoder's parameter sets travel in
+    # the stream at each part's start. In MP4 parts they sit only in each
+    # file's header, and joining keeps the first one only: a later part whose
+    # sets differ (the GPU's HEVC encoder) then decodes as garbage
+    ext = "mp4" if opts.codec == "av1" else "ts"
+    parts = [os.path.join(work, "part-%02d.%s" % (k, ext)) for k in range(jobs)]
+    progress = Progress(frames, opts.fps)
+    lock = threading.Lock()
+    done = [0]
+
+    def tick():
+        with lock:
+            done[0] += 1
+            progress.update(done[0])
+
+    ctx = {"opts": opts, "work": work, "folder": folder, "page": page, "parts": parts,
+           "chrome": find_chrome(opts.chrome), "tick": tick, "errors": [], "stop": threading.Event(),
+           "info": None, "info_ready": threading.Event()}
+    threads = [threading.Thread(target=render_part, args=(k, cuts[k], cuts[k + 1], ctx), daemon=True)
+               for k in range(jobs)]
+
+    for t in threads:
+        t.start()
+
+    try:
+        ctx["info_ready"].wait()
+        info = ctx["info"]
+
+        if info:
+
+            if pcm and info["samples"] <= 0:
+                print("warning: the page could not read the audio, effects stay still", file=sys.stderr)
+
+            enc = "%s %d bit, %s" % (opts.codec, opts.bits, ("GPU qp %d" % opts.qp) if opts.encoder == "vaapi" else
+                                     ("%s crf %d preset %s" % (CODECS[opts.codec]["cpu"], opts.crf, opts.preset)))
+            print("%d lyric rows, %d drum steps, %d frames (%s of video), %d worker%s, drawing: %s, "
+                  "quality %s (frames %s, %s)" % (
+                      len(rows), info["steps"], frames, Progress.clock(length), jobs, "s" if jobs > 1 else "",
+                      info["renderer"], opts.quality, "png" if opts.frame == "png" else "jpeg %d" % opts.frame, enc),
+                  file=sys.stderr)
+
+        for t in threads:
+
+            while t.is_alive():
+                t.join(0.5)
+    except KeyboardInterrupt:
+        ctx["stop"].set()
+        ctx["errors"].append("stopped")
+
+        for t in threads:
+            t.join(10)
+
+    if ctx["errors"]:
+
+        if sys.stderr.isatty():
+            sys.stderr.write("\n")
+
+        print("\n".join("error: " + e for e in ctx["errors"]), file=sys.stderr)
+        shutil.rmtree(work, ignore_errors=True)
+        sys.exit(1)
+
+    progress.end()
+    print("joining %d part%s and adding the song" % (jobs, "s" if jobs > 1 else ""), file=sys.stderr)
+    listing = os.path.join(work, "parts.txt")
+
+    with open(listing, "w") as fh:
+        fh.write("".join("file '%s'\n" % pth for pth in parts))
+
+    res = subprocess.run(mux_cmd(opts, listing, length, fade_out))
+    shutil.rmtree(work, ignore_errors=True)
+
+    if res.returncode != 0:
+        sys.exit("ffmpeg failed joining the parts")
+
+    print("wrote " + opts.output, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

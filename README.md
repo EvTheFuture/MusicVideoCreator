@@ -1,0 +1,240 @@
+# MusicVideoCreator
+
+Turns songs made with [Mureka](https://www.mureka.ai) into lyric videos for YouTube: the song's cover,
+title and creator, timed lyrics on the lyric drum of
+[MurekaPlayer](https://github.com/EvTheFuture/MurekaPlayer), and optional effects that follow the music.
+Made for Linux (Alpine and Ubuntu), with Python's standard library, ffmpeg and Chromium.
+
+Scripts, Python stdlib only:
+
+- `mvg_drum.py` + `mvg_drum.html`  lyric video with MurekaPlayer's lyric drum (web view landscape look):
+  real cover, title, the creator's round picture and name, optional effects (keep both files together)
+- `mvg_song.py`  fetch a song from its Mureka link: song.json, lyrics.lrc, cover, audio
+- `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
+
+## Alpine
+
+```sh
+doas apk add python3 ffmpeg chromium font-noto font-noto-thai
+
+git clone https://github.com/EvTheFuture/MusicVideoCreator.git
+cd MusicVideoCreator
+
+# Quick check: 30 s from 0:20
+python3 mvg_drum.py https://www.mureka.ai/song-detail/<share key> --start 20 --duration 30
+
+# The whole song
+python3 mvg_drum.py https://www.mureka.ai/song-detail/<share key>
+
+# With effects, from the folder the first run made
+python3 mvg_drum.py songs/<id>-<title> --fx stars --glow --spectrum
+```
+
+## Song folders
+
+Songs are fetched into `songs/<id>-<title>`, e.g. `songs/123456789012345-my-song`.
+The title is made safe for file names: lower case, letters and digits of any language
+(å, ä, ö and Thai are kept), every other run of characters turns into one `-`, and it is
+cut to 60 characters. A folder of the same song under another name (`songs/<id>` alone,
+or an earlier title) is renamed on the next fetch, so `lyrics.txt` and
+renders come along. A folder path, with or without the title, also works as the song
+argument.
+
+## Editing the lyrics
+
+The first run writes `songs/<id>-<title>/lyrics.txt` from Mureka's lyrics; while it is there it is used
+instead of them, and later fetches never overwrite it. One line per lyric line:
+
+```
+[Verse 1]
+0:26.84 - 0:29.60    Sunshine on the windshield
+0:31.20              The end may be left out, the drum works it out
+[Pre-Chorus]
+0:44.48 - 0:47.36    ...
+```
+
+Times as `m:ss.cc` (or plain seconds), `[Section]` lines start sections (a little more turn and the
+break dots), `#` lines are comments. Lines it cannot read are named and left out. Delete the file to
+go back to Mureka's lyrics, or use `--mureka-lyrics` once. `--lyrics FILE` takes another file (this
+format or `.lrc`), `--lyrics-offset 250` moves every line 250 ms later (minus: earlier).
+
+The `;` Mureka puts in lyrics as pause marks is left out on screen, like MurekaPlayer's setting: a
+`;` and the spaces around it become one space (`lyrics.txt` keeps them). `--keep-semicolons` shows
+them.
+
+Lines wider than the panel shrink to fit, down to `--fit-min` (default 0.6) of the size; a line still
+too long ends in "...", better split it into two timed lines. The title wraps to two lines and then
+shrinks.
+
+## Opening and end
+
+Viewers decide in the first seconds whether to stay, and YouTube's retention report looks at the first
+30 seconds, so the opening stays short and the song starts at once:
+
+- `--fade-in` (default 1 s): in from black, the music plays from the first frame
+- Intro card, on by default (`--no-intro` turns it off): a title card over the song's first seconds
+  while the music plays (title, the creator's round picture and name; `--intro "Lyric video"` adds a
+  small line under it). In its last 1.4 s the title and artist slide and shrink to their places in
+  the layout (cubic ease in and out) while the small line fades and the cover, spectrum and lyrics
+  fade in. The card breaks a long title at the same words as the layout, so the layout's own title
+  and artist take over in one frame when the slide lands, without a visible change. A crossfade
+  there would dim the title: two half transparent copies of the same text add up to less than one.
+  `--intro-length` (default 4 s); it always ends 1.5 s before the first sung line and is left out
+  when that leaves less than 2 s
+- `--fade-out` (default 3 s): picture to black and the song faded out at the end
+
+There is no silent pre-roll before the music on purpose. Fades apply whenever a render starts at the
+song's start or ends at its end, so `--duration 8` shows the opening as it will be.
+
+## Quality and codec
+
+`-q low|normal|high|max` (default `max`) sets the frames handed from Chromium to the encoder (JPEG
+88 / 92 / 97, lossless PNG at `max`), the encoder's quality and a little grain on the background
+against banding. `--codec hevc|av1|h264` (default `hevc`) picks the codec; each uses the GPU's encoder
+(VAAPI) when a one-frame test encode works, else the CPU's:
+
+| Codec | GPU (VAAPI) | CPU | Bits | Size at the same quality (measured, 10 s at `max`) |
+|---|---|---|---|---|
+| `hevc` (default) | hevc_vaapi, Main10 | x265 | 10 | 6.6 MB, 43 % of h264 |
+| `av1` | av1_vaapi | SVT-AV1 | 10 | 5.1 MB, 33 % of h264 |
+| `h264` | h264_vaapi | x264 | 8 | 15.3 MB, plays everywhere |
+
+HEVC and AV1 measured SSIM 0.994 against the h264 render: no visible difference. 10 bit keeps the
+dark gradients free of banding. YouTube takes all three. For a file to send around, `h264` plays on
+anything; HEVC does not play in every browser (Firefox and Chromium on Linux often not).
+
+Settings per level (CPU: CRF / preset, GPU: QP; AV1 on the GPU: quantiser index 0 - 255):
+
+| | h264 | hevc | av1 |
+|---|---|---|---|
+| low | 23 veryfast / QP 26 | 26 fast / QP 27 | 40 p10 / 150 |
+| normal | 18 veryfast / QP 21 | 22 fast / QP 22 | 34 p9 / 120 |
+| high | 15 medium / QP 17 | 19 medium / QP 18 | 29 p8 / 95 |
+| max | 11 slow / QP 13 | 16 medium / QP 14 | 24 p7 / 70 |
+
+`--crf`, `--qp`, `--preset` and `--bits 8|10` override single values; `--encoder cpu|vaapi` forces one.
+
+The workers' parts are MPEG-TS for h264 and hevc (MP4 for av1), so every part carries its encoder's
+parameter sets in the stream. With MP4 parts only the first part's sets survived the join, and the
+GPU's HEVC parts decoded as garbage after each join ("CABAC_MAX_BIN" errors about every 28 s on a
+3:44 song with 8 workers). Check a file with `ffmpeg -v error -i video.mp4 -f null -`: no output, no
+errors.
+A codec the GPU and the ffmpeg build cannot encode falls back to h264.
+
+## Effects (all optional, off by default)
+
+| Option | |
+|---|---|
+| `--fx stars` | slow warp of stars out from behind the cover, a little faster with the bass |
+| `--fx bokeh` | soft out of focus lights in the cover's colours drifting up, brighter with the music |
+| `--glow` | halo behind the cover breathing with the bass, a 1-2 % pulse of the cover on kicks. The halo is the cover's own square blurred (two Gaussian passes, a short bright one and a long faint tail), so it fades out evenly all round with no edge |
+| `--glow-smooth` | with `--glow`: 0 lively to 1 calm (default 0.75): how slowly the halo and the pulse follow the music; the halo swells in about 0.25 s and fades over about 0.5 s at the default |
+| `--no-pulse` | with `--glow`: the cover stays still, only the halo moves |
+| `--spectrum [bars\|wave\|ring]`, or several: `ring,wave` | `bars` under the cover (default), `wave` a mirrored glowing curve along the bottom (bass in the middle), `ring` bars radiating out of the cover's outline in stereo: the left channel on the left half (top middle round the left side to the bottom middle), the right channel on the right half, bass at the bottom middle, highs at the top middle, one gain for both so a louder channel looks louder. Several styles at once each get their own layer (wave at the back, then stars and ring, then bars); with `ring` the bars move below its reach |
+| `--ring-mirror right\|left\|none` | which channel's half of the ring runs mirrored: `right` (default) bass at the bottom middle on both sides, `left` bass at the top middle on both sides, `none` both halves run the same way clockwise (left: bass at the bottom, right: bass at the top) |
+| `--fx-speed` | effect speed, 1 is calm |
+| `--fx-over-text` | effect strength over the lyrics, default 0.3 |
+| `--ring-from edge\|center` | ring bars straight out from the cover's edge (default), or `center`: 3D beams in perspective, from deep behind the cover's centre, at the cover's depth where they leave its edge and coming nearer the viewer further out, so they widen, stretch and brighten outwards |
+| `--ring-depth` | with `center`: strength of the perspective, 0.5 subtle to 2 strong (default 1) |
+| `--ring-rest` | px at 1080p (default 5): how far a silent bar's tip sticks out past the cover's edge, so in silence the ring just peeks out from behind the cover; 0 hides silent bars completely. The bars start behind the cover, which hides their root |
+| `--ring-offset` | with `--ring-from center`: px at 1080p (default 19) past the cover's edge where the 3D beams are at the cover's depth (nearer the viewer beyond it) |
+| `--ring-shadow` | 0 - 1 (default 0.6): a soft shadow of the cover all round, darkening the bars where they come out from under it |
+| `--ring-length` | how much a ring bar grows past its rest position at full level, px at 1080p (default 80); bars towards the lyrics stop short of them. With `--ring-from center` the perspective stretches them further (`--ring-depth`) |
+| `--bands` | spectrum bands, 8 to 128 (default 48, 64 for the wave alone): bars under the cover, points of the wave; the ring has 4 bars per band. Few bands: wide calm bars, many: fine detail (the lowest bands of a 2048 point FFT are only 11 Hz wide, so past about 80 the bass bands repeat) |
+| `--spectrum-color edge\|gradient` | `edge` (default): ring and bars take the cover's colour where they leave it (192 samples per edge from a thin strip), made vivid (same hue, more saturation, a brightness that reads on the dark frame), so they read as the artwork carried on outwards; `gradient`: the accent colour gradient. The wave keeps the gradient |
+| `--spectrum-opacity` | opacity of the bars and the ring, 0 - 1, default 0.7; lower is more subtle |
+| `--wave-height` | the wave's tallest peak, px at 1080p (default 236) |
+| `--wave-opacity` | opacity of the wave, 0 - 1, default as `--spectrum-opacity` |
+| `--gain` | spectrum height on top of the auto gain, below 1 for shorter bars |
+| `--smooth` | spectrum smoothing, 0 lively to 1 calm, default 0.7 (slower rise and fall, neighbouring bands blended) |
+
+The analyser runs in the page on the decoded song (2048 point FFT at 22 kHz, log bands 45 Hz to
+10 kHz, +4.5 dB/octave tilt), at each frame's time, so effects follow the music exactly.
+Stars and bokeh use a fixed seed: the same render twice looks the same.
+
+## Speed and hardware
+
+Per 1080p frame about 6 ms go to updating the page and 90 ms to Chromium's screenshot, of which about
+50 ms is a fixed cost even for an empty page (making the frame, reading it back, JPEG). Encoding is not
+the bottleneck. So:
+
+- `-j/--jobs N` (default: half the CPU threads, at most 8) gives each of N Chromium workers a stretch of
+  the song; the parts are joined without re-encoding. Every worker first runs the earlier frames without
+  drawing them (and the last 2 s fully), so stars, spectrum and drum rolls continue exactly across the
+  cut: the result matches a single worker. 2 workers on 2 cores: 1.4x; more cores, more gain. About
+  300 MB of memory per worker.
+- `--gpu` lets Chromium draw with Vulkan through ANGLE, which Chromium's docs name for headless Linux
+  without X11. On AMD that is Mesa RADV. It can only cut the drawing part, so the gain differs per
+  machine.
+  The `drawing:` line says what was used: the Radeon's name, or llvmpipe / SwiftShader when it fell back
+  to software.
+- The encoder is `auto` by default: the codec's GPU encoder through VAAPI when a one-frame test encode
+  works (`--vaapi-device`, default `/dev/dri/renderD128`), else its CPU encoder. VAAPI frees the CPU
+  for the workers; `--encoder cpu` gives a bit better quality per size.
+
+Measured on a Ryzen 7 (16 threads) with a Radeon 780M, 60 s at 1080p with stars, glow and spectrum,
+VAAPI encoding: 4 workers 37 fps, 6 workers 45, 8 workers 50, 12 workers 52. `--gpu` drawing gave no
+gain over software drawing (the screenshot's fixed cost dominates). So the defaults: 8 workers there
+(half the threads), VAAPI when it works, software drawing.
+
+Alpine, for `--gpu` and `--encoder vaapi`:
+
+```sh
+doas apk add mesa-vulkan-ati mesa-va-gallium libva-utils
+
+# Access to the GPU's render node: join the group that owns it (Alpine has
+# no render group by default, usually it is video)
+ls -l /dev/dri/
+
+# Takes effect at the next login, check with id
+doas addgroup $USER video
+
+# VAEntrypointEncSlice should be listed for H264, HEVC and (newer GPUs) AV1
+vainfo
+
+# The settings line then says "GPU qp ..."
+python3 mvg_drum.py songs/<id>-<title> --start 20 --duration 20
+```
+
+If `renderD128` is `root root` with mode 0660, create the group and let eudev assign it:
+`doas addgroup -S render && doas addgroup $USER render && doas udevadm trigger --subsystem-match=drm
+--action=change`, then log in again.
+
+A render fades in when it starts at 0 and out when it reaches the song's end (see Opening and end).
+
+## Ubuntu
+
+```sh
+sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
+```
+
+(`chromium` is a snap on Ubuntu; Google Chrome works too, or pass any binary with `--chrome`.)
+
+## Options (mvg_drum.py)
+
+| Option | Default | |
+|---|---|---|
+| `--bpm` | from the song ("112 BPM" in the style), else none | breaks, line ends, dot pulse |
+| `--size` | 1920x1080 | |
+| `--fps` | 30 | |
+| `--lyric-size` | height / 22 | text size in px |
+| `--drum` | 2 | drum radius in rows, 0.6 to 3.5 |
+| `--ahead` | 500 | ms each line rolls in before it is sung |
+| `--font` | 'Noto Sans' | CSS font family |
+| `--cover-size` | 0.62 | cover height as part of the frame |
+| `--start`, `--duration` | whole song | seconds, for quick tests |
+| `--cover`, `--audio`, `--avatar` | from the song folder | own files instead |
+| `-q`, `--quality` | max | low, normal, high, max (see Quality and codec) |
+| `--codec` | hevc | hevc, av1, h264 (see Quality and codec) |
+| `-j`, `--jobs` | half the CPU threads, max 8 | parallel Chromium workers |
+| `--gpu` | off | Chromium draws with Vulkan (RADV on AMD) |
+| `--encoder` | auto | the GPU's encoder (VAAPI) when it works, else the CPU's; or force `vaapi` / `cpu` |
+| `-o` | `<folder>/<title>.mp4` | |
+| `--chrome`, `--no-sandbox`, `--chrome-flag` | | Chromium binary, sandbox, extra flags |
+
+Speed: about 10 frames/s per worker at 1080p (whole frame rendered by Chromium in software).
+
+## License
+
+GPL-3.0, see [LICENSE](LICENSE). The lyric drum comes from MurekaPlayer's `src/shared/lyrics.js`, also
+GPL-3.0, which `mvg_drum.py` loads into every frame page.

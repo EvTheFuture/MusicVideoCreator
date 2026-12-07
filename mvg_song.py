@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""
+Fetch a Mureka song from its link: song.json (with timed lyrics), the audio,
+the cover, the creator's picture, an .lrc of the lyrics and lyrics.txt to
+edit (kept as it is on later fetches), into one folder.
+
+Works like MurekaPlayer's songFromLink: a share key is turned into the
+numeric song id from the page's canonical link, then the song detail is read
+from /api/pgc/song/detail. No login is needed for published songs.
+
+Usage:
+  mvg_song.py https://www.mureka.ai/song-detail/<share key> [-o dir]
+
+The default folder is songs/<id>-<title>, e.g. songs/123456789012345-my-song.
+A folder of the same song under an older name (songs/<id> or another title)
+is renamed to it, so edited lyrics and renders follow along.
+"""
+
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
+
+SITE = "https://www.mureka.ai"
+FILES = "https://static-cos.mureka.ai/"
+UA = "Mozilla/5.0 (X11; Linux x86_64) mvg/0.1"
+
+# Folder names are cut to this many characters after the id
+NAME_MAX = 60
+
+
+def get(url, binary=False):
+    """GET a URL with a browser like user agent."""
+
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": SITE + "/"})
+
+    with urllib.request.urlopen(req, timeout=30) as res:
+        data = res.read()
+
+    return data if binary else data.decode("utf-8", "replace")
+
+
+def song_key(link):
+    """The share key or numeric id at the end of a song link."""
+
+    m = re.search(r"song-detail/([A-Za-z0-9]+)", link)
+
+    if m:
+        return m.group(1)
+
+    # A song folder (songs/<id> or songs/<id>-<title>) stands for its id
+    m = re.fullmatch(r"(?:.*/)?(\d{6,})(?:-[^/]*)?/?", link.strip())
+
+    return m.group(1) if m else link.strip()
+
+
+def song_id(key):
+    """The numeric song id, read from the page's canonical link if needed."""
+
+    if re.fullmatch(r"\d+", key):
+        return key
+
+    html = get(SITE + "/song-detail/" + urllib.parse.quote(key))
+
+    for pat in (r"<link[^>]*rel=[\"']canonical[\"'][^>]*>", r"<meta[^>]*og:url[^>]*>"):
+        tag = re.search(pat, html, re.I)
+
+        if tag:
+            m = re.search(r"song-detail/(\d{6,})", tag.group(0))
+
+            if m:
+                return m.group(1)
+
+    sys.exit("No song id found on the page of " + key)
+
+
+def safe_name(title):
+    """A title made safe as a file name: lower case letters and digits of any
+    language joined by single hyphens, no spaces, quotes, slashes or other
+    characters a shell or file system could trip on."""
+
+    text = unicodedata.normalize("NFKC", title or "").lower()
+
+    # Apostrophes vanish inside words (don't -> dont)
+    text = re.sub(r"['\u2019`]", "", text)
+    out = []
+
+    # Letters, digits and combining marks (Thai vowels and tones) are kept,
+    # anything else becomes a single hyphen
+    for ch in text:
+        out.append(ch if unicodedata.category(ch)[0] in "LMN" else "-")
+    name = re.sub(r"-+", "-", "".join(out)).strip("-")
+
+    if len(name) > NAME_MAX:
+        cut = name[:NAME_MAX]
+        name = cut.rsplit("-", 1)[0] if "-" in cut else cut
+
+    return name
+
+
+def song_dir(sid, title, root="songs"):
+    """root/<id>-<safe title>. A folder of the song under an older name is
+    renamed to it, so lyrics.txt and earlier renders are kept."""
+
+    name = safe_name(title)
+    target = os.path.join(root, sid + "-" + name if name else sid)
+
+    if os.path.isdir(target):
+        return target
+
+    # Older folders of the same id: songs/<id> or songs/<id>-<old title>
+    old = [d for d in [os.path.join(root, sid)] + sorted(glob.glob(os.path.join(root, sid + "-*")))
+           if os.path.isdir(d) and d != target]
+
+    if old:
+        os.rename(old[0], target)
+        print("renamed %s -> %s" % (old[0], target), file=sys.stderr)
+
+    return target
+
+
+def full_url(path):
+    """Paths on Mureka's file host become whole addresses."""
+
+    if not path or re.match(r"https?://", path, re.I):
+        return path or ""
+
+    return FILES + path.lstrip("/")
+
+
+def lrc_time(ms):
+    """Milliseconds to [mm:ss.xx]."""
+
+    cs = int(round(ms / 10))
+    m, cs = divmod(cs, 6000)
+
+    return "[%02d:%05.2f]" % (m, cs / 100)
+
+
+def write_lrc(data, song, path):
+    """Line timed LRC from the lyric segments, section tags as comments."""
+
+    out = ["[ti:%s]" % song.get("title", ""), "[ar:%s]" % song.get("username", song.get("artist", ""))]
+
+    for seg in data.get("lyrics") or song.get("lyrics") or []:
+
+        if not isinstance(seg, dict):
+            continue
+
+        tag = seg.get("user_input_tag")
+
+        if tag:
+            out.append("")
+            out.append("# " + tag)
+
+        for row in seg.get("rows") or []:
+
+            if isinstance(row.get("start"), (int, float)) and row.get("text"):
+                out.append(lrc_time(row["start"]) + row["text"])
+
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(out) + "\n")
+
+
+LYRICS_TXT_HEAD = """\
+# Lyrics of %s, from Mureka. Edit freely: while this file is here,
+# mvg_drum.py uses it instead of Mureka's lyrics (delete it to go back).
+#
+# One line per lyric line:   start - end  text
+#   times as m:ss.cc (or plain seconds), the end may be left out: the drum
+#   then ends the line from its syllables and the tempo
+# [Section] on a line of its own starts a new section: the drum turns a
+#   little further there and shows the break dots when there is time
+# Lines starting with # are comments.
+"""
+
+
+def clock(ms):
+    """Milliseconds to m:ss.cc."""
+
+    cs = int(round(ms / 10))
+    m, cs = divmod(cs, 6000)
+
+    return "%d:%05.2f" % (m, cs / 100)
+
+
+def song_segments(data):
+    """The lyric segments of a song detail, wherever they sit."""
+
+    song = data.get("song") if isinstance(data.get("song"), dict) else data
+    segs = data.get("lyrics") if isinstance(data.get("lyrics"), list) else song.get("lyrics")
+
+    return segs if isinstance(segs, list) else []
+
+
+def write_lyrics_txt(data, path):
+    """The song's timed lyrics as an editable text file."""
+
+    song = data.get("song") if isinstance(data.get("song"), dict) else data
+    segs = song_segments(data)
+    starts = [r.get("start") for seg in segs if isinstance(seg, dict) for r in seg.get("rows") or []
+              if isinstance(r, dict) and isinstance(r.get("start"), (int, float))]
+
+    # Seconds when far too small to be ms, like the player
+    scale = 1000 if starts and max(starts) < 600 else 1
+    out = [LYRICS_TXT_HEAD % song.get("title", "the song")]
+
+    for seg in segs:
+
+        if not isinstance(seg, dict):
+            continue
+
+        tag = (seg.get("user_input_tag") or "").strip().strip("[]")
+        out.append("[%s]" % (tag or "Section"))
+
+        for r in seg.get("rows") or []:
+
+            if not isinstance(r, dict) or not isinstance(r.get("start"), (int, float)) or not r.get("text"):
+                continue
+
+            t = r["start"] * scale
+            e = r.get("end")
+            span = clock(t) + (" - " + clock(e * scale) if isinstance(e, (int, float)) and e > r["start"] else "")
+            out.append("%-20s %s" % (span, r["text"]))
+
+        out.append("")
+
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(out))
+
+
+def ext_of(url, default):
+    """File extension from a URL path."""
+
+    e = os.path.splitext(urllib.parse.urlparse(url).path)[1].lower()
+
+    return e if e in (".mp3", ".wav", ".flac", ".m4a", ".jpg", ".jpeg", ".png", ".webp") else default
+
+
+def save_file(url, path, keep):
+    """Download url to path, kept as it is when keep and already there."""
+
+    if keep and os.path.exists(path) and os.path.getsize(path) > 0:
+        return path
+
+    data = get(url, binary=True)
+
+    with open(path + ".part", "wb") as fh:
+        fh.write(data)
+
+    os.replace(path + ".part", path)
+
+    return path
+
+
+def fetch(link, out=None, audio=True, keep=True):
+    """Fetch a song into a folder: song.json, lyrics.lrc, cover.*, audio.*.
+    Returns the folder. Cover and audio already there are kept when keep."""
+
+    sid = song_id(song_key(link))
+    res = json.loads(get("%s/api/pgc/song/detail?time=%d&song_id=%s" % (SITE, int(time.time() * 1000), sid)))
+
+    if res.get("code") != 0 or not isinstance(res.get("data"), dict):
+        sys.exit("Mureka gave no song for %s: %s" % (sid, res.get("msg")))
+
+    data = res["data"]
+    song = data.get("song") if isinstance(data.get("song"), dict) else data
+    out = out or song_dir(sid, song.get("title", ""))
+    os.makedirs(out, exist_ok=True)
+
+    with open(os.path.join(out, "song.json"), "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+
+    write_lrc(data, song, os.path.join(out, "lyrics.lrc"))
+
+    # The editable lyrics, never written over once there
+    txt = os.path.join(out, "lyrics.txt")
+
+    if not os.path.exists(txt):
+        write_lyrics_txt(data, txt)
+    cover = full_url(song.get("cover", ""))
+
+    if cover:
+        save_file(cover, os.path.join(out, "cover" + ext_of(cover, ".jpg")), keep)
+
+    # The creator's picture, the original rather than the resized webp
+    user = data.get("user") if isinstance(data.get("user"), dict) else {}
+    face = full_url((user.get("profile_image") or "").split("?", 1)[0])
+
+    if face:
+
+        try:
+            save_file(face, os.path.join(out, "avatar" + ext_of(face, ".jpg")), keep)
+        except OSError as err:
+            print("no avatar: %s" % err, file=sys.stderr)
+
+    mp3 = full_url(song.get("mp3_url", ""))
+
+    if mp3 and audio:
+        save_file(mp3, os.path.join(out, "audio" + ext_of(mp3, ".mp3")), keep)
+
+    print("%s: %s -> %s" % (sid, song.get("title", "?"), out), file=sys.stderr)
+
+    return out
+
+
+def main():
+    """Command line entry point."""
+
+    p = argparse.ArgumentParser(description="Fetch a Mureka song for mvg")
+    p.add_argument("link", help="song-detail link, share key, numeric id or song folder")
+    p.add_argument("-o", "--out", help="output folder, default songs/<id>-<title>")
+    p.add_argument("--no-audio", action="store_true")
+    p.add_argument("--refresh", action="store_true", help="download cover and audio again")
+    args = p.parse_args()
+
+    fetch(args.link, args.out, audio=not args.no_audio, keep=not args.refresh)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<!--
+    One video frame of mvg_drum.py: blurred cover background, optional
+    effects behind the cover, the cover, an optional spectrum (bars under
+    the cover, a wave along the bottom or a ring around the cover), and
+    title, artist and MurekaPlayer's lyric drum on the right.
+
+    mvg_drum.py fills in CFG and the player's src/shared/lyrics.js, then
+    calls frame(ms) for every video frame and takes a screenshot.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+html, body {
+    margin: 0;
+    overflow: hidden;
+    background: #000;
+}
+
+body {
+    position: relative;
+    color: #fff;
+}
+
+#bg, #wave, #fx, #bars, #cover, #panel, #intro, #fade {
+    position: absolute;
+}
+
+#intro {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    opacity: 0;
+    will-change: opacity, transform;
+}
+
+#introTitle {
+    font-weight: 700;
+    line-height: 1.1;
+    max-width: 80%;
+    text-shadow: 0 3px 18px rgba(0, 0, 0, 0.65);
+}
+
+#introArtist {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    margin-top: 0.7em;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+#introAvatar {
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75), 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+
+#introText {
+    margin-top: 1.4em;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    opacity: 0.75;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+#fade {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    opacity: 0;
+}
+
+#bg {
+    left: 0;
+    top: 0;
+}
+
+#fx {
+    left: 0;
+    top: 0;
+}
+
+#cover {
+    object-fit: cover;
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+    will-change: transform;
+}
+
+#title {
+    font-weight: 700;
+    line-height: 1.1;
+    overflow-wrap: break-word;
+    margin: 0 0 0.25em;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+#artist {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    opacity: 0.9;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+
+#avatar {
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75), 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.lyricRoll {
+    position: relative;
+    overflow: visible;
+}
+</style>
+</head>
+<body>
+<img id="bg">
+<canvas id="wave"></canvas>
+<canvas id="fx"></canvas>
+<canvas id="bars"></canvas>
+<img id="cover">
+<div id="panel">
+    <div id="title"></div>
+    <div id="artist"><img id="avatar"><span id="artistName"></span></div>
+    <div id="roll" class="lyricRoll"></div>
+</div>
+<div id="intro">
+    <div id="introTitle"></div>
+    <div id="introArtist"><img id="introAvatar"><span id="introName"></span></div>
+    <div id="introText"></div>
+</div>
+<div id="fade"></div>
+
+<script>
+/*LYRICS_JS*/
+</script>
+
+<script>
+"use strict";
+
+const CFG = /*CFG*/;
+
+// Spectrum styles, any mix of bars, wave and ring
+const styles = Array.isArray(CFG.spectrum) ? CFG.spectrum : (CFG.spectrum ? [CFG.spectrum] : []);
+const hasBars = styles.includes("bars");
+const hasWave = styles.includes("wave");
+const hasRing = styles.includes("ring");
+
+// The song's virtual time, the drum's dots read it through performance.now
+let vnow = 0;
+
+performance.now = function () {
+    return vnow;
+};
+
+// ---------------------------------------------------------------- layout
+
+const W = CFG.width;
+const H = CFG.height;
+const coverSize = Math.round(H * CFG.coverSize);
+const coverX = Math.round(W * 0.06);
+const coverY = Math.round((H - coverSize) / 2);
+const coverCx = coverX + coverSize / 2;
+const coverCy = coverY + coverSize / 2;
+const panelX = coverX + coverSize + Math.round(W * 0.05);
+const panelW = W - panelX - Math.round(W * 0.04);
+
+function place(el, x, y, w, h) {
+
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+
+    if (w !== undefined) {
+        el.style.width = w + "px";
+    }
+
+    if (h !== undefined) {
+        el.style.height = h + "px";
+    }
+}
+
+document.body.style.width = W + "px";
+document.body.style.height = H + "px";
+document.body.style.font = CFG.lyricSize + "px/1.3 " + CFG.font + ", system-ui, sans-serif";
+
+const bg = document.getElementById("bg");
+bg.src = CFG.bg;
+place(bg, 0, 0, W, H);
+
+const cover = document.getElementById("cover");
+cover.src = CFG.cover;
+cover.style.borderRadius = Math.round(coverSize * 0.025) + "px";
+place(cover, coverX, coverY, coverSize, coverSize);
+
+const panel = document.getElementById("panel");
+place(panel, panelX, 0, panelW);
+panel.style.top = "50%";
+panel.style.transform = "translateY(-50%)";
+
+const titleEl = document.getElementById("title");
+titleEl.textContent = CFG.title;
+titleEl.style.fontSize = Math.round(CFG.lyricSize * 1.6) + "px";
+
+const artistEl = document.getElementById("artist");
+artistEl.style.fontSize = Math.round(CFG.lyricSize * 0.85) + "px";
+artistEl.style.marginBottom = Math.round(CFG.lyricSize * 1.3) + "px";
+document.getElementById("artistName").textContent = CFG.artist;
+
+const avatar = document.getElementById("avatar");
+
+if (CFG.avatar) {
+    avatar.src = CFG.avatar;
+} else {
+    avatar.style.display = "none";
+}
+
+if (!CFG.artist && !CFG.avatar) {
+    artistEl.style.display = "none";
+}
+
+// ---------------------------------------------------------------- intro
+
+// A short title card over the song's first seconds (the music plays), whose
+// title and artist then slide into the layout. CFG.intro is its length in
+// s, 0 for none
+const intro = document.getElementById("intro");
+const mainParts = [];
+
+if (CFG.intro > 0) {
+    intro.style.display = "flex";
+    const t = document.getElementById("introTitle");
+    t.textContent = CFG.title;
+    t.style.fontSize = Math.round(CFG.lyricSize * 2.4) + "px";
+    const a = document.getElementById("introArtist");
+    a.style.fontSize = Math.round(CFG.lyricSize * 1.1) + "px";
+    document.getElementById("introName").textContent = CFG.artist;
+    const face = document.getElementById("introAvatar");
+
+    if (CFG.avatar) {
+        face.src = CFG.avatar;
+    } else {
+        face.style.display = "none";
+    }
+
+    if (!CFG.artist && !CFG.avatar) {
+        a.style.display = "none";
+    }
+
+    const x = document.getElementById("introText");
+    x.textContent = CFG.introText || "";
+    x.style.fontSize = Math.round(CFG.lyricSize * 0.75) + "px";
+}
+
+function ease(v) {
+
+    const c = Math.max(0, Math.min(1, v));
+
+    return c * c * (3 - 2 * c);
+}
+
+// Cubic ease in and out, for the title's slide
+function easeInOut(v) {
+
+    const c = Math.max(0, Math.min(1, v));
+
+    return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+}
+
+// At the end of the intro the card's title and artist slide and shrink to
+// where the layout has them. measureSlide() finds both places once (the
+// text itself, not the boxes around it); slideTo() puts a piece part way
+let slide = null;
+
+function textBox(el) {
+
+    const r = document.createRange();
+    r.selectNodeContents(el);
+
+    return r.getBoundingClientRect();
+}
+
+function union(rects) {
+
+    const list = rects.filter(function (b) {
+        return b && b.width > 0 && b.height > 0;
+    });
+
+    if (!list.length) {
+        return null;
+    }
+
+    const l = Math.min.apply(null, list.map(function (b) { return b.left; }));
+    const t = Math.min.apply(null, list.map(function (b) { return b.top; }));
+    const r = Math.max.apply(null, list.map(function (b) { return b.right; }));
+    const btm = Math.max.apply(null, list.map(function (b) { return b.bottom; }));
+
+    return { left: l, top: t, width: r - l, height: btm - t };
+}
+
+function shown(el) {
+
+    return el.style.display !== "none" && el.getAttribute("src") ? el.getBoundingClientRect() : null;
+}
+
+// The lines a text is broken into on screen, from where each word sits
+function lineBreaks(el) {
+
+    const node = el.firstChild;
+
+    if (!node || node.nodeType !== 3) {
+        return [el.textContent];
+    }
+
+    const lines = [];
+    let current = "";
+    let lastTop = null;
+    let pos = 0;
+
+    for (const part of node.textContent.split(/(\s+)/)) {
+
+        if (!part) {
+            continue;
+        }
+
+        if (!part.trim()) {
+            current += part;
+            pos += part.length;
+            continue;
+        }
+
+        const r = document.createRange();
+        r.setStart(node, pos);
+        r.setEnd(node, pos + part.length);
+        const top = r.getClientRects()[0].top;
+
+        if (lastTop !== null && top > lastTop + 2) {
+            lines.push(current.trim());
+            current = "";
+        }
+
+        lastTop = top;
+        current += part;
+        pos += part.length;
+    }
+
+    if (current.trim()) {
+        lines.push(current.trim());
+    }
+
+    return lines;
+}
+
+function measureSlide() {
+
+    if (CFG.intro <= 0) {
+        return;
+    }
+
+    const it = document.getElementById("introTitle");
+
+    // The card's title breaks at the same words as the layout's, its lines
+    // aligned left like the layout's when there are several, so every line
+    // lands exactly on its place; it shrinks if a line is too wide
+    const lines = lineBreaks(titleEl);
+    it.textContent = "";
+
+    for (let i = 0; i < lines.length; i++) {
+
+        if (i) {
+            it.appendChild(document.createElement("br"));
+        }
+
+        it.appendChild(document.createTextNode(lines[i]));
+    }
+
+    it.style.maxWidth = "none";
+    it.style.whiteSpace = "nowrap";
+    it.style.textAlign = lines.length > 1 ? "left" : "center";
+    let size = parseFloat(it.style.fontSize);
+
+    while (it.getBoundingClientRect().width > W * 0.9 && size > 20) {
+        size -= 2;
+        it.style.fontSize = size + "px";
+    }
+    const ia = document.getElementById("introArtist");
+    const pieces = [{
+        el: it, box: it.getBoundingClientRect(), from: textBox(it), to: textBox(titleEl),
+        scale: parseFloat(titleEl.style.fontSize) / parseFloat(it.style.fontSize),
+    }];
+
+    if (ia.style.display !== "none" && artistEl.style.display !== "none") {
+        pieces.push({
+            el: ia, box: ia.getBoundingClientRect(),
+            from: union([shown(document.getElementById("introAvatar")), textBox(document.getElementById("introName"))]),
+            to: union([shown(avatar), textBox(document.getElementById("artistName"))]),
+            scale: parseFloat(artistEl.style.fontSize) / parseFloat(ia.style.fontSize),
+        });
+    }
+
+    slide = pieces.filter(function (o) {
+        return o.from && o.to && o.from.width > 0 && o.to.width > 0;
+    });
+}
+
+function slideTo(o, p) {
+
+    // The text's top left corner moves in a straight line while the piece
+    // scales about its own top left corner
+    const sc = 1 + (o.scale - 1) * p;
+    const x = o.from.left + (o.to.left - o.from.left) * p;
+    const y = o.from.top + (o.to.top - o.from.top) * p;
+    const tx = x - o.box.left - (o.from.left - o.box.left) * sc;
+    const ty = y - o.box.top - (o.from.top - o.box.top) * sc;
+    o.el.style.transformOrigin = "0 0";
+    o.el.style.transform = "translate(" + tx.toFixed(2) + "px, " + ty.toFixed(2) + "px) scale(" + sc.toFixed(4) + ")";
+}
+
+// ---------------------------------------------------------------- drum
+
+const roll = makeCylRoll(document.getElementById("roll"));
+cylLayout(roll, { size: CFG.lyricSize, drum: CFG.drum });
+roll.steps = cylSteps(CFG.rows, cylEnds(CFG.rows, CFG.bpm), CFG.bpm);
+roll.ahead = CFG.ahead;
+
+// Lines wider than the drum shrink to fit, all strips of a row alike, down
+// to fitMin of the size; past that the drum's own ellipsis cuts them. The
+// width of each text is measured once
+const fitCtx = document.createElement("canvas").getContext("2d");
+const fitScale = new Map();
+let fitFont = null;
+
+function fitRows() {
+
+    const size = roll.geo.size;
+    const room = roll.box.clientWidth - 12;
+
+    for (const list of roll.strips) {
+        const el = list[0];
+        const text = el.dataset.dots === "1" ? "" : el.textContent;
+        let scale = 1;
+
+        if (text) {
+
+            if (!fitFont) {
+                const cs = getComputedStyle(el);
+                fitFont = cs.fontWeight + " " + size + "px " + cs.fontFamily;
+            }
+
+            if (!fitScale.has(text)) {
+                fitCtx.font = fitFont;
+                const w = fitCtx.measureText(text).width;
+                fitScale.set(text, w > room ? Math.max(CFG.fitMin, room / w) : 1);
+            }
+
+            scale = fitScale.get(text);
+        }
+
+        const px = (size * scale).toFixed(2) + "px";
+
+        if (el.style.fontSize !== px) {
+
+            for (const strip of list) {
+                strip.style.fontSize = px;
+            }
+        }
+    }
+}
+
+// The title wraps to two lines, then shrinks until it fits them
+function fitTitle() {
+
+    let size = Math.round(CFG.lyricSize * 1.6);
+    const least = Math.round(CFG.lyricSize * 0.9);
+    titleEl.style.fontSize = size + "px";
+
+    while (size > least && (titleEl.scrollHeight > size * 2.25 || titleEl.scrollWidth > titleEl.clientWidth + 1)) {
+        size -= 2;
+        titleEl.style.fontSize = size + "px";
+    }
+}
+
+// ---------------------------------------------------------------- random
+
+// Seeded, so a render looks the same every time
+function rng(seed) {
+
+    let a = seed >>> 0;
+
+    return function () {
+
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+// ---------------------------------------------------------------- audio
+
+const SR = CFG.sampleRate;
+const N = 2048;
+const BANDS = CFG.bands;
+let pcm = null;
+
+// Hann window and the FFT's bit reversal and twiddles, made once
+const hann = new Float32Array(N);
+const rev = new Uint32Array(N);
+const cosT = new Float32Array(N / 2);
+const sinT = new Float32Array(N / 2);
+
+for (let i = 0; i < N; i++) {
+    hann[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+}
+
+for (let i = 0, bits = Math.log2(N); i < N; i++) {
+
+    let r = 0;
+
+    for (let b = 0; b < bits; b++) {
+        r |= ((i >>> b) & 1) << (bits - 1 - b);
+    }
+
+    rev[i] = r;
+}
+
+for (let i = 0; i < N / 2; i++) {
+    cosT[i] = Math.cos(-2 * Math.PI * i / N);
+    sinT[i] = Math.sin(-2 * Math.PI * i / N);
+}
+
+const re = new Float32Array(N);
+const im = new Float32Array(N);
+const mag = new Float32Array(N / 2);
+
+function fft() {
+
+    for (let i = 0; i < N; i++) {
+        const j = rev[i];
+
+        if (j > i) {
+            let t = re[i];
+            re[i] = re[j];
+            re[j] = t;
+            t = im[i];
+            im[i] = im[j];
+            im[j] = t;
+        }
+    }
+
+    for (let size = 2; size <= N; size <<= 1) {
+        const half = size >> 1;
+        const step = N / size;
+
+        for (let i = 0; i < N; i += size) {
+
+            for (let j = 0; j < half; j++) {
+                const k = j * step;
+                const a = i + j;
+                const b = a + half;
+                const tr = re[b] * cosT[k] - im[b] * sinT[k];
+                const ti = re[b] * sinT[k] + im[b] * cosT[k];
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+            }
+        }
+    }
+}
+
+// Band edges in FFT bins, log spaced from 45 Hz to 10 kHz
+const edges = [];
+
+for (let b = 0; b <= BANDS; b++) {
+    const f = 45 * Math.pow(10000 / 45, b / BANDS);
+    edges.push(Math.max(1, Math.round(f * N / SR)));
+}
+
+// Music has less energy up high: +4.5 dB per octave around 1 kHz evens it out
+const tilt = new Float32Array(BANDS);
+
+for (let b = 0; b < BANDS; b++) {
+    const f = Math.sqrt(edges[b] * edges[b + 1]) * SR / N;
+    tilt[b] = 4.5 * Math.log2(f / 1000);
+}
+
+function binsDb(lo, hi) {
+
+    // Energy of the bins lo..hi in dB, the band's level
+    let e = 0;
+    const top = Math.max(lo + 1, Math.min(hi, N / 2));
+
+    for (let k = lo; k < top; k++) {
+        e += mag[k] * mag[k];
+    }
+
+    return 10 * Math.log10(e / (top - lo) + 1e-12);
+}
+
+function norm(db, floor, range) {
+
+    return Math.max(0, Math.min(1, (db - floor) / range));
+}
+
+// Smoothed levels the effects use: the mix, and with the ring each channel
+const level = new Float32Array(BANDS);
+const levelL = new Float32Array(BANDS);
+const levelR = new Float32Array(BANDS);
+const cap = new Float32Array(BANDS);
+const capHold = new Float32Array(BANDS);
+const capFall = new Float32Array(BANDS);
+const raw = new Float32Array(BANDS);
+const rawL = new Float32Array(BANDS);
+const rawR = new Float32Array(BANDS);
+const tmp = new Float32Array(BANDS);
+
+// The ring shows the left channel on its left half, the right on its right
+const stereo = CFG.channels === 2 && hasRing;
+
+// Auto gain: the loudest band of the last seconds sets the top, so the bars
+// use their whole height on a quiet song and do not stick at the top on a
+// loud one. One gain for the mix and both channels, so a louder channel
+// still looks louder
+let agcTop = 0.6;
+const agcFall = 1 - Math.pow(0.996, 30 / CFG.fps);
+const agcSpan = 0.5;
+
+// --smooth 0 - 1: how much the spectrum is calmed in time and across bands
+const smooth = Math.max(0, Math.min(1, CFG.smooth));
+const rise = 1 - Math.pow(1 - (0.8 - 0.6 * smooth), 30 / CFG.fps);
+const frameFall = Math.pow(0.8 + 0.17 * smooth, 30 / CFG.fps);
+const blurPasses = Math.round(3 * smooth);
+let bass = 0;
+let bassSlow = 0;
+let mid = 0;
+let kick = 0;
+
+// Glow and cover pulse: their own slower envelopes (--glow-smooth 0 - 1),
+// so the halo swells and fades with the music instead of following every
+// bass note. Per frame rates at 30 fps, scaled to the frame rate
+const glowSmooth = Math.max(0, Math.min(1, CFG.glowSmooth));
+const perFrame = (k) => 1 - Math.pow(1 - k, 30 / CFG.fps);
+const glowUp = perFrame(0.4 - 0.34 * glowSmooth);
+const glowDown = perFrame(0.22 - 0.18 * glowSmooth);
+const pulseUp = perFrame(0.7 - 0.45 * glowSmooth);
+const pulseDown = perFrame(0.3 - 0.2 * glowSmooth);
+let glowLevel = 0;
+let pulseLevel = 0;
+
+// FFT of the window around a sample: ch -1 the mix, 0 left, 1 right. The
+// bands go to out (0 - 1 before the gain), the loudest one is returned
+function spectrumOf(centre, ch, out) {
+
+    const chans = CFG.channels;
+    const count = pcm.length / chans;
+
+    for (let i = 0; i < N; i++) {
+        const s = centre - N / 2 + i;
+        let v = 0;
+
+        if (s >= 0 && s < count) {
+
+            if (chans === 1) {
+                v = pcm[s];
+            } else if (ch < 0) {
+                v = 0.5 * (pcm[2 * s] + pcm[2 * s + 1]);
+            } else {
+                v = pcm[2 * s + ch];
+            }
+        }
+
+        re[i] = v * hann[i];
+        im[i] = 0;
+    }
+
+    fft();
+
+    for (let k = 0; k < N / 2; k++) {
+        mag[k] = Math.hypot(re[k], im[k]) * 4 / N;
+    }
+
+    let loud = 0;
+
+    for (let b = 0; b < BANDS; b++) {
+        out[b] = norm(binsDb(edges[b], edges[b + 1] + 1) + tilt[b], CFG.floorDb, 60);
+        loud = Math.max(loud, out[b]);
+    }
+
+    return loud;
+}
+
+// Gain, blending of neighbouring bands (1-2-1, more passes the smoother),
+// then rise part of the way and fall slowly: steady bars rather than flicker
+function settle(src, lev) {
+
+    for (let b = 0; b < BANDS; b++) {
+        src[b] = Math.max(0, Math.min(1, (src[b] - (agcTop - agcSpan)) / agcSpan * CFG.gain));
+    }
+
+    for (let pass = 0; pass < blurPasses; pass++) {
+
+        for (let b = 0; b < BANDS; b++) {
+            const l = src[Math.max(0, b - 1)];
+            const r = src[Math.min(BANDS - 1, b + 1)];
+            tmp[b] = 0.25 * l + 0.5 * src[b] + 0.25 * r;
+        }
+
+        src.set(tmp);
+    }
+
+    for (let b = 0; b < BANDS; b++) {
+        const v = src[b];
+        lev[b] = v > lev[b] ? lev[b] + (v - lev[b]) * rise : lev[b] - (lev[b] - v) * (1 - frameFall);
+    }
+}
+
+function analyse(ms) {
+
+    if (!pcm) {
+        return;
+    }
+
+    const centre = Math.round(ms / 1000 * SR);
+    let loud = spectrumOf(centre, -1, raw);
+
+    // Bass 40 - 150 Hz and mids 300 Hz - 3 kHz of the mix, while its FFT is
+    // still in mag
+    const lowBin = Math.round(40 * N / SR);
+    const bassNow = norm(binsDb(lowBin, Math.round(150 * N / SR) + 1), CFG.floorDb + 6, 42);
+    const midNow = norm(binsDb(Math.round(300 * N / SR), Math.round(3000 * N / SR)), CFG.floorDb, 48);
+    bass = bassNow > bass ? bass + (bassNow - bass) * 0.6 : bass * Math.pow(0.9, 30 / CFG.fps);
+    bassSlow += (bassNow - bassSlow) * (1 - Math.pow(0.97, 30 / CFG.fps));
+    mid += (midNow - mid) * 0.2;
+
+    // A kick is bass well over its slow average
+    const hit = Math.max(0, Math.min(1, (bassNow - bassSlow) * 4));
+    kick = hit > kick ? hit : kick * Math.pow(0.8, 30 / CFG.fps);
+
+    // The glow follows bass with a little kick, both eased in and out
+    const glowNow = Math.min(1, 0.8 * bass + 0.3 * kick);
+    glowLevel += (glowNow - glowLevel) * (glowNow > glowLevel ? glowUp : glowDown);
+    pulseLevel += (kick - pulseLevel) * (kick > pulseLevel ? pulseUp : pulseDown);
+
+    if (stereo) {
+        loud = Math.max(loud, spectrumOf(centre, 0, rawL), spectrumOf(centre, 1, rawR));
+    }
+
+    agcTop = loud > agcTop ? agcTop + (loud - agcTop) * 0.5 : agcTop - (agcTop - loud) * agcFall;
+    agcTop = Math.max(agcTop, 0.3);
+    settle(raw, level);
+
+    if (stereo) {
+        settle(rawL, levelL);
+        settle(rawR, levelR);
+    }
+
+    // Peak caps: hold a moment, then fall with gravity
+    const dt = 1 / CFG.fps;
+
+    for (let b = 0; b < BANDS; b++) {
+
+        if (level[b] >= cap[b]) {
+            cap[b] = level[b];
+            capHold[b] = 0.45;
+            capFall[b] = 0;
+        } else if (capHold[b] > 0) {
+            capHold[b] -= dt;
+        } else {
+            capFall[b] += 2.4 * dt;
+            cap[b] = Math.max(level[b], cap[b] - capFall[b] * dt);
+        }
+    }
+}
+
+function loadPcm() {
+
+    return new Promise(function (ok) {
+
+        if (!CFG.pcm) {
+            ok(0);
+            return;
+        }
+
+        const x = new XMLHttpRequest();
+        x.open("GET", CFG.pcm);
+        x.responseType = "arraybuffer";
+
+        x.onload = function () {
+            pcm = new Float32Array(x.response);
+            ok(pcm.length);
+        };
+
+        x.onerror = function () {
+            ok(-1);
+        };
+
+        x.send();
+    });
+}
+
+// ---------------------------------------------------------------- colours
+
+function rgba(c, a) {
+
+    return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a.toFixed(3) + ")";
+}
+
+function lighter(c, f) {
+
+    return c.map(function (v) {
+        return Math.round(v + (255 - v) * f);
+    });
+}
+
+const accent = CFG.palette.accent;
+const light = lighter(CFG.palette.light, 0.35);
+
+// ---------------------------------------------------------------- effects
+
+// Effects fade down over the text panel so the lyrics stay easy to read
+function textCalm(x) {
+
+    const edge = panelX - W * 0.04;
+
+    if (x <= edge) {
+        return 1;
+    }
+
+    return x >= panelX + W * 0.02 ? CFG.fxOverText : 1 - (1 - CFG.fxOverText) * (x - edge) / (panelX + W * 0.02 - edge);
+}
+
+const fx = document.getElementById("fx");
+const fxOn = CFG.fx !== "none" || CFG.glow || hasRing;
+fx.width = W;
+fx.height = H;
+fx.style.display = fxOn ? "block" : "none";
+const g = fx.getContext("2d");
+
+// Stars: a slow warp out of the cover, faster with the bass
+const STARS = 360;
+const star = { x: new Float32Array(STARS), y: new Float32Array(STARS), z: new Float32Array(STARS),
+               tint: new Uint8Array(STARS) };
+const starRnd = rng(7);
+
+function newStar(i, far) {
+
+    const a = starRnd() * Math.PI * 2;
+    const r = 0.08 + Math.sqrt(starRnd()) * 1.1;
+    star.x[i] = Math.cos(a) * r;
+    star.y[i] = Math.sin(a) * r;
+    star.z[i] = far ? 1 : 0.05 + starRnd() * 0.95;
+    star.tint[i] = starRnd() < 0.25 ? 1 : 0;
+}
+
+for (let i = 0; i < STARS; i++) {
+    newStar(i, false);
+}
+
+function drawStars(dt, draw) {
+
+    const speed = CFG.fxSpeed * (0.05 + 0.45 * bass + 0.25 * kick);
+    const scale = Math.max(W, H) * 0.42;
+
+    for (let i = 0; i < STARS; i++) {
+        const z0 = star.z[i];
+        const z1 = z0 - speed * dt;
+
+        if (z1 <= 0.04) {
+            newStar(i, true);
+            continue;
+        }
+
+        star.z[i] = z1;
+        const x1 = coverCx + star.x[i] / z1 * scale;
+        const y1 = coverCy + star.y[i] / z1 * scale * 0.75;
+
+        if (x1 < -20 || x1 > W + 20 || y1 < -20 || y1 > H + 20) {
+            newStar(i, true);
+            continue;
+        }
+
+        if (!draw) {
+            continue;
+        }
+
+        const x0 = coverCx + star.x[i] / z0 * scale;
+        const y0 = coverCy + star.y[i] / z0 * scale * 0.75;
+        const near = 1 - z1;
+        const size = 0.5 + near * near * 2.6;
+        const alpha = Math.min(1, near * 1.4) * 0.75 * textCalm(x1);
+        const c = star.tint[i] ? light : [255, 255, 255];
+        g.strokeStyle = rgba(c, alpha);
+        g.lineWidth = size;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo(x1 + 0.01, y1);
+        g.stroke();
+    }
+}
+
+// Bokeh: soft discs drifting up, in the cover's colours
+const BOKEH = 34;
+const bokeh = [];
+const bokehRnd = rng(11);
+const sprites = [];
+
+for (const c of [accent, light, CFG.palette.avg]) {
+
+    const s = document.createElement("canvas");
+    s.width = s.height = 128;
+    const sg = s.getContext("2d");
+    const grad = sg.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, rgba(c, 0.55));
+    grad.addColorStop(0.72, rgba(c, 0.42));
+    grad.addColorStop(0.86, rgba(lighter(c, 0.3), 0.5));
+    grad.addColorStop(1, rgba(c, 0));
+    sg.fillStyle = grad;
+    sg.fillRect(0, 0, 128, 128);
+    sprites.push(s);
+}
+
+for (let i = 0; i < BOKEH; i++) {
+    bokeh.push({
+        x: bokehRnd() * W,
+        y: bokehRnd() * H,
+        r: H * (0.015 + Math.pow(bokehRnd(), 2) * 0.09),
+        vy: H * (0.008 + bokehRnd() * 0.025),
+        sway: H * (0.01 + bokehRnd() * 0.03),
+        period: 7 + bokehRnd() * 9,
+        phase: bokehRnd() * Math.PI * 2,
+        a: 0.12 + bokehRnd() * 0.3,
+        sprite: Math.floor(bokehRnd() * sprites.length),
+    });
+}
+
+function drawBokeh(t) {
+
+    const lift = 0.7 + 0.5 * mid + 0.3 * bass;
+    g.globalCompositeOperation = "screen";
+
+    for (const b of bokeh) {
+        const span = H + 2 * b.r;
+        const y = ((b.y - b.vy * t * CFG.fxSpeed) % span + span) % span - b.r;
+        const x = b.x + b.sway * Math.sin(2 * Math.PI * t / b.period + b.phase);
+        g.globalAlpha = Math.min(1, b.a * lift * textCalm(x));
+        g.drawImage(sprites[b.sprite], x - b.r, y - b.r, b.r * 2, b.r * 2);
+    }
+
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
+}
+
+// Glow: a halo behind the cover that breathes with the bass. The cover's
+// own shape blurred (a Gaussian shadow of a square hidden behind it), so it
+// fades out evenly all round with no edge, instead of a circle's ring. The
+// blur is slow to draw, so the halo is drawn once at its calmest and once
+// at its fullest, at half size (it has no detail to lose), and each frame
+// blends the two by the glow's level
+const GLOW_SCALE = 0.5;
+const glowSprites = [];
+let glowPad = 0;
+
+function glowSprite(level) {
+
+    const blur = coverSize * (0.16 + 0.07 * level) * GLOW_SCALE;
+    const half = coverSize / 2 * 0.98 * GLOW_SCALE;
+    const size = Math.ceil(coverSize * GLOW_SCALE + 2 * glowPad);
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const gc = c.getContext("2d");
+    const mid = size / 2;
+
+    // The square is drawn outside the canvas and only its shadow moved in,
+    // so the square itself never shows when the cover pulses
+    gc.shadowOffsetX = size * 2;
+    gc.fillStyle = "#000";
+    gc.shadowColor = rgba(accent, 1);
+    gc.shadowBlur = blur;
+    gc.fillRect(mid - half - size * 2, mid - half, half * 2, half * 2);
+
+    // A second, wider and fainter pass for a long soft tail
+    gc.shadowColor = rgba(accent, 0.45);
+    gc.shadowBlur = blur * 2.6;
+    gc.fillRect(mid - half - size * 2, mid - half, half * 2, half * 2);
+
+    return c;
+}
+
+if (CFG.glow) {
+
+    // Room for the widest tail: a shadow reaches about 1.5 times its blur
+    glowPad = Math.ceil(coverSize * 0.23 * 2.6 * 1.6 * GLOW_SCALE);
+    glowSprites.push(glowSprite(0), glowSprite(1));
+}
+
+function drawGlow() {
+
+    const alpha = 0.42 + 0.38 * glowLevel;
+    const size = glowSprites[0].width / GLOW_SCALE;
+    g.save();
+    g.globalCompositeOperation = "screen";
+    g.imageSmoothingQuality = "low";
+    g.globalAlpha = alpha * (1 - glowLevel);
+    g.drawImage(glowSprites[0], coverCx - size / 2, coverCy - size / 2, size, size);
+    g.globalAlpha = alpha * glowLevel;
+    g.drawImage(glowSprites[1], coverCx - size / 2, coverCy - size / 2, size, size);
+    g.restore();
+}
+
+// ---------------------------------------------------------------- spectrum
+
+// Colours along the spectrum: the cover's accent, then two neighbouring
+// hues, saturated and bright so it reads on the blurred background
+function toHsl(c) {
+
+    const r = c[0] / 255;
+    const gg = c[1] / 255;
+    const b = c[2] / 255;
+    const mx = Math.max(r, gg, b);
+    const mn = Math.min(r, gg, b);
+    const l = (mx + mn) / 2;
+    let h = 0;
+    let s = 0;
+
+    if (mx !== mn) {
+        const d = mx - mn;
+        s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+
+        if (mx === r) {
+            h = (gg - b) / d + (gg < b ? 6 : 0);
+        } else if (mx === gg) {
+            h = (b - r) / d + 2;
+        } else {
+            h = (r - gg) / d + 4;
+        }
+
+        h *= 60;
+    }
+
+    return [h, s, l];
+}
+
+function fromHsl(h, s, l) {
+
+    const k = function (n) {
+        return (n + h / 30) % 12;
+    };
+    const a = s * Math.min(l, 1 - l);
+    const f = function (n) {
+        return l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    };
+
+    return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+}
+
+const hue = toHsl(accent)[0];
+const specStops = [fromHsl(hue, 0.9, 0.58), fromHsl((hue + 35) % 360, 0.9, 0.64), fromHsl((hue + 70) % 360, 0.85, 0.74)];
+
+function specColor(u) {
+
+    const x = Math.max(0, Math.min(1, u)) * (specStops.length - 1);
+    const i = Math.min(specStops.length - 2, Math.floor(x));
+    const f = x - i;
+
+    return specStops[i].map(function (v, n) {
+        return Math.round(v + (specStops[i + 1][n] - v) * f);
+    });
+}
+
+function barHeight(v) {
+
+    return Math.pow(v, 1.25);
+}
+
+// The ring's room round the cover; the bars go below its reach
+// --ring-offset: room between the cover and the bars, in px at 1080p
+const ringGap = Math.round(CFG.ringOffset * H / 1080);
+const ringRad = Math.round(coverSize * 0.025) + ringGap;
+// --ring-length: the longest a bar gets, px at 1080p; bars heading into the
+// lyrics are cut where they would reach them
+const ringReach = Math.max(4, CFG.ringLength * H / 1080);
+
+// --ring-rest: how far a silent bar's tip sticks out past the cover's edge
+const ringRest = Math.max(0, CFG.ringRest * H / 1080);
+const ringLimitX = panelX - H * 0.015;
+
+// One canvas per style; the draw functions work on spec, sg and specBase,
+// set by use() before each
+function layer(id, show) {
+
+    const c = document.getElementById(id);
+    c.style.display = show ? "block" : "none";
+
+    return { c: c, g: c.getContext("2d"), base: 0 };
+}
+
+const barsLayer = layer("bars", hasBars);
+const waveLayer = layer("wave", hasWave);
+const specAlpha = Math.max(0, Math.min(1, CFG.specOpacity));
+
+// --spectrum-opacity: the bars and wave layers fade as a whole, the ring
+// (on the effects canvas, shared with stars and glow) scales its own alpha
+const waveAlpha = Math.max(0, Math.min(1, CFG.waveOpacity));
+barsLayer.c.style.opacity = specAlpha;
+waveLayer.c.style.opacity = waveAlpha;
+
+// The cover's colour at its edge nearest to a point outside it: the ring
+// and the bars then read as the artwork carried on outwards
+function edgeColour(x, y) {
+
+    const e = CFG.edge;
+    const n = e.top.length;
+    const at = function (list, f) {
+        const v = Math.max(0, Math.min(n - 1, f * (n - 1)));
+        const i = Math.floor(v);
+        const j = Math.min(n - 1, i + 1);
+        const k = v - i;
+
+        return list[i].map(function (c, m) {
+            return Math.round(c + (list[j][m] - c) * k);
+        });
+    };
+    const u = (x - coverX) / coverSize;
+    const v = (y - coverY) / coverSize;
+
+    if (u < 0) {
+        return at(e.left, v);
+    }
+
+    if (u > 1) {
+        return at(e.right, v);
+    }
+
+    return v < 0.5 ? at(e.top, u) : at(e.bottom, u);
+}
+
+const edgeColours = CFG.specColor === "edge";
+
+function vivid(c) {
+
+    const hsl = toHsl(c);
+    const sat = Math.min(1, hsl[1] * 1.5 + 0.15);
+    const lit = Math.max(0.45, Math.min(0.66, hsl[2] * 1.1));
+
+    return fromHsl(hsl[0], sat, lit);
+}
+let spec = barsLayer.c;
+let sg = barsLayer.g;
+let specBase = 0;
+
+function use(l) {
+
+    spec = l.c;
+    sg = l.g;
+    specBase = l.base;
+}
+
+if (hasBars) {
+    const top = coverY + coverSize + Math.round(hasRing ? ringRest + ringReach * 1.1 + H * 0.012 : H * 0.025);
+    barsLayer.c.width = coverSize;
+    barsLayer.c.height = Math.max(Math.round(H * 0.05), Math.min(Math.round(H * 0.15), H - top - Math.round(H * 0.01)));
+    barsLayer.base = Math.round(barsLayer.c.height * 0.76);
+    place(barsLayer.c, coverX, top);
+}
+
+if (hasWave) {
+    waveLayer.c.width = W;
+    // --wave-height: the wave's tallest peak, px at 1080p, plus a little room
+    waveLayer.c.height = Math.round((CFG.waveHeight / 0.92 + 22) * H / 1080);
+    waveLayer.base = waveLayer.c.height - Math.round(H * 0.02);
+    place(waveLayer.c, 0, H - waveLayer.c.height);
+}
+
+// Bars under the cover: soft halo, the bar, its peak cap, a faint reflection
+function drawBars() {
+
+    sg.clearRect(0, 0, spec.width, spec.height);
+    const slot = spec.width / BANDS;
+    const bw = Math.max(2, slot * 0.6);
+    const top = specBase * 0.97;
+    sg.globalCompositeOperation = "lighter";
+
+    for (let b = 0; b < BANDS; b++) {
+        const c = edgeColours ? vivid(edgeColour(coverX + (b + 0.5) * slot, coverY + coverSize + 1)) : specColor(b / (BANDS - 1));
+        const h = Math.max(3, barHeight(level[b]) * top);
+        const x = b * slot + (slot - bw) / 2;
+        const r = bw / 2;
+
+        sg.fillStyle = rgba(c, 0.16);
+        sg.beginPath();
+        sg.roundRect(x - bw * 0.45, specBase - h - 5, bw * 1.9, h + 5, [r * 1.5, r * 1.5, 0, 0]);
+        sg.fill();
+
+        const grad = sg.createLinearGradient(0, specBase, 0, specBase - h);
+        grad.addColorStop(0, rgba(c, 0.55));
+        grad.addColorStop(1, rgba(lighter(c, 0.25), 0.95));
+        sg.fillStyle = grad;
+        sg.beginPath();
+        sg.roundRect(x, specBase - h, bw, h, [r, r, 0, 0]);
+        sg.fill();
+
+        const cy = specBase - Math.max(3, barHeight(cap[b]) * top) - 5;
+        sg.fillStyle = rgba(lighter(c, 0.55), 0.9);
+        sg.beginPath();
+        sg.roundRect(x, cy, bw, 3, 1.5);
+        sg.fill();
+
+        sg.fillStyle = rgba(c, 0.12);
+        sg.fillRect(x, specBase + 3, bw, Math.min(spec.height - specBase - 3, h * 0.3));
+    }
+
+    sg.globalCompositeOperation = "source-over";
+}
+
+// Points of the mirrored wave: bass in the middle, highs out to the sides
+function wavePoints(values, scale) {
+
+    const pts = [];
+    const half = spec.width / 2;
+
+    for (let i = BANDS - 1; i >= 0; i--) {
+        pts.push([half - (i / (BANDS - 1)) * half, specBase - barHeight(values[i]) * scale]);
+    }
+
+    for (let i = 1; i < BANDS; i++) {
+        pts.push([half + (i / (BANDS - 1)) * half, specBase - barHeight(values[i]) * scale]);
+    }
+
+    return pts;
+}
+
+// A smooth line through the points; join carries on the current path (for
+// the filled area) instead of starting a new one, which closePath would
+// then close back to the curve's start instead of along the bottom
+function curve(pts, join) {
+
+    if (join) {
+        sg.lineTo(pts[0][0], pts[0][1]);
+    } else {
+        sg.moveTo(pts[0][0], pts[0][1]);
+    }
+
+    for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i][0] + pts[i + 1][0]) / 2;
+        const my = (pts[i][1] + pts[i + 1][1]) / 2;
+        sg.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+    }
+
+    sg.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+}
+
+// A glowing line over a filled area, and a thin line along the peaks
+function drawWave() {
+
+    sg.clearRect(0, 0, spec.width, spec.height);
+    const scale = specBase * 0.92;
+    const pts = wavePoints(level, scale);
+    const across = sg.createLinearGradient(0, 0, spec.width, 0);
+
+    across.addColorStop(0, rgba(specColor(1), 1));
+    across.addColorStop(0.5, rgba(specColor(0), 1));
+    across.addColorStop(1, rgba(specColor(1), 1));
+
+    const fill = sg.createLinearGradient(0, specBase - scale, 0, spec.height);
+    fill.addColorStop(0, rgba(specColor(0.3), 0.42));
+    fill.addColorStop(1, rgba(specColor(0), 0.02));
+
+    sg.beginPath();
+    sg.moveTo(0, spec.height);
+    curve(pts, true);
+    sg.lineTo(spec.width, spec.height);
+    sg.closePath();
+    sg.fillStyle = fill;
+    sg.fill();
+
+    sg.globalCompositeOperation = "lighter";
+    sg.lineJoin = "round";
+    sg.lineCap = "round";
+
+    for (const pass of [[14, 0.10], [7, 0.22], [2.5, 0.95]]) {
+        sg.beginPath();
+        curve(pts);
+        sg.strokeStyle = across;
+        sg.globalAlpha = pass[1];
+        sg.lineWidth = pass[0];
+        sg.stroke();
+    }
+
+    sg.beginPath();
+    curve(wavePoints(cap, scale));
+    sg.globalAlpha = 0.35;
+    sg.lineWidth = 1.5;
+    sg.stroke();
+    sg.globalAlpha = 1;
+    sg.globalCompositeOperation = "source-over";
+}
+
+// Ring: bars radiating out of the cover's rounded outline, bass at the bottom
+const ring = [];
+
+function outline(count) {
+
+    // The rounded square around the cover as straight and quarter circle
+    // pieces, clockwise on screen from the bottom middle: bottom left half,
+    // left, top, right, bottom right half. Each piece gives a point and the
+    // outward normal at a distance along it
+    const xl = coverX - ringGap;
+    const xr = coverX + coverSize + ringGap;
+    const yt = coverY - ringGap;
+    const yb = coverY + coverSize + ringGap;
+    const r = ringRad;
+    const cx = (xl + xr) / 2;
+
+    function line(x0, y0, x1, y1, nx, ny) {
+        const len = Math.hypot(x1 - x0, y1 - y0);
+
+        return { len: len, at: function (d) {
+            return [x0 + (x1 - x0) * d / len, y0 + (y1 - y0) * d / len, nx, ny];
+        } };
+    }
+
+    function arc(ox, oy, from) {
+        return { len: Math.PI * r / 2, at: function (d) {
+            const a = from + d / r;
+            return [ox + Math.cos(a) * r, oy + Math.sin(a) * r, Math.cos(a), Math.sin(a)];
+        } };
+    }
+
+    const pieces = [
+        line(cx, yb, xl + r, yb, 0, 1),
+        arc(xl + r, yb - r, Math.PI / 2),
+        line(xl, yb - r, xl, yt + r, -1, 0),
+        arc(xl + r, yt + r, Math.PI),
+        line(xl + r, yt, xr - r, yt, 0, -1),
+        arc(xr - r, yt + r, 1.5 * Math.PI),
+        line(xr, yt + r, xr, yb - r, 1, 0),
+        arc(xr - r, yb - r, 0),
+        line(xr - r, yb, cx, yb, 0, 1),
+    ];
+    const total = pieces.reduce(function (t, p) {
+        return t + p.len;
+    }, 0);
+    const out = [];
+
+    for (let i = 0; i < count; i++) {
+        let d = (i + 0.5) / count * total;
+        let k = 0;
+
+        while (k < pieces.length - 1 && d > pieces[k].len) {
+            d -= pieces[k].len;
+            k++;
+        }
+
+        out.push(pieces[k].at(Math.min(d, pieces[k].len)));
+    }
+
+    return out;
+}
+
+const ringColours = [];
+
+if (hasRing) {
+
+    // A soft shadow all round the cover darkens the bars where they come
+    // out from under it, so they look tucked in behind
+    const sh = Math.round(coverSize * 0.05);
+    cover.style.boxShadow = "0 0 " + sh + "px " + Math.round(sh * 0.4) + "px rgba(0, 0, 0, " + CFG.ringShadow + "), "
+                          + "0 18px 60px rgba(0, 0, 0, 0.55)";
+
+    for (const p of outline(4 * BANDS)) {
+        ring.push(p);
+        ringColours.push(vivid(edgeColour(p[0], p[1])));
+    }
+}
+
+// Perspective for the 3D ring: the eye straight in front of the cover's
+// centre, F its distance to the cover; --ring-depth makes it stronger
+const ringF = coverSize * 1.1 / Math.max(0.2, CFG.ringDepth);
+const ringVz = coverSize * 0.8;
+
+function depthPoint(rx, ry, ux, uy, uz, s) {
+
+    const z = uz * s;
+    const k = ringF / (ringF + z);
+
+    return [coverCx + (rx + ux * s) * k, coverCy + (ry + uy * s) * k, k];
+}
+
+function depthBar(p, len, width, c) {
+
+    // Direction in 3D from the vanishing point behind the centre (depth
+    // ringVz) through the outline point (depth 0); negative z is nearer
+    const rx = p[0] - coverCx;
+    const ry = p[1] - coverCy;
+    const n = Math.hypot(rx, ry, ringVz);
+    const ux = rx / n;
+    const uy = ry / n;
+    const uz = -ringVz / n;
+
+    // Never nearer than 30 % of the eye's distance
+    const flat = Math.hypot(ux, uy) || 1;
+    let s = Math.min(len * 1.15 / flat, 0.7 * ringF / -uz);
+    let tip = depthPoint(rx, ry, ux, uy, uz, s);
+
+    // Bars towards the lyrics stop short of them
+    if (s > 0 && tip[0] > ringLimitX && tip[0] > p[0]) {
+        s *= Math.max(0.1, (ringLimitX - p[0]) / (tip[0] - p[0]));
+        tip = depthPoint(rx, ry, ux, uy, uz, s);
+    }
+
+    // The bar starts behind the cover, which hides its root: back along the
+    // ray past the cover's edge
+    const back = (ringGap + coverSize * 0.06) / flat;
+    const root = depthPoint(rx, ry, ux, uy, uz, -back);
+    const at = Math.max(0.01, Math.min(0.98, back / Math.max(1e-3, back + s)));
+
+    // Across the bar on screen, along the outline
+    const r = Math.hypot(rx, ry) || 1;
+    const tx = -ry / r;
+    const ty = rx / r;
+    const w0 = width / 2 * root[2] * root[2];
+    const w1 = width / 2 * tip[2] * tip[2];
+    const grad = g.createLinearGradient(root[0], root[1], tip[0], tip[1]);
+
+    // Faint where it comes out from under the cover, bright at its near end
+    grad.addColorStop(0, rgba(c, 0.12));
+    grad.addColorStop(at, rgba(c, 0.35));
+    grad.addColorStop(1, rgba(lighter(c, 0.3), 1));
+
+    for (const pass of [[2.6, 0.14, false], [1, 1, true]]) {
+        const a = w0 * pass[0];
+        const z = w1 * pass[0];
+        g.fillStyle = pass[2] ? grad : rgba(c, pass[1]);
+        g.beginPath();
+        g.moveTo(root[0] - tx * a, root[1] - ty * a);
+        g.lineTo(tip[0] - tx * z, tip[1] - ty * z);
+        g.lineTo(tip[0] + tx * z, tip[1] + ty * z);
+        g.lineTo(root[0] + tx * a, root[1] + ty * a);
+        g.closePath();
+        g.fill();
+    }
+
+    // The near end, a little brighter: the bar's top face catching light
+    g.fillStyle = rgba(lighter(c, 0.6), 0.9);
+    g.beginPath();
+    g.arc(tip[0], tip[1], w1 * 0.9, 0, Math.PI * 2);
+    g.fill();
+}
+
+function drawRing() {
+
+    const count = ring.length;
+    const reach = ringReach;
+    g.globalAlpha = specAlpha;
+    g.globalCompositeOperation = "lighter";
+    g.lineCap = "round";
+
+    for (let i = 0; i < count; i++) {
+
+        // The walk goes clockwise from the bottom middle, so its first half
+        // is the left side (left channel), the second the right side (right
+        // channel). t runs 0 - 1 along each half; a half runs bass to highs
+        // with the walk, or highs to bass where --ring-mirror flips it.
+        // right (default): bass at the bottom middle on both sides, left:
+        // bass at the top middle on both, none: both run with the walk
+        const u = (i + 0.5) / count;
+        const leftSide = u < 0.5;
+        const t = leftSide ? 2 * u : 2 * u - 1;
+        const flip = CFG.ringMirror === (leftSide ? "left" : "right");
+        const f = flip ? 1 - t : t;
+        const b = Math.min(BANDS - 1, Math.round(f * (BANDS - 1)));
+        const p = ring[i];
+        const lev = stereo ? (leftSide ? levelL : levelR) : level;
+        // How far the tip reaches past the cover's edge: the rest position
+        // in silence, plus the level; counted here from the outline point
+        const len = ringRest + barHeight(lev[b]) * reach - ringGap;
+        const c = edgeColours ? ringColours[i] : specColor(b / (BANDS - 1));
+        const width = Math.max(2, coverSize * 4 / count * 0.55);
+
+        // Out from the edge, or along the line from the cover's centre
+        let dx = p[2];
+        let dy = p[3];
+
+        if (CFG.ringFrom === "center") {
+            const ox = p[0] - coverCx;
+            const oy = p[1] - coverCy;
+            const d = Math.hypot(ox, oy) || 1;
+            dx = ox / d;
+            dy = oy / d;
+        }
+
+        let reachLen = len;
+
+        // Stop short of the lyrics
+        if (dx > 0 && p[0] + dx * reachLen > ringLimitX) {
+            reachLen = (ringLimitX - p[0]) / dx;
+        }
+
+        const x1 = p[0] + dx * reachLen;
+        const y1 = p[1] + dy * reachLen;
+
+        if (CFG.ringFrom === "center") {
+            depthBar(p, len, width * 1.6, c);
+            continue;
+        }
+
+        // From behind the cover, which hides the root
+        const back = ringGap + coverSize * 0.06;
+        const x0 = p[0] - dx * back;
+        const y0 = p[1] - dy * back;
+
+        g.strokeStyle = rgba(c, 0.18);
+        g.lineWidth = width * 2.6;
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo(x1, y1);
+        g.stroke();
+
+        g.strokeStyle = rgba(lighter(c, 0.15), 0.9);
+        g.lineWidth = width;
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo(x1, y1);
+        g.stroke();
+    }
+
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
+}
+
+function drawSpectrum() {
+
+    if (hasBars) {
+        use(barsLayer);
+        drawBars();
+    }
+
+    if (hasWave) {
+        use(waveLayer);
+        drawWave();
+    }
+}
+
+// ---------------------------------------------------------------- frames
+
+const born = new WeakMap();
+const fade = document.getElementById("fade");
+let first = true;
+let lastMs = null;
+
+// Frame times from their index, the same numbers in every worker
+function frameMs(i) {
+
+    return (CFG.start + i / CFG.fps) * 1000;
+}
+
+// The state of a frame without drawing it: analyser and stars
+function step(ms) {
+
+    const dt = lastMs === null ? 1 / CFG.fps : Math.max(0, (ms - lastMs) / 1000);
+    lastMs = ms;
+    vnow = ms;
+    analyse(ms);
+
+    return dt;
+}
+
+window.frame = async function (ms) {
+
+    const dt = step(ms);
+
+    if (fxOn) {
+        g.clearRect(0, 0, W, H);
+
+        if (CFG.fx === "bokeh") {
+            drawBokeh(ms / 1000);
+        } else if (CFG.fx === "stars") {
+            drawStars(dt, true);
+        }
+
+        if (CFG.glow) {
+            drawGlow();
+        }
+
+        if (hasRing) {
+            drawRing();
+        }
+    }
+
+    if (hasBars || hasWave) {
+        drawSpectrum();
+    }
+
+    if (CFG.pulse) {
+        cover.style.transform = "scale(" + (1 + 0.016 * pulseLevel).toFixed(4) + ")";
+    }
+
+    // Intro card, then the layout fading in under it
+    const sec = ms / 1000;
+
+    if (CFG.intro > 0) {
+
+        // The last stretch of the intro: title and artist slide into place
+        // (cubic ease in and out), the card's extra line fades early, the
+        // layout fades in, and at the very end the layout's own title and
+        // artist take over from the sliding ones
+        const span = Math.min(1.4, CFG.intro * 0.4);
+        const t0 = CFG.intro - span;
+        const p = easeInOut((sec - t0) / span);
+        // One frame swap when the slide lands: both are in the same place
+        // then, while a crossfade would dim the title (two half see-through
+        // copies of the same text add up to less than one)
+        const hand = p >= 1 ? 1 : 0;
+
+        if (slide) {
+
+            for (const o of slide) {
+                slideTo(o, p);
+                o.el.style.opacity = (1 - hand).toFixed(3);
+            }
+        }
+
+        document.getElementById("introText").style.opacity = (1 - ease((sec - t0) / (span * 0.5))).toFixed(3);
+        intro.style.opacity = sec >= CFG.intro ? "0" : "1";
+        titleEl.style.opacity = hand.toFixed(3);
+        artistEl.style.opacity = (0.9 * hand).toFixed(3);
+
+        if (!mainParts.length) {
+            mainParts.push(fx, waveLayer.c, barsLayer.c, cover, panel);
+        }
+
+        for (const el of mainParts) {
+            const base = el === waveLayer.c ? waveAlpha : el === barsLayer.c ? specAlpha : 1;
+            el.style.opacity = (base * p).toFixed(3);
+        }
+    }
+
+    // In from black at the start, out to black at the end of the song
+    let dark = 0;
+
+    if (CFG.fadeIn > 0 && sec < CFG.fadeIn) {
+        dark = 1 - ease(sec / CFG.fadeIn);
+    }
+
+    if (CFG.fadeOut > 0 && sec > CFG.end - CFG.fadeOut) {
+        dark = Math.max(dark, ease((sec - (CFG.end - CFG.fadeOut)) / CFG.fadeOut));
+    }
+
+    fade.style.opacity = dark.toFixed(3);
+
+    // The drum as the web view shows it, every animation pinned to ms
+    cylShow(roll, ms, first);
+    first = false;
+    fitRows();
+
+    for (const a of document.getAnimations()) {
+
+        if (!born.has(a)) {
+            born.set(a, ms);
+        }
+
+        const age = ms - born.get(a);
+        const end = a.effect ? a.effect.getComputedTiming().endTime : Infinity;
+
+        if (isFinite(end) && age >= end) {
+            a.finish();
+            continue;
+        }
+
+        a.pause();
+        a.currentTime = age;
+    }
+
+    // Finish events run before the shot
+    await new Promise(function (r) {
+        setTimeout(r, 0);
+    });
+
+    return roll.steps.length;
+};
+
+window.frameAt = function (i) {
+
+    return frame(frameMs(i));
+};
+
+// A worker starting at frame i0 runs every earlier frame first: state only
+// for most, fully drawn for the last 2 s so drum rolls and pulses are where
+// a straight render would have them. Its frames then match exactly
+window.warm = async function (i0) {
+
+    const full = Math.max(0, i0 - Math.ceil(2 * CFG.fps));
+
+    for (let i = 0; i < i0; i++) {
+        const ms = frameMs(i);
+
+        if (i < full) {
+            const dt = step(ms);
+
+            if (CFG.fx === "stars") {
+                drawStars(dt, false);
+            }
+        } else {
+            await frame(ms);
+        }
+    }
+
+    return i0;
+};
+
+// What draws the page: the GPU's name, or SwiftShader / software
+window.renderer = function () {
+
+    try {
+        const c = document.createElement("canvas").getContext("webgl");
+        const ext = c && c.getExtension("WEBGL_debug_renderer_info");
+
+        return c ? String(c.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : c.RENDERER)) : "software (CPU)";
+    } catch (e) {
+        return "unknown";
+    }
+};
+
+function imageReady(img) {
+
+    if (!img.src || img.complete) {
+        return Promise.resolve();
+    }
+
+    return new Promise(function (ok) {
+        img.onload = img.onerror = ok;
+    });
+}
+
+window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), imageReady(cover),
+                            imageReady(avatar), imageReady(document.getElementById("introAvatar"))]).then(function (r) {
+
+    fitTitle();
+    measureSlide();
+
+    return { steps: roll.steps.length, samples: r[1] };
+});
+</script>
+</body>
+</html>

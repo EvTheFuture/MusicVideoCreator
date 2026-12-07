@@ -1,0 +1,12 @@
+# Fetched songs: audio, covers, lyrics and renders
+songs/
+
+# Rendered videos and logs
+*.mp4
+*.mkv
+*.webm
+chrome.log
+
+# Python
+__pycache__/
+*.pyc
