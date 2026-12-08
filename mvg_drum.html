@@ -23,7 +23,7 @@ body {
     color: #fff;
 }
 
-#bg, #wave, #fx, #bars, #cover, #panel, #intro, #fade {
+#bg, #wave, #fx, #bars, #cover, #panel, #time, #intro, #fade {
     position: absolute;
 }
 
@@ -121,6 +121,15 @@ body {
     box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75), 0 2px 10px rgba(0, 0, 0, 0.5);
 }
 
+#time {
+    display: none;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.85);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+    white-space: nowrap;
+}
+
 .lyricRoll {
     position: relative;
     overflow: visible;
@@ -138,6 +147,7 @@ body {
     <div id="artist"><img id="avatar"><span id="artistName"></span></div>
     <div id="roll" class="lyricRoll"></div>
 </div>
+<div id="time"><span id="timeA"></span><span id="timeB"></span></div>
 <div id="intro">
     <div id="introTitle"></div>
     <div id="introArtist"><img id="introAvatar"><span id="introName"></span></div>
@@ -1183,10 +1193,15 @@ function use(l) {
     specBase = l.base;
 }
 
+// Room under the cover for the time, when it is shown there (--time)
+const timeUnderCover = CFG.time && CFG.time !== "none" && CFG.timePosition === "cover";
+const timeRoom = timeUnderCover ? Math.round(CFG.timeSize * H / 1080 + H * 0.014) : 0;
+
 if (hasBars) {
     const top = coverY + coverH + Math.round(hasRing ? ringRest + ringReach * 1.1 + H * 0.012 : H * 0.025);
     barsLayer.c.width = coverW;
-    barsLayer.c.height = Math.max(Math.round(H * 0.05), Math.min(Math.round(H * 0.15), H - top - Math.round(H * 0.01)));
+    barsLayer.c.height = Math.max(Math.round(H * 0.05),
+                                  Math.min(Math.round(H * 0.15), H - top - Math.round(H * 0.01) - timeRoom));
     barsLayer.base = Math.round(barsLayer.c.height * 0.76);
     place(barsLayer.c, coverX, top);
 }
@@ -1703,6 +1718,67 @@ function loadEdges() {
     });
 }
 
+// ---------------------------------------------------------------- time
+
+// --time: the song's position as text. elapsed "1:23", left "-2:20", both
+// (elapsed at the left end, left at the right end) or total "1:23 / 3:43".
+// --time-position: along the frame's bottom or top edge, or under the cover
+// (below the ring's reach and the bars when they are there)
+const timeEl = document.getElementById("time");
+const timeA = document.getElementById("timeA");
+const timeB = document.getElementById("timeB");
+const timeOn = CFG.time && CFG.time !== "none";
+
+if (timeOn) {
+    const size = Math.max(8, CFG.timeSize * H / 1080);
+    timeEl.style.display = "flex";
+    timeEl.style.fontSize = size.toFixed(1) + "px";
+    timeEl.style.lineHeight = "1";
+
+    if (CFG.timePosition === "cover") {
+        let top = coverY + coverH + H * 0.02;
+
+        if (hasBars) {
+            top = parseFloat(barsLayer.c.style.top) + barsLayer.c.height + H * 0.004;
+        } else if (hasRing) {
+            top = coverY + coverH + ringRest + ringReach + H * 0.012;
+        }
+
+        place(timeEl, coverX, Math.round(Math.min(top, H - size - H * 0.01)), coverW);
+    } else {
+        const edge = Math.round(H * 0.03);
+        place(timeEl, Math.round(W * 0.03), CFG.timePosition === "top" ? edge : Math.round(H - edge - size),
+              W - 2 * Math.round(W * 0.03));
+    }
+}
+
+function clock(sec) {
+
+    const s = Math.max(0, Math.floor(sec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor(s / 60) % 60;
+    const two = String(s % 60).padStart(2, "0");
+
+    return h ? h + ":" + String(m).padStart(2, "0") + ":" + two : m + ":" + two;
+}
+
+function showTime(sec) {
+
+    // Whole seconds on both sides, so elapsed and left always add up
+    const at = Math.max(0, Math.min(Math.floor(CFG.total), Math.floor(sec)));
+    const left = "-" + clock(Math.floor(CFG.total) - at);
+    const a = CFG.time === "left" ? "" : CFG.time === "total" ? clock(at) + " / " + clock(CFG.total) : clock(at);
+    const b = CFG.time === "left" || CFG.time === "both" ? left : "";
+
+    if (timeA.textContent !== a) {
+        timeA.textContent = a;
+    }
+
+    if (timeB.textContent !== b) {
+        timeB.textContent = b;
+    }
+}
+
 // ---------------------------------------------------------------- frames
 
 const born = new WeakMap();
@@ -1792,7 +1868,7 @@ window.frame = async function (ms) {
         artistEl.style.opacity = (0.9 * hand).toFixed(3);
 
         if (!mainParts.length) {
-            mainParts.push(fx, waveLayer.c, barsLayer.c, cover, panel);
+            mainParts.push(fx, waveLayer.c, barsLayer.c, cover, panel, timeEl);
         }
 
         for (const el of mainParts) {
@@ -1813,6 +1889,10 @@ window.frame = async function (ms) {
     }
 
     fade.style.opacity = dark.toFixed(3);
+
+    if (timeOn) {
+        showTime(sec);
+    }
 
     // The drum as the web view shows it, every animation pinned to ms
     cylShow(roll, ms, first);

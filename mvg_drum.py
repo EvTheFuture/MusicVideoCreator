@@ -1360,6 +1360,12 @@ def main():
     p.add_argument("--intro-length", type=float, default=4, help="intro card seconds (default 4)")
     p.add_argument("--fade-in", type=float, default=1.0, help="seconds in from black at the start (0: none)")
     p.add_argument("--fade-out", type=float, default=3.0, help="seconds out to black, audio too, at the end")
+    p.add_argument("--time", choices=["none", "elapsed", "left", "both", "total"], default="none",
+                   help="show the song's time: elapsed (1:23), left (-2:20), both (elapsed at the left end, left "
+                        "at the right end) or total (1:23 / 3:43); default none")
+    p.add_argument("--time-position", choices=["bottom", "top", "cover"], default="bottom",
+                   help="where the time is: along the frame's bottom (default) or top edge, or under the cover")
+    p.add_argument("--time-size", type=float, default=28, help="size of the time's text, px at 1080p (default 28)")
     p.add_argument("--title")
     p.add_argument("--artist")
     p.add_argument("--size", default="1920x1080")
@@ -1540,6 +1546,7 @@ def main():
         "waveOpacity": opts.spectrum_opacity if opts.wave_opacity is None else opts.wave_opacity,
         "waveHeight": max(20.0, opts.wave_height),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
+        "time": opts.time, "timePosition": opts.time_position, "timeSize": opts.time_size,
     }
     page = os.path.join(work, "frame.html")
 

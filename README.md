@@ -150,6 +150,12 @@ Viewers decide in the first seconds whether to stay, and YouTube's retention rep
   when that leaves less than 2 s
 - `--fade-out` (default 3 s): picture to black and the song faded out at the end
 
+`--time elapsed|left|both|total` shows the song's time: `elapsed` (1:23), `left` (-2:20), `both` (elapsed
+at the left end, left at the right end) or `total` (1:23 / 3:43). `--time-position bottom|top|cover`
+puts it along the frame's bottom (default) or top edge, or under the cover; `--time-size` is its text
+size in px at 1080p (default 28). With `--spectrum wave --wave-progress` the two make a progress bar
+with its times at the ends.
+
 There is no silent pre-roll before the music on purpose. Fades apply whenever a render starts at the
 song's start or ends at its end, so `--duration 8` shows the opening as it will be.
 
