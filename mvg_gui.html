@@ -6251,6 +6251,13 @@ function fitLyrics() {
 
 window.addEventListener("resize", later(fitLyrics, 100));
 
+// Space in the drum's page, which has the focus after a drag
+window.checkPlay = function () {
+
+    $("play").click();
+    $("lyricsText").focus({ preventScroll: true });
+};
+
 // The drum turned by a drag and let go on a line: the song goes there,
 // ms as the drum gives it, playing on if it played
 window.checkSeek = function (ms) {
@@ -6729,9 +6736,6 @@ $("lyricsText").addEventListener("keydown", function (ev) {
     if (ctrl && ev.key === "s") {
         ev.preventDefault();
         saveLyrics(false);
-    } else if (ctrl && ev.code === "Space") {
-        ev.preventDefault();
-        $("play").click();
     } else if (ctrl && ev.key === "Enter") {
         ev.preventDefault();
         stamp(ev.shiftKey, !ev.shiftKey);
@@ -6943,6 +6947,45 @@ $("undo").addEventListener("click", function () {
 $("redo").addEventListener("click", function () {
     undoStep(1);
 });
+
+// Ctrl+Space plays and pauses wherever the focus is, in a text field too,
+// and so does a keyboard's play key. Taken before anything else sees it,
+// so no field does something of its own with it
+function playKey(ev) {
+
+    const ctrlSpace = (ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.code === "Space" || ev.key === " ");
+
+    if (!S.song || !(ctrlSpace || ev.key === "MediaPlayPause")) {
+        return false;
+    }
+
+    ev.preventDefault();
+    ev.stopPropagation();
+    $("play").click();
+
+    return true;
+}
+
+document.addEventListener("keydown", playKey, true);
+
+// The keyboard's play and pause keys reach the page through the browser's
+// media controls too, also when another window has the focus
+if (navigator.mediaSession) {
+
+    for (const action of ["play", "pause"]) {
+
+        try {
+            navigator.mediaSession.setActionHandler(action, function () {
+
+                if (S.song && (action === "play") === $("player").paused) {
+                    $("play").click();
+                }
+            });
+        } catch (e) {
+            // A browser without this action
+        }
+    }
+}
 
 // Space plays and pauses, unless something is being typed. Ctrl+Z undoes a
 // setting and Ctrl+Shift+Z or Ctrl+Y redoes it, except in a text field,

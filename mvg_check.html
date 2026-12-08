@@ -237,6 +237,16 @@ function letGo(ev) {
 stage.addEventListener("pointerup", letGo);
 stage.addEventListener("pointercancel", letGo);
 
+// After a drag the focus is in this page: Space and Ctrl+Space play and
+// pause the song as they do in the GUI around it
+document.addEventListener("keydown", function (ev) {
+
+    if ((ev.key === " " || ev.key === "MediaPlayPause") && window.parent && window.parent.checkPlay) {
+        ev.preventDefault();
+        window.parent.checkPlay();
+    }
+});
+
 // The drum at the song's place in ms; force sets every row in place
 window.show = function (ms, force) {
 
