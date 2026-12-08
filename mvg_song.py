@@ -26,6 +26,7 @@ import signal
 import sys
 import time
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -437,3 +438,7 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         print("\nstopped", file=sys.stderr)
         sys.exit(130)
+    except urllib.error.URLError as err:
+
+        # No network, or Mureka not answering: said in a line
+        sys.exit("No answer from the network: %s" % (err.reason if hasattr(err, "reason") else err))

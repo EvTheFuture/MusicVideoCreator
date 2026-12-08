@@ -96,6 +96,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 
 # Chromium binaries tried in order when --chrome is not given
@@ -1804,3 +1805,7 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         print("\nstopped", file=sys.stderr)
         sys.exit(130)
+    except urllib.error.URLError as err:
+
+        # No network, or Mureka not answering: said in a line
+        sys.exit("No answer from the network: %s" % (err.reason if hasattr(err, "reason") else err))
