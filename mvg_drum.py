@@ -1006,6 +1006,27 @@ class Progress:
               file=sys.stderr)
 
 
+def time_parts(text):
+    """--time: none, or one or several of elapsed, left and total, comma
+    separated. both, from before they could be combined, is elapsed,left."""
+
+    parts = []
+
+    for part in text.replace(" ", "").replace("both", "elapsed,left").split(","):
+
+        if part in ("", "none"):
+            continue
+
+        if part not in ("elapsed", "left", "total"):
+            raise argparse.ArgumentTypeError("%r: use none, or elapsed, left, total or several of them, like "
+                                             "elapsed,left,total" % part)
+
+        if part not in parts:
+            parts.append(part)
+
+    return parts
+
+
 def spectrum_styles(text):
     """--spectrum: one style or several, comma separated."""
 
@@ -1500,9 +1521,11 @@ def build_parser():
     p.add_argument("--intro-length", type=float, default=4, help="intro card seconds (default 4)")
     p.add_argument("--fade-in", type=float, default=1.0, help="seconds in from black at the start (0: none)")
     p.add_argument("--fade-out", type=float, default=3.0, help="seconds out to black, audio too, at the end")
-    p.add_argument("--time", choices=["none", "elapsed", "left", "both", "total"], default="none",
-                   help="show the song's time: elapsed (1:23), left (-2:20), both (elapsed at the left end, left "
-                        "at the right end) or total (1:23 / 3:43); default none")
+    p.add_argument("--time", type=time_parts, default=[], metavar="PARTS",
+                   help="show the song's time, one or several of these comma separated: elapsed (1:23, at the "
+                        "left end), left (-2:20, at the right end), total (the song's length, 3:43, after a "
+                        "slash beside elapsed, else beside left, alone at the left end); elapsed,left,total "
+                        "shows 1:23 / 3:43 and -2:20; default none")
     p.add_argument("--time-position", choices=["bottom", "top", "cover"], default="bottom",
                    help="where the time is: along the frame's bottom (default) or top edge, or under the cover")
     p.add_argument("--time-size", type=float, default=28, help="size of the time's text, px at 1080p (default 28)")

@@ -71,6 +71,9 @@ HIDDEN = {"help", "source", "audio", "cover", "avatar", "lyrics", "lyrics_js", "
 # Settings that belong to one song and stay out of presets
 PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro"}
 
+# Options that take one or several of their choices, comma separated
+MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "left", "total"]}
+
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
 
@@ -145,9 +148,9 @@ SIZES = ["1280x720", "1920x1080", "2560x1440", "3840x2160"]
 BUILTIN = {
     "Plain": {},
     "Ring and glow": {"glow": True, "spectrum": ["ring"]},
-    "Wave with progress and time": {"spectrum": ["wave"], "wave_progress": 0.35, "time": "both"},
-    "Full show": {"glow": True, "fx": "stars", "spectrum": ["ring", "wave"], "wave_progress": 0.35, "time": "both",
-                  "ring_from": "center"},
+    "Wave with progress and time": {"spectrum": ["wave"], "wave_progress": 0.35, "time": ["elapsed", "left"]},
+    "Full show": {"glow": True, "fx": "stars", "spectrum": ["ring", "wave"], "wave_progress": 0.35,
+                  "time": ["elapsed", "left"], "ring_from": "center"},
 }
 
 # What Mureka's files in a song folder are
@@ -183,8 +186,8 @@ def make_schema():
 
         if isinstance(a, argparse._StoreTrueAction):
             item.update(kind="bool", default=False)
-        elif a.dest == "spectrum":
-            item.update(kind="multi", choices=["bars", "wave", "ring"], default=[])
+        elif a.dest in MULTI:
+            item.update(kind="multi", choices=MULTI[a.dest], default=[])
         elif a.choices:
             item.update(kind="choice", choices=[str(c) for c in a.choices],
                         default="" if a.default is None else str(a.default))
@@ -233,6 +236,11 @@ def clean_settings(settings, preset=False):
         if item["kind"] == "bool":
             value = bool(value)
         elif item["kind"] == "multi":
+
+            # One word, from when the option took a single choice
+            if isinstance(value, str):
+                value = value.replace("both", "elapsed,left").split(",")
+
             value = [c for c in item["choices"] if isinstance(value, list) and c in value]
         elif item["kind"] == "choice":
             value = str(value) if str(value) in item["choices"] else item["default"]
