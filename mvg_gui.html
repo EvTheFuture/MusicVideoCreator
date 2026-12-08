@@ -7271,8 +7271,12 @@ listen();
 
         await loadState();
         const lastSong = localStorage.getItem("mvg.song");
+        // The song open last time, also when its folder has been renamed
+        // for its title since: the id it starts with is the same
         const first = S.songs.find(function (s) {
             return s.id === lastSong;
+        }) || S.songs.find(function (s) {
+            return lastSong && s.id.split("-")[0] === lastSong.split("-")[0];
         }) || S.songs[0];
 
         if (first) {

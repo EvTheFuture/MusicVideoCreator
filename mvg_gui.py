@@ -978,6 +978,31 @@ class Library:
 
         self.root = os.path.abspath(root)
         self.lengths = {}
+        self.tidy()
+
+    def tidy(self):
+        """Song folders named <id>-<title>: a folder made before it had its
+        title in the name (songs/<id>), or named for a title the song has
+        changed since, is renamed from its own song.json, as a fetch would
+        rename it. Only folders whose name starts with the song's id."""
+
+        for name in sorted(os.listdir(self.root)):
+            m = re.match(r"(\d{6,})(?:-|$)", name)
+            path = os.path.join(self.root, name)
+
+            if not m or not os.path.isfile(os.path.join(path, "song.json")):
+                continue
+
+            try:
+                title = mvg_drum.song_info(os.path.join(path, "song.json"))[0]
+            except (OSError, ValueError, AttributeError):
+                continue
+
+            want = m.group(1) + ("-" + mvg_song.safe_name(title) if mvg_song.safe_name(title) else "")
+
+            if want != name and not os.path.exists(os.path.join(self.root, want)):
+                os.rename(path, os.path.join(self.root, want))
+                print("renamed %s -> %s" % (name, want), file=sys.stderr)
 
     def folder(self, song):
         """A song's folder from its name, refused unless it is a song folder

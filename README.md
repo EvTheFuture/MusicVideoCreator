@@ -150,7 +150,9 @@ a browser on another computer; the page then opens only with the key in the addr
 
 ## Song folders
 
-Songs are fetched into `songs/<id>-<title>`, e.g. `songs/123456789012345-my-song`:
+Songs are fetched into `songs/<id>-<title>`, e.g. `songs/123456789012345-my-song`. A folder named
+only by the id (from an older version) or by a title the song has changed since is renamed when the
+GUI starts, from its own `song.json`, and on a fetch:
 
 | File | |
 |---|---|
