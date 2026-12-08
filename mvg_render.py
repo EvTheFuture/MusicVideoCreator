@@ -21,6 +21,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -454,6 +455,10 @@ if __name__ == "__main__":
     # Ctrl+C: a short note instead of a traceback. The programs started from
     # here get the same signal from the terminal, and what is left of them
     # and the temporary files go on the way out
+    # kill (SIGTERM) ends it the same way: a program that started this one
+    # stops it so, and Ctrl+C may be switched off for a background process
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+
     try:
         main()
     except KeyboardInterrupt:

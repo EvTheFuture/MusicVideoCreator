@@ -22,6 +22,7 @@ import glob
 import json
 import os
 import re
+import signal
 import sys
 import time
 import unicodedata
@@ -427,6 +428,10 @@ if __name__ == "__main__":
 
     # Ctrl+C: a short note instead of a traceback; a download cut short
     # leaves nothing behind
+    # kill (SIGTERM) ends it the same way: a program that started this one
+    # stops it so, and Ctrl+C may be switched off for a background process
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+
     try:
         main()
     except KeyboardInterrupt:

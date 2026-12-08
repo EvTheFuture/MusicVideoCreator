@@ -88,6 +88,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -1739,11 +1740,18 @@ def main(argv=None):
                 t.join(0.5)
     except KeyboardInterrupt:
 
-        # The workers stop at their next frame; not an error to report
+        # Not an error to report. The workers' Chromium and ffmpeg go at
+        # once, so a worker in the middle of a long step ends with them
+        # instead of finishing it first
         ctx["stop"].set()
 
+        for proc in list(procs):
+
+            if proc.poll() is None:
+                proc.kill()
+
         for t in threads:
-            t.join(10)
+            t.join(5)
 
         raise
 
@@ -1787,6 +1795,10 @@ if __name__ == "__main__":
     # Ctrl+C: a short note instead of a traceback. The programs started from
     # here get the same signal from the terminal, and what is left of them
     # and the temporary files go on the way out
+    # kill (SIGTERM) ends it the same way: a program that started this one
+    # stops it so, and Ctrl+C may be switched off for a background process
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+
     try:
         main()
     except KeyboardInterrupt:
