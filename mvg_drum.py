@@ -656,9 +656,12 @@ def edge_colours(cover, crop="", n=192):
     return edges_of(raw, n)
 
 
-# The blurred, darkened background made from the cover, as an ffmpeg filter
-# after scaling to the frame
-BACKDROP = "boxblur=40:2,eq=brightness=-0.28:saturation=1.15"
+def backdrop(height):
+    """The blurred, darkened background made from the cover, as an ffmpeg
+    filter after scaling to the frame. The blur is 40 px at 1080p and scales
+    with the frame, so every size shows the same picture."""
+
+    return "boxblur=%d:2,eq=brightness=-0.28:saturation=1.15" % max(2, round(40 * height / 1080))
 
 
 def prepare(opts, work):
@@ -684,7 +687,7 @@ def prepare(opts, work):
 
         subprocess.run(["ffmpeg", "-v", "error", "-y"] + seek + ["-i", opts.cover, "-vf",
                         "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,%s%s"
-                        % (w, h, w, h, BACKDROP, grain),
+                        % (w, h, w, h, backdrop(h), grain),
                         "-frames:v", "1", "-q:v", "1", bg], check=True)
 
         if not os.path.exists(bg):
@@ -777,7 +780,7 @@ def prepare_loop(opts, work, total):
              "[a]%sscale=%d:%d:flags=lanczos:out_range=pc[c];"
              "[b]scale=%d:%d:force_original_aspect_ratio=increase,format=yuv444p,crop=%d:%d,%s%s,"
              "scale=out_range=pc[g]"
-             % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h, w, h, w, h, BACKDROP, grain))
+             % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h, w, h, w, h, backdrop(h), grain))
     outputs = ["-map", "[c]", "-q:v", "2", "-start_number", "0", os.path.join(cdir, "%06d.jpg")]
 
     if moving:
