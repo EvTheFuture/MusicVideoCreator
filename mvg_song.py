@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
 Fetch a Mureka song from its link: song.json (with timed lyrics), the audio,
-the cover, the creator's picture, an .lrc of the lyrics and lyrics.txt to
-edit (kept as it is on later fetches), into one folder.
+the cover, the moving cover when the song has one (cover-mureka.mp4), the
+creator's picture, an .lrc of the lyrics and lyrics.txt to edit (kept as it
+is on later fetches), into one folder.
 
 Works like MurekaPlayer's songFromLink: a share key is turned into the
 numeric song id from the page's canonical link, then the song detail is read
@@ -30,6 +31,10 @@ import urllib.request
 SITE = "https://www.mureka.ai"
 FILES = "https://static-cos.mureka.ai/"
 UA = "Mozilla/5.0 (X11; Linux x86_64) mvg/0.1"
+
+# The moving cover Mureka made for the song, a looped video, is saved under
+# this name; cover.* stays free for a picture or a video of one's own
+MUREKA_VIDEO = "cover-mureka.mp4"
 
 # Folder names are cut to this many characters after the id
 NAME_MAX = 60
@@ -259,9 +264,43 @@ def save_file(url, path, keep):
     return path
 
 
-def fetch(link, out=None, audio=True, keep=True):
-    """Fetch a song into a folder: song.json, lyrics.lrc, cover.*, audio.*.
-    Returns the folder. Cover and audio already there are kept when keep."""
+def cover_video_path(data):
+    """The moving cover of a song detail: Mureka's looped video, a path in its
+    storage, kept in song_cover_task_used (MurekaPlayer reads it there too).
+    Empty when the song has none."""
+
+    song = data.get("song") if isinstance(data.get("song"), dict) else {}
+
+    for node in (data, song):
+        path = str(node.get("song_cover_task_used") or "")
+
+        if re.search(r"\.(mp4|webm|mov)(\?|$)", path, re.I):
+            return path
+
+    return ""
+
+
+def fetch_cover_video(data, out, keep=True):
+    """Download the song's moving cover into out as MUREKA_VIDEO. Returns
+    its path, or "" when the song has none or it could not be had."""
+
+    path = cover_video_path(data)
+
+    if not path:
+        return ""
+
+    try:
+        return save_file(full_url(path), os.path.join(out, MUREKA_VIDEO), keep)
+    except OSError as err:
+        print("no moving cover: %s" % err, file=sys.stderr)
+
+        return ""
+
+
+def fetch(link, out=None, audio=True, keep=True, video=True):
+    """Fetch a song into a folder: song.json, lyrics.lrc, lyrics.txt, cover.*,
+    the moving cover when Mureka has one, avatar.* and audio.*. Returns the
+    folder. Files already there are kept when keep."""
 
     sid = song_id(song_key(link))
     res = json.loads(get("%s/api/pgc/song/detail?time=%d&song_id=%s" % (SITE, int(time.time() * 1000), sid)))
@@ -284,6 +323,7 @@ def fetch(link, out=None, audio=True, keep=True):
 
     if not os.path.exists(txt):
         write_lyrics_txt(data, txt)
+
     cover = full_url(song.get("cover", ""))
 
     if cover:
@@ -305,6 +345,12 @@ def fetch(link, out=None, audio=True, keep=True):
     if mp3 and audio:
         save_file(mp3, os.path.join(out, "audio" + ext_of(mp3, ".mp3")), keep)
 
+    # The moving cover, when the song was made with one
+    moving = fetch_cover_video(data, out, keep) if video else ""
+
+    if video:
+        print("moving cover: %s" % (os.path.basename(moving) if moving else "none on Mureka"), file=sys.stderr)
+
     print("%s: %s -> %s" % (sid, song.get("title", "?"), out), file=sys.stderr)
 
     return out
@@ -317,10 +363,11 @@ def main():
     p.add_argument("link", help="song-detail link, share key, numeric id or song folder")
     p.add_argument("-o", "--out", help="output folder, default songs/<id>-<title>")
     p.add_argument("--no-audio", action="store_true")
-    p.add_argument("--refresh", action="store_true", help="download cover and audio again")
+    p.add_argument("--no-video", action="store_true", help="leave out the moving cover")
+    p.add_argument("--refresh", action="store_true", help="download cover, video and audio again")
     args = p.parse_args()
 
-    fetch(args.link, args.out, audio=not args.no_audio, keep=not args.refresh)
+    fetch(args.link, args.out, audio=not args.no_audio, keep=not args.refresh, video=not args.no_video)
 
 
 if __name__ == "__main__":

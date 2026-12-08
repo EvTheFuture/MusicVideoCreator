@@ -32,7 +32,18 @@ python3 mvg_drum.py songs/<id>-<title> --fx stars --glow --spectrum
 
 ## Song folders
 
-Songs are fetched into `songs/<id>-<title>`, e.g. `songs/123456789012345-my-song`.
+Songs are fetched into `songs/<id>-<title>`, e.g. `songs/123456789012345-my-song`:
+
+| File | |
+|---|---|
+| `song.json` | Mureka's song detail: title, creator, style, timed lyrics |
+| `lyrics.txt` | the lyrics to edit, written once and never overwritten (see Editing the lyrics) |
+| `lyrics.lrc` | the lyrics as LRC, for other players |
+| `cover.jpg` / `cover.png` | the cover picture |
+| `cover-mureka.mp4` | the moving cover, a looped video, when the song was made with one on Mureka |
+| `avatar.*` | the creator's picture |
+| `audio.mp3` | the song |
+
 The title is made safe for file names: lower case, letters and digits of any language
 (å, ä, ö and Thai are kept), every other run of characters turns into one `-`, and it is
 cut to 60 characters. A folder of the same song under another name (`songs/<id>` alone,
@@ -42,8 +53,15 @@ argument.
 
 ## Cover: picture or video, any shape
 
-`--cover FILE` takes a picture or a video; without it `cover.*` in the song folder is used (a
-video there, such as `cover.mp4`, is used before the fetched picture).
+`--cover FILE` takes a picture or a video. Without it the song folder decides, in this order:
+
+1. a video of your own named `cover.*` (`cover.mp4`, `.mov`, `.webm`, `.mkv`, `.m4v`, `.gif`)
+2. `cover-mureka.mp4`, the moving cover Mureka made for the song. It is fetched with the song, or on
+   the first render of a folder fetched before it was saved; MurekaPlayer plays the same video. It
+   is made to loop, so it needs no `--cover-fade`
+3. the cover picture
+
+`--still-cover` takes the picture even when there is a video.
 
 A video plays looped as the cover and, blurred, as the background, in step with each other. Before
 rendering, ffmpeg writes its frames as pictures (the cover in its shape and size, the background

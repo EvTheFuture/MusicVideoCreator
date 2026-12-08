@@ -12,7 +12,9 @@ encodes on the GPU (VAAPI) when it can, else on the CPU.
 Layout: blurred cover background, the cover on the left, title, the
 creator's round picture and name, and the drum on the right.
 
-Cover: a picture or a video (--cover, or cover.* in the song folder). A
+Cover: a picture or a video: --cover, else in the song folder a video of
+one's own named cover.*, Mureka's moving cover (cover-mureka.mp4, fetched
+when the song has one) or the picture (--still-cover: always it). A
 video plays looped as the cover and, blurred, as the background: ffmpeg
 writes its frames as pictures once, and every video frame shows those of
 its time in the loop (--cover-loop pingpong plays there and back,
@@ -874,14 +876,41 @@ def song_folder(source, refresh):
     return mvg_song.fetch(source, keep=not refresh)
 
 
-def cover_file(folder):
-    """cover.* in the folder, a video before a picture: the picture is the
-    one fetched with the song, a video is put there on purpose."""
+def cover_file(folder, still=False):
+    """The cover in a song folder: a video of one's own named cover.* first,
+    then Mureka's moving cover, then the fetched picture. still: the
+    picture only."""
 
     found = sorted(f for f in glob.glob(os.path.join(folder, "cover.*")) if not f.endswith(".part"))
     videos = [f for f in found if os.path.splitext(f)[1].lower() in VIDEO_TYPES]
+    pictures = [f for f in found if f not in videos]
+    sys.path.insert(0, HERE)
+    import mvg_song
 
-    return (videos or found or [""])[0]
+    mureka = os.path.join(folder, mvg_song.MUREKA_VIDEO)
+
+    if still:
+        return (pictures or [""])[0]
+
+    return (videos + ([mureka] if os.path.exists(mureka) else []) + pictures + [""])[0]
+
+
+def ensure_cover_video(folder, song, keep=True):
+    """Mureka's moving cover in a folder fetched before it was saved, or
+    after a --no-video fetch: downloaded once when the song has one."""
+
+    sys.path.insert(0, HERE)
+    import mvg_song
+
+    if os.path.exists(os.path.join(folder, mvg_song.MUREKA_VIDEO)):
+        return
+
+    with open(song, encoding="utf-8") as fh:
+        data = json.load(fh)
+
+    if mvg_song.cover_video_path(data):
+        print("fetching the song's moving cover from Mureka", file=sys.stderr)
+        mvg_song.fetch_cover_video(data, folder, keep)
 
 
 def first_file(folder, stem):
@@ -1162,7 +1191,9 @@ def main():
     p.add_argument("--lyrics-js", help="MurekaPlayer src/shared/lyrics.js")
     p.add_argument("-o", "--output", help="default: <folder>/<title>.mp4")
     p.add_argument("--bpm", type=float, help="tempo, default from the song, 0 for none")
-    p.add_argument("--refresh", action="store_true", help="download cover and audio again")
+    p.add_argument("--refresh", action="store_true", help="download cover, moving cover and audio again")
+    p.add_argument("--still-cover", action="store_true",
+                   help="the cover picture, even when the folder has a cover video or Mureka's moving cover")
     p.add_argument("--fx", choices=["none", "stars", "bokeh"], default="none",
                    help="moving background behind the cover")
     p.add_argument("--spectrum-opacity", type=float, default=0.7,
@@ -1286,7 +1317,11 @@ def main():
     folder = song_folder(opts.source, opts.refresh)
     opts.song = os.path.join(folder, "song.json")
     opts.audio = opts.audio or first_file(folder, "audio")
-    opts.cover = opts.cover or cover_file(folder)
+    # Mureka's moving cover, also for a folder fetched before it was saved
+    if not opts.cover and not opts.still_cover:
+        ensure_cover_video(folder, opts.song, not opts.refresh)
+
+    opts.cover = opts.cover or cover_file(folder, opts.still_cover)
 
     if not opts.audio or not opts.cover:
         sys.exit("No audio or cover in %s" % folder)
