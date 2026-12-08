@@ -913,6 +913,28 @@ def ensure_cover_video(folder, song, keep=True):
         mvg_song.fetch_cover_video(data, folder, keep)
 
 
+def show_folder(folder):
+    """After --fetch-only: what is in the song folder and what a render takes
+    from it."""
+
+    print("\n%s:" % folder, file=sys.stderr)
+
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+
+        if os.path.isfile(path):
+            print("  %-28s %8.1f kB" % (name, os.path.getsize(path) / 1000), file=sys.stderr)
+
+    print("\na render takes:\n"
+          "  cover     %s\n"
+          "  audio     %s\n"
+          "  lyrics    lyrics.txt (edit words and times there)\n"
+          "a video of your own named cover.mp4 (or another video type) there is used\n"
+          "before Mureka's moving cover; --still-cover uses the picture"
+          % (os.path.basename(cover_file(folder)) or "none", os.path.basename(first_file(folder, "audio")) or "none"),
+          file=sys.stderr)
+
+
 def first_file(folder, stem):
     """folder/stem.* when there is one."""
 
@@ -1192,6 +1214,10 @@ def main():
     p.add_argument("-o", "--output", help="default: <folder>/<title>.mp4")
     p.add_argument("--bpm", type=float, help="tempo, default from the song, 0 for none")
     p.add_argument("--refresh", action="store_true", help="download cover, moving cover and audio again")
+    p.add_argument("--fetch-only", action="store_true",
+                   help="only fetch the song from Mureka into its folder (song.json, lyrics.txt, cover, moving "
+                        "cover, avatar, audio), to change or add files there before rendering; a folder given "
+                        "is fetched again, keeping lyrics.txt and the files there")
     p.add_argument("--still-cover", action="store_true",
                    help="the cover picture, even when the folder has a cover video or Mureka's moving cover")
     p.add_argument("--fx", choices=["none", "stars", "bokeh"], default="none",
@@ -1279,6 +1305,14 @@ def main():
     p.add_argument("--crf", type=int, help="CPU encoder CRF, default from --quality and --codec")
     p.add_argument("--qp", type=int, help="VAAPI QP (AV1: 0 - 255), default from --quality and --codec")
     opts = p.parse_args()
+
+    # Only the song's folder, nothing rendered
+    if opts.fetch_only:
+        sys.path.insert(0, HERE)
+        import mvg_song
+
+        show_folder(mvg_song.fetch(opts.source, keep=not opts.refresh))
+        return
 
     # Codec and encoder: the GPU's when it works, else the CPU's; a codec this
     # ffmpeg cannot encode falls back to H.264

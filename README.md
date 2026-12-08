@@ -44,6 +44,18 @@ Songs are fetched into `songs/<id>-<title>`, e.g. `songs/123456789012345-my-song
 | `avatar.*` | the creator's picture |
 | `audio.mp3` | the song |
 
+To prepare a song before rendering, fetch it alone, then change or add files in its folder (edit
+`lyrics.txt`, put a video of your own there as `cover.mp4`) and render from the folder:
+
+```sh
+python3 mvg_drum.py https://www.mureka.ai/song-detail/<share key> --fetch-only
+python3 mvg_drum.py songs/<id>-<title>
+```
+
+`--fetch-only` lists the folder and says which cover and audio a render takes. Given a folder, it
+fetches the song again (song.json and missing files; `--refresh` downloads cover, video and audio
+anew) and keeps `lyrics.txt` and everything added. `mvg_song.py LINK` does the same fetch.
+
 The title is made safe for file names: lower case, letters and digits of any language
 (å, ä, ö and Thai are kept), every other run of characters turns into one `-`, and it is
 cut to 60 characters. A folder of the same song under another name (`songs/<id>` alone,
