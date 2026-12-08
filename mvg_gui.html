@@ -1203,18 +1203,29 @@ dialog p {
 
 /* ------------------------------------------------------------ thumbnail */
 
+/* The thumbnail stays at the top of the column while its settings scroll
+   on under it, so a change is seen where it is made. The column's own
+   padding is taken back above it, so nothing shows through there */
 #posterView {
+    position: sticky;
+    top: -18px;
+    z-index: 3;
     display: flex;
     gap: 18px;
     align-items: flex-start;
     flex-wrap: wrap;
-    margin-bottom: 14px;
+    margin: 0 -22px 14px;
+    padding: 18px 22px 12px;
+    background: var(--ink);
+    border-bottom: 1px solid var(--line);
 }
 
+/* On a low window the thumbnail would leave no room for its settings:
+   it is never taller than about half of it */
 #posterBig {
     position: relative;
-    flex: 1 1 480px;
-    max-width: 720px;
+    flex: 1 1 420px;
+    max-width: min(720px, calc(44vh * 16 / 9));
     aspect-ratio: 16 / 9;
     background: #000;
     border-radius: var(--radius);
