@@ -2198,6 +2198,7 @@ dialog p {
                         <img id="posterPhone" alt="The thumbnail at the size of a phone's feed">
                         <span class="dim">As small as in a phone's feed: still readable?</span>
                         <label><input type="checkbox" id="posterBadge" checked> Show YouTube's length badge</label>
+                        <button class="btn" type="button" id="posterPickTop" title="Drag a frame over the picture: the part of it the thumbnail shows">Choose the part shown</button>
                     </div>
                 </div>
                 <p id="posterError" hidden></p>
@@ -6003,7 +6004,7 @@ function showPicker() {
         button.disabled = !cover;
     }
 
-    $("posterPick").disabled = !(S.song && pickFile("poster"));
+    $("posterPick").disabled = $("posterPickTop").disabled = !(S.song && pickFile("poster"));
     const file = S.song ? pickFile(pick.mode) : null;
     const text = PICK_TEXT[pick.mode];
     $("pickTitle").textContent = text[0];
@@ -6990,9 +6991,12 @@ $("pickOpen").addEventListener("click", function () {
     openPicker("video");
 });
 
-$("posterPick").addEventListener("click", function () {
-    openPicker("poster");
-});
+// From beside the thumbnail, always in sight, and from the Picture settings
+for (const id of ["posterPick", "posterPickTop"]) {
+    $(id).addEventListener("click", function () {
+        openPicker("poster");
+    });
+}
 
 $("pickDone").addEventListener("click", function () {
     $("pickDialog").close();
