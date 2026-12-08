@@ -858,9 +858,20 @@ dialog p {
     border-bottom: 1px solid var(--line);
 }
 
-#deskHead h2 {
-    font-size: 14px;
+#deskTitle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin-bottom: 8px;
+}
+
+#deskHead h2 {
+    flex: 1;
+    font-size: 14px;
+}
+
+#deskTitle .btn {
+    padding: 2px 10px;
 }
 
 #presetRow, #presetSave {
@@ -1358,7 +1369,11 @@ dialog p {
 
     <aside id="desk">
         <div id="deskHead">
-            <h2>Settings</h2>
+            <div id="deskTitle">
+                <h2>Settings</h2>
+                <button class="btn" id="undo" disabled>Undo</button>
+                <button class="btn" id="redo" disabled>Redo</button>
+            </div>
             <div id="presetRow">
                 <select class="field" id="preset" aria-label="Preset"></select>
                 <button class="btn" id="presetUpdate" hidden></button>
@@ -1496,6 +1511,8 @@ function toast(text, bad) {
     setTimeout(function () {
         el.remove();
     }, bad ? 9000 : 3500);
+
+    return el;
 }
 
 function fail(err) {
@@ -1646,6 +1663,10 @@ async function openSong(id) {
 
         showPresets();
 
+        if (first) {
+            undoOpen();
+        }
+
         S.time = first ? 0 : Math.min(S.time, song.length || 0);
         localStorage.setItem("mvg.song", id);
         $("noSong").hidden = true;
@@ -1724,8 +1745,155 @@ const showCommand = later(function () {
     }
 }, 400);
 
-// After any change to what the video looks like
-function changed() {
+// ---------------------------------------------------------------- undo
+
+// Every change to the settings, the cover or the preset in use is a step
+// back: the states before (past), the one showing (now) and the ones undone
+// (future), each as text. Kept per song for as long as the tab lives, so a
+// reload of the page does not lose them
+const U = { past: [], future: [], now: "", at: 0, what: "", said: null };
+
+function undoState() {
+
+    return JSON.stringify({ settings: S.settings, cover: S.cover, preset: S.preset });
+}
+
+// What differs between two states, in the page's words
+function undoNames(a, b) {
+
+    const one = JSON.parse(a);
+    const two = JSON.parse(b);
+    const names = [];
+
+    for (const item of S.schema) {
+
+        if (!same(one.settings[item.dest], two.settings[item.dest])) {
+            names.push(item.group + ": " + item.label);
+        }
+    }
+
+    if (one.cover !== two.cover) {
+        names.push("the cover");
+    }
+
+    if (!names.length && one.preset !== two.preset) {
+        names.push("the preset in use");
+    }
+
+    return names.length > 3 ? names.length + " settings" : names.join(", ");
+}
+
+function undoKeep() {
+
+    try {
+        sessionStorage.setItem("mvg.undo." + S.song.id, JSON.stringify({ past: U.past, future: U.future, now: U.now }));
+    } catch (err) {
+        // No room, or no storage: the steps live as long as the page then
+    }
+}
+
+function showUndo() {
+
+    const back = U.past.length ? undoNames(U.past[U.past.length - 1], U.now) : "";
+    const again = U.future.length ? undoNames(U.now, U.future[U.future.length - 1]) : "";
+    $("undo").disabled = !U.past.length;
+    $("redo").disabled = !U.future.length;
+    $("undo").title = back ? "Undo the change of " + back + " (Ctrl+Z)" : "Nothing to undo";
+    $("redo").title = again ? "Redo the change of " + again + " (Ctrl+Shift+Z)" : "Nothing to redo";
+}
+
+// A song is opened: its steps from before a reload, or none yet
+function undoOpen() {
+
+    let kept = null;
+
+    try {
+        kept = JSON.parse(sessionStorage.getItem("mvg.undo." + S.song.id));
+    } catch (err) {
+        kept = null;
+    }
+
+    U.now = undoState();
+    U.at = 0;
+
+    // Steps kept are good only when they lead to the state that shows
+    const fits = kept && kept.now === U.now;
+    U.past = fits ? kept.past : [];
+    U.future = fits ? kept.future : [];
+    showUndo();
+}
+
+// After a change: the state before it becomes a step back. A slider being
+// dragged changes many times a second, which is one step: changes right
+// after one another, or soon after and of the same thing, count as one
+function undoNote() {
+
+    const state = undoState();
+
+    if (state === U.now) {
+        return;
+    }
+
+    const what = undoNames(U.now, state);
+    const gap = Date.now() - U.at;
+    const joined = U.past.length && (gap < 500 || (gap < 1500 && what === U.what));
+
+    if (!joined) {
+        U.past.push(U.now);
+        U.past.splice(0, U.past.length - 200);
+    }
+
+    U.now = state;
+    U.at = Date.now();
+    U.what = what;
+    U.future = [];
+    undoKeep();
+    showUndo();
+}
+
+// One step back (-1) or forth again (1)
+function undoStep(way) {
+
+    const from = way < 0 ? U.past : U.future;
+    const to = way < 0 ? U.future : U.past;
+
+    if (!S.song || !from.length) {
+        return;
+    }
+
+    const what = way < 0 ? undoNames(from[from.length - 1], U.now) : undoNames(U.now, from[from.length - 1]);
+    to.push(U.now);
+    U.now = from.pop();
+    U.at = 0;
+    const state = JSON.parse(U.now);
+    S.settings = state.settings;
+    S.preset = state.preset;
+
+    // A cover deleted since cannot come back
+    S.cover = S.song.files.some(function (f) {
+        return f.name === state.cover;
+    }) ? state.cover : "";
+    undoKeep();
+    showUndo();
+    showSettings();
+    showFiles();
+    changed(true);
+
+    // Steps taken quickly: only the last one is said
+    if (U.said) {
+        U.said.remove();
+    }
+
+    U.said = toast((way < 0 ? "Undid the change of " : "Redid the change of ") + what);
+}
+
+// After any change to what the video looks like. replayed: the change is a
+// step of undo or redo itself, not a new one to note
+function changed(replayed) {
+
+    if (replayed !== true) {
+        undoNote();
+    }
 
     remember();
     showCommand();
@@ -3328,9 +3496,32 @@ $("presetUpdate").addEventListener("click", function () {
 
 $("find").addEventListener("input", filterRows);
 
-// Space plays and pauses, unless something is being typed
+$("undo").addEventListener("click", function () {
+    undoStep(-1);
+});
+
+$("redo").addEventListener("click", function () {
+    undoStep(1);
+});
+
+// Space plays and pauses, unless something is being typed. Ctrl+Z undoes a
+// setting and Ctrl+Shift+Z or Ctrl+Y redoes it, except in a text field,
+// where the keys belong to the text
 document.addEventListener("keydown", function (ev) {
     const tag = ev.target.tagName;
+    const typing = tag === "TEXTAREA" || tag === "SELECT"
+        || (tag === "INPUT" && !["range", "checkbox", "radio"].includes(ev.target.type));
+
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !typing && !$("ask").open) {
+        const key = ev.key.toLowerCase();
+
+        if (key === "z" || key === "y") {
+            ev.preventDefault();
+            undoStep(key === "y" || ev.shiftKey ? 1 : -1);
+
+            return;
+        }
+    }
 
     if (ev.key === " " && S.song && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "BUTTON" && tag !== "SELECT") {
         ev.preventDefault();
