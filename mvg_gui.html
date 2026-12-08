@@ -313,6 +313,75 @@ h1, h2, h3 {
     color: var(--dim);
 }
 
+/* Templates: a song's look kept under a name, given to other songs */
+#templateDialog {
+    width: min(720px, 94vw);
+}
+
+#templateDialog h4 {
+    margin: 16px 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#templateDialog .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+#templateList {
+    display: grid;
+    gap: 6px;
+}
+
+#templateList .tpl {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 10px;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+#templateList .tpl[aria-pressed="true"] {
+    border-color: var(--copper);
+    background: var(--raised);
+}
+
+#templateList .tpl span {
+    flex: 1;
+    color: var(--dim);
+}
+
+#templateSongs {
+    max-height: 34vh;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 4px 12px;
+    padding: 8px 10px;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+#templateSongs label {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    min-width: 0;
+}
+
+#templateSongs label span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* A song's menu: what can be done with it, then what there is to know */
 #songMenu {
     position: fixed;
@@ -1960,6 +2029,7 @@ dialog p {
                 <option value="published">Published, latest first</option>
             </select>
             <label><input type="checkbox" id="hidePublished"> Hide published</label>
+            <button class="btn" type="button" id="toTemplates" title="Keep a song's look as a template, and give it to other songs">Templates</button>
             <span class="dim" id="listNote"></span>
         </div>
         <ul id="songs"></ul>
@@ -2367,6 +2437,43 @@ dialog p {
 <!-- A song's menu in the list, opened with the right mouse button -->
 <div id="songMenu" role="menu" hidden></div>
 
+<!-- Templates: a song's look kept, and given to other songs -->
+<dialog id="templateDialog" aria-labelledby="templateTitle">
+    <header>
+        <h3 id="templateTitle">Templates</h3>
+        <button class="btn main" id="templateDone">Close</button>
+    </header>
+    <p class="dim">A template keeps the look of a song: its video settings, its thumbnail's look, its
+    creator's pictures, any of them. What belongs to one song stays with each: the title, artist,
+    tempo and lyrics timing of the video, the thumbnail's words and its picture.</p>
+
+    <h4>Keep the open song's look</h4>
+    <div class="tools">
+        <input class="field" id="templateName" placeholder="Name of the template" maxlength="60" list="templateNames">
+        <datalist id="templateNames"></datalist>
+        <label><input type="checkbox" class="part" data-part="video" checked> Video settings</label>
+        <label><input type="checkbox" class="part" data-part="thumbnail" checked> Thumbnail look</label>
+        <label><input type="checkbox" class="part" data-part="pictures"> Creator's pictures</label>
+        <button class="btn" id="templateKeep">Keep</button>
+    </div>
+
+    <h4>Give a template to songs</h4>
+    <div id="templateList"></div>
+    <div class="tools" id="templateParts" style="margin-top:8px"></div>
+    <div class="tools" style="margin-top:10px">
+        <span>Songs</span>
+        <button class="btn quiet" type="button" id="templateAll">All</button>
+        <button class="btn quiet" type="button" id="templateNone">None</button>
+        <button class="btn quiet" type="button" id="templateUnpublished">Not published</button>
+    </div>
+    <div id="templateSongs" style="margin-top:6px"></div>
+    <div class="tools" style="margin-top:12px">
+        <button class="btn main" id="templateApply">Give to the songs ticked</button>
+        <button class="btn" id="templateUndo" hidden>Take it back</button>
+        <span class="dim" id="templateNote"></span>
+    </div>
+</dialog>
+
 <!-- What Mureka told of the song, to read and to copy -->
 <dialog id="infoDialog" aria-labelledby="infoTitle">
     <header>
@@ -2439,7 +2546,7 @@ const PAGE = "/*PAGE*/";
 // Everything the page knows: the options' schema, the songs, the open song
 // and what is set for it
 const S = {
-    schema: [], byDest: {}, groups: [], builtin: {}, presets: {}, last: {}, songs: [],
+    schema: [], byDest: {}, groups: [], builtin: {}, presets: {}, templates: {}, last: {}, songs: [],
     song: null, settings: {}, cover: "", preset: "", poster: {}, avatar: "", time: 0, playing: false, lines: [], sections: [],
     fetchJob: null, renderJob: null,
 };
@@ -4025,6 +4132,213 @@ call("/api/avatars").then(function (data) {
     showAvatars();
 }).catch(function () {});
 
+// ---------------------------------------------------------------- templates
+
+// The template chosen to give, the parts of it to give, the songs it
+// went to last, for taking it back
+const T = { name: "", parts: [], given: [] };
+const PART_NAMES = { video: "Video settings", thumbnail: "Thumbnail look", pictures: "Creator's pictures" };
+
+function templateParts(t) {
+
+    return Object.keys(PART_NAMES).filter(function (p) {
+        return t && p in t;
+    });
+}
+
+// The dialog: the templates kept, the parts of the chosen one, the songs
+function showTemplates() {
+
+    const names = Object.keys(S.templates).sort(function (a, b) {
+        return a.localeCompare(b);
+    });
+    const list = $("templateList");
+    list.textContent = "";
+    $("templateNames").textContent = "";
+
+    if (!(T.name in S.templates)) {
+        T.name = names[0] || "";
+        T.parts = templateParts(S.templates[T.name]);
+    }
+
+    if (!names.length) {
+        list.append(h("p", { class: "dim", text: "None kept yet: keep the open song's look above." }));
+    }
+
+    for (const name of names) {
+        const t = S.templates[name];
+        $("templateNames").append(h("option", { value: name }));
+        list.append(h("div", { class: "tpl", role: "button", tabindex: "0", "aria-pressed": name === T.name ? "true" : "false",
+                               onclick: function () {
+            T.name = name;
+            T.parts = templateParts(t);
+            showTemplates();
+        } }, h("b", { text: name }), h("span", { text: templateParts(t).map(function (p) {
+            return PART_NAMES[p];
+        }).join(", ") }), h("button", { type: "button", class: "btn quiet", text: "Delete", onclick: function (ev) {
+            ev.stopPropagation();
+            ask("Delete the template " + name + "?", "Songs given it keep their look.", "Delete").then(function (yes) {
+
+                if (yes) {
+                    return call("/api/template", { name: name, delete: true }).then(function (data) {
+                        S.templates = data.templates;
+                        showTemplates();
+                    });
+                }
+            }).catch(fail);
+        } })));
+    }
+
+    // The parts the chosen template has, to give all or some
+    const parts = $("templateParts");
+    parts.textContent = "";
+
+    for (const p of templateParts(S.templates[T.name])) {
+        parts.append(h("label", null, h("input", { type: "checkbox", checked: T.parts.includes(p), onchange: function () {
+            T.parts = this.checked ? T.parts.concat(p) : T.parts.filter(function (q) {
+                return q !== p;
+            });
+        } }), " " + PART_NAMES[p]));
+    }
+
+    $("templateApply").disabled = !T.name;
+}
+
+// Open the dialog with these songs ticked
+function openTemplates(ticked) {
+
+    const box = $("templateSongs");
+    box.textContent = "";
+
+    for (const song of S.songs.slice().sort(function (a, b) {
+        return a.title.localeCompare(b.title);
+    })) {
+        box.append(h("label", { title: song.title + (song.artist ? ", " + song.artist : "") },
+            h("input", { type: "checkbox", value: song.id, checked: ticked.includes(song.id),
+                         "data-published": song.published ? "1" : "" }),
+            h("span", { text: song.title + (song.published ? " (published)" : "") })));
+    }
+
+    $("templateNote").textContent = "";
+    $("templateUndo").hidden = !T.given.length;
+    $("templateKeep").disabled = !S.song;
+    showTemplates();
+    $("templateDialog").showModal();
+}
+
+function tickSongs(test) {
+
+    for (const c of $("templateSongs").querySelectorAll("input")) {
+        c.checked = test(c);
+    }
+}
+
+// The open song's look as a template under a name, one there is replaced
+async function keepTemplate() {
+
+    const name = $("templateName").value.trim();
+    const parts = Array.from(document.querySelectorAll("#templateDialog .part:checked")).map(function (c) {
+        return c.dataset.part;
+    });
+
+    if (!name) {
+        toast("Give the template a name", true);
+
+        return;
+    }
+
+    if (name in S.templates && !await ask("Replace the template " + name + "?", "It is kept anew from the open song.",
+                                          "Replace")) {
+        return;
+    }
+
+    const data = await call("/api/template", { name: name, parts: parts, settings: S.settings, poster: S.poster,
+                                               avatar: S.avatar });
+    S.templates = data.templates;
+    T.name = name;
+    T.parts = templateParts(S.templates[name]);
+    $("templateName").value = "";
+    showTemplates();
+    toast("Kept the template " + name);
+}
+
+// The open song comes back from its folder, as a template changed it
+async function freshSong(ids) {
+
+    if (S.song && ids.includes(S.song.id)) {
+        await openSong(S.song.id);
+    }
+}
+
+async function giveTemplate() {
+
+    const ids = Array.from($("templateSongs").querySelectorAll("input:checked")).map(function (c) {
+        return c.value;
+    });
+
+    if (!T.name || !T.parts.length || !ids.length) {
+        toast(!ids.length ? "Tick the songs to give it to" : "Tick a part of the template to give", true);
+
+        return;
+    }
+
+    const what = T.parts.map(function (p) {
+        return PART_NAMES[p].toLowerCase();
+    }).join(", ");
+
+    if (!await ask("Give " + T.name + " to " + ids.length + (ids.length === 1 ? " song?" : " songs?"),
+                   "Their " + what + " become the template's. Take it back undoes it, song by song, until a " +
+                   "template is given to them again.", "Give")) {
+        return;
+    }
+
+    const data = await call("/api/template-apply", { name: T.name, parts: T.parts, songs: ids });
+    T.given = data.songs;
+    $("templateUndo").hidden = false;
+    $("templateNote").textContent = "Given to " + data.songs.length + (data.songs.length === 1 ? " song" : " songs");
+    await freshSong(data.songs);
+}
+
+async function undoTemplate() {
+
+    const data = await call("/api/template-undo", { songs: T.given });
+    $("templateNote").textContent = "Taken back from " + data.songs.length + (data.songs.length === 1 ? " song" : " songs");
+    T.given = [];
+    $("templateUndo").hidden = true;
+    await freshSong(data.songs);
+}
+
+$("toTemplates").addEventListener("click", function () {
+    openTemplates(S.song ? [S.song.id] : []);
+});
+$("templateDone").addEventListener("click", function () {
+    $("templateDialog").close();
+});
+$("templateKeep").addEventListener("click", function () {
+    keepTemplate().catch(fail);
+});
+$("templateApply").addEventListener("click", function () {
+    giveTemplate().catch(fail);
+});
+$("templateUndo").addEventListener("click", function () {
+    undoTemplate().catch(fail);
+});
+$("templateAll").addEventListener("click", function () {
+    tickSongs(function () {
+        return true;
+    });
+});
+$("templateNone").addEventListener("click", function () {
+    tickSongs(function () {
+        return false;
+    });
+});
+$("templateUnpublished").addEventListener("click", function () {
+    tickSongs(function (c) {
+        return !c.dataset.published;
+    });
+});
+
 // ---------------------------------------------------------------- song menu
 
 // A time as a day and the time of day
@@ -4126,6 +4440,9 @@ async function songMenu(song, x, y, from) {
     item("More info", function () {
         showInfo(song.id).catch(fail);
     });
+    item("Give a template", function () {
+        openTemplates([song.id]);
+    });
     item(brief.published ? "Remove the Published mark" : "Mark as published", function () {
         setPublished(song.id, !brief.published).catch(fail);
     });
@@ -4214,6 +4531,7 @@ async function loadState() {
     S.groups = data.groups;
     S.builtin = data.builtin;
     S.presets = data.presets;
+    S.templates = data.templates || {};
     S.last = data.last;
     S.songs = data.songs;
     S.byDest = {};

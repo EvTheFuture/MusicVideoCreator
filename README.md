@@ -93,6 +93,13 @@ always the current one.
   at the size of a phone's feed with YouTube's length badge over it, to see whether it still reads.
   "Save thumbnail" writes `poster.jpg` in the song's folder, "Save three layouts to test" one file per
   layout for YouTube Studio's thumbnail test. The settings are kept with the song.
+- **Templates** (beside the list of songs, or "Give a template" in a song's menu): keep the open
+  song's look under a name, its video settings, its thumbnail's look and its creator's pictures, any
+  of them, and give it to any number of songs at once (All, None, Not published to tick them). What
+  belongs to one song stays with each: the video's title, artist, tempo, lyrics offset and title
+  card line, the thumbnail's words and its picture. "Take it back" undoes the last one given; each
+  song also keeps what it had before in its `mvg.json` until another template is given to it.
+  Templates are kept in `~/.config/mvg/templates.json`.
 - **Render**: the whole song or a part, the video's name, progress with the renderer's own output,
   Stop, the rendered videos to watch, and the command line that does the same. "Render video" at
   the top of the song starts a render as this tab has it set and shows the tab.

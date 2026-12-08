@@ -653,6 +653,48 @@ def clean_poster(given, folder):
     return out
 
 
+# ---------------------------------------------------------------- templates
+
+# A template is a song's look kept under a name, to give to other songs:
+# its video settings, its thumbnail's look, its creator's pictures, any of
+# them. What belongs to one song stays with it: for the video the settings
+# a preset leaves out too, for the thumbnail its words and its picture
+TEMPLATES = os.path.join(CONFIG, "templates.json")
+TEMPLATE_PARTS = ("video", "thumbnail", "pictures")
+POSTER_PER_SONG = ("text", "line", "picture", "at", "x", "y", "zoom")
+
+
+def clean_template(body):
+    """A template from the page: the parts asked for, of the song's state."""
+
+    parts = [p for p in body.get("parts") or [] if p in TEMPLATE_PARTS]
+    out = {"made": time.time()}
+
+    if "video" in parts:
+        out["video"] = clean_settings(body.get("settings"), True)
+
+    poster = clean_poster(body.get("poster"), "")
+
+    if "thumbnail" in parts:
+        out["thumbnail"] = {k: v for k, v in poster.items() if k not in POSTER_PER_SONG and k != "avatarPick"}
+
+    if "pictures" in parts:
+        out["pictures"] = {"avatar": clean_avatar(body.get("avatar")), "avatarPick": poster["avatarPick"]}
+
+    if len(out) == 1:
+        raise Fault("Choose at least one part for the template")
+
+    return out
+
+
+def templates():
+    """The templates kept, by name; parts no longer known left out."""
+
+    found = read_json(TEMPLATES, {})
+
+    return {name: t for name, t in found.items() if isinstance(t, dict) and any(p in t for p in TEMPLATE_PARTS)}
+
+
 def poster_command(folder, poster, badge="", layouts=None):
     """The mvg_poster.py command for a song's thumbnail settings."""
 
@@ -1261,6 +1303,56 @@ class Library:
         write_json(os.path.join(path, "mvg.json"), saved)
         write_json(os.path.join(CONFIG, "last.json"), clean_settings(settings, True))
 
+    def apply_template(self, song, template, parts):
+        """Give a song the parts of a template asked for. What it had before
+        is kept in its mvg.json, for taking it back."""
+
+        path = self.folder(song)
+        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved["before_template"] = {k: saved.get(k) for k in ("settings", "poster", "avatar", "preset")}
+        poster = clean_poster(saved.get("poster"), path)
+
+        # The video: the template's settings, the song's own ones kept
+        if "video" in parts and "video" in template:
+            mine = {k: v for k, v in clean_settings(saved.get("settings")).items() if k in PER_SONG}
+            saved["settings"] = clean_settings(dict(template["video"], **mine))
+            saved["preset"] = ""
+
+        # The thumbnail: the template's look, the song's words and picture
+        if "thumbnail" in parts and "thumbnail" in template:
+            mine = {k: poster[k] for k in POSTER_PER_SONG + ("avatarPick",)}
+            poster = clean_poster(dict(template["thumbnail"], **mine), path)
+
+        if "pictures" in parts and "pictures" in template:
+            saved["avatar"] = clean_avatar(template["pictures"].get("avatar"))
+            poster["avatarPick"] = clean_avatar(template["pictures"].get("avatarPick"))
+
+        saved["poster"] = poster
+        saved.setdefault("added", self.added(path, saved))
+        write_json(os.path.join(path, "mvg.json"), saved)
+
+    def undo_template(self, song):
+        """A song as it was before the last template given to it; False
+        when there is nothing to take back."""
+
+        path = self.folder(song)
+        saved = read_json(os.path.join(path, "mvg.json"), {})
+        before = saved.pop("before_template", None)
+
+        if not isinstance(before, dict):
+            return False
+
+        for key, value in before.items():
+
+            if value is None:
+                saved.pop(key, None)
+            else:
+                saved[key] = value
+
+        write_json(os.path.join(path, "mvg.json"), saved)
+
+        return True
+
     def pin_avatar(self, song, choice):
         """Keep a song's creator's picture as chosen, nothing else."""
 
@@ -1685,7 +1777,7 @@ class Handler(BaseHTTPRequestHandler):
                                            [{"name": "Advanced", "needs": ""}],
                                  "builtin": BUILTIN, "presets": read_json(os.path.join(CONFIG, "presets.json"), {}),
                                  "last": clean_settings(read_json(os.path.join(CONFIG, "last.json"), {}), True),
-                                 "root": self.library.root,
+                                 "root": self.library.root, "templates": templates(),
                                  "stale": stale()})
             elif parts == ["api", "events"]:
                 self.events()
@@ -1858,6 +1950,40 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, {"ok": True})
             elif what == "/api/font-favourite":
                 self.reply(200, {"favourites": favourite_font(body.get("name"), bool(body.get("on")))})
+            elif what == "/api/template":
+                name = " ".join(str(body.get("name") or "").split())[:60]
+                kept = templates()
+
+                if not name:
+                    raise Fault("Give the template a name")
+
+                if body.get("delete"):
+                    kept.pop(name, None)
+                else:
+                    kept[name] = clean_template(body)
+
+                write_json(TEMPLATES, kept)
+                self.reply(200, {"templates": kept})
+            elif what == "/api/template-apply":
+                template = templates().get(str(body.get("name") or ""))
+                parts = [p for p in body.get("parts") or [] if p in TEMPLATE_PARTS]
+
+                if not template:
+                    raise Fault("No such template", 404)
+
+                ids = [str(i) for i in body.get("songs") or []]
+
+                # Every song checked before any is changed
+                for one in ids:
+                    lib.folder(one)
+
+                for one in ids:
+                    lib.apply_template(one, template, parts)
+
+                self.reply(200, {"songs": ids})
+            elif what == "/api/template-undo":
+                back = [str(i) for i in body.get("songs") or [] if lib.undo_template(str(i))]
+                self.reply(200, {"songs": back})
             elif what == "/api/preset":
                 name = " ".join(str(body.get("name") or "").split())[:60]
                 presets = read_json(os.path.join(CONFIG, "presets.json"), {})
