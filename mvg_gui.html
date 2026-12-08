@@ -643,14 +643,54 @@ table.files td:nth-child(3) {
     border-color: #6b4a2b;
 }
 
-/* The cover as it is, with the frame the background is cut from over it */
 #backdrop {
     margin-bottom: 22px;
 }
 
+/* A window over the page, in its middle */
+dialog {
+    width: max-content;
+    max-width: min(1240px, 94vw);
+    max-height: 94vh;
+    padding: 18px 20px;
+    background: var(--desk);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+}
+
+dialog::backdrop {
+    background: rgba(8, 11, 15, 0.74);
+}
+
+dialog header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 8px;
+}
+
+dialog p {
+    margin: 0 0 12px;
+    max-width: 78ch;
+    color: var(--dim);
+}
+
+#pickDialog {
+    text-align: center;
+}
+
+#pickDialog header, #pickDialog p {
+    text-align: left;
+}
+
+/* The cover as it is, with the frame the background is cut from over it */
 #pick {
     position: relative;
     display: inline-block;
+    margin-bottom: 12px;
     max-width: 100%;
     line-height: 0;
     background: #000;
@@ -668,7 +708,7 @@ table.files td:nth-child(3) {
 #pick video, #pick img {
     display: block;
     max-width: 100%;
-    max-height: 340px;
+    max-height: calc(94vh - 250px);
 }
 
 #pickBox {
@@ -924,6 +964,14 @@ table.files td:nth-child(3) {
     align-items: center;
     padding: 4px 16px 4px 10px;
     min-height: 34px;
+}
+
+/* A button among a group's settings */
+.act {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 16px 8px 28px;
 }
 
 .row:hover, .row:focus-within {
@@ -1214,24 +1262,11 @@ table.files td:nth-child(3) {
 
                 <div id="backdrop">
                     <h3>Background</h3>
-                    <p>The blurred background is cut from the cover: the part inside the frame. Pull the
-                    frame's corner (or scroll, or use Zoom) to make it smaller, drag it to where it should be.
-                    With a video the background moves along, or stays on the one still frame the slider
-                    chooses.</p>
-                    <div id="pick">
-                        <video id="pickVideo" muted loop playsinline preload="auto"></video>
-                        <img id="pickImage" alt="The cover the background is cut from">
-                        <div id="pickBox"><span>Background</span><i id="pickGrip" title="Pull to make the frame smaller or larger"></i></div>
+                    <p>The blurred background is cut from the cover: all of it, or a part of your choosing.</p>
+                    <div class="tools">
+                        <button class="btn" id="pickOpen">Choose the background's part of the cover</button>
+                        <span class="dim" id="pickState"></span>
                     </div>
-                    <div class="tools" id="pickTools">
-                        <label id="pickStillLabel"><input type="checkbox" id="pickStill"> One still frame as the background</label>
-                        <input type="range" id="pickTime" min="0" max="10" step="0.05" value="0" aria-label="Time of the still frame in the video">
-                        <span class="num dim" id="pickTimeText"></span>
-                        <label>Zoom <input type="range" id="pickZoom" min="1" max="4" step="0.05" value="1">
-                            <span class="num" id="pickZoomText"></span></label>
-                        <button class="btn quiet" id="pickCentre">Back to the middle</button>
-                    </div>
-                    <p id="pickNote"></p>
                 </div>
 
                 <h3>In this song's folder</h3>
@@ -1313,6 +1348,31 @@ table.files td:nth-child(3) {
     </aside>
 </div>
 <div id="toasts" aria-live="polite"></div>
+
+<!-- The cover as it is, with the frame the background is cut from over it -->
+<dialog id="pickDialog" aria-labelledby="pickTitle">
+    <header>
+        <h3 id="pickTitle">The background's part of the cover</h3>
+        <button class="btn main" id="pickDone">Done</button>
+    </header>
+    <p>The blurred background is cut from the cover: the part inside the frame. Pull the frame's corner
+    (or scroll, or use Zoom) to make it smaller, drag it to where it should be. With a video the
+    background moves along, or stays on the one still frame the slider chooses.</p>
+    <div id="pick">
+        <video id="pickVideo" muted loop playsinline preload="auto"></video>
+        <img id="pickImage" alt="The cover the background is cut from">
+        <div id="pickBox"><span>Background</span><i id="pickGrip" title="Pull to make the frame smaller or larger"></i></div>
+    </div>
+    <div class="tools" id="pickTools">
+        <label id="pickStillLabel"><input type="checkbox" id="pickStill"> One still frame as the background</label>
+        <input type="range" id="pickTime" min="0" max="10" step="0.05" value="0" aria-label="Time of the still frame in the video">
+        <span class="num dim" id="pickTimeText"></span>
+        <label>Zoom <input type="range" id="pickZoom" min="1" max="4" step="0.05" value="1">
+            <span class="num" id="pickZoomText"></span></label>
+        <button class="btn quiet" id="pickCentre">Back to the middle</button>
+    </div>
+    <p id="pickNote"></p>
+</dialog>
 
 <script>
 "use strict";
@@ -2053,6 +2113,15 @@ function showSettings() {
             continue;
         }
 
+        // The background's place is chosen on the cover itself, in a
+        // window of its own: the way there, above the numbers it sets
+        if (group.name === "Background") {
+            rows.prepend(h("div", { class: "act" },
+                h("button", { class: "btn pickOpen", type: "button", text: "Choose on the cover",
+                              onclick: openPicker }),
+                h("span", { class: "dim", text: "drag a frame over the cover" })));
+        }
+
         const section = h("section", { class: "group" + (shut.includes(group.name) ? " shut" : ""),
                                        "data-name": group.name, "data-needs": group.needs },
             h("h3", null, h("button", { type: "button", "aria-expanded": shut.includes(group.name) ? "false" : "true",
@@ -2411,7 +2480,13 @@ function showPicker() {
     const file = S.song ? pickFile() : null;
     $("backdrop").hidden = !file;
 
+    for (const button of document.querySelectorAll(".pickOpen, #pickOpen")) {
+        button.disabled = !file;
+    }
+
     if (!file) {
+        $("pickDialog").close();
+
         return;
     }
 
@@ -2454,11 +2529,16 @@ function showPicker() {
         $("pickTimeText").textContent = Number(S.settings.still_background).toFixed(2) + " s into the video";
     }
 
+    // In words beside the button, what is chosen now
+    const part = pick.zoom > 1 || pick.x !== 0.5 || pick.y !== 0.5;
+    $("pickState").textContent = (part ? "Now a part of it, zoomed " + pick.zoom.toFixed(2) + "x" : "Now all that fits")
+        + (still ? ", one still frame" : "");
+
     // Still: the video stands on its frame. Moving: it plays, as long as
-    // its tab is the one showing
+    // the window with it is open
     if (pick.video && !video.hidden) {
 
-        if (still || $("tab-files").hidden) {
+        if (still || !$("pickDialog").open) {
             video.pause();
 
             if (still && Math.abs(video.currentTime - S.settings.still_background) > 0.02) {
@@ -2851,6 +2931,35 @@ $("pickStill").addEventListener("change", function () {
     pickSet({ still_background: this.checked ? Math.round($("pickVideo").currentTime * 20) / 20 : null });
 });
 
+// The window opens in the middle of the page, from the files tab and from
+// the Background settings. Esc and a click beside it close it too
+function openPicker() {
+
+    if (!S.song || !pickFile()) {
+        return;
+    }
+
+    $("pickDialog").showModal();
+    showPicker();
+}
+
+$("pickOpen").addEventListener("click", openPicker);
+
+$("pickDone").addEventListener("click", function () {
+    $("pickDialog").close();
+});
+
+$("pickDialog").addEventListener("click", function (ev) {
+
+    if (ev.target === this) {
+        this.close();
+    }
+});
+
+$("pickDialog").addEventListener("close", function () {
+    $("pickVideo").pause();
+});
+
 $("pickCentre").addEventListener("click", function () {
     pickSet({ background_x: 0.5, background_y: 0.5 });
 });
@@ -2914,11 +3023,6 @@ for (const tab of document.querySelectorAll("#tabs button")) {
         }
 
         localStorage.setItem("mvg.tab", tab.dataset.tab);
-
-        // The cover's video plays only while its tab shows
-        if (S.song) {
-            showPicker();
-        }
     });
 }
 
