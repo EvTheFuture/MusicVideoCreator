@@ -228,6 +228,30 @@ h1, h2, h3 {
     overflow-wrap: anywhere;
 }
 
+#listTools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 10px 16px 2px;
+}
+
+#listTools select {
+    flex: 1 1 100%;
+}
+
+#listTools label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--dim);
+}
+
+#listNote {
+    margin-left: auto;
+    font-size: 12px;
+}
+
 #songs {
     list-style: none;
     margin: 0;
@@ -1271,6 +1295,15 @@ dialog p {
                 <div id="fetchNow"></div>
             </div>
         </div>
+        <div id="listTools">
+            <select class="field" id="sortSongs" aria-label="Order of the songs">
+                <option value="title">By title, A to Z</option>
+                <option value="added">Added here, newest first</option>
+                <option value="published">Published, latest first</option>
+            </select>
+            <label><input type="checkbox" id="hidePublished"> Hide published</label>
+            <span class="dim" id="listNote"></span>
+        </div>
         <ul id="songs"></ul>
         <div id="empty" hidden>No songs yet. Paste a song's link from Mureka above and fetch it.</div>
     </aside>
@@ -1637,8 +1670,30 @@ function showSongs() {
     const list = $("songs");
     list.textContent = "";
     $("empty").hidden = S.songs.length > 0;
+    $("listTools").hidden = S.songs.length === 0;
 
-    for (const song of S.songs) {
+    // The order chosen: by title (as they come), by when they were added
+    // here, or by when they were marked published, those not marked last
+    const order = $("sortSongs").value;
+    const hide = $("hidePublished").checked;
+    const songs = S.songs.filter(function (song) {
+        return !(hide && song.published);
+    });
+
+    if (order === "added") {
+        songs.sort(function (a, b) {
+            return b.added - a.added;
+        });
+    } else if (order === "published") {
+        songs.sort(function (a, b) {
+            return b.published_at - a.published_at;
+        });
+    }
+
+    const hidden = S.songs.length - songs.length;
+    $("listNote").textContent = hidden ? hidden + " hidden" : "";
+
+    for (const song of songs) {
         const pic = song.picture
             ? "/thumb/" + encodeURIComponent(song.id) + "/" + encodeURIComponent(song.picture) + "?k=" + KEY : "";
         list.append(h("li", null, h("button", {
@@ -1667,6 +1722,14 @@ function showPublished() {
     });
     $("published").checked = !!(row && row.published);
     $("publishedWhen").textContent = row && row.published ? dayOf(row.published_at) : "";
+}
+
+for (const id of ["sortSongs", "hidePublished"]) {
+    $(id).addEventListener("change", function () {
+        localStorage.setItem("mvg.sort", $("sortSongs").value);
+        localStorage.setItem("mvg.hidePublished", $("hidePublished").checked ? "1" : "0");
+        showSongs();
+    });
 }
 
 $("published").addEventListener("change", function () {
@@ -3673,6 +3736,8 @@ listen();
     try {
         $("auto").checked = localStorage.getItem("mvg.auto") !== "0";
         $("previewHeight").value = localStorage.getItem("mvg.height") || "720";
+        $("sortSongs").value = localStorage.getItem("mvg.sort") || "title";
+        $("hidePublished").checked = localStorage.getItem("mvg.hidePublished") === "1";
         const tab = document.querySelector('#tabs button[data-tab="' + (localStorage.getItem("mvg.tab") || "files") + '"]');
 
         if (tab) {

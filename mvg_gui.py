@@ -452,10 +452,19 @@ class Library:
         picture = mvg_drum.cover_file(path, True)
         saved = read_json(os.path.join(path, "mvg.json"), {})
 
-        return {"id": name, "title": title or name, "artist": artist,
+        return {"id": name, "title": title or name, "artist": artist, "added": self.added(path, saved),
                 "picture": os.path.basename(picture) if picture else "",
                 "moving": os.path.exists(os.path.join(path, mvg_song.MUREKA_VIDEO)),
                 "published": bool(saved.get("published")), "published_at": float(saved.get("published_at") or 0)}
+
+    def added(self, path, saved):
+        """When a song came here: as noted in its folder, else the age of
+        its song.json, which a later fetch from Mureka writes anew."""
+
+        try:
+            return float(saved.get("added") or os.path.getmtime(os.path.join(path, "song.json")))
+        except (OSError, TypeError, ValueError):
+            return 0.0
 
     def publish(self, song, flag):
         """Mark a song as published, or not: a note of one's own of which
@@ -464,6 +473,7 @@ class Library:
         path = self.folder(song)
         saved = read_json(os.path.join(path, "mvg.json"), {})
         saved["published"] = bool(flag)
+        saved.setdefault("added", self.added(path, saved))
 
         if flag:
             saved["published_at"] = time.time()
@@ -475,7 +485,7 @@ class Library:
         return self.summary(song)
 
     def songs(self):
-        """Every song folder, by title."""
+        """Every song folder, by title; the page sorts them its own way."""
 
         found = []
 
@@ -594,6 +604,10 @@ class Library:
         path = self.folder(song)
         saved = read_json(os.path.join(path, "mvg.json"), {})
         settings = clean_settings(body.get("settings"))
+
+        # Noted with the first thing kept for a song, before a fetch anew
+        # can make its song.json look younger
+        saved.setdefault("added", self.added(path, saved))
         saved.update(settings=settings, cover=os.path.basename(str(body.get("cover") or "")),
                      start=max(0.0, float(body.get("start") or 0)), duration=max(0.0, float(body.get("duration") or 0)),
                      output=os.path.basename(str(body.get("output") or "")),
