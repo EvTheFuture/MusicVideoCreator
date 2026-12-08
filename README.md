@@ -198,14 +198,27 @@ Viewers decide in the first seconds whether to stay, and YouTube's retention rep
   when that leaves less than 2 s
 - `--fade-out` (default 3 s): picture to black and the song faded out at the end
 
-`--time` shows the song's time, one or several of these comma separated: `elapsed` (1:23, at the left
-end), `remaining` (-2:20, at the right end) and `total`, the song's length (3:43), which goes after a slash
-beside elapsed when that shows, else beside remaining, and stands alone when it is the only one.
-`--time elapsed,remaining,total` shows 1:23 / 3:43 at the left end and -2:20 at the right. `--time-position bottom|top|cover`
-puts it along the frame's bottom (default) or top edge, or under the cover; `--time-size` is its text
-size in px at 1080p (default 28). From there `--time-x PX` moves it in from the sides (both ends towards
-the middle; less than 0: towards the edges) and `--time-y PX` down (less than 0: up), in px at 1080p. With `--spectrum wave --wave-progress` the two make a progress bar
-with its times at the ends.
+`--time` shows the song's time as up to three stamps, comma separated: `elapsed` (1:23), `remaining`
+(-2:20) and `total`, the song's length (3:43). `--time elapsed,remaining,total` shows all three: elapsed
+at the left end of a row, the total in its middle and remaining at its right end.
+
+For all stamps together: `--time-position bottom|top|cover` is the row they are on, along the frame's
+bottom (default) or top edge, or under the cover; `--time-size` is the text size in px at 1080p (default
+28); `--time-x PX` moves the stamps at the row's ends in from the sides (both towards the middle; less
+than 0: towards the edges) and `--time-y PX` moves all of them down (less than 0: up).
+
+Each stamp can also be placed by itself, with the same five options under its own name, here for
+`elapsed` (`--remaining-...` and `--total-...` work alike):
+
+- `--elapsed-position bottom|top|cover`: a row of its own, when another than `--time-position`
+- `--elapsed-align left|center|right`: where on its row it is (default: elapsed left, total center,
+  remaining right)
+- `--elapsed-x PX`, `--elapsed-y PX`: moved right and down from there, px at 1080p (less than 0: left, up)
+- `--elapsed-size PX`: a text size of its own, when another than `--time-size`
+
+So `--time elapsed,total --total-position cover --total-size 40` keeps elapsed in the bottom corner and
+puts a larger total under the cover. With `--spectrum wave --wave-progress`, elapsed and remaining make
+a progress bar with its times at the ends.
 
 There is no silent pre-roll before the music on purpose. Fades apply whenever a render starts at the
 song's start or ends at its end, so `--duration 8` shows the opening as it will be.

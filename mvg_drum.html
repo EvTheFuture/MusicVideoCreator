@@ -123,7 +123,11 @@ body {
 
 #time {
     display: none;
-    justify-content: space-between;
+}
+
+.stamp {
+    position: absolute;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
     color: rgba(255, 255, 255, 0.85);
     text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
@@ -147,7 +151,7 @@ body {
     <div id="artist"><img id="avatar"><span id="artistName"></span></div>
     <div id="roll" class="lyricRoll"></div>
 </div>
-<div id="time"><span id="timeA"></span><span id="timeB"></span></div>
+<div id="time"></div>
 <div id="intro">
     <div id="introTitle"></div>
     <div id="introArtist"><img id="introAvatar"><span id="introName"></span></div>
@@ -1194,8 +1198,13 @@ function use(l) {
 }
 
 // Room under the cover for the time, when it is shown there (--time)
-const timeUnderCover = CFG.time.length > 0 && CFG.timePosition === "cover";
-const timeRoom = timeUnderCover ? Math.round(CFG.timeSize * H / 1080 + H * 0.014) : 0;
+const timeUnderCover = CFG.time.filter(function (part) {
+    return CFG.stamps[part].position === "cover";
+}).map(function (part) {
+    return CFG.stamps[part].size;
+});
+const timeRoom = timeUnderCover.length
+    ? Math.round(Math.max.apply(null, timeUnderCover) * H / 1080 + H * 0.014) : 0;
 
 if (hasBars) {
     const top = coverY + coverH + Math.round(hasRing ? ringRest + ringReach * 1.1 + H * 0.012 : H * 0.025);
@@ -1720,27 +1729,19 @@ function loadEdges() {
 
 // ---------------------------------------------------------------- time
 
-// --time: the song's position as text, any of elapsed "1:23" (at the left
-// end), remaining "-2:20" (at the right end) and total, the song's length.
-// --time-position: along the frame's bottom or top edge, or under the cover
-// (below the ring's reach and the bars when they are there), moved from
-// there by --time-x and --time-y
+// --time: the song's time as text, any of three stamps: elapsed "1:23",
+// remaining "-2:20" and total, the song's length. Each stamp has a place of
+// its own: a row (along the frame's bottom or top edge, or under the cover,
+// below the ring's reach and the bars when they are there), the row's left
+// end, middle or right end, and from there its own offsets, at its own size
 const timeEl = document.getElementById("time");
-const timeA = document.getElementById("timeA");
-const timeB = document.getElementById("timeB");
 const timeOn = CFG.time.length > 0;
-const timeParts = { elapsed: CFG.time.includes("elapsed"), remaining: CFG.time.includes("remaining"),
-                    total: CFG.time.includes("total") };
+const stamps = [];
 
-if (timeOn) {
-    const size = Math.max(8, CFG.timeSize * H / 1080);
-    timeEl.style.display = "flex";
-    timeEl.style.fontSize = size.toFixed(1) + "px";
-    timeEl.style.lineHeight = "1";
+// A row for text of a size: its left end, its width and where its top is
+function timeRow(position, size) {
 
-    let at = null;
-
-    if (CFG.timePosition === "cover") {
+    if (position === "cover") {
         let top = coverY + coverH + H * 0.02;
 
         if (hasBars) {
@@ -1749,18 +1750,47 @@ if (timeOn) {
             top = coverY + coverH + ringRest + ringReach + H * 0.012;
         }
 
-        at = { left: coverX, top: Math.min(top, H - size - H * 0.01), width: coverW };
-    } else {
-        const edge = Math.round(H * 0.03);
-        at = { left: Math.round(W * 0.03), top: CFG.timePosition === "top" ? edge : H - edge - size,
-               width: W - 2 * Math.round(W * 0.03) };
+        return { left: coverX, top: Math.min(top, H - size - H * 0.01), width: coverW };
     }
 
-    // --time-x moves both ends in from the sides (less than 0: out), so
-    // elapsed and remaining stay a pair; --time-y moves the line down (up)
-    const dx = CFG.timeX * H / 1080;
-    const dy = CFG.timeY * H / 1080;
-    place(timeEl, Math.round(at.left + dx), Math.round(at.top + dy), Math.max(0, Math.round(at.width - 2 * dx)));
+    const edge = Math.round(H * 0.03);
+
+    return { left: Math.round(W * 0.03), top: position === "top" ? edge : H - edge - size,
+             width: W - 2 * Math.round(W * 0.03) };
+}
+
+if (timeOn) {
+    const k = H / 1080;
+    timeEl.style.display = "block";
+    place(timeEl, 0, 0, W, H);
+
+    for (const part of CFG.time) {
+        const set = CFG.stamps[part];
+        const size = Math.max(8, set.size * k);
+        const row = timeRow(set.position, size);
+        const el = document.createElement("div");
+        el.className = "stamp";
+        el.style.fontSize = size.toFixed(1) + "px";
+
+        // The stamp hangs on its row's left end, middle or right end.
+        // --time-x moves the ends in from the sides, both alike
+        let x = row.left + CFG.timeX * k;
+        let shift = "0";
+
+        if (set.align === "right") {
+            x = row.left + row.width - CFG.timeX * k;
+            shift = "-100%";
+        } else if (set.align === "center") {
+            x = row.left + row.width / 2;
+            shift = "-50%";
+        }
+
+        el.style.left = Math.round(x + set.x * k) + "px";
+        el.style.top = Math.round(row.top + (CFG.timeY + set.y) * k) + "px";
+        el.style.transform = "translateX(" + shift + ")";
+        timeEl.append(el);
+        stamps.push({ part: part, el: el });
+    }
 }
 
 function clock(sec) {
@@ -1776,22 +1806,15 @@ function clock(sec) {
 function showTime(sec) {
 
     // Whole seconds on both sides, so elapsed and remaining always add up
-    const at = Math.max(0, Math.min(Math.floor(CFG.total), Math.floor(sec)));
-    const remaining = "-" + clock(Math.floor(CFG.total) - at);
-    const whole = " / " + clock(CFG.total);
+    const whole = Math.floor(CFG.total);
+    const at = Math.max(0, Math.min(whole, Math.floor(sec)));
+    const text = { elapsed: clock(at), remaining: "-" + clock(whole - at), total: clock(CFG.total) };
 
-    // The total goes with elapsed when that shows, else with remaining, and
-    // stands alone at the left end when it is the only one
-    const a = timeParts.elapsed ? clock(at) + (timeParts.total ? whole : "")
-        : timeParts.total && !timeParts.remaining ? clock(CFG.total) : "";
-    const b = timeParts.remaining ? remaining + (timeParts.total && !timeParts.elapsed ? whole : "") : "";
+    for (const stamp of stamps) {
 
-    if (timeA.textContent !== a) {
-        timeA.textContent = a;
-    }
-
-    if (timeB.textContent !== b) {
-        timeB.textContent = b;
+        if (stamp.el.textContent !== text[stamp.part]) {
+            stamp.el.textContent = text[stamp.part];
+        }
     }
 }
 

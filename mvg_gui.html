@@ -1880,7 +1880,7 @@ function control(item) {
             const seg = h("div", { class: "seg" });
 
             for (const choice of choices) {
-                seg.append(h("button", { type: "button", text: choice || "auto", "data-v": choice,
+                seg.append(h("button", { type: "button", text: choice || item.blank, "data-v": choice,
                                          "aria-pressed": String(value) === choice ? "true" : "false", onclick: function () {
                     setValue(item.dest, choice);
 
@@ -1898,7 +1898,7 @@ function control(item) {
         } });
 
         for (const choice of choices) {
-            sel.append(h("option", { value: choice, text: choice || "auto" }));
+            sel.append(h("option", { value: choice, text: choice || item.blank }));
         }
 
         sel.value = String(value);
@@ -1937,7 +1937,7 @@ function control(item) {
         }
 
         if (item.optional) {
-            num.placeholder = item.dest === "bpm" && S.song && S.song.tempo ? String(S.song.tempo) : "auto";
+            num.placeholder = item.dest === "bpm" && S.song && S.song.tempo ? String(S.song.tempo) : item.blank;
         }
 
         num.value = value === null ? (item.kind === "switch" ? item.const : "") : value;
@@ -2076,8 +2076,6 @@ function showSettings() {
 // effect because their spectrum style is off
 function markRows() {
 
-    const styles = valueOf("spectrum");
-
     for (const group of document.querySelectorAll(".group")) {
         let count = 0;
 
@@ -2087,11 +2085,13 @@ function markRows() {
             count += is ? 1 : 0;
         }
 
-        const idle = group.dataset.needs && !styles.includes(group.dataset.needs);
-        group.classList.toggle("idle", !!idle);
+        // needs: the option and the choice of it that must be on
+        const needs = group.dataset.needs.split(":");
+        const idle = needs.length === 2 && !valueOf(needs[0]).includes(needs[1]);
+        group.classList.toggle("idle", idle);
         group.querySelector(".count").textContent = count ? count + " changed" : "";
         group.querySelector(".needs").textContent = idle
-            ? "turn on the " + group.dataset.needs + " under Spectrum" : "";
+            ? "turn on " + needs[1] + " under " + S.byDest[needs[0]].group : "";
     }
 }
 

@@ -1006,6 +1006,12 @@ class Progress:
               file=sys.stderr)
 
 
+# The time stamps of --time, with the end of its row each starts at and
+# what it shows
+STAMPS = (("elapsed", "left", "the time played (1:23)"), ("remaining", "right", "the time left (-2:20)"),
+          ("total", "center", "the song's length (3:43)"))
+
+
 def time_parts(text):
     """--time: none, or one or several of elapsed, remaining and total,
     comma separated. Earlier names are taken too: left for remaining, both
@@ -1019,7 +1025,7 @@ def time_parts(text):
         if part in ("", "none"):
             continue
 
-        if part not in ("elapsed", "remaining", "total"):
+        if part not in [name for name, _, _ in STAMPS]:
             raise argparse.ArgumentTypeError("%r: use none, or elapsed, remaining, total or several of them, "
                                              "like elapsed,remaining,total" % part)
 
@@ -1523,19 +1529,37 @@ def build_parser():
     p.add_argument("--intro-length", type=float, default=4, help="intro card seconds (default 4)")
     p.add_argument("--fade-in", type=float, default=1.0, help="seconds in from black at the start (0: none)")
     p.add_argument("--fade-out", type=float, default=3.0, help="seconds out to black, audio too, at the end")
-    p.add_argument("--time", type=time_parts, default=[], metavar="PARTS",
-                   help="show the song's time, one or several of these comma separated: elapsed (1:23, at the "
-                        "left end), remaining (-2:20, at the right end), total (the song's length, 3:43, "
-                        "after a slash beside elapsed, else beside remaining, alone at the left end); "
-                        "elapsed,remaining,total shows 1:23 / 3:43 and -2:20; default none")
+    p.add_argument("--time", type=time_parts, default=[], metavar="STAMPS",
+                   help="show the song's time, one or several of these stamps comma separated: elapsed (1:23, "
+                        "at the left end), remaining (-2:20, at the right end), total (the song's length, 3:43, "
+                        "in the middle); each can be placed by itself with the --elapsed-, --remaining- and "
+                        "--total- options; default none")
     p.add_argument("--time-position", choices=["bottom", "top", "cover"], default="bottom",
-                   help="where the time is: along the frame's bottom (default) or top edge, or under the cover")
-    p.add_argument("--time-size", type=float, default=28, help="size of the time's text, px at 1080p (default 28)")
+                   help="the row the time stamps are on: along the frame's bottom (default) or top edge, or "
+                        "under the cover")
+    p.add_argument("--time-size", type=float, default=28,
+                   help="size of the time stamps' text, px at 1080p (default 28)")
     p.add_argument("--time-x", type=float, default=0.0, metavar="PX",
-                   help="move the time in from the sides, px at 1080p: more than 0 towards the middle (the left "
-                        "end to the right, the right end to the left), less than 0 towards the edges (default 0)")
+                   help="move the stamps at the row's ends in from the sides, px at 1080p: more than 0 towards "
+                        "the middle (the left end to the right, the right end to the left), less than 0 "
+                        "towards the edges (default 0)")
     p.add_argument("--time-y", type=float, default=0.0, metavar="PX",
-                   help="move the time down, px at 1080p; less than 0 moves it up (default 0)")
+                   help="move all time stamps down, px at 1080p; less than 0 moves them up (default 0)")
+
+    # Each stamp's own place and size
+    for part, side, what in STAMPS:
+        p.add_argument("--%s-position" % part, choices=["bottom", "top", "cover"], default=None,
+                       help="the row of %s, when another than --time-position" % what)
+        p.add_argument("--%s-align" % part, choices=["left", "center", "right"], default=side,
+                       help="where on its row %s is: at its left end, in its middle or at its right end "
+                            "(default %s)" % (what, side))
+        p.add_argument("--%s-x" % part, type=float, default=0.0, metavar="PX",
+                       help="move %s to the right, px at 1080p; less than 0 moves it left (default 0)" % what)
+        p.add_argument("--%s-y" % part, type=float, default=0.0, metavar="PX",
+                       help="move %s down, px at 1080p; less than 0 moves it up (default 0)" % what)
+        p.add_argument("--%s-size" % part, type=float, default=None, metavar="PX",
+                       help="text size of %s, px at 1080p, when another than --time-size" % what)
+
     p.add_argument("--title")
     p.add_argument("--artist")
     p.add_argument("--size", default="1920x1080")
@@ -1738,8 +1762,12 @@ def main(argv=None):
         "waveOpacity": opts.spectrum_opacity if opts.wave_opacity is None else opts.wave_opacity,
         "waveHeight": max(20.0, opts.wave_height),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
-        "time": opts.time, "timePosition": opts.time_position, "timeSize": opts.time_size,
-        "timeX": opts.time_x, "timeY": opts.time_y,
+        "time": opts.time, "timeX": opts.time_x, "timeY": opts.time_y,
+        "stamps": {part: {"position": getattr(opts, part + "_position") or opts.time_position,
+                          "align": getattr(opts, part + "_align"),
+                          "x": getattr(opts, part + "_x"), "y": getattr(opts, part + "_y"),
+                          "size": getattr(opts, part + "_size") or opts.time_size}
+                   for part, _, _ in STAMPS},
     }
     page = os.path.join(work, "frame.html")
 

@@ -77,9 +77,9 @@ MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
 
-# The page's groups of settings, in order: name, the spectrum style a group
-# needs to have any effect, and its options. Options named nowhere here
-# land in Advanced
+# The page's groups of settings, in order: name, what must be switched on
+# for the group to have any effect (option:choice), and its options.
+# Options named nowhere here land in Advanced
 GROUPS = [
     ("Cover", "", ["cover_aspect", "cover_size", "cover_width", "cover_loop", "cover_fade"]),
     ("Background", "", ["still_background", "background_x", "background_y", "background_zoom"]),
@@ -87,11 +87,16 @@ GROUPS = [
                               "lyrics_offset", "bpm"]),
     ("Opening and end", "", ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
     ("Time", "", ["time", "time_position", "time_size", "time_x", "time_y"]),
+    ("Elapsed time", "time:elapsed", ["elapsed_position", "elapsed_align", "elapsed_x", "elapsed_y",
+                                      "elapsed_size"]),
+    ("Remaining time", "time:remaining", ["remaining_position", "remaining_align", "remaining_x", "remaining_y",
+                                          "remaining_size"]),
+    ("Total time", "time:total", ["total_position", "total_align", "total_x", "total_y", "total_size"]),
     ("Background effects", "", ["fx", "fx_speed", "fx_over_text", "glow", "glow_smooth", "no_pulse"]),
     ("Spectrum", "", ["spectrum", "spectrum_opacity", "spectrum_color", "bands", "gain", "smooth"]),
-    ("Ring", "ring", ["ring_from", "ring_mirror", "ring_length", "ring_rest", "ring_offset", "ring_depth",
+    ("Ring", "spectrum:ring", ["ring_from", "ring_mirror", "ring_length", "ring_rest", "ring_offset", "ring_depth",
                       "ring_shadow"]),
-    ("Wave", "wave", ["wave_height", "wave_opacity", "wave_progress"]),
+    ("Wave", "spectrum:wave", ["wave_height", "wave_opacity", "wave_progress"]),
     ("Video file", "", ["size", "fps", "quality", "codec", "bits", "encoder", "jobs"]),
 ]
 
@@ -120,8 +125,8 @@ LABELS = {
     "drum": "Drum radius", "ahead": "Lines roll in early", "fit_min": "Shrink long lines to",
     "keep_semicolons": "Keep ; in lyrics", "lyrics_offset": "Move all lyrics", "bpm": "Tempo",
     "no_intro": "No title card", "intro": "Line under the title card", "intro_length": "Title card length",
-    "fade_in": "Fade in", "fade_out": "Fade out", "time": "Show", "time_position": "Where",
-    "time_size": "Text size", "time_x": "In from the sides", "time_y": "Down",
+    "fade_in": "Fade in", "fade_out": "Fade out", "time": "Show", "time_position": "Row",
+    "time_size": "Text size", "time_x": "Ends in from the sides", "time_y": "All down",
     "fx": "Moving background", "fx_speed": "Speed", "fx_over_text": "Strength over lyrics",
     "glow": "Glow behind the cover", "glow_smooth": "Glow calmness", "no_pulse": "Cover stays still on kicks",
     "spectrum": "Styles", "spectrum_opacity": "Opacity", "spectrum_color": "Colours", "bands": "Bands",
@@ -190,7 +195,7 @@ def make_schema():
             item.update(kind="multi", choices=MULTI[a.dest], default=[])
         elif a.choices:
             item.update(kind="choice", choices=[str(c) for c in a.choices],
-                        default="" if a.default is None else str(a.default))
+                        default="" if a.default is None else str(a.default), blank=BLANK.get(a.dest, "auto"))
         elif a.type in (int, float):
             lo, hi, step = RANGES.get(a.dest, (None, None, 1 if a.type is int else 0.1))
 
@@ -199,7 +204,7 @@ def make_schema():
             if a.nargs == "?" and a.default is None:
                 item.update(kind="switch", default=None, const=a.const)
             elif a.default is None or a.dest in AUTO_ZERO:
-                item.update(kind="number", optional=True, default=None)
+                item.update(kind="number", optional=True, default=None, blank=BLANK.get(a.dest, "auto"))
             else:
                 item.update(kind="number", optional=False, default=a.default)
 
@@ -216,6 +221,19 @@ def make_schema():
 
     return out
 
+
+# What the choice of leaving a choice open is called, where auto says too
+# little
+BLANK = {}
+
+# Each time stamp's options are named and ranged alike
+for _part, _side, _what in mvg_drum.STAMPS:
+    BLANK[_part + "_position"] = "shared"
+    BLANK[_part + "_size"] = "same"
+    LABELS.update({_part + "_position": "Row", _part + "_align": "On its row", _part + "_x": "To the right",
+                   _part + "_y": "Down", _part + "_size": "Text size"})
+    RANGES.update({_part + "_x": (-1900, 1900, 1), _part + "_y": (-1000, 1000, 1), _part + "_size": (12, 96, 1)})
+    UNITS.update({_part + "_x": "px", _part + "_y": "px", _part + "_size": "px"})
 
 SCHEMA = make_schema()
 
