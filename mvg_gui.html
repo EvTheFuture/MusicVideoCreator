@@ -286,6 +286,14 @@ h1, h2, h3 {
 
 /* ------------------------------------------------------------ monitor */
 
+#stale {
+    margin-bottom: 14px;
+    padding: 9px 13px;
+    border: 1px solid var(--copper);
+    border-radius: var(--radius);
+    color: var(--copper);
+}
+
 #songHead {
     display: flex;
     align-items: baseline;
@@ -668,6 +676,42 @@ table.files td:nth-child(3) {
     border: 2px solid var(--copper);
     box-shadow: 0 0 0 4000px rgba(15, 20, 27, 0.62);
     pointer-events: none;
+    line-height: 1.2;
+}
+
+#pickBox span {
+    position: absolute;
+    left: 0;
+    top: 0;
+    padding: 2px 8px 3px 6px;
+    background: var(--copper);
+    color: var(--copper-ink);
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 0 0 var(--radius) 0;
+}
+
+/* The corner to pull: larger than it looks, to be easy to take hold of */
+#pickGrip {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 26px;
+    height: 26px;
+    pointer-events: auto;
+    cursor: nwse-resize;
+    background: linear-gradient(135deg, transparent 50%, var(--copper) 50%);
+}
+
+#pickTools label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#pickNote {
+    margin-top: -4px;
+    color: var(--copper);
 }
 
 #pickTools input[type="range"] {
@@ -1107,6 +1151,8 @@ table.files td:nth-child(3) {
     </aside>
 
     <main id="stage">
+        <div id="stale" hidden>The program's files have changed since it was started, so this page may not
+        match it. Stop mvg_gui.py (Ctrl+C where it runs) and start it again, then reload this page.</div>
         <div id="noSong" class="dim">Choose a song on the left, or fetch one from Mureka.</div>
         <div id="song" hidden>
             <div id="songHead">
@@ -1153,22 +1199,24 @@ table.files td:nth-child(3) {
 
                 <div id="backdrop">
                     <h3>Background</h3>
-                    <p>The blurred background is cut from the cover: the part inside the frame. Drag the frame
-                    to move it, scroll over the picture or use Zoom to make it smaller. With a video the
-                    background moves along, or stays on the one still frame the slider chooses.</p>
+                    <p>The blurred background is cut from the cover: the part inside the frame. Pull the
+                    frame's corner (or scroll, or use Zoom) to make it smaller, drag it to where it should be.
+                    With a video the background moves along, or stays on the one still frame the slider
+                    chooses.</p>
                     <div id="pick">
                         <video id="pickVideo" muted loop playsinline preload="auto"></video>
                         <img id="pickImage" alt="The cover the background is cut from">
-                        <div id="pickBox"></div>
+                        <div id="pickBox"><span>Background</span><i id="pickGrip" title="Pull to make the frame smaller or larger"></i></div>
                     </div>
                     <div class="tools" id="pickTools">
                         <label id="pickStillLabel"><input type="checkbox" id="pickStill"> One still frame as the background</label>
                         <input type="range" id="pickTime" min="0" max="10" step="0.05" value="0" aria-label="Time of the still frame in the video">
                         <span class="num dim" id="pickTimeText"></span>
-                        <label>Zoom <input type="range" id="pickZoom" min="1" max="4" step="0.05" value="1"></label>
+                        <label>Zoom <input type="range" id="pickZoom" min="1" max="4" step="0.05" value="1">
+                            <span class="num" id="pickZoomText"></span></label>
                         <button class="btn quiet" id="pickCentre">Back to the middle</button>
-                        <span class="dim" id="pickNote"></span>
                     </div>
+                    <p id="pickNote"></p>
                 </div>
 
                 <h3>In this song's folder</h3>
@@ -1418,6 +1466,7 @@ async function loadState() {
     }
 
     $("root").textContent = data.root;
+    $("stale").hidden = !data.stale;
     showSongs();
     showPresets();
 }
@@ -2224,7 +2273,7 @@ function showFiles() {
 // The part of the cover the background is cut from, chosen on the cover
 // itself: a frame in the video's shape to drag, a video that plays, or
 // stands on the still frame while its slider is moved
-const pick = { name: "", video: false, x: 0.5, y: 0.5, zoom: 1 };
+const pick = { name: "", video: false, x: 0.5, y: 0.5, zoom: 1, note: "" };
 
 function pickFile() {
 
@@ -2233,9 +2282,10 @@ function pickFile() {
     }) || null;
 }
 
-// The frame over the cover: as large a piece in the video's shape as fits
-// the cover, smaller by the zoom, at x and y of the room it has to move
-function placeBox() {
+// The frame's size on the cover at a zoom, as parts of the cover's width and
+// height: as large a piece in the video's shape as fits the cover, smaller
+// by the zoom. Nothing while the cover's own size is not known yet
+function pickFrame(zoom) {
 
     const el = pick.video && !$("pickVideo").hidden ? $("pickVideo") : $("pickImage");
     const cw = el.videoWidth || el.naturalWidth;
@@ -2248,16 +2298,58 @@ function placeBox() {
         return null;
     }
 
-    const scale = Math.max(w * pick.zoom / cw, h * pick.zoom / ch);
-    const fw = Math.min(1, w / (scale * cw));
-    const fh = Math.min(1, h / (scale * ch));
-    const box = $("pickBox").style;
-    box.width = (fw * 100) + "%";
-    box.height = (fh * 100) + "%";
-    box.left = ((1 - fw) * pick.x * 100) + "%";
-    box.top = ((1 - fh) * pick.y * 100) + "%";
+    const scale = Math.max(w * zoom / cw, h * zoom / ch);
 
-    return { fw: fw, fh: fh };
+    return { fw: Math.min(1, w / (scale * cw)), fh: Math.min(1, h / (scale * ch)) };
+}
+
+// The frame drawn at x and y of the room it has to move in
+function placeBox() {
+
+    const frame = pickFrame(pick.zoom);
+
+    if (!frame) {
+        return null;
+    }
+
+    const box = $("pickBox").style;
+    box.width = (frame.fw * 100) + "%";
+    box.height = (frame.fh * 100) + "%";
+    box.left = ((1 - frame.fw) * pick.x * 100) + "%";
+    box.top = ((1 - frame.fh) * pick.y * 100) + "%";
+    $("pickZoomText").textContent = pick.zoom.toFixed(2) + "x";
+
+    // A frame as large as the cover has nowhere to go: said, with the way out
+    $("pickNote").textContent = frame.fw > 0.999 && frame.fh > 0.999
+        ? "The frame is the whole picture now, which has the frame's shape. Pull the frame's corner, or zoom, to choose a part of it."
+        : pick.note;
+
+    return frame;
+}
+
+// Another zoom with a point of the frame held in place: its middle (keep
+// 0.5) for the wheel and the slider, its top left corner (keep 0) when the
+// bottom right one is pulled
+function pickZoomTo(zoom, keep) {
+
+    const before = pickFrame(pick.zoom);
+    const next = Math.round(Math.max(1, Math.min(4, zoom)) * 20) / 20;
+    const after = pickFrame(next);
+
+    if (!before || !after) {
+        return;
+    }
+
+    const clamp = function (v) {
+        return Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000;
+    };
+    const left = (1 - before.fw) * pick.x + before.fw * keep - after.fw * keep;
+    const top = (1 - before.fh) * pick.y + before.fh * keep - after.fh * keep;
+    pick.zoom = next;
+    pick.x = after.fw < 0.999 ? clamp(left / (1 - after.fw)) : 0.5;
+    pick.y = after.fh < 0.999 ? clamp(top / (1 - after.fh)) : 0.5;
+    $("pickZoom").value = next;
+    placeBox();
 }
 
 function showPicker() {
@@ -2279,7 +2371,7 @@ function showPicker() {
         pick.video = file.cover === "video";
         video.hidden = !pick.video;
         image.hidden = pick.video;
-        $("pickNote").textContent = "";
+        pick.note = "";
 
         if (pick.video) {
             video.src = media(file.name);
@@ -2291,9 +2383,12 @@ function showPicker() {
     }
 
     const still = "still_background" in S.settings;
-    pick.x = valueOf("background_x");
-    pick.y = valueOf("background_y");
-    pick.zoom = valueOf("background_zoom");
+
+    // A program started before these settings came (see the note at the
+    // top of the page) does not know them yet
+    pick.x = S.byDest.background_x ? valueOf("background_x") : 0.5;
+    pick.y = S.byDest.background_y ? valueOf("background_y") : 0.5;
+    pick.zoom = S.byDest.background_zoom ? valueOf("background_zoom") : 1;
     $("pickStillLabel").hidden = !pick.video;
     $("pickStill").checked = still;
     $("pickTime").hidden = !pick.video || !still;
@@ -2327,6 +2422,10 @@ function showPicker() {
 function pickSet(values) {
 
     for (const dest of Object.keys(values)) {
+
+        if (!S.byDest[dest]) {
+            continue;
+        }
 
         if (values[dest] === null || same(values[dest], S.byDest[dest].default)) {
             delete S.settings[dest];
@@ -2597,28 +2696,36 @@ $("pickVideo").addEventListener("error", function () {
         this.hidden = true;
         $("pickImage").hidden = false;
         $("pickImage").src = media(pick.name.split("/").pop(), "thumb");
-        $("pickNote").textContent = "This browser cannot play the video here, so its first frame is shown.";
+        pick.note = "This browser cannot play the video here, so its first frame is shown.";
     }
 });
 
 $("pickImage").addEventListener("load", placeBox);
 
-// Drag the frame: it follows the pointer, the settings and the preview
-// when it is let go
+// Drag the frame to move it, pull its corner to size it: it follows the
+// pointer, the settings and the preview when it is let go
 (function () {
 
     const view = $("pick");
     let from = null;
 
     view.addEventListener("pointerdown", function (ev) {
-        from = { px: ev.clientX, py: ev.clientY, x: pick.x, y: pick.y };
+        const frame = pickFrame(pick.zoom);
+
+        if (!frame) {
+            return;
+        }
+
+        from = { px: ev.clientX, py: ev.clientY, x: pick.x, y: pick.y, size: ev.target.id === "pickGrip",
+                 left: (1 - frame.fw) * pick.x, top: (1 - frame.fh) * pick.y };
         view.setPointerCapture(ev.pointerId);
         view.classList.add("held");
     });
     view.addEventListener("pointermove", function (ev) {
-        const room = from ? placeBox() : null;
+        const frame = from ? pickFrame(pick.zoom) : null;
+        const whole = from ? pickFrame(1) : null;
 
-        if (!room) {
+        if (!frame || !whole) {
             return;
         }
 
@@ -2627,13 +2734,23 @@ $("pickImage").addEventListener("load", placeBox);
             return Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000;
         };
 
-        // Only where there is room to move
-        if (room.fw < 0.999) {
-            pick.x = clamp(from.x + (ev.clientX - from.px) / (r.width * (1 - room.fw)));
+        // The corner: the frame reaches from its top left corner to the
+        // pointer, as far as its shape lets it
+        if (from.size) {
+            const wide = (ev.clientX - r.left) / r.width - from.left;
+            const tall = ((ev.clientY - r.top) / r.height - from.top) * whole.fw / whole.fh;
+            pickZoomTo(whole.fw / Math.max(0.02, wide, tall), 0);
+
+            return;
         }
 
-        if (room.fh < 0.999) {
-            pick.y = clamp(from.y + (ev.clientY - from.py) / (r.height * (1 - room.fh)));
+        // Only where there is room to move
+        if (frame.fw < 0.999) {
+            pick.x = clamp(from.x + (ev.clientX - from.px) / (r.width * (1 - frame.fw)));
+        }
+
+        if (frame.fh < 0.999) {
+            pick.y = clamp(from.y + (ev.clientY - from.py) / (r.height * (1 - frame.fh)));
         }
 
         placeBox();
@@ -2643,31 +2760,27 @@ $("pickImage").addEventListener("load", placeBox);
         if (from) {
             from = null;
             view.classList.remove("held");
-            pickSet({ background_x: pick.x, background_y: pick.y });
+            pickSet({ background_x: pick.x, background_y: pick.y, background_zoom: pick.zoom });
         }
     });
 
     const zoomed = later(function () {
-        pickSet({ background_zoom: pick.zoom });
+        pickSet({ background_x: pick.x, background_y: pick.y, background_zoom: pick.zoom });
     }, 350);
 
     view.addEventListener("wheel", function (ev) {
         ev.preventDefault();
-        const next = pick.zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1);
-        pick.zoom = Math.round(Math.max(1, Math.min(4, next)) * 20) / 20;
-        $("pickZoom").value = pick.zoom;
-        placeBox();
+        pickZoomTo(pick.zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1), 0.5);
         zoomed();
     }, { passive: false });
 }());
 
 $("pickZoom").addEventListener("input", function () {
-    pick.zoom = parseFloat(this.value);
-    placeBox();
+    pickZoomTo(parseFloat(this.value), 0.5);
 });
 
 $("pickZoom").addEventListener("change", function () {
-    pickSet({ background_zoom: parseFloat(this.value) });
+    pickSet({ background_x: pick.x, background_y: pick.y, background_zoom: pick.zoom });
 });
 
 // The still frame's time: the video shows it while the slider moves

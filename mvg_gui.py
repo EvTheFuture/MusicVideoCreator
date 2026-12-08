@@ -50,6 +50,12 @@ import mvg_song
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "mvg")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "mvg")
 
+# The program's files as they were when it started: the page is read anew
+# each time it is opened, the program is not, and a page newer than its
+# program says so
+PARTS = [os.path.join(HERE, name) for name in ("mvg_gui.py", "mvg_drum.py", "mvg_song.py")]
+STARTED = {path: os.path.getmtime(path) for path in PARTS if os.path.exists(path)}
+
 # One key per run: the page gets it and sends it with every request, so no
 # other page open in the browser can drive this server
 KEY = secrets.token_urlsafe(18)
@@ -793,7 +799,9 @@ class Handler(BaseHTTPRequestHandler):
                                            [{"name": "Advanced", "needs": ""}],
                                  "builtin": BUILTIN, "presets": read_json(os.path.join(CONFIG, "presets.json"), {}),
                                  "last": clean_settings(read_json(os.path.join(CONFIG, "last.json"), {}), True),
-                                 "root": self.library.root})
+                                 "root": self.library.root,
+                                 "stale": any(not os.path.exists(path) or os.path.getmtime(path) != stamp
+                                              for path, stamp in STARTED.items())})
             elif parts == ["api", "song"]:
                 self.reply(200, self.library.detail((query.get("id") or [""])[0]))
             elif parts == ["api", "job"]:
