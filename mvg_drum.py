@@ -999,6 +999,8 @@ class Progress:
         self.tty = sys.stderr.isatty()
         self.t0 = time.time()
         self.shown = -1
+        self.said = 0.0
+        self.first = None
 
     @staticmethod
     def clock(s):
@@ -1011,25 +1013,39 @@ class Progress:
         return "%d:%02d:%02d" % (h, m, s) if h else "%d:%02d" % (m, s)
 
     def update(self, done):
-        """Report after a frame; often on a terminal, every 5 % otherwise."""
+        """Report after a frame; often on a terminal, otherwise every 5 % and
+        at least every 10 s."""
 
+        now = time.time()
         pct = done * 100 // max(1, self.total)
+
+        # The speed is counted from the first frame: before it the workers
+        # start their browsers and run the song up to their parts, which
+        # would make the speed look far lower and the time left far longer
+        if self.first is None:
+            self.first = (now, done)
 
         if self.tty:
 
             if done % 5 and done != self.total:
                 return
-        elif pct // 5 == self.shown // 5 and done != self.total:
+        elif pct // 5 == self.shown // 5 and now - self.said < 10 and done != self.total:
             return
 
         self.shown = pct
-        spent = time.time() - self.t0
-        rate = done / spent if spent > 0 else 0
-        left = (self.total - done) / rate if rate else 0
+        self.said = now
+        spent = now - self.t0
+        since = now - self.first[0]
         bar = "#" * (pct // 4) + "-" * (25 - pct // 4)
-        line = "[%s] %3d%%  %d/%d frames  video %s/%s  %.1f fps  %s spent  %s left" % (
-            bar, pct, done, self.total, self.clock(done / self.fps), self.clock(self.total / self.fps),
-            rate, self.clock(spent), self.clock(left))
+        line = "[%s] %3d%%  %d/%d frames  video %s/%s  " % (
+            bar, pct, done, self.total, self.clock(done / self.fps), self.clock(self.total / self.fps))
+
+        # A speed only once there are a few seconds of frames to count
+        if since >= 5 and done > self.first[1]:
+            rate = (done - self.first[1]) / since
+            line += "%.1f fps  %s spent  %s left" % (rate, self.clock(spent), self.clock((self.total - done) / rate))
+        else:
+            line += "starting, %s spent" % self.clock(spent)
 
         if self.tty:
             sys.stderr.write("\r" + line + "\x1b[K")
