@@ -77,7 +77,7 @@ GROUPS = [
     ("Title and lyrics", "", ["title", "artist", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
                               "lyrics_offset", "bpm"]),
     ("Opening and end", "", ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
-    ("Time", "", ["time", "time_position", "time_size"]),
+    ("Time", "", ["time", "time_position", "time_size", "time_x", "time_y"]),
     ("Background effects", "", ["fx", "fx_speed", "fx_over_text", "glow", "glow_smooth", "no_pulse"]),
     ("Spectrum", "", ["spectrum", "spectrum_opacity", "spectrum_color", "bands", "gain", "smooth"]),
     ("Ring", "ring", ["ring_from", "ring_mirror", "ring_length", "ring_rest", "ring_offset", "ring_depth",
@@ -93,7 +93,8 @@ RANGES = {
     "background_zoom": (1, 4, 0.05), "lyric_size": (20, 120, 1), "drum": (0.6, 3.5, 0.1),
     "ahead": (0, 2000, 50), "fit_min": (0.3, 1, 0.05), "lyrics_offset": (-2000, 2000, 10),
     "bpm": (0, 240, 1), "intro_length": (2, 10, 0.5), "fade_in": (0, 5, 0.1), "fade_out": (0, 10, 0.1),
-    "time_size": (12, 72, 1), "fx_speed": (0.1, 3, 0.1), "fx_over_text": (0, 1, 0.05),
+    "time_size": (12, 72, 1), "time_x": (-60, 900, 1), "time_y": (-1000, 1000, 1),
+    "fx_speed": (0.1, 3, 0.1), "fx_over_text": (0, 1, 0.05),
     "glow_smooth": (0, 1, 0.05), "spectrum_opacity": (0, 1, 0.05), "bands": (8, 128, 1), "gain": (0.2, 2, 0.05),
     "smooth": (0, 1, 0.05), "ring_length": (5, 240, 1), "ring_rest": (0, 40, 1), "ring_offset": (0, 80, 1),
     "ring_depth": (0.5, 2, 0.05), "ring_shadow": (0, 1, 0.05), "wave_height": (20, 500, 2),
@@ -111,7 +112,8 @@ LABELS = {
     "keep_semicolons": "Keep ; in lyrics", "lyrics_offset": "Move all lyrics", "bpm": "Tempo",
     "no_intro": "No title card", "intro": "Line under the title card", "intro_length": "Title card length",
     "fade_in": "Fade in", "fade_out": "Fade out", "time": "Show", "time_position": "Where",
-    "time_size": "Text size", "fx": "Moving background", "fx_speed": "Speed", "fx_over_text": "Strength over lyrics",
+    "time_size": "Text size", "time_x": "In from the sides", "time_y": "Down",
+    "fx": "Moving background", "fx_speed": "Speed", "fx_over_text": "Strength over lyrics",
     "glow": "Glow behind the cover", "glow_smooth": "Glow calmness", "no_pulse": "Cover stays still on kicks",
     "spectrum": "Styles", "spectrum_opacity": "Opacity", "spectrum_color": "Colours", "bands": "Bands",
     "gain": "Height", "smooth": "Calmness", "ring_from": "Bars come from", "ring_mirror": "Mirrored half",
@@ -126,7 +128,7 @@ LABELS = {
 # Units after a number
 UNITS = {
     "cover_fade": "s", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
-    "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "ring_length": "px",
+    "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows",
 }
 

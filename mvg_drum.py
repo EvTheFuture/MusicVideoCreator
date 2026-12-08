@@ -1506,6 +1506,11 @@ def build_parser():
     p.add_argument("--time-position", choices=["bottom", "top", "cover"], default="bottom",
                    help="where the time is: along the frame's bottom (default) or top edge, or under the cover")
     p.add_argument("--time-size", type=float, default=28, help="size of the time's text, px at 1080p (default 28)")
+    p.add_argument("--time-x", type=float, default=0.0, metavar="PX",
+                   help="move the time in from the sides, px at 1080p: more than 0 towards the middle (the left "
+                        "end to the right, the right end to the left), less than 0 towards the edges (default 0)")
+    p.add_argument("--time-y", type=float, default=0.0, metavar="PX",
+                   help="move the time down, px at 1080p; less than 0 moves it up (default 0)")
     p.add_argument("--title")
     p.add_argument("--artist")
     p.add_argument("--size", default="1920x1080")
@@ -1709,6 +1714,7 @@ def main(argv=None):
         "waveHeight": max(20.0, opts.wave_height),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
         "time": opts.time, "timePosition": opts.time_position, "timeSize": opts.time_size,
+        "timeX": opts.time_x, "timeY": opts.time_y,
     }
     page = os.path.join(work, "frame.html")
 

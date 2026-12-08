@@ -199,7 +199,8 @@ Viewers decide in the first seconds whether to stay, and YouTube's retention rep
 `--time elapsed|left|both|total` shows the song's time: `elapsed` (1:23), `left` (-2:20), `both` (elapsed
 at the left end, left at the right end) or `total` (1:23 / 3:43). `--time-position bottom|top|cover`
 puts it along the frame's bottom (default) or top edge, or under the cover; `--time-size` is its text
-size in px at 1080p (default 28). With `--spectrum wave --wave-progress` the two make a progress bar
+size in px at 1080p (default 28). From there `--time-x PX` moves it in from the sides (both ends towards
+the middle; less than 0: towards the edges) and `--time-y PX` down (less than 0: up), in px at 1080p. With `--spectrum wave --wave-progress` the two make a progress bar
 with its times at the ends.
 
 There is no silent pre-roll before the music on purpose. Fades apply whenever a render starts at the

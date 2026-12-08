@@ -1723,7 +1723,8 @@ function loadEdges() {
 // --time: the song's position as text. elapsed "1:23", left "-2:20", both
 // (elapsed at the left end, left at the right end) or total "1:23 / 3:43".
 // --time-position: along the frame's bottom or top edge, or under the cover
-// (below the ring's reach and the bars when they are there)
+// (below the ring's reach and the bars when they are there), moved from
+// there by --time-x and --time-y
 const timeEl = document.getElementById("time");
 const timeA = document.getElementById("timeA");
 const timeB = document.getElementById("timeB");
@@ -1735,6 +1736,8 @@ if (timeOn) {
     timeEl.style.fontSize = size.toFixed(1) + "px";
     timeEl.style.lineHeight = "1";
 
+    let at = null;
+
     if (CFG.timePosition === "cover") {
         let top = coverY + coverH + H * 0.02;
 
@@ -1744,12 +1747,18 @@ if (timeOn) {
             top = coverY + coverH + ringRest + ringReach + H * 0.012;
         }
 
-        place(timeEl, coverX, Math.round(Math.min(top, H - size - H * 0.01)), coverW);
+        at = { left: coverX, top: Math.min(top, H - size - H * 0.01), width: coverW };
     } else {
         const edge = Math.round(H * 0.03);
-        place(timeEl, Math.round(W * 0.03), CFG.timePosition === "top" ? edge : Math.round(H - edge - size),
-              W - 2 * Math.round(W * 0.03));
+        at = { left: Math.round(W * 0.03), top: CFG.timePosition === "top" ? edge : H - edge - size,
+               width: W - 2 * Math.round(W * 0.03) };
     }
+
+    // --time-x moves both ends in from the sides (less than 0: out), so
+    // elapsed and left stay a pair; --time-y moves the line down (up)
+    const dx = CFG.timeX * H / 1080;
+    const dy = CFG.timeY * H / 1080;
+    place(timeEl, Math.round(at.left + dx), Math.round(at.top + dy), Math.max(0, Math.round(at.width - 2 * dx)));
 }
 
 function clock(sec) {
