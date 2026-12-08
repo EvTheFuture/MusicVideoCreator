@@ -2158,6 +2158,7 @@ dialog p {
                 with # are notes. The line being sung is lit while the song plays, a line not understood is
                 marked red; changes show on the drum at once, saved or not.</p>
                 <p class="dim" id="checkKeys">In the text: <kbd>Ctrl+Space</kbd> play or pause,
+                <kbd>Shift+Space</kbd> play on from the cursor's line,
                 <kbd>Ctrl+Enter</kbd> the line starts now and the cursor goes on (tap along as the song
                 plays), <kbd>Ctrl+Shift+Enter</kbd> the line ends now, <kbd>Alt+Enter</kbd> play the line,
                 <kbd>Alt+Left</kbd> <kbd>Alt+Right</kbd> move it 0.1 s, with <kbd>Shift</kbd> the lines
@@ -6053,6 +6054,34 @@ function nudge(by, all) {
     area.focus();
 }
 
+// Play on from the cursor line, a second before it so its first word is
+// heard; on a line that is no lyric line, from the next one below. Plays
+// on, unlike Play this line
+function playFromCursor() {
+
+    const area = $("lyricsText");
+    const rows = area.value.split("\n");
+    let n = area.value.slice(0, area.selectionStart).split("\n").length - 1;
+
+    while (n < rows.length && !LINE.test(rows[n])) {
+        n += 1;
+    }
+
+    if (n >= rows.length) {
+        toast("No lyric line at or below the cursor", true);
+
+        return;
+    }
+
+    seek(seconds(LINE.exec(rows[n])[1]) - 1);
+    check.stopAt = null;
+    check.last = -1;
+
+    if (!S.playing) {
+        $("play").click();
+    }
+}
+
 // Play the cursor line from a second before it, and stop just after it:
 // its end, else the next line's start
 function playLine() {
@@ -6736,6 +6765,9 @@ $("lyricsText").addEventListener("keydown", function (ev) {
     if (ctrl && ev.key === "s") {
         ev.preventDefault();
         saveLyrics(false);
+    } else if (ev.shiftKey && !ctrl && !ev.altKey && (ev.code === "Space" || ev.key === " ")) {
+        ev.preventDefault();
+        playFromCursor();
     } else if (ctrl && ev.key === "Enter") {
         ev.preventDefault();
         stamp(ev.shiftKey, !ev.shiftKey);

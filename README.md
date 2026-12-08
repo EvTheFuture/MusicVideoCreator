@@ -78,7 +78,8 @@ always the current one.
   song, without background, spectrum or effects; the line being sung is lit in the text and a line
   not understood is marked red. Every change shows on the drum at once, saved or not, with the
   video's drum settings (size, radius, lines rolling in early, tempo, lyrics offset). For timing:
-  Ctrl+Space plays and pauses, wherever the focus is (also a keyboard's play key); Ctrl+Enter sets the cursor line's start to now and moves on to the
+  Ctrl+Space plays and pauses, wherever the focus is (also a keyboard's play key); Shift+Space
+  plays on from the cursor's line (from a second before it); Ctrl+Enter sets the cursor line's start to now and moves on to the
   next line, so the lines can be tapped in as the song plays; Ctrl+Shift+Enter sets its end;
   Alt+Enter plays the line from a second before it and stops after it; Alt+Left and Alt+Right move
   it 0.1 s (with Shift the lines after it too, for lyrics that drift). The speed can be lowered to
