@@ -906,7 +906,12 @@ dialog p {
     cursor: grabbing;
 }
 
+/* The picture is only looked at: the pointer is the frame's. Left to
+   itself the browser would pick the picture up and drag a copy of it away */
 #pick video, #pick img {
+    pointer-events: none;
+    -webkit-user-drag: none;
+    user-select: none;
     display: block;
     max-width: 100%;
     max-height: calc(94vh - 250px);
@@ -1620,7 +1625,7 @@ dialog p {
     background moves along, or stays on the one still frame the slider chooses.</p>
     <div id="pick">
         <video id="pickVideo" muted loop playsinline preload="auto"></video>
-        <img id="pickImage" alt="The cover the background is cut from">
+        <img id="pickImage" alt="The cover the background is cut from" draggable="false">
         <div id="pickBox"><span>Background</span><i id="pickGrip" title="Pull to make the frame smaller or larger"></i></div>
     </div>
     <div class="tools" id="pickTools">
@@ -3775,6 +3780,13 @@ $("pickImage").addEventListener("load", placeBox);
                  left: (1 - frame.fw) * pick.x, top: (1 - frame.fh) * pick.y };
         view.setPointerCapture(ev.pointerId);
         view.classList.add("held");
+        ev.preventDefault();
+    });
+
+    // The browser's own dragging of a picture or of marked text never
+    // starts here: it would take the pointer away from the frame
+    view.addEventListener("dragstart", function (ev) {
+        ev.preventDefault();
     });
     view.addEventListener("pointermove", function (ev) {
         const frame = from ? pickFrame(pick.zoom) : null;
@@ -3810,14 +3822,18 @@ $("pickImage").addEventListener("load", placeBox);
 
         placeBox();
     });
-    view.addEventListener("pointerup", function () {
+    const letGo = function () {
 
         if (from) {
             from = null;
             view.classList.remove("held");
             pickSet({ background_x: pick.x, background_y: pick.y, background_zoom: pick.zoom });
         }
-    });
+    };
+
+    // Also when the pointer is taken away without being lifted
+    view.addEventListener("pointerup", letGo);
+    view.addEventListener("pointercancel", letGo);
 
     const zoomed = later(function () {
         pickSet({ background_x: pick.x, background_y: pick.y, background_zoom: pick.zoom });
