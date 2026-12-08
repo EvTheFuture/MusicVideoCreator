@@ -1017,6 +1017,97 @@ dialog p {
     width: 86px;
 }
 
+/* ------------------------------------------------------------ thumbnail */
+
+#posterView {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+#posterBig {
+    position: relative;
+    flex: 1 1 480px;
+    max-width: 720px;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+#posterBig img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+#posterBig.busy img {
+    opacity: 0.55;
+}
+
+#posterBig .note {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    padding: 2px 8px;
+    background: rgba(15, 20, 27, 0.75);
+    border-radius: var(--radius);
+}
+
+#posterBig.busy .note {
+    color: var(--copper);
+}
+
+/* The size a phone's feed shows a thumbnail at */
+#posterSmall {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 190px;
+}
+
+#posterSmall img {
+    width: 168px;
+    height: 94px;
+    border-radius: 6px;
+    background: #000;
+}
+
+#posterSmall label {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+}
+
+#posterError {
+    color: var(--bad);
+    white-space: pre-wrap;
+}
+
+#posterForm input[type="range"] {
+    accent-color: var(--copper);
+}
+
+#posterForm .field:not(.num) {
+    flex: 1;
+    min-width: 0;
+}
+
+#posterForm .well {
+    width: 40px;
+    height: 28px;
+    padding: 0;
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+#posterForm.notFull .full {
+    display: none;
+}
+
 #renderJob {
     max-width: 760px;
     margin: 14px 0;
@@ -1511,6 +1602,7 @@ dialog p {
             <div id="tabs" role="tablist">
                 <button role="tab" data-tab="files" aria-selected="true">Cover and files</button>
                 <button role="tab" data-tab="lyrics" aria-selected="false">Lyrics</button>
+                <button role="tab" data-tab="poster" aria-selected="false">Thumbnail</button>
                 <button role="tab" data-tab="render" aria-selected="false">Render</button>
             </div>
 
@@ -1554,6 +1646,84 @@ dialog p {
                 <p style="margin-top:8px">One line per lyric line: start, optionally " - " and the end, then the
                 words. Times as m:ss.cc. A name in [brackets] on its own line starts a section. Lines starting
                 with # are notes. Play the song, pause where a line should start, and set it from the playhead.</p>
+            </section>
+
+            <section class="panel" id="tab-poster" hidden>
+                <p>The picture YouTube shows for the video. Large words, strong contrast and nothing
+                that matters in the bottom right corner, where YouTube shows the video's length.</p>
+                <div id="posterView">
+                    <div id="posterBig">
+                        <img id="posterShot" alt="The thumbnail as it will be saved">
+                        <span class="note" id="posterNote">No thumbnail drawn yet</span>
+                    </div>
+                    <div id="posterSmall">
+                        <img id="posterPhone" alt="The thumbnail at the size of a phone's feed">
+                        <span class="dim">As small as in a phone's feed: still readable?</span>
+                        <label><input type="checkbox" id="posterBadge" checked> Show YouTube's length badge</label>
+                    </div>
+                </div>
+                <p id="posterError" hidden></p>
+
+                <div class="grid2" id="posterForm">
+                    <span>Layout</span>
+                    <div class="seg" data-key="layout">
+                        <button type="button" data-v="full" title="The picture fills the frame, the words over it">Picture</button>
+                        <button type="button" data-v="split" title="The cover on the right, the words on the left">Cover beside</button>
+                        <button type="button" data-v="title" title="The words alone over the blurred cover">Words only</button>
+                    </div>
+                    <span>Look of the words</span>
+                    <div class="seg" data-key="style">
+                        <button type="button" data-v="bold" title="Solid colour, thick outline, block shadow">Bold</button>
+                        <button type="button" data-v="neon" title="A glowing tube">Neon</button>
+                        <button type="button" data-v="glow" title="Warm white in a coloured halo">Glow</button>
+                        <button type="button" data-v="clean" title="White with a soft shadow">Clean</button>
+                    </div>
+                    <label for="posterText">Big words</label>
+                    <div class="inline">
+                        <input class="field" id="posterText" data-key="text" maxlength="80">
+                        <label><input type="checkbox" data-key="caps"> Capitals</label>
+                    </div>
+                    <label for="posterLine">Line above them</label>
+                    <input class="field" id="posterLine" data-key="line" maxlength="60" placeholder="none, or e.g. Lyric video">
+                    <span>Colour</span>
+                    <div class="inline">
+                        <label><input type="checkbox" id="posterAuto"> From the cover</label>
+                        <input type="color" class="well" id="posterColor" aria-label="Colour of the words">
+                    </div>
+                    <label for="posterFont">Typeface</label>
+                    <div class="inline">
+                        <input class="field" id="posterFont" data-key="font" list="posterFonts" placeholder="Anton, Barlow Condensed, ...">
+                        <datalist id="posterFonts"></datalist>
+                    </div>
+                    <span>Also</span>
+                    <div class="inline">
+                        <label><input type="checkbox" data-key="artist"> by-line</label>
+                        <label><input type="checkbox" data-key="avatar"> Creator's picture</label>
+                    </div>
+                    <label for="posterPicture">Picture</label>
+                    <div class="inline">
+                        <select class="field" id="posterPicture" data-key="picture"></select>
+                        <span id="posterAtBox">at <input class="field num" type="number" id="posterAt" data-key="at" min="0" step="0.5"> s</span>
+                    </div>
+                    <label for="posterDim">Darken behind words</label>
+                    <input type="range" id="posterDim" data-key="dim" min="0" max="1" step="0.05">
+                    <span class="full">Words at</span>
+                    <div class="seg full" data-key="textPosition">
+                        <button type="button" data-v="top">Top</button>
+                        <button type="button" data-v="bottom">Bottom</button>
+                    </div>
+                    <label class="full" for="posterX">Part across</label>
+                    <input class="full" type="range" id="posterX" data-key="x" min="0" max="1" step="0.01">
+                    <label class="full" for="posterY">Part up and down</label>
+                    <input class="full" type="range" id="posterY" data-key="y" min="0" max="1" step="0.01">
+                    <label class="full" for="posterZoom">Zoom</label>
+                    <input class="full" type="range" id="posterZoom" data-key="zoom" min="1" max="3" step="0.05">
+                </div>
+                <div class="tools">
+                    <button class="btn main" id="posterSave">Save thumbnail</button>
+                    <button class="btn" id="posterVariants" title="poster-full.jpg, poster-split.jpg and poster-title.jpg, to upload together in YouTube Studio's thumbnail test">Save three layouts to test</button>
+                    <span class="dim" id="posterSaved"></span>
+                </div>
             </section>
 
             <section class="panel" id="tab-render" hidden>
@@ -1675,7 +1845,7 @@ const PAGE = "/*PAGE*/";
 // and what is set for it
 const S = {
     schema: [], byDest: {}, groups: [], builtin: {}, presets: {}, last: {}, songs: [],
-    song: null, settings: {}, cover: "", preset: "", time: 0, playing: false, lines: [], sections: [],
+    song: null, settings: {}, cover: "", preset: "", poster: {}, time: 0, playing: false, lines: [], sections: [],
     fetchJob: null, renderJob: null,
 };
 
@@ -2043,6 +2213,212 @@ $("published").addEventListener("change", function () {
     });
 });
 
+// ---------------------------------------------------------------- thumbnail
+
+// The settings of the song's thumbnail, as the program keeps them
+const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false, color: "", font: "", picture: "",
+                 at: 0, x: 0.5, y: 0.5, zoom: 1, dim: 0.45, textPosition: "top", artist: true, avatar: true };
+let posterRun = 0;
+let posterUrl = "";
+
+function posterOpen() {
+
+    return !!S.song && !$("tab-poster").hidden;
+}
+
+// The controls from the settings
+function showPoster() {
+
+    const p = S.poster;
+    const form = $("posterForm");
+    const choices = S.song.files.filter(function (f) {
+        return f.cover;
+    });
+    const sel = $("posterPicture");
+    sel.textContent = "";
+    sel.append(h("option", { value: "", text: "The song's cover picture" }));
+
+    for (const f of choices) {
+        sel.append(h("option", { value: f.name, text: f.name + (f.cover === "video" ? " (video)" : "") }));
+    }
+
+    for (const el of form.querySelectorAll("[data-key]")) {
+        const key = el.dataset.key;
+
+        if (el.classList.contains("seg")) {
+
+            for (const b of el.children) {
+                b.setAttribute("aria-pressed", b.dataset.v === p[key] ? "true" : "false");
+            }
+        } else if (el.type === "checkbox") {
+            el.checked = !!p[key];
+        } else {
+            el.value = p[key];
+        }
+    }
+
+    $("posterText").placeholder = S.song.title;
+    $("posterAuto").checked = !p.color;
+    $("posterColor").value = p.color || "#ffd23f";
+    $("posterColor").disabled = !p.color;
+    form.classList.toggle("notFull", p.layout !== "full");
+
+    // A moment to take the picture from only for a video
+    const chosen = choices.find(function (f) {
+        return f.name === p.picture;
+    });
+    $("posterAtBox").hidden = !(chosen && chosen.cover === "video");
+}
+
+// After a change: kept with the song, shown, drawn anew
+function posterSet(key, value) {
+
+    S.poster[key] = value;
+    showPoster();
+    remember();
+    posterSoon();
+}
+
+async function posterPreview() {
+
+    if (!posterOpen()) {
+        return;
+    }
+
+    const run = ++posterRun;
+    const big = $("posterBig");
+    big.classList.add("busy");
+    $("posterNote").textContent = "Drawing";
+
+    try {
+        const res = await fetch("/api/poster", {
+            method: "POST",
+            headers: { "X-MVG-Key": KEY, "Content-Type": "application/json" },
+            body: JSON.stringify({ song: S.song.id, poster: S.poster,
+                                   badge: $("posterBadge").checked && S.song.length ? clock(S.song.length, 0) : "" }),
+        });
+
+        if (run !== posterRun || res.status === 409) {
+            return;
+        }
+
+        if (!res.ok) {
+            const data = await res.json().catch(function () {
+                return {};
+            });
+            throw new Error(data.error || "The thumbnail failed");
+        }
+
+        const blob = await res.blob();
+
+        if (run !== posterRun) {
+            return;
+        }
+
+        URL.revokeObjectURL(posterUrl);
+        posterUrl = URL.createObjectURL(blob);
+        $("posterShot").src = posterUrl;
+        $("posterPhone").src = posterUrl;
+        $("posterError").hidden = true;
+        $("posterNote").textContent = "Drawn in " + res.headers.get("X-MVG-Seconds") + " s" +
+            ($("posterBadge").checked ? ", the length badge only here" : "");
+    } catch (err) {
+
+        if (run === posterRun) {
+            $("posterError").textContent = err.message;
+            $("posterError").hidden = false;
+            $("posterNote").textContent = "The thumbnail failed";
+        }
+    } finally {
+
+        if (run === posterRun) {
+            big.classList.remove("busy");
+        }
+    }
+}
+
+const posterSoon = later(posterPreview, 400);
+
+async function posterSave(variants) {
+
+    $("posterSaved").textContent = variants ? "Saving three layouts" : "Saving";
+
+    try {
+        const data = await call("/api/poster-save", { song: S.song.id, poster: S.poster, variants: variants });
+        $("posterSaved").textContent = "";
+        const names = data.files.map(function (f) {
+            return f.name + " (" + megabytes(f.size) + ")";
+        });
+        toast("Saved " + names.join(", ") + " in the song's folder");
+        $("posterSaved").append("Saved: ");
+        data.files.forEach(function (f, i) {
+            $("posterSaved").append(i ? ", " : "", h("a", { href: media(f.name) + "&t=" + Date.now(), target: "_blank",
+                                                             rel: "noopener", text: f.name, style: "color:var(--steel)" }));
+        });
+        reloadSong().catch(fail);
+    } catch (err) {
+        $("posterSaved").textContent = "";
+        fail(err);
+    }
+}
+
+(function () {
+
+    const form = $("posterForm");
+
+    for (const el of form.querySelectorAll("[data-key]")) {
+        const key = el.dataset.key;
+
+        if (el.classList.contains("seg")) {
+
+            for (const b of el.children) {
+                b.addEventListener("click", function () {
+                    posterSet(key, b.dataset.v);
+                });
+            }
+        } else if (el.type === "checkbox") {
+            el.addEventListener("change", function () {
+                posterSet(key, el.checked);
+            });
+        } else if (el.type === "range" || el.type === "number") {
+
+            // A slider shows its place at once, draws when let go
+            el.addEventListener("input", function () {
+                S.poster[key] = parseFloat(el.value) || 0;
+            });
+            el.addEventListener("change", function () {
+                posterSet(key, parseFloat(el.value) || 0);
+            });
+        } else {
+            el.addEventListener("change", function () {
+                posterSet(key, el.value.trim());
+            });
+        }
+    }
+
+    $("posterAuto").addEventListener("change", function () {
+        posterSet("color", this.checked ? "" : $("posterColor").value);
+    });
+    $("posterColor").addEventListener("change", function () {
+        posterSet("color", this.value);
+    });
+    $("posterBadge").addEventListener("change", posterPreview);
+    $("posterSave").addEventListener("click", function () {
+        posterSave(false);
+    });
+    $("posterVariants").addEventListener("click", function () {
+        posterSave(true);
+    });
+}());
+
+// The installed typefaces to choose from by name, read once
+call("/api/fonts").then(function (data) {
+
+    for (const name of data.fonts) {
+        $("posterFonts").append(h("option", { value: name }));
+    }
+}).catch(function () {});
+
 // ---------------------------------------------------------------- song menu
 
 // A time as a day and the time of day
@@ -2257,6 +2633,7 @@ async function openSong(id) {
         // A song opened for the first time starts from the last settings used
         S.settings = song.saved ? song.settings : Object.assign({}, S.last);
         S.cover = song.cover;
+        S.poster = Object.assign({}, POSTER, song.poster);
 
         // The preset this song's settings came from; without one on
         // record, one that holds exactly these settings
@@ -2291,6 +2668,7 @@ async function openSong(id) {
         showPublished();
         showSettings();
         showFiles();
+        showPoster();
         showPicker();
         showVideos();
         readLyrics();
@@ -2304,6 +2682,7 @@ async function openSong(id) {
         showTime();
         showCommand();
         preview();
+        posterPreview();
     } catch (err) {
         fail(err);
     }
@@ -2316,6 +2695,7 @@ function request() {
 
     return {
         song: S.song.id, settings: S.settings, cover: S.cover, output: $("output").value.trim(), preset: S.preset,
+        poster: S.poster,
         start: some ? Math.max(0, parseFloat($("start").value) || 0) : 0,
         duration: some ? Math.max(0, parseFloat($("duration").value) || 0) : 0,
     };
@@ -3596,6 +3976,7 @@ async function reloadSong() {
     S.song.renders = song.renders;
     S.song.moving = song.moving;
     showFiles();
+    showPoster();
     showVideos();
 }
 
@@ -4011,6 +4392,11 @@ for (const tab of document.querySelectorAll("#tabs button")) {
         }
 
         localStorage.setItem("mvg.tab", tab.dataset.tab);
+
+        // The thumbnail is drawn when its tab is opened
+        if (tab.dataset.tab === "poster" && S.song) {
+            posterPreview();
+        }
     });
 }
 

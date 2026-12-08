@@ -45,6 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import mvg_drum
+import mvg_poster
 import mvg_song
 
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "mvg")
@@ -53,7 +54,7 @@ CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.
 # The program's files as they were when it started: the page is read anew
 # each time it is opened, the program is not, and a page newer than its
 # program says so
-PARTS = [os.path.join(HERE, name) for name in ("mvg_gui.py", "mvg_drum.py", "mvg_song.py")]
+PARTS = [os.path.join(HERE, name) for name in ("mvg_gui.py", "mvg_drum.py", "mvg_song.py", "mvg_poster.py")]
 STARTED = {path: os.path.getmtime(path) for path in PARTS if os.path.exists(path)}
 
 PAGE = os.path.join(HERE, "mvg_gui.html")
@@ -222,6 +223,7 @@ KNOWN = {
     mvg_song.MUREKA_VIDEO: "Moving cover",
     "mvg.json": "Settings remembered for this song",
     "snapshot.png": "A snapshot",
+    "poster.jpg": "YouTube thumbnail",
     "chrome.log": "Log of a failed render",
 }
 
@@ -410,6 +412,110 @@ def write_json(path, data):
         json.dump(data, fh, ensure_ascii=False, indent=2)
 
     os.replace(path + ".part", path)
+
+
+# A thumbnail's settings as the page keeps them, with their defaults
+POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": False, "color": "", "font": "",
+          "picture": "", "at": 0.0, "x": 0.5, "y": 0.5, "zoom": 1.0, "dim": 0.45, "textPosition": "top",
+          "artist": True, "avatar": True}
+
+
+def clean_poster(given, folder):
+    """A thumbnail's settings, each of the right kind and in its range; a
+    picture only when it is a file in the song's folder."""
+
+    given = given if isinstance(given, dict) else {}
+    out = dict(POSTER)
+
+    def number(key, lo, hi):
+        try:
+            out[key] = round(max(lo, min(hi, float(given.get(key, out[key])))), 3)
+        except (TypeError, ValueError):
+            pass
+
+    for key, choices in (("layout", mvg_poster.LAYOUTS), ("style", mvg_poster.STYLES),
+                         ("textPosition", ("top", "bottom"))):
+
+        if given.get(key) in choices:
+            out[key] = given[key]
+
+    for key, most in (("text", 80), ("line", 60), ("font", 80)):
+        out[key] = " ".join(str(given.get(key) or "").split())[:most]
+
+    for key in ("caps", "artist", "avatar"):
+
+        if key in given:
+            out[key] = bool(given[key])
+
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", str(given.get("color") or "")):
+        out["color"] = given["color"].lower()
+
+    picture = os.path.basename(str(given.get("picture") or ""))
+
+    if picture and os.path.isfile(os.path.join(folder, picture)):
+        out["picture"] = picture
+
+    number("at", 0, 36000)
+    number("x", 0, 1)
+    number("y", 0, 1)
+    number("zoom", 1, 3)
+    number("dim", 0, 1)
+
+    return out
+
+
+def poster_command(folder, poster, badge="", layouts=None):
+    """The mvg_poster.py command for a song's thumbnail settings."""
+
+    cmd = [sys.executable, os.path.join(HERE, "mvg_poster.py"), folder,
+           "--layout=" + ",".join(layouts or [poster["layout"]]), "--style=" + poster["style"],
+           "--dim=%g" % poster["dim"], "--x=%g" % poster["x"], "--y=%g" % poster["y"], "--zoom=%g" % poster["zoom"],
+           "--text-position=" + poster["textPosition"]]
+
+    if poster["text"]:
+        cmd.append("--text=" + poster["text"])
+
+    if poster["line"]:
+        cmd.append("--line=" + poster["line"])
+
+    if poster["font"]:
+        cmd.append("--font=" + poster["font"])
+
+    if poster["color"]:
+        cmd.append("--color=" + poster["color"])
+
+    if poster["picture"]:
+        cmd += ["--cover=" + os.path.join(folder, poster["picture"]), "--at=%g" % poster["at"]]
+
+    for key, flag in (("caps", "--caps"), ("artist", "--no-artist"), ("avatar", "--no-avatar")):
+
+        if poster[key] == (key == "caps"):
+            cmd.append(flag)
+
+    if badge:
+        cmd.append("--badge=" + badge)
+
+    return cmd
+
+
+FONT_LIST = []
+
+
+def fonts():
+    """The font families installed, for the page to offer by name; read
+    once, as fc-list takes a moment."""
+
+    if not FONT_LIST:
+
+        try:
+            out = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True, timeout=20).stdout
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+
+        names = {name.strip() for line in out.splitlines() for name in line.split(",")[:1] if name.strip()}
+        FONT_LIST.extend(sorted(names, key=str.lower) or ["Noto Sans"])
+
+    return FONT_LIST
 
 
 def mureka_link(data, folder):
@@ -698,6 +804,8 @@ class Library:
                 item["cover"] = "video"
             elif name in ("lyrics.txt", "mvg.json"):
                 item["origin"] = "yours"
+            elif re.fullmatch(r"poster(-\w+)?\.(jpg|png)", name):
+                item.update(origin="made", what="YouTube thumbnail")
             elif name in ("snapshot.png", "chrome.log") or name in made:
                 item.update(origin="made", what=item["what"] or "A rendered video")
             elif stem == "cover" and ext in PICTURES:
@@ -745,7 +853,8 @@ class Library:
                    saved="settings" in saved,
                    settings=clean_settings(saved.get("settings")), cover=str(saved.get("cover") or ""),
                    start=float(saved.get("start") or 0), duration=float(saved.get("duration") or 0),
-                   output=str(saved.get("output") or ""), preset=str(saved.get("preset") or ""), tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")))
+                   output=str(saved.get("output") or ""), preset=str(saved.get("preset") or ""),
+                   poster=clean_poster(saved.get("poster"), path), tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")))
 
         # A cover chosen earlier and deleted since is forgotten
         if out["cover"] and not os.path.isfile(os.path.join(path, out["cover"])):
@@ -759,6 +868,10 @@ class Library:
         path = self.folder(song)
         saved = read_json(os.path.join(path, "mvg.json"), {})
         settings = clean_settings(body.get("settings"))
+
+        # The thumbnail's settings come along only from its own tab
+        if "poster" in body:
+            saved["poster"] = clean_poster(body.get("poster"), path)
 
         # Noted with the first thing kept for a song, before a fetch anew
         # can make its song.json look younger
@@ -1171,6 +1284,8 @@ class Handler(BaseHTTPRequestHandler):
                                  "stale": stale()})
             elif parts == ["api", "events"]:
                 self.events()
+            elif parts == ["api", "fonts"]:
+                self.reply(200, {"fonts": fonts()})
             elif parts == ["api", "brief"]:
                 self.reply(200, self.library.brief((query.get("id") or [""])[0]))
             elif parts == ["api", "info"]:
@@ -1238,6 +1353,10 @@ class Handler(BaseHTTPRequestHandler):
             elif what == "/api/command":
                 cmd, _ = lib.command(song, body, self.render_extra(song, body))
                 self.reply(200, {"command": say(cmd)})
+            elif what == "/api/poster":
+                self.make_poster(song, body)
+            elif what == "/api/poster-save":
+                self.reply(200, self.save_poster(song, body))
             elif what == "/api/preview":
                 self.make_preview(song, body)
             elif what == "/api/render":
@@ -1336,6 +1455,41 @@ class Handler(BaseHTTPRequestHandler):
 
         return extra + ["-o", os.path.join(lib.folder(song), name)]
 
+    def make_poster(self, song, body):
+        """The song's thumbnail as its settings make it, as a PNG, with
+        YouTube's length badge over it when asked for."""
+
+        path = self.library.folder(song)
+        badge = re.sub(r"[^0-9:]", "", str(body.get("badge") or ""))[:8]
+        cmd = poster_command(path, clean_poster(body.get("poster"), path), badge)
+        started = time.time()
+        png = self.poster_preview.make(cmd)
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(png)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-MVG-Seconds", "%.1f" % (time.time() - started))
+        self.end_headers()
+        self.wfile.write(png)
+
+    def save_poster(self, song, body):
+        """The thumbnail into the song's folder: poster.jpg, or with
+        variants one file per layout for YouTube's thumbnail test."""
+
+        path = self.library.folder(song)
+        poster = clean_poster(body.get("poster"), path)
+        layouts = list(mvg_poster.LAYOUTS) if body.get("variants") else [poster["layout"]]
+        cmd = poster_command(path, poster, "", layouts) + ["-o", os.path.join(path, "poster.jpg")]
+        done = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
+
+        if done.returncode:
+            lines = [ln for ln in done.stderr.decode("utf-8", "replace").splitlines() if ln.strip()]
+            raise Fault("\n".join(lines[-4:]) or "The thumbnail failed", 500)
+
+        names = ["poster.jpg"] if len(layouts) == 1 else ["poster-%s.jpg" % name for name in layouts]
+
+        return {"files": [{"name": n, "size": os.path.getsize(os.path.join(path, n))} for n in names]}
+
     def make_preview(self, song, body):
         """One frame of the video as the settings make it, as a PNG."""
 
@@ -1375,7 +1529,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Fault("The file is empty")
 
         # Mureka's own file names stay Mureka's
-        if stem in ("cover", "cover-mureka", "avatar", "audio", "snapshot"):
+        if stem in ("cover", "cover-mureka", "avatar", "audio", "snapshot") or stem.startswith("poster"):
             stem = "my-" + stem
 
         name = stem + ext
@@ -1510,6 +1664,7 @@ def main():
 
     Handler.library = Library(args.songs)
     Handler.preview = Preview()
+    Handler.poster_preview = Preview()
     Handler.local = args.host in ("127.0.0.1", "localhost", "::1")
     server = None
 
