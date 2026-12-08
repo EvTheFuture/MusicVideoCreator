@@ -19,7 +19,9 @@ video plays looped as the cover and, blurred, as the background: ffmpeg
 writes its frames as pictures once, and every video frame shows those of
 its time in the loop (--cover-loop pingpong plays there and back,
 --cover-fade crossfades the end into the start; --still-background keeps
-the background to one blurred frame of the video). The cover keeps its own
+the background to one blurred frame of the video). --background-x,
+--background-y and --background-zoom choose the part of the cover the
+background is cut from. The cover keeps its own
 shape, or the one --cover-aspect gives (16:9, 4:5, ...), as large as fits
 --cover-size (height) and --cover-width; ring, bars and glow follow it.
 
@@ -667,6 +669,27 @@ def backdrop(height):
     return "boxblur=%d:2,eq=brightness=-0.28:saturation=1.15" % max(2, round(40 * height / 1080))
 
 
+def backdrop_cut(opts, between=""):
+    """The part of the cover the background is made from, as an ffmpeg
+    filter: the cover scaled to fill the frame (--background-zoom times
+    larger than that), then a frame sized piece cut out of it, the middle
+    one or where --background-x and --background-y put it. between: a
+    filter to run after the scaling."""
+
+    w, h = opts.width, opts.height
+    zoom = max(1.0, min(8.0, opts.background_zoom))
+    x = max(0.0, min(1.0, opts.background_x))
+    y = max(0.0, min(1.0, opts.background_y))
+    cut = "crop=%d:%d" % (w, h)
+
+    # 0 the left or top end of the room there is, 1 the right or bottom
+    if (x, y) != (0.5, 0.5):
+        cut += ":(iw-%d)*%.4f:(ih-%d)*%.4f" % (w, x, h, y)
+
+    return "scale=%d:%d:force_original_aspect_ratio=increase,%s%s" % (
+        round(w * zoom / 2) * 2, round(h * zoom / 2) * 2, between, cut)
+
+
 def prepare(opts, work):
     """Blurred background picture, and the audio as raw floats for the analyser."""
 
@@ -689,8 +712,7 @@ def prepare(opts, work):
                 seek = []
 
         subprocess.run(["ffmpeg", "-v", "error", "-y"] + seek + ["-i", opts.cover, "-vf",
-                        "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,%s%s"
-                        % (w, h, w, h, backdrop(h), grain),
+                        "%s,%s%s" % (backdrop_cut(opts), backdrop(h), grain),
                         "-frames:v", "1", "-q:v", "1", bg], check=True)
 
         if not os.path.exists(bg):
@@ -781,9 +803,9 @@ def prepare_loop(opts, work, total):
     # No more of the video than the song is long
     graph = ("[0:v]fps=%d,split[a][b];"
              "[a]%sscale=%d:%d:flags=lanczos:out_range=pc[c];"
-             "[b]scale=%d:%d:force_original_aspect_ratio=increase,format=yuv444p,crop=%d:%d,%s%s,"
-             "scale=out_range=pc[g]"
-             % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h, w, h, w, h, backdrop(h), grain))
+             "[b]%s,%s%s,scale=out_range=pc[g]"
+             % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h, backdrop_cut(opts, "format=yuv444p,"),
+                backdrop(h), grain))
     outputs = ["-map", "[c]", "-q:v", "2", "-start_number", "0", os.path.join(cdir, "%06d.jpg")]
 
     if moving:
@@ -888,9 +910,9 @@ def prepare_shot(opts, work, total):
     if moving:
         os.makedirs(bdir)
         graph = ("[0:v]split[a][b];[a]%sscale=%d:%d:flags=lanczos:out_range=pc[c];"
-                 "[b]scale=%d:%d:force_original_aspect_ratio=increase,format=yuv444p,crop=%d:%d,%s%s,"
-                 "scale=out_range=pc[g]"
-                 % (opts.cover_crop, opts.cover_w, opts.cover_h, w, h, w, h, backdrop(h), grain))
+                 "[b]%s,%s%s,scale=out_range=pc[g]"
+                 % (opts.cover_crop, opts.cover_w, opts.cover_h, backdrop_cut(opts, "format=yuv444p,"),
+                    backdrop(h), grain))
         outputs += ["-map", "[g]", "-frames:v", "1", "-q:v", "3", os.path.join(bdir, "000000.jpg")]
 
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "%.3f" % (i / opts.fps), "-i", opts.cover,
@@ -1395,6 +1417,16 @@ def build_parser():
     p.add_argument("--still-background", nargs="?", type=float, const=0.0, default=None, metavar="SECONDS",
                    help="with a cover video: the background is one blurred still frame of it, the one at "
                         "SECONDS into the video (default 0, the first), while the cover itself plays")
+    p.add_argument("--background-x", type=float, default=0.5,
+                   help="which part of the cover the blurred background is cut from, across: 0 its left end, "
+                        "0.5 the middle (default), 1 its right end; has an effect where the cover is wider "
+                        "than the frame, or with --background-zoom")
+    p.add_argument("--background-y", type=float, default=0.5,
+                   help="the same up and down: 0 the cover's top, 0.5 the middle (default), 1 its bottom")
+    p.add_argument("--background-zoom", type=float, default=1.0,
+                   help="enlarge the cover before the background is cut from it, 1 (default: it just fills the "
+                        "frame) to 8; a smaller part of the cover then fills the background, and there is room "
+                        "to move it both ways")
     p.add_argument("--avatar", help="default: avatar.* in the song folder, else the creator's picture")
     p.add_argument("--lyrics", help="lyrics file: lyrics.txt format or .lrc, default <folder>/lyrics.txt")
     p.add_argument("--mureka-lyrics", action="store_true", help="Mureka's lyrics, not the edited lyrics.txt")
