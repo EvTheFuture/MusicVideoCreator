@@ -314,7 +314,9 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--spectrum-color edge\|gradient` | `edge` (default): ring and bars take the cover's colour where they leave it (192 samples per edge from a thin strip), made vivid (same hue, more saturation, a brightness that reads on the dark frame), so they read as the artwork carried on outwards; `gradient`: the accent colour gradient. The wave keeps the gradient |
 | `--spectrum-opacity` | opacity of the bars and the ring, 0 - 1, default 0.7; lower is more subtle |
 | `--wave-height` | the wave's tallest peak, px at 1080p (default 236) |
-| `--wave-progress [OPACITY]` | with `wave`: a lighter fill of the wave's area from the left showing how far the song has played, a progress bar with a soft line at its end; a strip of it stays visible under a silent wave. OPACITY 0 - 1, 0.35 when given without a value |
+| `--wave-progress [OPACITY]` | with `wave`: a lighter fill of the wave's area from the left showing how far the song has played, a progress bar with a line at its end; a strip of it stays visible under a silent wave. OPACITY 0 - 1, 0.35 when given without a value |
+| `--no-wave-head` | no line at the end of the progress fill |
+| `--wave-head-width PX`, `--wave-head-opacity N`, `--wave-head-height PX`, `--wave-head-color #rrggbb` | that line's width (3), opacity (twice the fill's), a height of its own instead of as tall as the wave where it stands, and its colour (a light tint of the wave's) |
 | `--wave-opacity` | opacity of the wave, 0 - 1, default as `--spectrum-opacity` |
 | `--gain` | spectrum height on top of the auto gain, below 1 for shorter bars |
 | `--smooth` | spectrum smoothing, 0 lively to 1 calm, default 0.7 (slower rise and fall, neighbouring bands blended) |

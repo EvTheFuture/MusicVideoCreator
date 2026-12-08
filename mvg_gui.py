@@ -146,7 +146,8 @@ GROUPS = [
     ("Spectrum", "", ["spectrum", "spectrum_opacity", "spectrum_color", "bands", "gain", "smooth"]),
     ("Ring", "spectrum:ring", ["ring_from", "ring_mirror", "ring_length", "ring_rest", "ring_offset", "ring_depth",
                       "ring_shadow"]),
-    ("Wave", "spectrum:wave", ["wave_height", "wave_opacity", "wave_progress"]),
+    ("Wave", "spectrum:wave", ["wave_height", "wave_opacity", "wave_progress", "no_wave_head", "wave_head_width",
+                               "wave_head_opacity", "wave_head_height", "wave_head_color"]),
     ("Video file", "", ["size", "fps", "quality", "codec", "bits", "encoder", "jobs"]),
 ]
 
@@ -162,7 +163,8 @@ RANGES = {
     "glow_smooth": (0, 1, 0.05), "spectrum_opacity": (0, 1, 0.05), "bands": (8, 128, 1), "gain": (0.2, 2, 0.05),
     "smooth": (0, 1, 0.05), "ring_length": (5, 240, 1), "ring_rest": (0, 40, 1), "ring_offset": (0, 80, 1),
     "ring_depth": (0.5, 2, 0.05), "ring_shadow": (0, 1, 0.05), "wave_height": (20, 500, 2),
-    "wave_opacity": (0, 1, 0.05), "wave_progress": (0, 1, 0.05), "fps": (12, 60, 1), "jobs": (1, 32, 1),
+    "wave_opacity": (0, 1, 0.05), "wave_progress": (0, 1, 0.05), "wave_head_width": (0.5, 40, 0.5),
+    "wave_head_opacity": (0, 1, 0.05), "wave_head_height": (4, 400, 2), "fps": (12, 60, 1), "jobs": (1, 32, 1),
     "crf": (0, 63, 1), "qp": (0, 255, 1),
 }
 
@@ -183,7 +185,9 @@ LABELS = {
     "gain": "Height", "smooth": "Calmness", "ring_from": "Bars come from", "ring_mirror": "Mirrored half",
     "ring_length": "Length", "ring_rest": "Silent bars peek out", "ring_offset": "Distance from the cover",
     "ring_depth": "3D strength", "ring_shadow": "Shadow", "wave_height": "Height", "wave_opacity": "Wave opacity",
-    "wave_progress": "Progress fill", "size": "Frame size", "fps": "Frames per second", "quality": "Quality",
+    "wave_progress": "Progress fill", "no_wave_head": "No line at the fill's end",
+    "wave_head_width": "End line, width", "wave_head_opacity": "End line, opacity",
+    "wave_head_height": "End line, height", "wave_head_color": "End line, colour", "size": "Frame size", "fps": "Frames per second", "quality": "Quality",
     "codec": "Codec", "bits": "Colour depth", "encoder": "Encoder", "jobs": "Parallel workers",
     "preset": "Encoder preset", "crf": "CRF", "qp": "QP", "vaapi_device": "VAAPI device",
     "chrome": "Chromium binary", "no_sandbox": "Chromium without sandbox", "gpu": "Chromium draws on the GPU",
@@ -193,7 +197,8 @@ LABELS = {
 UNITS = {
     "cover_fade": "s", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
-    "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows",
+    "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
+    "wave_head_height": "px",
 }
 
 # Frame sizes offered, any other WxH can be typed
@@ -260,7 +265,8 @@ def make_schema():
 
             item.update(min=lo, max=hi, step=step, whole=a.type is int)
         else:
-            item.update(kind="text", default="auto" if a.dest == "cover_aspect" else (a.default or ""))
+            item.update(kind="text", default="auto" if a.dest == "cover_aspect" else (a.default or ""),
+                        colour=a.type is mvg_drum.colour)
 
             if a.dest == "size":
                 item["options"] = SIZES

@@ -1326,9 +1326,11 @@ function drawWave() {
     sg.fill();
 
     // --wave-progress: the part of the song played so far, as a lighter
-    // fill of the wave's area from the left, with a soft line at its end.
-    // The area never closes entirely (a strip stays under a silent wave),
-    // so the progress shows in quiet passages too
+    // fill of the wave's area from the left, with a line at its end, the
+    // head (--wave-head-..., --no-wave-head). The area never closes
+    // entirely (a strip stays under a silent wave), so the progress shows
+    // in quiet passages too. The head is as tall as the wave where it
+    // stands, cut by the wave like the fill, or has a height of its own
     if (CFG.waveProgress > 0 && CFG.total > 0) {
         const x = Math.max(0, Math.min(1, vnow / 1000 / CFG.total)) * spec.width;
         const tint = lighter(specColor(0.3), 0.55);
@@ -1339,9 +1341,24 @@ function drawWave() {
         sg.clip();
         sg.fillStyle = played;
         sg.fillRect(0, 0, x, spec.height);
-        sg.fillStyle = rgba(lighter(tint, 0.5), Math.min(1, CFG.waveProgress * 2));
-        sg.fillRect(x - 1.5, 0, 3, spec.height);
+        const head = CFG.waveHead;
+        const wide = head.width * H / 1080;
+        const tall = head.height === null ? spec.height : Math.min(spec.height, head.height * H / 1080);
+        const paint = rgba(head.color || lighter(tint, 0.5),
+                           head.opacity === null ? Math.min(1, CFG.waveProgress * 2) : head.opacity);
+
+        if (wide > 0 && head.height === null) {
+            sg.fillStyle = paint;
+            sg.fillRect(x - wide / 2, 0, wide, spec.height);
+        }
+
         sg.restore();
+
+        // Leaving the wave's area also puts the paint back as it was
+        if (wide > 0 && head.height !== null) {
+            sg.fillStyle = paint;
+            sg.fillRect(x - wide / 2, spec.height - tall, wide, tall);
+        }
     }
 
     sg.globalCompositeOperation = "lighter";

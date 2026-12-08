@@ -573,6 +573,25 @@ def media_info(path):
     return w, h, not (name == "image2" or name.endswith("_pipe"))
 
 
+def colour(text):
+    """A colour as #rrggbb or #rgb: its red, green and blue, or nothing
+    for auto."""
+
+    text = text.strip().lower()
+
+    if text in ("", "auto"):
+        return None
+
+    m = re.fullmatch(r"#?([0-9a-f]{3}|[0-9a-f]{6})", text)
+
+    if not m:
+        raise argparse.ArgumentTypeError("%r: give a colour as #rrggbb or #rgb, or auto" % text)
+
+    code = m.group(1) if len(m.group(1)) == 6 else "".join(c * 2 for c in m.group(1))
+
+    return [int(code[i:i + 2], 16) for i in (0, 2, 4)]
+
+
 def cover_aspect(text):
     """--cover-aspect: auto, or a shape like 16:9, 4x5 or 1.5."""
 
@@ -1485,6 +1504,18 @@ def build_parser():
     p.add_argument("--wave-progress", nargs="?", type=float, const=0.35, default=0.0, metavar="OPACITY",
                    help="with the wave: a lighter fill of the wave from the left showing how far the song "
                         "has played, a progress bar; OPACITY 0 - 1 (default 0.35 when given)")
+    p.add_argument("--no-wave-head", action="store_true",
+                   help="with --wave-progress: no line at the end of the fill, where the song is now")
+    p.add_argument("--wave-head-width", type=float, default=3.0, metavar="PX",
+                   help="width of the line at the end of the progress fill, px at 1080p (default 3)")
+    p.add_argument("--wave-head-opacity", type=float, metavar="OPACITY",
+                   help="opacity of that line, 0 - 1 (default: twice the fill's, at most 1)")
+    p.add_argument("--wave-head-height", type=float, metavar="PX",
+                   help="a height of its own for that line, px at 1080p from the wave's foot, at most the "
+                        "wave's tallest peak (default: as tall as the wave is where it stands)")
+    p.add_argument("--wave-head-color", type=colour, default="auto", metavar="COLOUR",
+                   help="colour of that line as #rrggbb or #rgb (default auto: a light tint of the wave's "
+                        "colours)")
     p.add_argument("--spectrum-color", choices=["edge", "gradient"], default="edge",
                    help="edge: ring and bars in the colours of the cover's edge where they leave it, an "
                         "extension of the artwork (default); gradient: the accent colour gradient")
@@ -1762,6 +1793,10 @@ def main(argv=None):
         "waveOpacity": opts.spectrum_opacity if opts.wave_opacity is None else opts.wave_opacity,
         "waveHeight": max(20.0, opts.wave_height),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
+        "waveHead": {"width": 0.0 if opts.no_wave_head else max(0.0, opts.wave_head_width),
+                     "opacity": None if opts.wave_head_opacity is None else max(0.0, min(1.0, opts.wave_head_opacity)),
+                     "height": None if opts.wave_head_height is None else max(0.0, opts.wave_head_height),
+                     "color": opts.wave_head_color},
         "time": opts.time, "timeX": opts.time_x, "timeY": opts.time_y,
         "stamps": {part: {"position": getattr(opts, part + "_position") or opts.time_position,
                           "align": getattr(opts, part + "_align"),

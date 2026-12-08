@@ -1193,6 +1193,18 @@ dialog p {
     min-height: 34px;
 }
 
+/* The chooser beside a colour's field */
+.ctl .well {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 28px;
+    padding: 0;
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
 /* A button among a group's settings */
 .act {
     display: flex;
@@ -2864,6 +2876,19 @@ function control(item) {
         text.setAttribute("list", list.id);
 
         return [text, list];
+    }
+
+    // A colour: the browser's own chooser beside the field, which takes
+    // #rrggbb typed as well
+    if (item.colour) {
+        const well = h("input", { type: "color", class: "well", "aria-label": item.label + ", chooser", oninput: function () {
+            text.value = well.value;
+        }, onchange: function () {
+            setValue(item.dest, well.value);
+        } });
+        well.value = /^#[0-9a-f]{6}$/i.test(value) ? value : "#ffffff";
+
+        return [text, well];
     }
 
     return [text];
