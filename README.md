@@ -40,6 +40,22 @@ or an earlier title) is renamed on the next fetch, so `lyrics.txt` and
 renders come along. A folder path, with or without the title, also works as the song
 argument.
 
+## Cover shape
+
+The cover keeps the shape of its picture, square for Mureka's covers. `--cover-aspect W:H` gives it
+another, cut from the middle of the picture:
+
+| Option | |
+|---|---|
+| `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle |
+| `--cover-size` | the tallest the cover gets, as part of the frame's height (default 0.62) |
+| `--cover-width` | the widest it gets, as part of the frame's width (default 0.44), so a wide cover leaves room for the lyrics |
+
+The cover is as large as fits both limits: a 16:9 cover is 845 x 475 px at 1080p, a 9:16 one
+377 x 670 (`--cover-size 0.8` makes a tall one larger). Ring, bars, glow and shadow follow the shape;
+the ring keeps the spacing of its bars, so a wide or tall cover gets a few more than the 4 per band of
+a square one.
+
 ## Editing the lyrics
 
 The first run writes `songs/<id>-<title>/lyrics.txt` from Mureka's lyrics; while it is there it is used
@@ -221,7 +237,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--drum` | 2 | drum radius in rows, 0.6 to 3.5 |
 | `--ahead` | 500 | ms each line rolls in before it is sung |
 | `--font` | 'Noto Sans' | CSS font family |
-| `--cover-size` | 0.62 | cover height as part of the frame |
+| `--cover-size`, `--cover-width` | 0.62, 0.44 | the tallest and widest the cover gets, as parts of the frame |
 | `--start`, `--duration` | whole song | seconds, for quick tests |
 | `--cover`, `--audio`, `--avatar` | from the song folder | own files instead |
 | `-q`, `--quality` | max | low, normal, high, max (see Quality and codec) |

@@ -171,12 +171,18 @@ performance.now = function () {
 
 const W = CFG.width;
 const H = CFG.height;
-const coverSize = Math.round(H * CFG.coverSize);
+// The cover's box, any shape (mvg_drum.py fits it into the room it may
+// take). coverSize is the side of the square of the same area: the measure
+// for everything that should look alike on any shape, such as corner
+// radius, shadow and glow
+const coverW = CFG.coverW;
+const coverH = CFG.coverH;
+const coverSize = Math.round(Math.sqrt(coverW * coverH));
 const coverX = Math.round(W * 0.06);
-const coverY = Math.round((H - coverSize) / 2);
-const coverCx = coverX + coverSize / 2;
-const coverCy = coverY + coverSize / 2;
-const panelX = coverX + coverSize + Math.round(W * 0.05);
+const coverY = Math.round((H - coverH) / 2);
+const coverCx = coverX + coverW / 2;
+const coverCy = coverY + coverH / 2;
+const panelX = coverX + coverW + Math.round(W * 0.05);
 const panelW = W - panelX - Math.round(W * 0.04);
 
 function place(el, x, y, w, h) {
@@ -204,7 +210,7 @@ place(bg, 0, 0, W, H);
 const cover = document.getElementById("cover");
 cover.src = CFG.cover;
 cover.style.borderRadius = Math.round(coverSize * 0.025) + "px";
-place(cover, coverX, coverY, coverSize, coverSize);
+place(cover, coverX, coverY, coverW, coverH);
 
 const panel = document.getElementById("panel");
 place(panel, panelX, 0, panelW);
@@ -968,7 +974,7 @@ function drawBokeh(t) {
 }
 
 // Glow: a halo behind the cover that breathes with the bass. The cover's
-// own shape blurred (a Gaussian shadow of a square hidden behind it), so it
+// own shape blurred (a Gaussian shadow of a box hidden behind it), so it
 // fades out evenly all round with no edge, instead of a circle's ring. The
 // blur is slow to draw, so the halo is drawn once at its calmest and once
 // at its fullest, at half size (it has no detail to lose), and each frame
@@ -980,25 +986,27 @@ let glowPad = 0;
 function glowSprite(level) {
 
     const blur = coverSize * (0.16 + 0.07 * level) * GLOW_SCALE;
-    const half = coverSize / 2 * 0.98 * GLOW_SCALE;
-    const size = Math.ceil(coverSize * GLOW_SCALE + 2 * glowPad);
+    const halfW = coverW / 2 * 0.98 * GLOW_SCALE;
+    const halfH = coverH / 2 * 0.98 * GLOW_SCALE;
     const c = document.createElement("canvas");
-    c.width = c.height = size;
+    c.width = Math.ceil(coverW * GLOW_SCALE + 2 * glowPad);
+    c.height = Math.ceil(coverH * GLOW_SCALE + 2 * glowPad);
     const gc = c.getContext("2d");
-    const mid = size / 2;
+    const midX = c.width / 2;
+    const midY = c.height / 2;
 
-    // The square is drawn outside the canvas and only its shadow moved in,
-    // so the square itself never shows when the cover pulses
-    gc.shadowOffsetX = size * 2;
+    // The box is drawn outside the canvas and only its shadow moved in, so
+    // the box itself never shows when the cover pulses
+    gc.shadowOffsetX = c.width * 2;
     gc.fillStyle = "#000";
     gc.shadowColor = rgba(accent, 1);
     gc.shadowBlur = blur;
-    gc.fillRect(mid - half - size * 2, mid - half, half * 2, half * 2);
+    gc.fillRect(midX - halfW - c.width * 2, midY - halfH, halfW * 2, halfH * 2);
 
     // A second, wider and fainter pass for a long soft tail
     gc.shadowColor = rgba(accent, 0.45);
     gc.shadowBlur = blur * 2.6;
-    gc.fillRect(mid - half - size * 2, mid - half, half * 2, half * 2);
+    gc.fillRect(midX - halfW - c.width * 2, midY - halfH, halfW * 2, halfH * 2);
 
     return c;
 }
@@ -1013,14 +1021,15 @@ if (CFG.glow) {
 function drawGlow() {
 
     const alpha = 0.42 + 0.38 * glowLevel;
-    const size = glowSprites[0].width / GLOW_SCALE;
+    const gw = glowSprites[0].width / GLOW_SCALE;
+    const gh = glowSprites[0].height / GLOW_SCALE;
     g.save();
     g.globalCompositeOperation = "screen";
     g.imageSmoothingQuality = "low";
     g.globalAlpha = alpha * (1 - glowLevel);
-    g.drawImage(glowSprites[0], coverCx - size / 2, coverCy - size / 2, size, size);
+    g.drawImage(glowSprites[0], coverCx - gw / 2, coverCy - gh / 2, gw, gh);
     g.globalAlpha = alpha * glowLevel;
-    g.drawImage(glowSprites[1], coverCx - size / 2, coverCy - size / 2, size, size);
+    g.drawImage(glowSprites[1], coverCx - gw / 2, coverCy - gh / 2, gw, gh);
     g.restore();
 }
 
@@ -1123,9 +1132,11 @@ waveLayer.c.style.opacity = waveAlpha;
 
 // The cover's colour at its edge nearest to a point outside it: the ring
 // and the bars then read as the artwork carried on outwards
+let edge = CFG.edge;
+
 function edgeColour(x, y) {
 
-    const e = CFG.edge;
+    const e = edge;
     const n = e.top.length;
     const at = function (list, f) {
         const v = Math.max(0, Math.min(n - 1, f * (n - 1)));
@@ -1137,8 +1148,8 @@ function edgeColour(x, y) {
             return Math.round(c + (list[j][m] - c) * k);
         });
     };
-    const u = (x - coverX) / coverSize;
-    const v = (y - coverY) / coverSize;
+    const u = (x - coverX) / coverW;
+    const v = (y - coverY) / coverH;
 
     if (u < 0) {
         return at(e.left, v);
@@ -1173,8 +1184,8 @@ function use(l) {
 }
 
 if (hasBars) {
-    const top = coverY + coverSize + Math.round(hasRing ? ringRest + ringReach * 1.1 + H * 0.012 : H * 0.025);
-    barsLayer.c.width = coverSize;
+    const top = coverY + coverH + Math.round(hasRing ? ringRest + ringReach * 1.1 + H * 0.012 : H * 0.025);
+    barsLayer.c.width = coverW;
     barsLayer.c.height = Math.max(Math.round(H * 0.05), Math.min(Math.round(H * 0.15), H - top - Math.round(H * 0.01)));
     barsLayer.base = Math.round(barsLayer.c.height * 0.76);
     place(barsLayer.c, coverX, top);
@@ -1198,7 +1209,7 @@ function drawBars() {
     sg.globalCompositeOperation = "lighter";
 
     for (let b = 0; b < BANDS; b++) {
-        const c = edgeColours ? vivid(edgeColour(coverX + (b + 0.5) * slot, coverY + coverSize + 1)) : specColor(b / (BANDS - 1));
+        const c = edgeColours ? vivid(edgeColour(coverX + (b + 0.5) * slot, coverY + coverH + 1)) : specColor(b / (BANDS - 1));
         const h = Math.max(3, barHeight(level[b]) * top);
         const x = b * slot + (slot - bw) / 2;
         const r = bw / 2;
@@ -1317,14 +1328,14 @@ const ring = [];
 
 function outline(count) {
 
-    // The rounded square around the cover as straight and quarter circle
+    // The rounded box around the cover as straight and quarter circle
     // pieces, clockwise on screen from the bottom middle: bottom left half,
     // left, top, right, bottom right half. Each piece gives a point and the
     // outward normal at a distance along it
     const xl = coverX - ringGap;
-    const xr = coverX + coverSize + ringGap;
+    const xr = coverX + coverW + ringGap;
     const yt = coverY - ringGap;
-    const yb = coverY + coverSize + ringGap;
+    const yb = coverY + coverH + ringGap;
     const r = ringRad;
     const cx = (xl + xr) / 2;
 
@@ -1384,9 +1395,20 @@ if (hasRing) {
     cover.style.boxShadow = "0 0 " + sh + "px " + Math.round(sh * 0.4) + "px rgba(0, 0, 0, " + CFG.ringShadow + "), "
                           + "0 18px 60px rgba(0, 0, 0, 0.55)";
 
-    for (const p of outline(4 * BANDS)) {
+    // As many bars as keep their spacing on any shape of cover: 4 per band
+    // round a square one, more round a wide or tall one
+    for (const p of outline(2 * Math.round(BANDS * (coverW + coverH) / coverSize))) {
         ring.push(p);
-        ringColours.push(vivid(edgeColour(p[0], p[1])));
+    }
+
+    ringTint();
+}
+
+// The ring's colours, from the cover's edge where each bar leaves it
+function ringTint() {
+
+    for (let i = 0; i < ring.length; i++) {
+        ringColours[i] = vivid(edgeColour(ring[i][0], ring[i][1]));
     }
 }
 
@@ -1492,7 +1514,7 @@ function drawRing() {
         // in silence, plus the level; counted here from the outline point
         const len = ringRest + barHeight(lev[b]) * reach - ringGap;
         const c = edgeColours ? ringColours[i] : specColor(b / (BANDS - 1));
-        const width = Math.max(2, coverSize * 4 / count * 0.55);
+        const width = Math.max(2, 2 * (coverW + coverH) / count * 0.55);
 
         // Out from the edge, or along the line from the cover's centre
         let dx = p[2];

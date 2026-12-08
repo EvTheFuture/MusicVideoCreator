@@ -12,6 +12,10 @@ encodes on the GPU (VAAPI) when it can, else on the CPU.
 Layout: blurred cover background, the cover on the left, title, the
 creator's round picture and name, and the drum on the right.
 
+Cover: it keeps its own shape, or the one --cover-aspect gives (16:9,
+4:5, ...), as large as fits --cover-size (height) and --cover-width; ring,
+bars and glow follow it.
+
 Optional, off by default:
   --fx stars    a slow warp of stars out from behind the cover
   --fx bokeh    soft out of focus lights in the cover's colours, drifting up
@@ -526,10 +530,72 @@ def ensure_avatar(folder, remote):
         return ""
 
 
-def palette(cover):
+def media_info(path):
+    """A picture's or video's width and height as shown, and whether it is a
+    video (a video cover shows its first frame)."""
+
+    out = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                   "stream=width,height:stream_side_data=rotation:format=format_name",
+                                   "-of", "json", path])
+    data = json.loads(out)
+
+    if not data.get("streams"):
+        sys.exit("No picture in " + path)
+
+    stream = data["streams"][0]
+    w, h = stream["width"], stream["height"]
+
+    # A phone's video lying on its side: ffmpeg turns it when decoding
+    for side in stream.get("side_data_list") or []:
+
+        if abs(int(side.get("rotation") or 0)) % 180 == 90:
+            w, h = h, w
+
+    # Stills come through ffmpeg's image readers (image2, png_pipe, ...)
+    name = data.get("format", {}).get("format_name", "")
+
+    return w, h, not (name == "image2" or name.endswith("_pipe"))
+
+
+def cover_aspect(text):
+    """--cover-aspect: auto, or a shape like 16:9, 4x5 or 1.5."""
+
+    if text == "auto":
+        return 0.0
+
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)(?:[:x/](\d+(?:\.\d+)?))?", text)
+    value = float(m.group(1)) / float(m.group(2) or 1) if m and float(m.group(2) or 1) > 0 else 0
+
+    if not 0.2 <= value <= 5:
+        raise argparse.ArgumentTypeError("%r: use auto or width:height, like 16:9, 1:1 or 4:5" % text)
+
+    return value
+
+
+def cover_layout(opts):
+    """The cover's shape and place in the frame: sets opts.cover_crop (an ffmpeg filter cutting the cover to its shape from
+    the middle, with a trailing comma, or empty) and opts.cover_w and
+    opts.cover_h, the box it is shown in."""
+
+    w, h, _ = media_info(opts.cover)
+    aspect = opts.cover_aspect or w / h
+
+    # The largest cut of that shape out of the middle
+    cw = min(w, round(h * aspect))
+    ch = min(h, round(w / aspect))
+    opts.cover_crop = "crop=%d:%d," % (cw, ch) if (cw, ch) != (w, h) else ""
+
+    # As large as fits both the height and the width it may take; the width
+    # keeps a wide cover from pushing the lyrics off the frame
+    box_h = min(opts.height * opts.cover_size, opts.width * opts.cover_width / aspect)
+    opts.cover_h = max(2, round(box_h))
+    opts.cover_w = max(2, round(box_h * aspect))
+
+
+def palette(cover, crop=""):
     """The cover's average colour, a bright accent and a light colour."""
 
-    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", cover, "-vf", "scale=4:4:flags=area",
+    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", cover, "-vf", crop + "scale=4:4:flags=area",
                                    "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
     px = [tuple(raw[i:i + 3]) for i in range(0, len(raw) - 2, 3)]
     avg = [round(sum(p[c] for p in px) / len(px)) for c in range(3)]
@@ -546,13 +612,10 @@ def palette(cover):
     return {"avg": avg, "accent": acc, "light": lit}
 
 
-def edge_colours(cover, n=192, depth=2):
-    """The cover's colours along its four edges, n each, a few pixels deep
-    averaged: top and bottom left to right, left and right top to bottom."""
-
-    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", cover, "-vf",
-                                   "scale=%d:%d:flags=area" % (n, n), "-frames:v", "1",
-                                   "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+def edges_of(raw, n, depth=2):
+    """The colours along the four edges of an n x n RGB picture, n each, a
+    few pixels deep averaged: top and bottom left to right, left and right
+    top to bottom."""
 
     def px(x, y):
         i = (y * n + x) * 3
@@ -570,6 +633,22 @@ def edge_colours(cover, n=192, depth=2):
     }
 
 
+def edge_colours(cover, crop="", n=192):
+    """The colours along the edges of the cover (a video's first frame), cut
+    to its shape. Whatever that shape, each edge is n colours long."""
+
+    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", cover, "-vf",
+                                   crop + "scale=%d:%d:flags=area" % (n, n), "-frames:v", "1",
+                                   "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+
+    return edges_of(raw, n)
+
+
+# The blurred, darkened background made from the cover, as an ffmpeg filter
+# after scaling to the frame
+BACKDROP = "boxblur=40:2,eq=brightness=-0.28:saturation=1.15"
+
+
 def prepare(opts, work):
     """Blurred background picture, and the audio as raw floats for the analyser."""
 
@@ -577,8 +656,8 @@ def prepare(opts, work):
     w, h = opts.width, opts.height
     grain = ",noise=alls=%d:allf=u" % opts.grain if opts.grain else ""
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.cover, "-vf",
-                    "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,boxblur=40:2,"
-                    "eq=brightness=-0.28:saturation=1.15%s" % (w, h, w, h, grain),
+                    "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,%s%s"
+                    % (w, h, w, h, BACKDROP, grain),
                     "-frames:v", "1", "-q:v", "1", bg], check=True)
     pcm = ""
 
@@ -943,6 +1022,12 @@ def main():
     p.add_argument("source", help="Mureka song link, share key, id, or a folder with song.json")
     p.add_argument("--audio", help="default: audio.* in the song folder")
     p.add_argument("--cover", help="default: cover.* in the song folder")
+    p.add_argument("--cover-aspect", type=cover_aspect, default=0.0, metavar="W:H",
+                   help="the cover's shape: auto (default) the picture's or video's own, or e.g. 1:1, 16:9, "
+                        "4:5, cut from its middle; ring, bars and glow follow the shape")
+    p.add_argument("--cover-width", type=float, default=0.44,
+                   help="the widest the cover gets, as part of the frame's width (default 0.44); a wide cover "
+                        "is as large as fits this and --cover-size")
     p.add_argument("--avatar", help="default: avatar.* in the song folder, else the creator's picture")
     p.add_argument("--lyrics", help="lyrics file: lyrics.txt format or .lrc, default <folder>/lyrics.txt")
     p.add_argument("--mureka-lyrics", action="store_true", help="Mureka's lyrics, not the edited lyrics.txt")
@@ -1015,7 +1100,8 @@ def main():
     p.add_argument("--drum", type=float, default=2, help="drum radius in rows, 0.6 - 3.5")
     p.add_argument("--ahead", type=int, default=500, help="ms each line rolls in early")
     p.add_argument("--font", default="'Noto Sans'")
-    p.add_argument("--cover-size", type=float, default=0.62, help="cover height as part of the frame")
+    p.add_argument("--cover-size", type=float, default=0.62,
+                   help="the tallest the cover gets, as part of the frame's height (default 0.62)")
     p.add_argument("--start", type=float, default=0, help="seconds, for quick tests")
     p.add_argument("--duration", type=float, default=0, help="seconds, for quick tests")
     p.add_argument("-q", "--quality", choices=list(QUALITY), default="max",
@@ -1090,6 +1176,7 @@ def main():
     opts.artist = opts.artist if opts.artist is not None else artist
     opts.avatar = opts.avatar or ensure_avatar(folder, avatar_remote)
     opts.width, opts.height = (int(x) for x in opts.size.split("x"))
+    cover_layout(opts)
     opts.lyric_size = opts.lyric_size or round(opts.height / 22)
     opts.output = opts.output or os.path.join(folder, slug(title) + ".mp4")
     effects = [x for x in (opts.fx != "none" and opts.fx, opts.glow and "glow",
@@ -1147,7 +1234,7 @@ def main():
         "title": opts.title, "artist": opts.artist,
         "bg": url(bg), "cover": url(opts.cover), "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": rows, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
-        "font": opts.font, "coverSize": opts.cover_size,
+        "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
         "glowSmooth": opts.glow_smooth,
         "spectrum": opts.spectrum, "smooth": opts.smooth, "gain": opts.gain, "fxOverText": opts.fx_over_text,
@@ -1157,7 +1244,7 @@ def main():
         "ringFrom": opts.ring_from, "ringOffset": max(0, opts.ring_offset), "ringDepth": opts.ring_depth,
         "ringLength": max(5, opts.ring_length), "ringShadow": max(0.0, min(1.0, opts.ring_shadow)),
         "ringRest": max(0.0, opts.ring_rest),
-        "palette": palette(opts.cover), "edge": edge_colours(opts.cover),
+        "palette": palette(opts.cover, opts.cover_crop), "edge": edge_colours(opts.cover, opts.cover_crop),
         "specColor": opts.spectrum_color,
         "waveOpacity": opts.spectrum_opacity if opts.wave_opacity is None else opts.wave_opacity,
         "waveHeight": max(20.0, opts.wave_height),
