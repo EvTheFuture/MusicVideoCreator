@@ -704,6 +704,41 @@ OWN_FONTS = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("
 WEB_FONTS = (".ttf", ".otf", ".woff", ".woff2")
 
 
+# The typefaces marked as favourites, by family name; kept when a font is
+# gone, so it is a favourite again once it is back
+FAVOURITE_FONTS = os.path.join(CONFIG, "fonts.json")
+
+# Two stars clicked at once are two requests: one at a time reads and writes
+FAVOURITE_LOCK = threading.Lock()
+
+
+def favourite_fonts():
+    """The favourite typefaces' names, in the order they were marked."""
+
+    names = read_json(FAVOURITE_FONTS, {}).get("favourites")
+
+    return [n for n in names if isinstance(n, str)] if isinstance(names, list) else []
+
+
+def favourite_font(name, on):
+    """Mark a typeface as a favourite, or no longer."""
+
+    name = " ".join(str(name or "").split())[:120]
+
+    if not name:
+        raise Fault("Which typeface?")
+
+    with FAVOURITE_LOCK:
+        names = [n for n in favourite_fonts() if n != name]
+
+        if on:
+            names.append(name)
+
+        write_json(FAVOURITE_FONTS, {"favourites": names})
+
+    return names
+
+
 def fonts(fresh=False):
     """The installed font families from fontconfig, read once: each with
     its styles, whether it has heavy weights, a condensed width, Thai, and
@@ -1620,7 +1655,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_file(path)
             elif parts == ["api", "fonts"]:
                 fresh = bool((query.get("fresh") or [""])[0])
-                self.reply(200, {"fonts": fonts(fresh), "version": FONTS["version"]})
+                self.reply(200, {"fonts": fonts(fresh), "version": FONTS["version"],
+                                 "favourites": favourite_fonts()})
             elif parts == ["api", "brief"]:
                 self.reply(200, self.library.brief((query.get("id") or [""])[0]))
             elif parts == ["api", "info"]:
@@ -1684,7 +1720,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 added = add_font((query.get("name") or [""])[0], self.rfile.read, size)
                 self.close_connection = False
-                self.reply(200, {"added": added, "fonts": fonts(), "version": FONTS["version"]})
+                self.reply(200, {"added": added, "fonts": fonts(), "version": FONTS["version"],
+                                 "favourites": favourite_fonts()})
 
                 return
 
@@ -1769,6 +1806,8 @@ class Handler(BaseHTTPRequestHandler):
 
                 os.remove(path)
                 self.reply(200, {"ok": True})
+            elif what == "/api/font-favourite":
+                self.reply(200, {"favourites": favourite_font(body.get("name"), bool(body.get("on")))})
             elif what == "/api/preset":
                 name = " ".join(str(body.get("name") or "").split())[:60]
                 presets = read_json(os.path.join(CONFIG, "presets.json"), {})

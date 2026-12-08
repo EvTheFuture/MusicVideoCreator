@@ -105,7 +105,10 @@ always the current one.
   words), at its regular weight or its heaviest. Find by name, or show only heavy ones, condensed
   ones, display type (one style only, like Anton), ones with Thai, or your own; a click uses it.
   "Add a font file" takes a .ttf or .otf into `~/.local/share/fonts/mvg`, where fontconfig finds it,
-  so the video and the thumbnail can use it by name too.
+  so the video and the thumbnail can use it by name too. The star on a sample marks it as a
+  favourite: favourites come first in the list, under their own heading, and first among the names
+  the typeface fields suggest; "Favourites" shows only them. They are kept in
+  `~/.config/mvg/fonts.json`.
 - **Undo** and **Redo** above the settings (Ctrl+Z, Ctrl+Shift+Z) take back and bring again one
   change at a time, of a setting, the cover or the preset.
 

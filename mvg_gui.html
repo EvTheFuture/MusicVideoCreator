@@ -922,8 +922,49 @@ dialog p {
     padding-right: 4px;
 }
 
+/* A heading over the favourites and over the rest, across the grid */
+.fontHead {
+    grid-column: 1 / -1;
+    margin: 6px 0 0;
+    color: var(--dim);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* A card and its star: the star is a button of its own beside the card's,
+   as one button cannot hold another */
+.fontItem {
+    position: relative;
+    min-width: 0;
+}
+
+.fontItem .star {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    color: var(--dim);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius);
+    font-size: 18px;
+    line-height: 30px;
+}
+
+.fontItem .star:hover {
+    color: var(--text);
+    background: var(--raised);
+}
+
+.fontItem .star[aria-pressed="true"] {
+    color: var(--copper);
+}
+
 /* One typeface: its sample large, its name and what it has under it */
 .fontCard {
+    width: 100%;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -945,6 +986,7 @@ dialog p {
 }
 
 .fontCard .sample {
+    padding-right: 30px;
     color: var(--text);
     line-height: 1.15;
     overflow: hidden;
@@ -2172,7 +2214,8 @@ dialog p {
     <div class="tools">
         <input class="field" id="fontFind" type="search" placeholder="Find by name" aria-label="Find a typeface by name">
         <div class="seg" id="fontFilter">
-            <button type="button" data-v="all" title="Every typeface installed">All</button>
+            <button type="button" data-v="all" title="Every typeface installed, your favourites first">All</button>
+            <button type="button" data-v="favourite" title="The typefaces you marked with a star">Favourites</button>
             <button type="button" data-v="heavy" title="With an extra bold or black weight">Heavy</button>
             <button type="button" data-v="condensed" title="With a narrow width, more letters in the same room">Condensed</button>
             <button type="button" data-v="display" title="One style only: most often made for headlines">Display</button>
@@ -2896,7 +2939,7 @@ async function posterSave(variants) {
 
 // The installed typefaces, read once from the program: each with its
 // styles and the files to show a sample in
-const F = { list: [], version: 0, target: null, filter: "all", loaded: {}, watch: null };
+const F = { list: [], version: 0, target: null, filter: "all", loaded: {}, watch: null, favourites: [] };
 
 function setFonts(data) {
 
@@ -2909,12 +2952,53 @@ function setFonts(data) {
     }
 
     F.list = list;
+
+    if (data.favourites) {
+        F.favourites = data.favourites;
+    }
+
+    fontNames();
+}
+
+// The names the typeface fields suggest, the favourites first
+function fontNames() {
+
     const names = $("posterFonts");
+    const known = new Set(F.list.map(function (f) {
+        return f.name;
+    }));
+    const first = F.favourites.filter(function (n) {
+        return known.has(n);
+    });
     names.textContent = "";
 
-    for (const f of list) {
-        names.append(h("option", { value: f.name }));
+    for (const name of first.concat(F.list.map(function (f) {
+        return f.name;
+    }).filter(function (n) {
+        return !first.includes(n);
+    }))) {
+        names.append(h("option", { value: name }));
     }
+}
+
+// Mark a typeface as a favourite or no longer; the list keeps its place
+async function toggleFavourite(name) {
+
+    const on = !F.favourites.includes(name);
+
+    try {
+        F.favourites = (await call("/api/font-favourite", { name: name, on: on })).favourites;
+    } catch (err) {
+        fail(err);
+
+        return;
+    }
+
+    fontNames();
+    const box = $("fontList");
+    const top = box.scrollTop;
+    showFonts();
+    box.scrollTop = top;
 }
 
 call("/api/fonts").then(setFonts).catch(function () {});
@@ -2975,6 +3059,10 @@ function fontWanted(f, words) {
         return false;
     }
 
+    if (F.filter === "favourite") {
+        return F.favourites.includes(f.name);
+    }
+
     return F.filter === "all" || f[F.filter];
 }
 
@@ -3016,32 +3104,65 @@ function showFonts() {
        h("div", { class: "meta" }, h("b", { text: "Default" }), h("span", { text: F.target.about })));
     box.append(auto);
 
-    for (const f of shown) {
-        const facts = [f.count + (f.count === 1 ? " style" : " styles")];
+    // The favourites first, under a heading of their own, when there are
+    // any among what is shown and the list is not only them already
+    const loved = F.filter === "favourite" ? [] : shown.filter(function (f) {
+        return F.favourites.includes(f.name);
+    });
+    const order = loved.length ? loved.concat(shown.filter(function (f) {
+        return !F.favourites.includes(f.name);
+    })) : shown;
 
-        if (f.count > 1) {
-            facts.push("up to " + f.heaviest);
+    order.forEach(function (f, n) {
+
+        if (loved.length && n === 0) {
+            box.append(h("h4", { class: "fontHead", text: "Favourites" }));
         }
 
-        for (const k of ["condensed", "thai", "mono", "yours"]) {
-
-            if (f[k]) {
-                facts.push({ condensed: "condensed", thai: "Thai", mono: "monospaced", yours: "yours" }[k]);
-            }
+        if (loved.length && n === loved.length) {
+            box.append(h("h4", { class: "fontHead", text: "All the others" }));
         }
 
-        const card = h("button", { type: "button", class: "fontCard", title: f.styles.join(", "),
-                                   "aria-pressed": f.name === current ? "true" : "false", onclick: function () {
-            F.target.use(cssFamily(f.name));
-        } }, h("div", { class: "sample", text: text, style: "font-size:" + size + ";font-weight:" + (heavy ? 900 : 400) }),
-           h("div", { class: "meta" }, h("b", { text: f.name }), h("span", { text: facts.join(", ") })));
-        card.font = f;
-        box.append(card);
-        F.watch.observe(card);
-    }
+        fontCard(f, text, size, heavy, current);
+    });
 
     $("fontCount").textContent = shown.length + " of " + F.list.length + " typefaces" +
-        (F.filter === "yours" && !shown.length ? ". Add a font file to see it here." : "");
+        (F.filter === "yours" && !shown.length ? ". Add a font file to see it here." : "") +
+        (F.filter === "favourite" && !shown.length ? ". Mark a typeface with its star to see it here." : "");
+}
+
+// One typeface's card with its star
+function fontCard(f, text, size, heavy, current) {
+
+    const box = $("fontList");
+    const facts = [f.count + (f.count === 1 ? " style" : " styles")];
+
+    if (f.count > 1) {
+        facts.push("up to " + f.heaviest);
+    }
+
+    for (const k of ["condensed", "thai", "mono", "yours"]) {
+
+        if (f[k]) {
+            facts.push({ condensed: "condensed", thai: "Thai", mono: "monospaced", yours: "yours" }[k]);
+        }
+    }
+
+    const card = h("button", { type: "button", class: "fontCard", title: f.styles.join(", "),
+                               "aria-pressed": f.name === current ? "true" : "false", onclick: function () {
+        F.target.use(cssFamily(f.name));
+    } }, h("div", { class: "sample", text: text, style: "font-size:" + size + ";font-weight:" + (heavy ? 900 : 400) }),
+       h("div", { class: "meta" }, h("b", { text: f.name }), h("span", { text: facts.join(", ") })));
+    const loved = F.favourites.includes(f.name);
+    const star = h("button", { type: "button", class: "star", text: loved ? "\u2605" : "\u2606",
+                               "aria-pressed": loved ? "true" : "false",
+                               "aria-label": (loved ? "No longer a favourite: " : "Mark as a favourite: ") + f.name,
+                               title: loved ? "No longer a favourite" : "Mark as a favourite", onclick: function () {
+        toggleFavourite(f.name);
+    } });
+    card.font = f;
+    box.append(h("div", { class: "fontItem" }, card, star));
+    F.watch.observe(card);
 }
 
 const showFontsSoon = later(showFonts, 150);
@@ -3070,7 +3191,7 @@ async function openFonts(target) {
     $("fontFind").focus();
 
     // The one in use in sight
-    const on = $("fontList").querySelector('[aria-pressed="true"]');
+    const on = $("fontList").querySelector('.fontCard[aria-pressed="true"]');
 
     if (on) {
         on.scrollIntoView({ block: "center" });
