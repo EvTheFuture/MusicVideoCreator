@@ -678,6 +678,21 @@ dialog p {
     color: var(--dim);
 }
 
+#ask {
+    max-width: min(460px, 94vw);
+}
+
+#ask #askText {
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+#ask .tools {
+    justify-content: flex-end;
+    margin: 18px 0 0;
+}
+
 #pickDialog {
     text-align: center;
 }
@@ -1374,6 +1389,16 @@ dialog p {
     <p id="pickNote"></p>
 </dialog>
 
+<!-- A question before something is overwritten or deleted -->
+<dialog id="ask" aria-labelledby="askText">
+    <p id="askText"></p>
+    <p id="askMore"></p>
+    <div class="tools">
+        <button class="btn main" id="askYes"></button>
+        <button class="btn" id="askNo">Cancel</button>
+    </div>
+</dialog>
+
 <script>
 "use strict";
 
@@ -1461,6 +1486,41 @@ function fail(err) {
 
     toast(err.message || String(err), true);
 }
+
+// A question in the middle of the page before something is lost: resolves
+// to true for the button that goes on, to false for Cancel, Esc and a click
+// beside the window. Cancel has the focus, so Enter loses nothing
+function ask(text, more, yes) {
+
+    const box = $("ask");
+    $("askText").textContent = text;
+    $("askMore").textContent = more;
+    $("askYes").textContent = yes;
+    box.returnValue = "";
+    box.showModal();
+    $("askNo").focus();
+
+    return new Promise(function (resolve) {
+        box.addEventListener("close", function () {
+            resolve(box.returnValue === "yes");
+        }, { once: true });
+    });
+}
+
+$("askYes").addEventListener("click", function () {
+    $("ask").close("yes");
+});
+
+$("askNo").addEventListener("click", function () {
+    $("ask").close("");
+});
+
+$("ask").addEventListener("click", function (ev) {
+
+    if (ev.target === this) {
+        this.close("");
+    }
+});
 
 function megabytes(n) {
 
@@ -2237,17 +2297,37 @@ function showPresets() {
     $("presetUpdate").title = "Overwrite the preset " + S.preset + " with the settings as they are now";
 }
 
-// Keep the settings as they are under a name, a new one or one there is
-function savePreset(name) {
+// Keep the settings as they are under a name, a new one or one there is.
+// A preset there is holds settings chosen with care once: it is overwritten
+// only after a yes. Resolves to whether it was saved
+async function savePreset(name) {
 
     const there = name in S.presets;
 
-    return call("/api/preset", { name: name, settings: S.settings }).then(function (data) {
-        S.presets = data.presets;
-        S.preset = name;
-        showPresets();
-        toast((there ? "Updated the preset " : "Saved the preset ") + name);
-    });
+    if (there && !await ask("Overwrite the preset " + name + "?",
+                            "It gets the settings as they are now. The ones it holds are lost.", "Overwrite")) {
+        return false;
+    }
+
+    const data = await call("/api/preset", { name: name, settings: S.settings });
+    S.presets = data.presets;
+    S.preset = name;
+    showPresets();
+    toast((there ? "Updated the preset " : "Saved the preset ") + name);
+
+    return true;
+}
+
+async function deletePreset(name) {
+
+    if (!await ask("Delete the preset " + name + "?", "The settings in use stay as they are.", "Delete")) {
+        return;
+    }
+
+    const data = await call("/api/preset", { name: name, delete: true });
+    S.presets = data.presets;
+    showPresets();
+    toast("Deleted the preset " + name);
 }
 
 function usePreset(value) {
@@ -2268,11 +2348,7 @@ function usePreset(value) {
     }
 
     if (what === "delete") {
-        call("/api/preset", { name: name, delete: true }).then(function (data) {
-            S.presets = data.presets;
-            showPresets();
-            toast("Deleted the preset " + name);
-        }).catch(fail);
+        deletePreset(name).catch(fail);
 
         return;
     }
@@ -2327,14 +2403,21 @@ function coverCard(file, auto) {
     if (!auto && file.origin === "yours") {
         card.append(h("span", { class: "bin", role: "button", title: "Delete " + file.name, text: "\u00d7", onclick: function (ev) {
             ev.stopPropagation();
-            call("/api/delete", { song: S.song.id, name: file.name }).then(function () {
+            ask("Delete " + file.name + "?", "The file is removed from the song's folder.", "Delete").then(function (yes) {
 
-                if (S.cover === file.name) {
-                    S.cover = "";
+                if (!yes) {
+                    return null;
                 }
 
-                return reloadSong();
-            }).then(changed).catch(fail);
+                return call("/api/delete", { song: S.song.id, name: file.name }).then(function () {
+
+                    if (S.cover === file.name) {
+                        S.cover = "";
+                    }
+
+                    return reloadSong();
+                }).then(changed);
+            }).catch(fail);
         } }));
     }
 
@@ -3137,10 +3220,14 @@ $("presetName").addEventListener("input", function () {
 
 $("presetSave").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    savePreset($("presetName").value.trim()).then(function () {
-        $("presetSave").hidden = true;
-        $("presetName").value = "";
-        $("presetGo").textContent = "Save";
+    savePreset($("presetName").value.trim()).then(function (saved) {
+
+        // Not overwritten after all: the name stays, to be changed
+        if (saved) {
+            $("presetSave").hidden = true;
+            $("presetName").value = "";
+            $("presetGo").textContent = "Save";
+        }
     }).catch(fail);
 });
 
