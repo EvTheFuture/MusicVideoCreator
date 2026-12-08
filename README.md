@@ -159,6 +159,22 @@ with its times at the ends.
 There is no silent pre-roll before the music on purpose. Fades apply whenever a render starts at the
 song's start or ends at its end, so `--duration 8` shows the opening as it will be.
 
+## A quick look: snapshots
+
+`--snapshot SECONDS` writes the one frame at that time into the song as a PNG and stops, in a few
+seconds, to try settings without rendering:
+
+```sh
+python3 mvg_drum.py songs/<id>-<title> --glow --spectrum ring,wave --snapshot 75 -o look.png
+python3 mvg_drum.py songs/<id>-<title> --snapshot 75 --size 1280x720
+```
+
+Without `-o` it is `snapshot.png` in the song folder. The analyser and the stars are run through
+every earlier frame without drawing, so levels, auto gain and stars are where the full render has
+them. The drum is shown at rest (a roll that would be under way is finished), and of a cover video
+only the picture of that frame is read, without a `--cover-fade` blend. A smaller `--size` is
+quicker and shows the same layout: everything scales with the frame.
+
 ## Quality and codec
 
 `-q low|normal|high|max` (default `max`) sets the frames handed from Chromium to the encoder (JPEG

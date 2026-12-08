@@ -69,6 +69,7 @@ Ubuntu: apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 
 Usage:
   mvg_drum.py https://www.mureka.ai/song-detail/<share key>
+  mvg_drum.py songs/<id>-<title> --snapshot 75 -o look.png
   mvg_drum.py songs/<id>-<title> --start 20 --duration 30
   mvg_drum.py songs/<id>-<title> --fx bokeh --glow --spectrum
 
@@ -848,6 +849,69 @@ def prepare_loop(opts, work, total):
             "bg": "file://" + bdir if moving else "", "edges": "file://" + edges, "edgeN": n}
 
 
+def prepare_shot(opts, work, total):
+    """For a snapshot: of a cover video only the picture the frame shows is
+    written (and its background, when that moves), as a loop of one. A
+    crossfade of the loop's end (--cover-fade) is left out here, so a frame
+    inside the crossfade shows the video's own picture."""
+
+    w, h = opts.width, opts.height
+    moving = opts.still_background is None
+    cdir = os.path.join(work, "cover")
+    bdir = os.path.join(work, "bg")
+    os.makedirs(cdir)
+
+    try:
+        length = min(probe_duration(opts.cover), total)
+    except (subprocess.CalledProcessError, ValueError):
+        length = 0
+
+    # The picture's place in the loop, worked out as the frame page does
+    count = max(1, round(length * opts.fps))
+    k = min(int(opts.cover_fade * opts.fps + 0.5), count // 3) if opts.cover_loop == "repeat" else 0
+    n = count - k
+    i = int(opts.snapshot * opts.fps + 0.5)
+
+    if opts.cover_loop == "pingpong" and n > 1:
+        span = 2 * n - 2
+        i = i % span
+        i = i if i < n else span - i
+    else:
+        i = i % n
+
+    grain = ",noise=alls=%d:allf=t+u" % opts.grain if opts.grain else ""
+    graph = "[0:v]%sscale=%d:%d:flags=lanczos:out_range=pc[c]" % (opts.cover_crop, opts.cover_w, opts.cover_h)
+    outputs = ["-map", "[c]", "-frames:v", "1", "-q:v", "2", os.path.join(cdir, "000000.jpg")]
+
+    if moving:
+        os.makedirs(bdir)
+        graph = ("[0:v]split[a][b];[a]%sscale=%d:%d:flags=lanczos:out_range=pc[c];"
+                 "[b]scale=%d:%d:force_original_aspect_ratio=increase,format=yuv444p,crop=%d:%d,%s%s,"
+                 "scale=out_range=pc[g]"
+                 % (opts.cover_crop, opts.cover_w, opts.cover_h, w, h, w, h, backdrop(h), grain))
+        outputs += ["-map", "[g]", "-frames:v", "1", "-q:v", "3", os.path.join(bdir, "000000.jpg")]
+
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "%.3f" % (i / opts.fps), "-i", opts.cover,
+                    "-filter_complex", graph] + outputs, check=True)
+
+    if not os.path.exists(os.path.join(cdir, "000000.jpg")):
+        sys.exit("No frame at %.2f s in the cover video %s" % (i / opts.fps, opts.cover))
+
+    # The edge colours of that picture, in the layout of prepare_loop's file
+    side = 96
+    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", os.path.join(cdir, "000000.jpg"), "-vf",
+                                   "scale=%d:%d:flags=area" % (side, side), "-f", "rawvideo", "-pix_fmt", "rgb24",
+                                   "-"])
+    e = edges_of(raw, side)
+    edges = os.path.join(work, "edges.u8")
+
+    with open(edges, "wb") as fh:
+        fh.write(bytes(v for name in ("top", "bottom", "left", "right") for c in e[name] for v in c))
+
+    return {"count": 1, "mode": "repeat", "cover": "file://" + cdir, "bg": "file://" + bdir if moving else "",
+            "edges": "file://" + edges, "edgeN": side}
+
+
 def page_html(template, lyrics_js, cfg):
     """The frame page with its config and the player's lyrics.js filled in."""
 
@@ -1182,6 +1246,57 @@ def cleanup(work, procs):
     shutil.rmtree(work, ignore_errors=True)
 
 
+def open_page(cdp, opts, page):
+    """Load the frame page in a fresh Chromium and wait until its fonts,
+    pictures and audio are in. Returns what the page reports when ready."""
+
+    cdp.call("Emulation.setDeviceMetricsOverride", width=opts.width, height=opts.height,
+             deviceScaleFactor=1, mobile=False)
+    cdp.call("Inspector.enable")
+    cdp.call("Page.enable")
+    cdp.call("Page.navigate", url="file://" + page)
+
+    for _ in range(200):
+
+        if cdp.eval("document.readyState") == "complete":
+            break
+
+        time.sleep(0.05)
+
+    return cdp.eval("window.ready")
+
+
+def snapshot(opts, work, page, frame, procs):
+    """--snapshot: one frame of the video as a PNG. The analyser and the
+    stars are run through every earlier frame without drawing, so levels,
+    auto gain and stars are where the full render has them; the drum is
+    shown at rest, without a roll that would be under way."""
+
+    log_path = os.path.join(work, "chrome.log")
+
+    with open(log_path, "wb") as log:
+        proc, ws = start_chrome(find_chrome(opts.chrome), opts.width, opts.height, os.path.join(work, "profile"),
+                                log, opts.no_sandbox, opts.gpu, opts.chrome_flag)
+        procs.append(proc)
+
+        try:
+            cdp = Cdp(ws)
+            open_page(cdp, opts, page)
+            cdp.eval("warm(%d, 0)" % frame)
+            cdp.eval("frameAt(%d)" % frame)
+            shot = cdp.call("Page.captureScreenshot", format="png")
+        except (RuntimeError, OSError) as err:
+            code = proc.poll()
+            log.flush()
+            sys.exit("error: %s%s" % (err, "\n" + chrome_tail(log_path, code) if code is not None else ""))
+        finally:
+            proc.kill()
+            proc.wait()
+
+    with open(opts.output, "wb") as fh:
+        fh.write(base64.b64decode(shot["data"]))
+
+
 def render_part(n, i0, i1, ctx):
     """One worker: its own Chromium renders frames i0 up to i1 into a part file."""
 
@@ -1196,20 +1311,7 @@ def render_part(n, i0, i1, ctx):
 
     try:
         cdp = Cdp(ws)
-        cdp.call("Emulation.setDeviceMetricsOverride", width=opts.width, height=opts.height,
-                 deviceScaleFactor=1, mobile=False)
-        cdp.call("Inspector.enable")
-        cdp.call("Page.enable")
-        cdp.call("Page.navigate", url="file://" + ctx["page"])
-
-        for _ in range(200):
-
-            if cdp.eval("document.readyState") == "complete":
-                break
-
-            time.sleep(0.05)
-
-        ready = cdp.eval("window.ready")
+        ready = open_page(cdp, opts, ctx["page"])
 
         if n == 0:
             ctx["info"] = {"samples": ready["samples"], "steps": ready["steps"], "renderer": cdp.eval("renderer()")}
@@ -1267,8 +1369,9 @@ def render_part(n, i0, i1, ctx):
         ctx["info_ready"].set()
 
 
-def main():
-    """Command line entry point."""
+def build_parser():
+    """The command line's options. On its own so that mvg_gui.py can read
+    the options, their choices, defaults and help from it."""
 
     p = argparse.ArgumentParser(description="Lyric video with MurekaPlayer's lyric drum")
     p.add_argument("source", help="Mureka song link, share key, id, or a folder with song.json")
@@ -1379,6 +1482,9 @@ def main():
     p.add_argument("--font", default="'Noto Sans'")
     p.add_argument("--cover-size", type=float, default=0.62,
                    help="the tallest the cover gets, as part of the frame's height (default 0.62)")
+    p.add_argument("--snapshot", type=float, default=None, metavar="SECONDS",
+                   help="write one frame of the video, the one at SECONDS into the song, as a PNG (-o, default "
+                        "<folder>/snapshot.png) and stop: a quick look at settings without rendering")
     p.add_argument("--start", type=float, default=0, help="seconds, for quick tests")
     p.add_argument("--duration", type=float, default=0, help="seconds, for quick tests")
     p.add_argument("-q", "--quality", choices=list(QUALITY), default="max",
@@ -1401,7 +1507,14 @@ def main():
     p.add_argument("--preset", help="CPU encoder preset, default from --quality")
     p.add_argument("--crf", type=int, help="CPU encoder CRF, default from --quality and --codec")
     p.add_argument("--qp", type=int, help="VAAPI QP (AV1: 0 - 255), default from --quality and --codec")
-    opts = p.parse_args()
+
+    return p
+
+
+def main(argv=None):
+    """Command line entry point."""
+
+    opts = build_parser().parse_args(argv)
 
     # Only the song's folder, nothing rendered
     if opts.fetch_only:
@@ -1411,6 +1524,12 @@ def main():
         show_folder(mvg_song.fetch(opts.source, keep=not opts.refresh))
         return
 
+    # A snapshot is one frame of the whole song's video
+    snap = opts.snapshot is not None
+
+    if snap:
+        opts.start, opts.duration = 0, 0
+
     # Codec and encoder: the GPU's when it works, else the CPU's; a codec this
     # ffmpeg cannot encode falls back to H.264
     opts.encoder = "cpu" if opts.encoder == "x264" else opts.encoder
@@ -1419,7 +1538,10 @@ def main():
     if opts.codec == "h264":
         opts.bits = 8
 
-    if opts.encoder in ("auto", "vaapi") and vaapi_works(opts.vaapi_device, opts.codec, opts.bits):
+    # Nothing is encoded for a snapshot, so no encoder is tried out
+    if snap:
+        opts.encoder = "cpu"
+    elif opts.encoder in ("auto", "vaapi") and vaapi_works(opts.vaapi_device, opts.codec, opts.bits):
         opts.encoder = "vaapi"
     elif opts.encoder == "vaapi" and opts.bits == 10 and vaapi_works(opts.vaapi_device, opts.codec, 8):
         print("the GPU does not encode 10 bit %s, using 8 bit" % opts.codec, file=sys.stderr)
@@ -1467,7 +1589,7 @@ def main():
     opts.width, opts.height = (int(x) for x in opts.size.split("x"))
     cover_layout(opts)
     opts.lyric_size = opts.lyric_size or round(opts.height / 22)
-    opts.output = opts.output or os.path.join(folder, slug(title) + ".mp4")
+    opts.output = opts.output or os.path.join(folder, "snapshot.png" if snap else slug(title) + ".mp4")
     effects = [x for x in (opts.fx != "none" and opts.fx, opts.glow and "glow",
                            opts.spectrum and "+".join(opts.spectrum) + " spectrum") if x]
     print("song %s by %s, tempo %s, effects: %s" % (title, opts.artist or "?", opts.bpm or "none",
@@ -1517,7 +1639,10 @@ def main():
     atexit.register(cleanup, work, procs)
     print("preparing background%s" % (" and audio analysis" if effects else ""), file=sys.stderr)
     bg, pcm = prepare(opts, work)
-    loop = prepare_loop(opts, work, total) if opts.cover_video else None
+    loop = None
+
+    if opts.cover_video:
+        loop = prepare_shot(opts, work, total) if snap else prepare_loop(opts, work, total)
 
     def url(path):
         return "file://" + os.path.abspath(path) if path else ""
@@ -1555,6 +1680,12 @@ def main():
 
     with open(page, "w", encoding="utf-8") as fh:
         fh.write(page_html(template, lyrics_js, cfg))
+
+    if snap:
+        at = max(0, min(frames - 1, int(opts.snapshot * opts.fps + 0.5)))
+        snapshot(opts, work, page, at, procs)
+        print("wrote %s, the frame at %s" % (opts.output, Progress.clock(at / opts.fps)), file=sys.stderr)
+        return
 
     # Contiguous stretches, one per worker
     cuts = [round(frames * k / jobs) for k in range(jobs + 1)]

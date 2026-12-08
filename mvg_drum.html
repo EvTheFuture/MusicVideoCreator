@@ -1933,9 +1933,11 @@ window.frameAt = function (i) {
 // A worker starting at frame i0 runs every earlier frame first: state only
 // for most, fully drawn for the last 2 s so drum rolls and pulses are where
 // a straight render would have them. Its frames then match exactly
-window.warm = async function (i0) {
+// drawn: how many of the last frames are fully drawn, 2 s of them when not
+// given; 0 for a snapshot, which then shows the drum at rest
+window.warm = async function (i0, drawn) {
 
-    const full = Math.max(0, i0 - Math.ceil(2 * CFG.fps));
+    const full = Math.max(0, i0 - (drawn === undefined ? Math.ceil(2 * CFG.fps) : drawn));
 
     for (let i = 0; i < i0; i++) {
         const ms = frameMs(i);
