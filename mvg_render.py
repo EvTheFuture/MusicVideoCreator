@@ -16,6 +16,7 @@ Lyrics input can be:
 """
 
 import argparse
+import atexit
 import json
 import os
 import re
@@ -379,6 +380,9 @@ def render(args):
     write_srt(lines, base + ".srt")
 
     work = tempfile.mkdtemp(prefix="mvg-")
+
+    # Removed however the program ends, Ctrl+C included
+    atexit.register(shutil.rmtree, work, True)
     ass = os.path.join(work, "lyrics.ass")
     write_ass(lines, ass, width, height, args.font, args.title, args.artist)
 
@@ -446,4 +450,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+
+    # Ctrl+C: a short note instead of a traceback. The programs started from
+    # here get the same signal from the terminal, and what is left of them
+    # and the temporary files go on the way out
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nstopped", file=sys.stderr)
+        sys.exit(130)

@@ -371,4 +371,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+
+    # Ctrl+C: a short note instead of a traceback; a download cut short
+    # leaves only its .part file, never a broken song file
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nstopped", file=sys.stderr)
+        sys.exit(130)

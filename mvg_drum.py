@@ -79,6 +79,7 @@ lyrics.js from a MurekaPlayer checkout, else from GitHub once into
 """
 
 import argparse
+import atexit
 import base64
 import glob
 import json
@@ -1099,6 +1100,19 @@ def chrome_tail(path, code):
     return "Chromium exited with %s, last lines of its log:\n%s" % (code, "\n".join("  " + ln for ln in tail[-30:]))
 
 
+def cleanup(work, procs):
+    """On the way out, however it is left: Chromium and ffmpeg processes
+    still running are stopped, then the temporary folder goes."""
+
+    for proc in procs:
+
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+    shutil.rmtree(work, ignore_errors=True)
+
+
 def render_part(n, i0, i1, ctx):
     """One worker: its own Chromium renders frames i0 up to i1 into a part file."""
 
@@ -1108,6 +1122,7 @@ def render_part(n, i0, i1, ctx):
     log = open(log_path, "wb")
     proc, ws = start_chrome(ctx["chrome"], opts.width, opts.height, os.path.join(work, "profile-%d" % n),
                             log, opts.no_sandbox, opts.gpu, opts.chrome_flag)
+    ctx["procs"].append(proc)
     enc = None
 
     try:
@@ -1138,6 +1153,7 @@ def render_part(n, i0, i1, ctx):
         # SVT-AV1 prints a banner per encoder unless told to keep to errors
         enc = subprocess.Popen(segment_cmd(opts, i1 - i0, ctx["parts"][n]), stdin=subprocess.PIPE,
                                env=dict(os.environ, SVT_LOG="1"))
+        ctx["procs"].append(enc)
 
         for i in range(i0, i1):
 
@@ -1413,6 +1429,11 @@ def main():
     jobs = opts.jobs or max(1, min(8, (os.cpu_count() or 2) // 2))
     jobs = max(1, min(jobs, frames // (opts.fps * 4) or 1))
     work = tempfile.mkdtemp(prefix="mvg-drum-")
+
+    # Cleaned up however the program ends, Ctrl+C included: a cover video's
+    # pictures alone can be hundreds of MB
+    procs = []
+    atexit.register(cleanup, work, procs)
     print("preparing background%s" % (" and audio analysis" if effects else ""), file=sys.stderr)
     bg, pcm = prepare(opts, work)
     loop = prepare_loop(opts, work, total) if opts.cover_video else None
@@ -1471,7 +1492,7 @@ def main():
 
     ctx = {"opts": opts, "work": work, "folder": folder, "page": page, "parts": parts,
            "chrome": find_chrome(opts.chrome), "tick": tick, "errors": [], "stop": threading.Event(),
-           "info": None, "info_ready": threading.Event()}
+           "info": None, "info_ready": threading.Event(), "procs": procs}
     threads = [threading.Thread(target=render_part, args=(k, cuts[k], cuts[k + 1], ctx), daemon=True)
                for k in range(jobs)]
 
@@ -1500,11 +1521,14 @@ def main():
             while t.is_alive():
                 t.join(0.5)
     except KeyboardInterrupt:
+
+        # The workers stop at their next frame; not an error to report
         ctx["stop"].set()
-        ctx["errors"].append("stopped")
 
         for t in threads:
             t.join(10)
+
+        raise
 
     if ctx["errors"]:
 
@@ -1522,7 +1546,17 @@ def main():
     with open(listing, "w") as fh:
         fh.write("".join("file '%s'\n" % pth for pth in parts))
 
-    res = subprocess.run(mux_cmd(opts, listing, length, fade_out))
+    # Stopped while joining, ffmpeg closes a file that ends early: gone, so
+    # it is not taken for the finished video
+    try:
+        res = subprocess.run(mux_cmd(opts, listing, length, fade_out))
+    except KeyboardInterrupt:
+
+        if os.path.exists(opts.output):
+            os.remove(opts.output)
+
+        raise
+
     shutil.rmtree(work, ignore_errors=True)
 
     if res.returncode != 0:
@@ -1532,4 +1566,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+
+    # Ctrl+C: a short note instead of a traceback. The programs started from
+    # here get the same signal from the terminal, and what is left of them
+    # and the temporary files go on the way out
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nstopped", file=sys.stderr)
+        sys.exit(130)
