@@ -731,7 +731,7 @@ function layout() {
         const size = H * 0.76;
         const cx = W - EDGE * 1.6 - size;
         place(cover, cx, (H - size) / 2 - H * 0.02, size, size);
-        cover.style.borderRadius = Math.round(14 * u) + "px";
+        cover.style.borderRadius = Math.min(size / 2, CFG.coverRadius * px).toFixed(1) + "px";
 
         // Its shadow falls away from the light
         const drop = CFG.coverShadow;

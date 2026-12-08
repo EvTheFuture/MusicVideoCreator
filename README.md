@@ -328,6 +328,7 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 |---|---|
 | `--layout full` | the picture fills the frame, the title over it at the top (`--text-position bottom`: along the bottom, clear of the length) |
 | `--layout split` | the sharp cover on the right, the title on the left, the blurred cover behind |
+| `--cover-radius PX` | split layout: how round the cover's corners are, 0 square - 270 a circle (10) |
 | `--cover-shadow N`, `--cover-shadow-size PX`, `--cover-shadow-distance PX` | split layout: the cover's shadow, its darkness 0 - 1 (0.6), spread (30) and how far it falls (10), away from `--light` |
 | `--layout title` | the title alone, as large as it goes, over the blurred cover |
 | `--style bold` | solid colour, thick outline and a block shadow (default); `neon` a glowing tube, `glow` warm white in a coloured halo, `clean` white with a soft shadow |

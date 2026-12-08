@@ -165,6 +165,9 @@ def build_parser():
     p.add_argument("--light", type=float, default=315.0, metavar="DEGREES",
                    help="where the light comes from: 0 top, 90 right, 180 bottom, 270 left (default 315, top "
                         "left). Shades a metal ring; shadows fall the other way")
+    p.add_argument("--cover-radius", type=float, default=10.0, metavar="PX",
+                   help="split layout: how round the cover's corners are, px of 1280x720, 0 square - 270 a "
+                        "circle (default 10)")
     p.add_argument("--cover-shadow", type=unit, default=0.6, metavar="DARKNESS",
                    help="split layout: darkness of the shadow under the cover, 0 (none) - 1 (default 0.6)")
     p.add_argument("--cover-shadow-size", type=float, default=30.0, metavar="PX",
@@ -304,6 +307,7 @@ def config(opts, layout, picture, avatar, info):
         "titleLight": opts.title_light,
         "artistFont": opts.artist_font, "avatarZoom": max(0.4, min(3.0, opts.avatar_zoom)),
         "avatarX": max(-100.0, min(100.0, opts.avatar_x)), "avatarY": max(-100.0, min(100.0, opts.avatar_y)),
+        "coverRadius": max(0.0, opts.cover_radius),
         "coverShadow": {"darkness": opts.cover_shadow, "size": max(0.0, min(200.0, opts.cover_shadow_size)),
                         "distance": max(0.0, min(200.0, opts.cover_shadow_distance))},
         "avatarMirror": opts.avatar_mirror, "avatarBack": opts.avatar_back, "avatarEdge": edge_colour(avatar),

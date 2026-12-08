@@ -579,7 +579,7 @@ POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": Fal
           "artistName": "", "artistFont": "", "avatarZoom": 1.0, "avatarX": 0.0, "avatarY": 0.0,
           "avatarMirror": False, "avatarBack": "", "ringLight": 0.7, "coverShadow": 0.6, "coverShadowSize": 30.0,
           "coverShadowDistance": 10.0, "fillColor": "", "edgeColor": "", "titleLight": 0.0,
-          "avatarPick": ""}
+          "avatarPick": "", "coverRadius": 10.0}
 
 
 def clean_poster(given, folder):
@@ -644,6 +644,7 @@ def clean_poster(given, folder):
     number("avatarY", -100, 100)
     number("ringLight", 0, 1)
     number("coverShadow", 0, 1)
+    number("coverRadius", 0, 280)
     number("titleLight", 0, 1)
     number("coverShadowSize", 0, 200)
     number("coverShadowDistance", 0, 200)
@@ -675,7 +676,7 @@ def poster_command(folder, poster, badge="", layouts=None):
     cmd += ["--avatar-zoom=%g" % poster["avatarZoom"], "--avatar-x=%g" % poster["avatarX"],
             "--avatar-y=%g" % poster["avatarY"], "--ring-light=%g" % poster["ringLight"],
             "--title-light=%g" % poster["titleLight"],
-            "--cover-shadow=%g" % poster["coverShadow"], "--cover-shadow-size=%g" % poster["coverShadowSize"],
+            "--cover-radius=%g" % poster["coverRadius"], "--cover-shadow=%g" % poster["coverShadow"], "--cover-shadow-size=%g" % poster["coverShadowSize"],
             "--cover-shadow-distance=%g" % poster["coverShadowDistance"]]
 
     for key, flag in (("artistName", "--artist="), ("artistFont", "--artist-font="), ("avatarBack", "--avatar-back=")):
