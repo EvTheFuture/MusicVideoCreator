@@ -187,6 +187,8 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's or video's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle |
 | `--cover-size` | the tallest the cover gets, as part of the frame's height (default 0.62) |
 | `--cover-width` | the widest it gets, as part of the frame's width (default 0.44), so a wide cover leaves room for the lyrics |
+| `--cover-shadow N` | darkness of the shadow under the cover, 0 (none) - 1 (default 0.55) |
+| `--cover-shadow-size PX`, `--cover-shadow-y PX` | how far the shadow spreads (60) and how far below the cover it falls (18; below 0 above it), px at 1080p, grown with the frame |
 
 The cover is as large as fits both limits: a 16:9 video is 845 x 475 px at 1080p, a 9:16 one
 377 x 670 (`--cover-size 0.8` makes a tall one larger). Ring, bars, glow and shadow follow the shape;

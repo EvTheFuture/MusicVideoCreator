@@ -132,7 +132,8 @@ AUTO_ZERO = {"lyric_size", "bands", "jobs"}
 # for the group to have any effect (option:choice), and its options.
 # Options named nowhere here land in Advanced
 GROUPS = [
-    ("Cover", "", ["cover_aspect", "cover_size", "cover_width", "cover_loop", "cover_fade"]),
+    ("Cover", "", ["cover_aspect", "cover_size", "cover_width", "cover_shadow", "cover_shadow_size",
+                   "cover_shadow_y", "cover_loop", "cover_fade"]),
     ("Background", "", ["background_opacity", "background_color", "still_background", "background_x",
                         "background_y", "background_zoom"]),
     ("Title and lyrics", "", ["title", "artist", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
@@ -156,6 +157,7 @@ GROUPS = [
 # Sliders: lowest, highest and step
 RANGES = {
     "cover_size": (0.2, 0.95, 0.01), "cover_width": (0.15, 0.6, 0.01), "cover_fade": (0, 3, 0.1),
+    "cover_shadow": (0, 1, 0.05), "cover_shadow_size": (0, 200, 2), "cover_shadow_y": (-100, 100, 1),
     "still_background": (0, 30, 0.05), "background_x": (0, 1, 0.01), "background_y": (0, 1, 0.01),
     "background_zoom": (1, 4, 0.05), "background_opacity": (0, 1, 0.05), "lyric_size": (20, 120, 1), "drum": (0.6, 3.5, 0.1),
     "ahead": (0, 2000, 50), "fit_min": (0.3, 1, 0.05), "lyrics_offset": (-2000, 2000, 10),
@@ -173,6 +175,7 @@ RANGES = {
 # Names shown where the option's own name says too little
 LABELS = {
     "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop",
+    "cover_shadow": "Shadow", "cover_shadow_size": "Shadow spread", "cover_shadow_y": "Shadow drop",
     "cover_fade": "Loop crossfade", "still_background": "One still frame of the video",
     "background_x": "Part of the cover, across", "background_y": "Part of the cover, up and down",
     "background_zoom": "Zoom", "background_opacity": "Brightness", "background_color": "Base colour", "lyric_size": "Lyric size",
@@ -197,7 +200,7 @@ LABELS = {
 
 # Units after a number
 UNITS = {
-    "cover_fade": "s", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
+    "cover_fade": "s", "cover_shadow_size": "px", "cover_shadow_y": "px", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px",

@@ -93,7 +93,6 @@ body {
 
 #cover {
     object-fit: cover;
-    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
     will-change: transform;
 }
 
@@ -234,6 +233,13 @@ const cover = document.getElementById("cover");
 cover.src = CFG.cover;
 cover.style.borderRadius = Math.round(coverSize * 0.025) + "px";
 place(cover, coverX, coverY, coverW, coverH);
+
+// The shadow under the cover, given at 1080p and grown with the frame
+const coverDrop = CFG.coverShadow.darkness > 0
+    ? "0 " + (CFG.coverShadow.y * H / 1080).toFixed(1) + "px " + (CFG.coverShadow.size * H / 1080).toFixed(1)
+      + "px rgba(0, 0, 0, " + CFG.coverShadow.darkness + ")"
+    : "";
+cover.style.boxShadow = coverDrop;
 
 const panel = document.getElementById("panel");
 place(panel, panelX, 0, panelW);
@@ -1461,8 +1467,8 @@ if (hasRing) {
     // A soft shadow all round the cover darkens the bars where they come
     // out from under it, so they look tucked in behind
     const sh = Math.round(coverSize * 0.05);
-    cover.style.boxShadow = "0 0 " + sh + "px " + Math.round(sh * 0.4) + "px rgba(0, 0, 0, " + CFG.ringShadow + "), "
-                          + "0 18px 60px rgba(0, 0, 0, 0.55)";
+    cover.style.boxShadow = "0 0 " + sh + "px " + Math.round(sh * 0.4) + "px rgba(0, 0, 0, " + CFG.ringShadow + ")"
+                          + (coverDrop ? ", " + coverDrop : "");
 
     // As many bars as keep their spacing on any shape of cover: 4 per band
     // round a square one, more round a wide or tall one

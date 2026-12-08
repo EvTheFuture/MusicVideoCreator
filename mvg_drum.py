@@ -1478,6 +1478,13 @@ def build_parser():
     p.add_argument("--cover-width", type=float, default=0.44,
                    help="the widest the cover gets, as part of the frame's width (default 0.44); a wide cover "
                         "is as large as fits this and --cover-size")
+    p.add_argument("--cover-shadow", type=float, default=0.55, metavar="DARKNESS",
+                   help="darkness of the shadow under the cover, 0 (none) - 1 (default 0.55)")
+    p.add_argument("--cover-shadow-size", type=float, default=60.0, metavar="PX",
+                   help="how far the shadow spreads, its blur, px at 1080p (default 60)")
+    p.add_argument("--cover-shadow-y", type=float, default=18.0, metavar="PX",
+                   help="how far below the cover the shadow falls, px at 1080p; below 0 it falls above "
+                        "(default 18)")
     p.add_argument("--cover-loop", choices=["repeat", "pingpong"], default="repeat",
                    help="a cover video starts over at its end (default), or pingpong: plays forwards then "
                         "backwards, without a jump whatever the video")
@@ -1823,6 +1830,8 @@ def main(argv=None):
         "waveOpacity": opts.spectrum_opacity if opts.wave_opacity is None else opts.wave_opacity,
         "waveHeight": max(20.0, opts.wave_height),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
+        "coverShadow": {"darkness": max(0.0, min(1.0, opts.cover_shadow)),
+                        "size": max(0.0, opts.cover_shadow_size), "y": opts.cover_shadow_y},
         "bgOpacity": max(0.0, min(1.0, opts.background_opacity)), "bgColor": opts.background_color or [0, 0, 0],
         "waveHead": {"width": 0.0 if opts.no_wave_head else max(0.0, opts.wave_head_width),
                      "opacity": None if opts.wave_head_opacity is None else max(0.0, min(1.0, opts.wave_head_opacity)),
