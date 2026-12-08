@@ -86,6 +86,7 @@ colours from the edge of the cover frame showing, so they follow the video.
 |---|---|
 | `--cover-loop repeat\|pingpong` | `repeat` (default) starts over at the end; `pingpong` plays forwards then backwards, so there is no jump whatever the video (odd for motion with a direction, such as rain) |
 | `--cover-fade SECONDS` | with `repeat`: crossfades the video's last seconds into its first, hiding the jump of a video that does not loop by itself; the loop gets that much shorter (default 0) |
+| `--still-background [SECONDS]` | the background is one blurred still frame of the video (the one at SECONDS, default the first) while the cover plays: calmer behind the lyrics, and faster to render |
 | `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's or video's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle |
 | `--cover-size` | the tallest the cover gets, as part of the frame's height (default 0.62) |
 | `--cover-width` | the widest it gets, as part of the frame's width (default 0.44), so a wide cover leaves room for the lyrics |

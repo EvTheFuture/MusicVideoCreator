@@ -18,7 +18,8 @@ when the song has one) or the picture (--still-cover: always it). A
 video plays looped as the cover and, blurred, as the background: ffmpeg
 writes its frames as pictures once, and every video frame shows those of
 its time in the loop (--cover-loop pingpong plays there and back,
---cover-fade crossfades the end into the start). The cover keeps its own
+--cover-fade crossfades the end into the start; --still-background keeps
+the background to one blurred frame of the video). The cover keeps its own
 shape, or the one --cover-aspect gives (16:9, 4:5, ...), as large as fits
 --cover-size (height) and --cover-width; ring, bars and glow follow it.
 
@@ -666,14 +667,28 @@ def prepare(opts, work):
     bg = ""
     w, h = opts.width, opts.height
 
-    # A cover video brings its own background frames, see prepare_loop
-    if not opts.cover_video:
+    # A cover video brings its own background frames, see prepare_loop,
+    # unless one still frame of it is asked for (--still-background)
+    if not opts.cover_video or opts.still_background is not None:
         bg = os.path.join(work, "bg.jpg")
         grain = ",noise=alls=%d:allf=u" % opts.grain if opts.grain else ""
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.cover, "-vf",
+        seek = []
+
+        # The frame at that time into the video, its last when past the end
+        if opts.cover_video and opts.still_background > 0:
+
+            try:
+                seek = ["-ss", "%.3f" % max(0, min(opts.still_background, probe_duration(opts.cover) - 0.1))]
+            except (subprocess.CalledProcessError, ValueError):
+                seek = []
+
+        subprocess.run(["ffmpeg", "-v", "error", "-y"] + seek + ["-i", opts.cover, "-vf",
                         "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,%s%s"
                         % (w, h, w, h, BACKDROP, grain),
                         "-frames:v", "1", "-q:v", "1", bg], check=True)
+
+        if not os.path.exists(bg):
+            sys.exit("No frame for the background in " + opts.cover)
 
     pcm = ""
 
@@ -739,15 +754,16 @@ def fade_loop(folder, count, k, quality):
 
 def prepare_loop(opts, work, total):
     """A cover video as numbered pictures at the video's frame rate: cover/
-    in the cover's shape and size, bg/ blurred for the background, and
-    edges.u8 with the colours along each cover picture's edges. Returns what
-    the frame page needs to show them."""
+    in the cover's shape and size, bg/ blurred for the background (not with
+    --still-background, the background is one picture then), and edges.u8
+    with the colours along each cover picture's edges. Returns what the
+    frame page needs to show them."""
 
     w, h = opts.width, opts.height
+    moving = opts.still_background is None
     cdir = os.path.join(work, "cover")
     bdir = os.path.join(work, "bg")
     os.makedirs(cdir)
-    os.makedirs(bdir)
 
     # Grain that changes with each frame: still grain over a moving picture
     # looks like dirt on the glass
@@ -762,15 +778,22 @@ def prepare_loop(opts, work, total):
              "[b]scale=%d:%d:force_original_aspect_ratio=increase,format=yuv444p,crop=%d:%d,%s%s,"
              "scale=out_range=pc[g]"
              % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h, w, h, w, h, BACKDROP, grain))
+    outputs = ["-map", "[c]", "-q:v", "2", "-start_number", "0", os.path.join(cdir, "%06d.jpg")]
+
+    if moving:
+        os.makedirs(bdir)
+        outputs += ["-map", "[g]", "-q:v", "3", "-start_number", "0", os.path.join(bdir, "%06d.jpg")]
+    else:
+        graph = ("[0:v]fps=%d,%sscale=%d:%d:flags=lanczos:out_range=pc[c]"
+                 % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h))
+
     try:
         expect = round(min(probe_duration(opts.cover), total) * opts.fps)
     except (subprocess.CalledProcessError, ValueError):
         expect = 0
 
     run_counted(["ffmpeg", "-v", "error", "-y", "-t", "%.3f" % total, "-i", opts.cover,
-                 "-filter_complex", graph,
-                 "-map", "[c]", "-q:v", "2", "-start_number", "0", os.path.join(cdir, "%06d.jpg"),
-                 "-map", "[g]", "-q:v", "3", "-start_number", "0", os.path.join(bdir, "%06d.jpg")],
+                 "-filter_complex", graph] + outputs,
                 "cover video %s: writing" % os.path.basename(opts.cover), expect)
     count = len(glob.glob(os.path.join(cdir, "*.jpg")))
 
@@ -782,8 +805,12 @@ def prepare_loop(opts, work, total):
 
     if k > 0 and opts.cover_loop == "repeat":
         status("cover video: crossfading the last %d frames into the first" % k)
-        fade_loop(cdir, count, k, 2)
-        count = fade_loop(bdir, count, k, 3)
+        kept = fade_loop(cdir, count, k, 2)
+
+        if moving:
+            fade_loop(bdir, count, k, 3)
+
+        count = kept
 
     # The edge colours of every cover picture, for the ring and the bars
     n = 96
@@ -814,8 +841,8 @@ def prepare_loop(opts, work, total):
            % (count, (2 * count - 2 if opts.cover_loop == "pingpong" and count > 1 else count) / opts.fps,
               " there and back" if opts.cover_loop == "pingpong" else "", size // 1000000, work), True)
 
-    return {"count": count, "mode": opts.cover_loop, "cover": "file://" + cdir, "bg": "file://" + bdir,
-            "edges": "file://" + edges, "edgeN": n}
+    return {"count": count, "mode": opts.cover_loop, "cover": "file://" + cdir,
+            "bg": "file://" + bdir if moving else "", "edges": "file://" + edges, "edgeN": n}
 
 
 def page_html(template, lyrics_js, cfg):
@@ -1257,6 +1284,9 @@ def main():
     p.add_argument("--cover-fade", type=float, default=0.0, metavar="SECONDS",
                    help="with --cover-loop repeat: crossfade the video's end into its start over this long, "
                         "hiding the jump of a video that does not loop by itself (default 0: none)")
+    p.add_argument("--still-background", nargs="?", type=float, const=0.0, default=None, metavar="SECONDS",
+                   help="with a cover video: the background is one blurred still frame of it, the one at "
+                        "SECONDS into the video (default 0, the first), while the cover itself plays")
     p.add_argument("--avatar", help="default: avatar.* in the song folder, else the creator's picture")
     p.add_argument("--lyrics", help="lyrics file: lyrics.txt format or .lrc, default <folder>/lyrics.txt")
     p.add_argument("--mureka-lyrics", action="store_true", help="Mureka's lyrics, not the edited lyrics.txt")
@@ -1488,7 +1518,7 @@ def main():
         "end": opts.start + length, "fadeIn": fade_in, "fadeOut": fade_out,
         "intro": intro, "introText": opts.intro or "",
         "title": opts.title, "artist": opts.artist,
-        "bg": loop["bg"] + first if loop else url(bg),
+        "bg": loop["bg"] + first if loop and loop["bg"] else url(bg),
         "cover": loop["cover"] + first if loop else url(opts.cover), "loop": loop,
         "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": rows, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,

@@ -1641,10 +1641,16 @@ async function showLoop(ms) {
     loopShown = i;
     const name = "/" + String(i).padStart(6, "0") + ".jpg";
     cover.src = loop.cover + name;
-    bg.src = loop.bg + name;
 
-    // Decoded before the frame is taken, so no frame shows the last picture
-    await Promise.all([cover.decode(), bg.decode()]);
+    // The background moves with the cover, unless it is one still picture
+    // (--still-background). Decoded before the frame is taken, so no frame
+    // shows the last picture
+    if (loop.bg) {
+        bg.src = loop.bg + name;
+        await Promise.all([cover.decode(), bg.decode()]);
+    } else {
+        await cover.decode();
+    }
 
     if (loopEdges) {
         edge = loopEdge(i);
