@@ -1313,6 +1313,9 @@ def main():
                    help="the wave's tallest peak, px at 1080p (default 236)")
     p.add_argument("--wave-opacity", type=float,
                    help="opacity of the wave, 0 - 1 (default: as --spectrum-opacity)")
+    p.add_argument("--wave-progress", nargs="?", type=float, const=0.35, default=0.0, metavar="OPACITY",
+                   help="with the wave: a lighter fill of the wave from the left showing how far the song "
+                        "has played, a progress bar; OPACITY 0 - 1 (default 0.35 when given)")
     p.add_argument("--spectrum-color", choices=["edge", "gradient"], default="edge",
                    help="edge: ring and bars in the colours of the cover's edge where they leave it, an "
                         "extension of the artwork (default); gradient: the accent colour gradient")
@@ -1515,7 +1518,7 @@ def main():
 
     cfg = {
         "width": opts.width, "height": opts.height, "fps": opts.fps, "start": opts.start,
-        "end": opts.start + length, "fadeIn": fade_in, "fadeOut": fade_out,
+        "end": opts.start + length, "total": total, "fadeIn": fade_in, "fadeOut": fade_out,
         "intro": intro, "introText": opts.intro or "",
         "title": opts.title, "artist": opts.artist,
         "bg": loop["bg"] + first if loop and loop["bg"] else url(bg),
@@ -1536,6 +1539,7 @@ def main():
         "specColor": opts.spectrum_color,
         "waveOpacity": opts.spectrum_opacity if opts.wave_opacity is None else opts.wave_opacity,
         "waveHeight": max(20.0, opts.wave_height),
+        "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
     }
     page = os.path.join(work, "frame.html")
 

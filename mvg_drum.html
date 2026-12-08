@@ -1301,6 +1301,25 @@ function drawWave() {
     sg.fillStyle = fill;
     sg.fill();
 
+    // --wave-progress: the part of the song played so far, as a lighter
+    // fill of the wave's area from the left, with a soft line at its end.
+    // The area never closes entirely (a strip stays under a silent wave),
+    // so the progress shows in quiet passages too
+    if (CFG.waveProgress > 0 && CFG.total > 0) {
+        const x = Math.max(0, Math.min(1, vnow / 1000 / CFG.total)) * spec.width;
+        const tint = lighter(specColor(0.3), 0.55);
+        const played = sg.createLinearGradient(0, specBase - scale, 0, spec.height);
+        played.addColorStop(0, rgba(tint, CFG.waveProgress));
+        played.addColorStop(1, rgba(tint, CFG.waveProgress * 0.45));
+        sg.save();
+        sg.clip();
+        sg.fillStyle = played;
+        sg.fillRect(0, 0, x, spec.height);
+        sg.fillStyle = rgba(lighter(tint, 0.5), Math.min(1, CFG.waveProgress * 2));
+        sg.fillRect(x - 1.5, 0, 3, spec.height);
+        sg.restore();
+    }
+
     sg.globalCompositeOperation = "lighter";
     sg.lineJoin = "round";
     sg.lineCap = "round";
