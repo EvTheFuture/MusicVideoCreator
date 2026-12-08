@@ -233,6 +233,10 @@ def build_parser():
     p.add_argument("--zoom", type=float, default=1.0, help="enlarge the picture, 1 (default) to 3")
     p.add_argument("--dim", type=unit, default=0.45,
                    help="how much the picture behind the text is darkened, 0 - 1 (default 0.45)")
+    p.add_argument("--align", choices=["auto", "left", "center", "right"], default="auto",
+                   help="the words' lines, wrapped, lined up on the left, in the middle or on the right; auto "
+                        "(default) as the layout has them: on the left beside the cover and along the bottom, "
+                        "in the middle across the top and for the words alone")
     p.add_argument("--text-position", choices=["top", "bottom"], default="top",
                    help="full layout: the title across the top (default) or along the bottom")
     p.add_argument("--size", type=frame_size, default=(1280, 720), help="WxH (default 1280x720, YouTube's own)")
@@ -314,7 +318,7 @@ def config(opts, layout, picture, avatar, info):
         "palette": mvg_drum.palette(picture), "color": opts.color, "fillColor": opts.fill_color,
         "edgeColor": opts.edge_color, "font": font, "caps": opts.caps,
         "x": opts.x, "y": opts.y, "zoom": max(1.0, min(3.0, opts.zoom)), "dim": opts.dim,
-        "textPosition": opts.text_position, "badge": opts.badge, "arch": opts.arch, "maxLines": opts.lines,
+        "textPosition": opts.text_position, "align": opts.align, "badge": opts.badge, "arch": opts.arch, "maxLines": opts.lines,
         "textScale": max(0.3, min(1.0, opts.text_scale)), "textX": opts.text_x, "textY": opts.text_y,
         "artistPosition": opts.artist_position, "artistSize": max(0.0, opts.artist_size),
         "artistX": opts.artist_x, "artistY": opts.artist_y, "avatarSize": max(30.0, min(400.0, opts.avatar_size)),

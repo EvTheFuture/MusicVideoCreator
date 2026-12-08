@@ -2236,6 +2236,13 @@ dialog p {
                     <div class="inline">
                         <input type="range" id="posterTitleLight" data-key="titleLight" min="0" max="1" step="0.05" data-unit="%" title="A hint of depth: the letters lit from the light's side (Light from, under Creator's picture), 0 none">
                     </div>
+                    <span>Lines</span>
+                    <div class="seg" data-key="align" title="How the lines of the words line up when they wrap; Auto as the layout has them">
+                        <button type="button" data-v="auto">Auto</button>
+                        <button type="button" data-v="left">Left</button>
+                        <button type="button" data-v="center">Middle</button>
+                        <button type="button" data-v="right">Right</button>
+                    </div>
                     <label for="posterArch">Bend</label>
                     <div class="inline">
                         <input type="range" id="posterArch" data-key="arch" min="-1" max="1" step="0.05" title="Above 0 like a rainbow, below 0 like a smile">
@@ -3151,7 +3158,7 @@ $("published").addEventListener("change", function () {
 
 // The settings of the song's thumbnail, as the program keeps them
 const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false, color: "", font: "", picture: "",
-                 at: 0, x: 0.5, y: 0.5, zoom: 1, dim: 0.45, textPosition: "top", artist: true, avatar: true,
+                 at: 0, x: 0.5, y: 0.5, zoom: 1, dim: 0.45, textPosition: "top", align: "auto", artist: true, avatar: true,
                  arch: 0, lines: 0, textScale: 1, textX: 0, textY: 0, artistPosition: "below", artistSize: 0,
                  artistX: 0, artistY: 0, avatarSize: 122, avatarPosition: "auto", ringStyle: "glow", ringColor: "",
                  ringWidth: 5, light: 315, artistName: "", artistFont: "", avatarZoom: 1, avatarX: 0, avatarY: 0,

@@ -573,7 +573,7 @@ def set_avatar_rule(creator, name):
 
 # A thumbnail's settings as the page keeps them, with their defaults
 POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": False, "color": "", "font": "",
-          "picture": "", "at": 0.0, "x": 0.5, "y": 0.5, "zoom": 1.0, "dim": 0.45, "textPosition": "top",
+          "picture": "", "at": 0.0, "x": 0.5, "y": 0.5, "zoom": 1.0, "dim": 0.45, "textPosition": "top", "align": "auto",
           "artist": True, "avatar": True, "arch": 0.0, "lines": 0, "textScale": 1.0, "textX": 0.0, "textY": 0.0,
           "artistPosition": "below", "artistSize": 0.0, "artistX": 0.0, "artistY": 0.0, "avatarSize": 122.0,
           "avatarPosition": "auto", "ringStyle": "glow", "ringColor": "", "ringWidth": 5.0, "light": 315.0,
@@ -598,7 +598,7 @@ def clean_poster(given, folder):
             pass
 
     for key, choices in (("layout", mvg_poster.LAYOUTS), ("style", mvg_poster.STYLES),
-                         ("textPosition", ("top", "bottom")), ("artistPosition", mvg_poster.BYLINE),
+                         ("textPosition", ("top", "bottom")), ("align", ("auto", "left", "center", "right")), ("artistPosition", mvg_poster.BYLINE),
                          ("avatarPosition", mvg_poster.CORNERS), ("ringStyle", mvg_poster.RINGS)):
 
         if given.get(key) in choices:
@@ -708,7 +708,7 @@ def poster_command(folder, poster, badge="", layouts=None):
     cmd = [sys.executable, os.path.join(HERE, "mvg_poster.py"), folder,
            "--layout=" + ",".join(layouts or [poster["layout"]]), "--style=" + poster["style"],
            "--dim=%g" % poster["dim"], "--x=%g" % poster["x"], "--y=%g" % poster["y"], "--zoom=%g" % poster["zoom"],
-           "--text-position=" + poster["textPosition"], "--arch=%g" % poster["arch"],
+           "--text-position=" + poster["textPosition"], "--align=" + poster["align"], "--arch=%g" % poster["arch"],
            "--text-scale=%g" % poster["textScale"], "--text-x=%g" % poster["textX"], "--text-y=%g" % poster["textY"],
            "--artist-position=" + poster["artistPosition"], "--artist-size=%g" % poster["artistSize"],
            "--artist-x=%g" % poster["artistX"], "--artist-y=%g" % poster["artistY"],

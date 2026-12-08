@@ -797,6 +797,11 @@ function layout() {
         box = { x: EDGE * 1.2, y: EDGE, w: W - EDGE * 2.4, h: H * 0.46, align: "center", valign: "top", lines: 2 };
     }
 
+    // Lined up as asked, else as the layout has them
+    if (CFG.align !== "auto") {
+        box.align = CFG.align;
+    }
+
     // A dark gradient behind the words on a sharp picture, so they read
     // whatever the picture has there
     if (CFG.layout === "full") {
@@ -853,7 +858,7 @@ function layout() {
     bend(title, CFG.arch);
     lightTitle(size);
     words.style.fontSize = small + "px";
-    words.style.alignItems = box.align === "center" ? "center" : "flex-start";
+    words.style.alignItems = { center: "center", right: "flex-end" }[box.align] || "flex-start";
     words.style.textAlign = box.align;
 
     const rect = words.getBoundingClientRect();
@@ -862,6 +867,8 @@ function layout() {
 
     if (box.align === "center") {
         x = box.x + (box.w - rect.width) / 2;
+    } else if (box.align === "right") {
+        x = box.x + box.w - rect.width;
     }
 
     if (box.valign === "center") {

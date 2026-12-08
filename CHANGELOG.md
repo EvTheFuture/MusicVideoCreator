@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.2 (2026-12-09)
+
+- Thumbnail: the words' lines, wrapped, lined up on the left, in the middle or on the right
+  (`--align`); auto, the default, as the layout has them. In the GUI as Lines under Words.
+
 ## 0.9.1 (2026-12-08)
 
 The first release.

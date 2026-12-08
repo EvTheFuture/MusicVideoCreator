@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.1, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.2, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -345,6 +345,7 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 
 | Option | What it does |
 |---|---|
+| `--align auto|left|center|right` | the words' lines, wrapped, lined up on the left, in the middle or on the right; auto (default) as the layout has them |
 | `--layout full` | the picture fills the frame, the title over it at the top (`--text-position bottom`: along the bottom, clear of the length) |
 | `--layout split` | the sharp cover on the right, the title on the left, the blurred cover behind |
 | `--cover-radius PX` | split layout: how round the cover's corners are, 0 square - 270 a circle (10) |
