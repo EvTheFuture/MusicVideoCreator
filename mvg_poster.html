@@ -306,15 +306,18 @@ function lighter(c, f) {
 // the text. bold: solid colour with a thick dark outline and a stepped
 // shadow that makes the letters stand out like a block. neon: a bright
 // core in a coloured glow. glow: warm white with a coloured halo. clean:
-// white with a soft shadow, for a calm cover
+// white with a soft shadow, for a calm cover. CFG.fillColor and
+// CFG.edgeColor replace the letters' and the edge's own colour where a
+// look has them; without them each look is drawn as it always was
 function textLook(el, colour) {
 
-    const deep = darker(colour, 0.32);
+    const fill = CFG.fillColor;
+    const edge = CFG.edgeColor;
 
     // A tube is near white where it burns and its colour where it glows:
     // a tight bright edge first, the wide haze last
     if (CFG.style === "neon") {
-        el.style.color = rgb(lighter(colour, 0.8));
+        el.style.color = rgb(fill || lighter(colour, 0.8));
         el.style.textShadow = [
             "0 0 0.01em " + rgb(colour),
             "0 0 0.03em " + rgb(colour),
@@ -328,7 +331,7 @@ function textLook(el, colour) {
     }
 
     if (CFG.style === "glow") {
-        el.style.color = "rgb(255,248,232)";
+        el.style.color = rgb(fill || [255, 248, 232]);
         el.style.textShadow = [
             "0 0 0.04em " + rgb(lighter(colour, 0.4)),
             "0 0 0.16em " + rgb(colour),
@@ -340,14 +343,19 @@ function textLook(el, colour) {
     }
 
     if (CFG.style === "clean") {
-        el.style.color = "#fff";
-        el.style.textShadow = "0 0.03em 0.1em rgba(0,0,0,0.75), 0 0 0.35em rgba(0,0,0,0.45)";
+        const dark = edge || [0, 0, 0];
+        el.style.color = rgb(fill || [255, 255, 255]);
+        el.style.textShadow = "0 0.03em 0.1em " + rgb(dark, 0.75) + ", 0 0 0.35em " + rgb(dark, 0.45);
 
         return;
     }
 
     // bold: the outline is painted under the fill, so it only grows
-    // outwards and the letters keep their weight
+    // outwards and the letters keep their weight. An edge colour of one's
+    // own is the outline, and the block a little lighter than it, as the
+    // outline is darker than the block when both come from the letters
+    const outline = edge || darker(colour, 0.18);
+    const deep = edge ? lighter(edge, 0.15) : darker(colour, 0.32);
     const steps = [];
 
     // The block shadow steps away from the light
@@ -357,7 +365,7 @@ function textLook(el, colour) {
 
     steps.push((away[0] * 0.17).toFixed(3) + "em " + (away[1] * 0.17).toFixed(3) + "em 0.12em rgba(0,0,0,0.55)");
     el.style.color = rgb(colour);
-    el.style.webkitTextStroke = "0.085em " + rgb(darker(colour, 0.18));
+    el.style.webkitTextStroke = "0.085em " + rgb(outline);
     el.style.paintOrder = "stroke fill";
     el.style.textShadow = steps.join(",");
 }

@@ -1919,10 +1919,15 @@ dialog p {
                     </div>
                     <label for="posterLine">Line above them</label>
                     <input class="field" id="posterLine" data-key="line" maxlength="60" placeholder="none, or e.g. Lyric video">
-                    <span>Colour</span>
-                    <div class="inline" data-colour="color">
-                        <label><input type="checkbox" class="auto"> From the cover</label>
+                    <span id="posterColName1">Letters</span>
+                    <div class="inline" id="posterCol1" data-colour="color">
+                        <label><input type="checkbox" class="auto"> <span class="autoName">From the cover</span></label>
                         <input type="color" class="well" aria-label="Colour of the words">
+                    </div>
+                    <span id="posterColName2">Outline and shadow</span>
+                    <div class="inline" id="posterCol2" data-colour="edgeColor">
+                        <label><input type="checkbox" class="auto"> <span class="autoName">Darker letters</span></label>
+                        <input type="color" class="well" aria-label="Second colour of the words">
                     </div>
                     <label for="posterFont">Typeface</label>
                     <div class="inline">
@@ -2587,7 +2592,16 @@ const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false,
                  artistX: 0, artistY: 0, avatarSize: 122, avatarPosition: "auto", ringStyle: "glow", ringColor: "",
                  ringWidth: 5, light: 315, artistName: "", artistFont: "", avatarZoom: 1, avatarX: 0, avatarY: 0,
                  avatarMirror: false, avatarBack: "", ringLight: 0.7, coverShadow: 0.6, coverShadowSize: 30,
-                 coverShadowDistance: 10 };
+                 coverShadowDistance: 10, fillColor: "", edgeColor: "" };
+
+// The two colours each look of the words has: the setting, its name and
+// what it is when left to the program
+const LOOK_COLOURS = {
+    bold: [["color", "Letters", "From the cover"], ["edgeColor", "Outline and shadow", "Darker letters"]],
+    neon: [["color", "Glow", "From the cover"], ["fillColor", "Tube core", "Near white"]],
+    glow: [["color", "Halo", "From the cover"], ["fillColor", "Letters", "Warm white"]],
+    clean: [["fillColor", "Letters", "White"], ["edgeColor", "Shadow", "Black"]],
+};
 
 // The settings as the thumbnail is made from: without a name of its own,
 // the by-line has the artist the video shows
@@ -2669,12 +2683,20 @@ function showPoster() {
     $("posterText").placeholder = S.song.title;
     $("posterByName").placeholder = S.settings.artist || S.song.artist || "";
 
+    // The words' two colours are the ones their look has
+    LOOK_COLOURS[p.style].forEach(function (c, n) {
+        const pair = $("posterCol" + (n + 1));
+        pair.dataset.colour = c[0];
+        $("posterColName" + (n + 1)).textContent = c[1];
+        pair.querySelector(".autoName").textContent = c[2];
+    });
+
     // A colour: from the cover (or the words), or the one chosen
     for (const pair of form.querySelectorAll("[data-colour]")) {
         const key = pair.dataset.colour;
         pair.querySelector(".auto").checked = !p[key];
-        pair.querySelector(".well").value = p[key] || { ringColor: p.color || "#c0c8d2", avatarBack: "#101418" }[key] ||
-            "#ffd23f";
+        pair.querySelector(".well").value = p[key] || { ringColor: p.color || "#c0c8d2", avatarBack: "#101418",
+            fillColor: "#ffffff", edgeColor: "#000000" }[key] || "#ffd23f";
         pair.querySelector(".well").disabled = !p[key];
     }
 
@@ -2850,14 +2872,15 @@ async function posterSave(variants) {
         }
     }
 
+    // The setting a pair is for is read when it changes: the words' pairs
+    // are for other settings in each look
     for (const pair of form.querySelectorAll("[data-colour]")) {
-        const key = pair.dataset.colour;
         const well = pair.querySelector(".well");
         pair.querySelector(".auto").addEventListener("change", function () {
-            posterSet(key, this.checked ? "" : well.value);
+            posterSet(pair.dataset.colour, this.checked ? "" : well.value);
         });
         well.addEventListener("change", function () {
-            posterSet(key, well.value);
+            posterSet(pair.dataset.colour, well.value);
         });
     }
     $("posterBadge").addEventListener("change", posterPreview);

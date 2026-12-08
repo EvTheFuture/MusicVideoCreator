@@ -169,6 +169,12 @@ def build_parser():
                    help="how far it falls from the cover, away from --light, px of 1280x720 (default 10)")
     p.add_argument("--color", type=mvg_drum.colour, metavar="COLOUR",
                    help="the title's colour as #rrggbb (default: from the cover)")
+    p.add_argument("--fill-color", type=mvg_drum.colour, metavar="COLOUR",
+                   help="the letters' own colour where the look has one: neon's tube core (near white), glow's "
+                        "letters (warm white), clean's letters (white); bold's letters are --color")
+    p.add_argument("--edge-color", type=mvg_drum.colour, metavar="COLOUR",
+                   help="bold: the outline and block shadow (default the letters' colour, darker); clean: the "
+                        "shadow (black)")
     p.add_argument("--font", help="font family, as CSS names it (default the first installed of Anton, Barlow Condensed, "
                         "Archivo Black, Barlow and Noto Sans)")
     p.add_argument("--font-file", help="a font file of your own (.ttf, .otf, .woff2) for the title")
@@ -282,7 +288,8 @@ def config(opts, layout, picture, avatar, info):
         "line": " ".join(opts.line.split()),
         "artist": "" if opts.no_artist else " ".join((opts.artist if opts.artist is not None else artist).split()),
         "avatar": "" if opts.no_avatar else url(avatar), "cover": url(picture),
-        "palette": mvg_drum.palette(picture), "color": opts.color, "font": font, "caps": opts.caps,
+        "palette": mvg_drum.palette(picture), "color": opts.color, "fillColor": opts.fill_color,
+        "edgeColor": opts.edge_color, "font": font, "caps": opts.caps,
         "x": opts.x, "y": opts.y, "zoom": max(1.0, min(3.0, opts.zoom)), "dim": opts.dim,
         "textPosition": opts.text_position, "badge": opts.badge, "arch": opts.arch, "maxLines": opts.lines,
         "textScale": max(0.3, min(1.0, opts.text_scale)), "textX": opts.text_x, "textY": opts.text_y,

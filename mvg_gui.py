@@ -562,7 +562,7 @@ POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": Fal
           "avatarPosition": "auto", "ringStyle": "glow", "ringColor": "", "ringWidth": 5.0, "light": 315.0,
           "artistName": "", "artistFont": "", "avatarZoom": 1.0, "avatarX": 0.0, "avatarY": 0.0,
           "avatarMirror": False, "avatarBack": "", "ringLight": 0.7, "coverShadow": 0.6, "coverShadowSize": 30.0,
-          "coverShadowDistance": 10.0}
+          "coverShadowDistance": 10.0, "fillColor": "", "edgeColor": ""}
 
 
 def clean_poster(given, folder):
@@ -593,7 +593,7 @@ def clean_poster(given, folder):
         if key in given:
             out[key] = bool(given[key])
 
-    for key in ("color", "ringColor", "avatarBack"):
+    for key in ("color", "fillColor", "edgeColor", "ringColor", "avatarBack"):
 
         if re.fullmatch(r"#[0-9a-fA-F]{6}", str(given.get(key) or "")):
             out[key] = given[key].lower()
@@ -673,8 +673,10 @@ def poster_command(folder, poster, badge="", layouts=None):
     if poster["font"]:
         cmd.append("--font=" + poster["font"])
 
-    if poster["color"]:
-        cmd.append("--color=" + poster["color"])
+    for key, flag in (("color", "--color="), ("fillColor", "--fill-color="), ("edgeColor", "--edge-color=")):
+
+        if poster[key]:
+            cmd.append(flag + poster[key])
 
     if poster["picture"]:
         cmd += ["--cover=" + os.path.join(folder, poster["picture"]), "--at=%g" % poster["at"]]

@@ -317,6 +317,8 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 | `--layout title` | the title alone, as large as it goes, over the blurred cover |
 | `--style bold` | solid colour, thick outline and a block shadow (default); `neon` a glowing tube, `glow` warm white in a coloured halo, `clean` white with a soft shadow |
 | `--color #rrggbb` | the title's colour; by default the cover's most colourful patch made vivid (for neon and glow the opposite hue when that patch is the colour of the whole picture) |
+| `--fill-color #rrggbb` | the letters' own colour where the look has one: neon's tube core, glow's letters, clean's letters (bold's letters are `--color`) |
+| `--edge-color #rrggbb` | bold: the outline and block shadow (default the letters' colour, darker); clean: the shadow (black) |
 | `--text`, `--line`, `--caps` | other big words, a short line above them such as "Lyric video", capitals |
 | `--arch BEND` | the big words along an arc: 0 - 1 like a rainbow, the ends lower (0.4 is gentle), 0 - -1 like a smile. With `--lines 1` the title stays one arched line |
 | `--lines N` | at most this many lines of big words, 1 - 4 |
