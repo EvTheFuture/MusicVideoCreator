@@ -69,8 +69,8 @@ always the current one.
 - **Lyrics**: `lyrics.txt` to edit, with buttons to move the playhead to the cursor's line and to
   set that line's start or end to the playhead. Ctrl+S saves.
 - **Render**: the whole song or a part, the video's name, progress with the renderer's own output,
-  Stop, the rendered videos to watch, and the command line that does the same. "Render video..." at
-  the top of the song leads there.
+  Stop, the rendered videos to watch, and the command line that does the same. "Render video" at
+  the top of the song starts a render as this tab has it set and shows the tab.
 - **Settings** on the right: every option of `mvg_drum.py`, read from its own parser, in groups,
   with a search field. A copper dot marks a changed setting, a click on it puts the default back;
   pointing at a setting shows its option and help at the bottom. Presets keep a look under a name

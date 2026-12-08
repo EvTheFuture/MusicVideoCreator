@@ -1397,7 +1397,7 @@ dialog p {
                 <button class="btn" id="toInfo" title="The style prompt, the lyrics, where the song comes from and the rest of what Mureka told of it">More info</button>
                 <label id="publishedBox" title="A note of your own: tick it when this song's video is out, to keep track of which ones are">
                     <input type="checkbox" id="published"> Published <span class="dim" id="publishedWhen"></span></label>
-                <button class="btn main" id="toRender" title="To the Render tab: the part of the song, the file's name and the button that starts it">Render video...</button>
+                <button class="btn main" id="toRender" title="Renders the video as the Render tab has it set, the part of the song and the file's name, and shows its progress there">Render video</button>
             </div>
 
             <div id="monitor">
@@ -3406,6 +3406,7 @@ function showRender(job) {
     const running = job.state === "running" || job.state === "stopping";
     $("renderJob").hidden = false;
     $("render").disabled = running;
+    $("toRender").textContent = running ? "Rendering " + job.percent + "%" : "Render video";
     $("stop").hidden = !running;
     $("renderBar").style.width = job.percent + "%";
     $("renderPercent").textContent = running ? job.percent + "%" : "";
@@ -3773,7 +3774,18 @@ $("startHere").addEventListener("click", function () {
     showCommand();
 });
 
-$("render").addEventListener("click", function () {
+// Whether a render is under way that the page follows
+function rendering() {
+
+    return !!S.renderJob && (S.renderJob.state === "running" || S.renderJob.state === "stopping");
+}
+
+function startRender() {
+
+    if (!S.song || rendering()) {
+        return;
+    }
+
     call("/api/render", request()).then(function (job) {
         follow(job, showRender, function (end) {
 
@@ -3785,7 +3797,9 @@ $("render").addEventListener("click", function () {
             }
         });
     }).catch(fail);
-});
+}
+
+$("render").addEventListener("click", startRender);
 
 $("stop").addEventListener("click", function () {
 
@@ -3836,12 +3850,14 @@ $("presetUpdate").addEventListener("click", function () {
 
 $("find").addEventListener("input", filterRows);
 
-// Rendering is the point of it all and sits in the last tab: the way there
-// is always in sight, at the top
+// Rendering is the point of it all and its tab is the last one, below the
+// preview: the button at the top starts the render as that tab has it set
+// and shows the tab, where the progress is. While a render runs it says how
+// far that is, and a click only shows the tab
 $("toRender").addEventListener("click", function () {
+    startRender();
     document.querySelector('#tabs button[data-tab="render"]').click();
     $("tabs").scrollIntoView({ behavior: "smooth", block: "start" });
-    $("render").focus({ preventScroll: true });
 });
 
 $("undo").addEventListener("click", function () {
