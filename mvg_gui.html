@@ -2443,19 +2443,23 @@ function markRows() {
 
 function filterRows() {
 
-    const words = $("find").value.trim().toLowerCase();
+    // Every word typed must be somewhere in a setting's name, option or
+    // help, in any order: "bar opacity" finds the opacity of the bars
+    const words = $("find").value.toLowerCase().split(/\s+/).filter(Boolean);
 
     for (const group of document.querySelectorAll(".group")) {
         let shown = 0;
 
         for (const row of group.querySelectorAll(".row")) {
-            const hit = !words || row.dataset.find.includes(words);
+            const hit = words.every(function (word) {
+                return row.dataset.find.includes(word);
+            });
             row.hidden = !hit;
             shown += hit ? 1 : 0;
         }
 
         group.hidden = shown === 0;
-        group.classList.toggle("found", !!words);
+        group.classList.toggle("found", words.length > 0);
     }
 
     // Every second of the groups showing is the lighter one, also when a
