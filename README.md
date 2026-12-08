@@ -11,6 +11,8 @@ Scripts, Python stdlib only:
   real cover, title, the creator's round picture and name, optional effects (keep both files together)
 - `mvg_gui.py` + `mvg_gui.html`  the same with a graphical front end in the browser: songs, files, settings,
   presets, lyrics editor, preview and rendering
+- `mvg_poster.py` + `mvg_poster.html`  the YouTube thumbnail of a song: cover, title in large type and the
+  creator's picture, 1280x720 under 2 MB
 - `mvg_song.py`  fetch a song from its Mureka link: song.json, lyrics.lrc, cover, audio
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 
@@ -258,6 +260,45 @@ every earlier frame without drawing, so levels, auto gain and stars are where th
 them. The drum is shown at rest (a roll that would be under way is finished), and of a cover video
 only the picture of that frame is read, without a `--cover-fade` blend. A smaller `--size` is
 quicker and shows the same layout: everything scales with the frame.
+
+## Thumbnail
+
+```sh
+python3 mvg_poster.py songs/<id>-<title>
+python3 mvg_poster.py songs/<id>-<title> --layout full,split,title
+```
+
+writes `poster.jpg` in the song's folder: 1280x720, a JPEG at the best quality under YouTube's 2 MB.
+Several layouts write `poster-<layout>.jpg` each, ready for YouTube Studio's thumbnail test, which
+shows up to three to different viewers and keeps the one that brings the most watch time.
+
+What it is made to follow, from YouTube's own tips and thumbnail designers:
+
+- one subject and one block of large text, few colours, strong contrast
+- a few words: the title by default, `--text` for other words (3 to 5 read best)
+- nothing that matters in the bottom right corner, where YouTube shows the video's length; the
+  creator's picture sits at the bottom left, the same place on every thumbnail of the channel
+- readable on a phone, where a thumbnail is about 168x94 pixels
+
+| Option | What it does |
+|---|---|
+| `--layout full` | the picture fills the frame, the title over it at the top (`--text-position bottom`: along the bottom, clear of the length) |
+| `--layout split` | the sharp cover on the right, the title on the left, the blurred cover behind |
+| `--layout title` | the title alone, as large as it goes, over the blurred cover |
+| `--style bold` | solid colour, thick outline and a block shadow (default); `neon` a glowing tube, `glow` warm white in a coloured halo, `clean` white with a soft shadow |
+| `--color #rrggbb` | the title's colour; by default the cover's most colourful patch made vivid (for neon and glow the opposite hue when that patch is the colour of the whole picture) |
+| `--text`, `--line`, `--caps` | other big words, a short line above them such as "Lyric video", capitals |
+| `--artist NAME`, `--no-artist`, `--no-avatar` | the "by" line and the round picture |
+| `--cover FILE`, `--at SECONDS` | another picture, or a picture from a video at a moment (default the song's cover picture). A picture made for the thumbnail in 16:9 fills the full layout without being cut |
+| `--x`, `--y`, `--zoom` | full layout: which part of the picture shows, and how close |
+| `--dim` | how much the picture behind the text is darkened, 0 - 1 (0.45) |
+| `--font NAME`, `--font-file FILE` | the title's typeface: an installed one by name, or a font file of your own |
+| `--size 1920x1080` | larger, still 16:9 |
+| `--badge 3:43` | draws YouTube's length badge, to see what it covers; for checking, not for upload |
+
+The title is set in tall, heavy type: the first installed of Anton, Barlow Condensed, Archivo Black,
+Barlow and Noto Sans. On Alpine `doas apk add font-barlow font-noto-extra` gives Barlow and Noto's
+heavy weights; any other font works with `--font` or `--font-file`.
 
 ## Quality and codec
 

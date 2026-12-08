@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+The YouTube thumbnail of a song, drawn once and taken as a screenshot by
+mvg_poster.py. Everything is sized from the frame's height, so 1280x720
+and 1920x1080 look the same. CFG below is filled in by the script.
+
+What it follows, from YouTube's and thumbnail designers' advice:
+- one subject and one block of large text, high contrast, few colours
+- text and faces out of the bottom right corner, where YouTube puts the
+  video's length, and a margin of about 5 % all round
+- readable at the size of a phone's feed, about 168x94 px
+-->
+<style>
+html, body {
+    margin: 0;
+    overflow: hidden;
+    background: #000;
+}
+
+body {
+    position: relative;
+}
+
+/* The picture behind everything: the cover filling the frame, sharp for
+   the full layout, blurred and darkened for the others */
+#back {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+#shade {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* The cover itself, sharp, beside the text */
+#cover {
+    position: absolute;
+    object-fit: cover;
+    box-shadow: 0 0.03em 0.12em rgba(0, 0, 0, 0.6);
+}
+
+#words {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25em;
+}
+
+#title {
+    margin: 0;
+    line-height: 0.98;
+    font-weight: 900;
+    font-synthesis: none;
+    text-wrap: balance;
+    overflow-wrap: normal;
+    word-break: keep-all;
+    white-space: normal;
+}
+
+/* The small lines in a plain, wide face: the title's condensed display
+   type is made for few words in large size, not for a name */
+#line, #artist {
+    margin: 0;
+    font-family: "Noto Sans", "DejaVu Sans", sans-serif;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 0.05em 0.25em rgba(0, 0, 0, 0.85), 0 0 0.08em rgba(0, 0, 0, 0.9);
+    white-space: nowrap;
+}
+
+#line {
+    font-weight: 800;
+}
+
+#avatar {
+    position: absolute;
+    border-radius: 50%;
+    object-fit: cover;
+    box-sizing: border-box;
+}
+
+/* YouTube's length badge, only in a preview, to see what it covers */
+#badge {
+    position: absolute;
+    display: none;
+    padding: 0 0.32em;
+    border-radius: 0.18em;
+    background: rgba(0, 0, 0, 0.82);
+    color: #fff;
+    font: 600 1em/1.45 "Roboto", "Noto Sans", sans-serif;
+}
+</style>
+</head>
+<body>
+<img id="back" alt="">
+<div id="shade"></div>
+<img id="cover" alt="">
+<div id="words">
+    <p id="line"></p>
+    <h1 id="title"></h1>
+    <p id="artist"></p>
+</div>
+<img id="avatar" alt="">
+<div id="badge"></div>
+<script>
+"use strict";
+
+const CFG = /*CFG*/;
+const W = CFG.width;
+const H = CFG.height;
+
+// One unit is a thousandth of the frame's height
+const u = H / 1000;
+
+// Margin all round, and the corner YouTube's length badge takes: about a
+// tenth of the width and of the height at the bottom right, with room
+const EDGE = 50 * u;
+const BADGE_W = W * 0.2;
+const BADGE_H = H * 0.17;
+
+function $(id) {
+    return document.getElementById(id);
+}
+
+function place(el, x, y, w, h) {
+    el.style.left = Math.round(x) + "px";
+    el.style.top = Math.round(y) + "px";
+
+    if (w !== undefined) {
+        el.style.width = Math.round(w) + "px";
+    }
+
+    if (h !== undefined) {
+        el.style.height = Math.round(h) + "px";
+    }
+}
+
+function rgb(c, a) {
+    return a === undefined ? "rgb(" + c.join(",") + ")" : "rgba(" + c.join(",") + "," + a + ")";
+}
+
+// ---------------------------------------------------------------- colour
+
+function toHsl(c) {
+    const r = c[0] / 255;
+    const g = c[1] / 255;
+    const b = c[2] / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    let h = 0;
+    let s = 0;
+
+    if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+
+        if (max === r) {
+            h = (g - b) / d + (g < b ? 6 : 0);
+        } else if (max === g) {
+            h = (b - r) / d + 2;
+        } else {
+            h = (r - g) / d + 4;
+        }
+
+        h /= 6;
+    }
+
+    return [h, s, l];
+}
+
+function fromHsl(h, s, l) {
+
+    if (s === 0) {
+        return [l, l, l].map(function (v) {
+            return Math.round(v * 255);
+        });
+    }
+
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const part = function (t) {
+        t = (t + 1) % 1;
+
+        if (t < 1 / 6) {
+            return p + (q - p) * 6 * t;
+        }
+
+        if (t < 1 / 2) {
+            return q;
+        }
+
+        if (t < 2 / 3) {
+            return p + (q - p) * (2 / 3 - t) * 6;
+        }
+
+        return p;
+    };
+
+    return [part(h + 1 / 3), part(h), part(h - 1 / 3)].map(function (v) {
+        return Math.round(v * 255);
+    });
+}
+
+// The text's colour: the one asked for, else the cover's most colourful
+// patch made vivid and bright. A glowing look has no outline: when that
+// patch has about the hue of the whole picture, the glow would sink into
+// it, so the opposite hue is taken, pink on a green cover. The bold look's
+// outline keeps it apart, so it stays in the cover's colours. A grey cover
+// gets a warm yellow, the colour thumbnails reach for most when there is
+// nothing to take from the picture
+function textColour() {
+
+    if (CFG.color) {
+        return CFG.color;
+    }
+
+    const accent = toHsl(CFG.palette.accent);
+    const whole = toHsl(CFG.palette.avg);
+
+    if (accent[1] < 0.18) {
+        return [255, 214, 64];
+    }
+
+    const apart = Math.abs(accent[0] - whole[0]);
+    const glows = CFG.style === "neon" || CFG.style === "glow";
+    const near = glows && Math.min(apart, 1 - apart) < 0.12 && whole[1] > 0.15;
+    const hue = near ? (whole[0] + 0.5) % 1 : accent[0];
+
+    return fromHsl(hue, Math.max(0.85, accent[1]), 0.6);
+}
+
+function darker(c, f) {
+    return c.map(function (v) {
+        return Math.round(v * f);
+    });
+}
+
+function lighter(c, f) {
+    return c.map(function (v) {
+        return Math.round(v + (255 - v) * f);
+    });
+}
+
+// ---------------------------------------------------------------- text looks
+
+// Each look is the text's fill, edge and shadows, in em so it grows with
+// the text. bold: solid colour with a thick dark outline and a stepped
+// shadow that makes the letters stand out like a block. neon: a bright
+// core in a coloured glow. glow: warm white with a coloured halo. clean:
+// white with a soft shadow, for a calm cover
+function textLook(el, colour) {
+
+    const deep = darker(colour, 0.32);
+
+    // A tube is near white where it burns and its colour where it glows:
+    // a tight bright edge first, the wide haze last
+    if (CFG.style === "neon") {
+        el.style.color = rgb(lighter(colour, 0.8));
+        el.style.textShadow = [
+            "0 0 0.01em " + rgb(colour),
+            "0 0 0.03em " + rgb(colour),
+            "0 0 0.07em " + rgb(colour),
+            "0 0 0.12em " + rgb(colour),
+            "0 0 0.25em " + rgb(colour, 0.9),
+            "0 0 0.5em " + rgb(colour, 0.7),
+        ].join(",");
+
+        return;
+    }
+
+    if (CFG.style === "glow") {
+        el.style.color = "rgb(255,248,232)";
+        el.style.textShadow = [
+            "0 0 0.04em " + rgb(lighter(colour, 0.4)),
+            "0 0 0.16em " + rgb(colour),
+            "0 0 0.4em " + rgb(colour, 0.85),
+            "0 0.04em 0.08em rgba(0,0,0,0.5)",
+        ].join(",");
+
+        return;
+    }
+
+    if (CFG.style === "clean") {
+        el.style.color = "#fff";
+        el.style.textShadow = "0 0.03em 0.1em rgba(0,0,0,0.75), 0 0 0.35em rgba(0,0,0,0.45)";
+
+        return;
+    }
+
+    // bold: the outline is painted under the fill, so it only grows
+    // outwards and the letters keep their weight
+    const steps = [];
+
+    for (let i = 1; i <= 8; i++) {
+        steps.push((i * 0.009).toFixed(3) + "em " + (i * 0.011).toFixed(3) + "em 0 " + rgb(deep));
+    }
+
+    steps.push("0.11em 0.14em 0.12em rgba(0,0,0,0.55)");
+    el.style.color = rgb(colour);
+    el.style.webkitTextStroke = "0.085em " + rgb(darker(colour, 0.18));
+    el.style.paintOrder = "stroke fill";
+    el.style.textShadow = steps.join(",");
+}
+
+// ---------------------------------------------------------------- fitting
+
+// The largest text size at which the title fits its box in at most so many
+// lines, found by halving. Breaks fall between words only
+function fit(el, width, height, lines, most) {
+
+    el.style.width = Math.round(width) + "px";
+    let lo = 10;
+    let hi = most;
+
+    for (let i = 0; i < 18; i++) {
+        const mid = (lo + hi) / 2;
+        el.style.fontSize = mid + "px";
+        const tall = el.getBoundingClientRect().height;
+        const rows = Math.round(tall / (mid * 0.98));
+        const wide = el.scrollWidth <= Math.ceil(width) + 1;
+
+        if (wide && tall <= height && rows <= lines) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+
+    el.style.fontSize = lo + "px";
+
+    // The box shrinks to the text, so the block stands where it is put
+    // rather than where an empty half line would leave it
+    let widest = 0;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+
+    for (const r of range.getClientRects()) {
+        widest = Math.max(widest, r.width);
+    }
+
+    el.style.width = Math.ceil(Math.min(width, widest + lo * 0.12)) + "px";
+
+    return lo;
+}
+
+// ---------------------------------------------------------------- build
+
+// Tall, heavy display type reads best at a thumbnail's size. The first
+// of these that is installed is used: Anton, Barlow Condensed (Alpine's
+// font-barlow), Archivo Black, Barlow, then Noto Sans at its heaviest
+const font = CFG.font || "Anton, 'Barlow Condensed', 'Archivo Black', Barlow, 'Noto Sans', sans-serif";
+document.body.style.width = W + "px";
+document.body.style.height = H + "px";
+document.body.style.fontFamily = font;
+
+const back = $("back");
+const shade = $("shade");
+const cover = $("cover");
+const words = $("words");
+const title = $("title");
+const line = $("line");
+const artist = $("artist");
+const avatar = $("avatar");
+const colour = textColour();
+const ringColour = CFG.color || lighter(CFG.palette.accent, 0.15);
+
+back.src = CFG.cover;
+cover.src = CFG.cover;
+title.textContent = CFG.caps ? CFG.text.toUpperCase() : CFG.text;
+line.textContent = CFG.line;
+artist.textContent = CFG.artist ? "by " + CFG.artist : "";
+line.style.display = CFG.line ? "" : "none";
+artist.style.display = CFG.artist ? "" : "none";
+textLook(title, colour);
+
+// The cover as background: where it sits and how close, for the full
+// layout; the others blur it into a calm backdrop
+back.style.objectPosition = (CFG.x * 100) + "% " + (CFG.y * 100) + "%";
+back.style.transformOrigin = (CFG.x * 100) + "% " + (CFG.y * 100) + "%";
+back.style.transform = "scale(" + CFG.zoom + ")";
+
+// A glow needs the dark around it to show, so those looks darken more
+const glowing = CFG.style === "neon" || CFG.style === "glow";
+const dim = Math.min(1, CFG.dim + (glowing ? 0.2 : 0));
+
+if (CFG.layout !== "full") {
+    back.style.filter = "blur(" + Math.round(28 * u) + "px) saturate(1.25)";
+    back.style.transform = "scale(" + (CFG.zoom * 1.12) + ")";
+    shade.style.background = "rgba(0,0,0," + (0.15 + 0.6 * dim) + ")";
+}
+
+cover.style.display = CFG.layout === "split" ? "" : "none";
+
+// The avatar, a round badge in a ring of the cover's colour, at the bottom
+// left: the place that is the channel's on every thumbnail of the series
+const badge = 170 * u;
+
+if (CFG.avatar) {
+    avatar.src = CFG.avatar;
+    avatar.style.border = Math.round(7 * u) + "px solid " + rgb(ringColour);
+    avatar.style.boxShadow = "0 0 " + Math.round(26 * u) + "px " + rgb(ringColour, 0.75) + ", 0 " +
+        Math.round(8 * u) + "px " + Math.round(30 * u) + "px rgba(0,0,0,0.6)";
+} else {
+    avatar.style.display = "none";
+}
+
+function layout() {
+
+    const side = CFG.avatar ? badge : 0;
+    let box;
+
+    if (CFG.layout === "split") {
+
+        // The cover on the right third, the words on the left two
+        const size = H * 0.76;
+        const cx = W - EDGE * 1.6 - size;
+        place(cover, cx, (H - size) / 2 - H * 0.02, size, size);
+        cover.style.borderRadius = Math.round(14 * u) + "px";
+        box = { x: EDGE * 1.4, y: EDGE * 1.6, w: cx - EDGE * 2.8, h: H - EDGE * 3.2 - side * 0.8,
+                align: "left", valign: "center", lines: 4 };
+    } else if (CFG.layout === "title") {
+
+        // The words alone, as large as they go, above the avatar's row
+        box = { x: EDGE * 1.4, y: EDGE * 1.4, w: W - EDGE * 2.8, h: H - EDGE * 2.4 - side,
+                align: "center", valign: "center", lines: 3 };
+    } else if (CFG.textPosition === "bottom") {
+
+        // Along the bottom, but clear of the length badge on the right
+        box = { x: EDGE * 1.2, y: H * 0.5, w: W - EDGE * 2.4 - BADGE_W * 0.6, h: H * 0.5 - EDGE * 1.4,
+                align: "left", valign: "bottom", lines: 2 };
+    } else {
+
+        // Across the top, where the eye lands first
+        box = { x: EDGE * 1.2, y: EDGE, w: W - EDGE * 2.4, h: H * 0.46, align: "center", valign: "top", lines: 2 };
+    }
+
+    // A dark gradient behind the words on a sharp picture, so they read
+    // whatever the picture has there
+    if (CFG.layout === "full") {
+        const top = CFG.textPosition !== "bottom";
+        const a = (0.25 + 0.6 * dim).toFixed(2);
+        shade.style.background = "linear-gradient(" + (top ? "180deg" : "0deg") + ", rgba(0,0,0," + a +
+            ") 0%, rgba(0,0,0," + (a * 0.55).toFixed(2) + ") 32%, rgba(0,0,0,0) 62%)";
+    }
+
+    // Room for the lines over and under the title
+    const extra = (CFG.line ? 1 : 0) + (CFG.artist ? 1 : 0);
+    const titleH = box.h * (1 - 0.16 * extra);
+    const size = fit(title, box.w, titleH, box.lines, H * 0.42);
+    const small = Math.max(26 * u, Math.min(size * 0.3, 64 * u));
+    line.style.fontSize = small * 1.05 + "px";
+    artist.style.fontSize = small + "px";
+    line.style.color = rgb(lighter(colour, 0.25));
+    words.style.fontSize = small + "px";
+    words.style.alignItems = box.align === "center" ? "center" : "flex-start";
+    words.style.textAlign = box.align;
+
+    const rect = words.getBoundingClientRect();
+    let x = box.x;
+    let y = box.y;
+
+    if (box.align === "center") {
+        x = box.x + (box.w - rect.width) / 2;
+    }
+
+    if (box.valign === "center") {
+        y = box.y + (box.h - rect.height) / 2;
+    } else if (box.valign === "bottom") {
+        y = box.y + box.h - rect.height;
+    }
+
+    place(words, x, y);
+
+    // The avatar keeps out of the words: at the bottom left, or at the top
+    // left when the words take the bottom
+    if (CFG.avatar) {
+        const ay = CFG.layout === "full" && CFG.textPosition === "bottom" ? EDGE : H - EDGE - badge;
+        place(avatar, EDGE, ay, badge, badge);
+    }
+}
+
+// Only in a preview: the length badge, to see what it would cover
+function showBadge() {
+
+    if (!CFG.badge) {
+        return;
+    }
+
+    const b = $("badge");
+    b.textContent = CFG.badge;
+    b.style.display = "block";
+    b.style.fontSize = Math.round(40 * u) + "px";
+    const r = b.getBoundingClientRect();
+    place(b, W - r.width - 14 * u, H - r.height - 14 * u);
+}
+
+function loaded(img) {
+
+    if (!img.getAttribute("src")) {
+        return Promise.resolve();
+    }
+
+    return img.decode().catch(function () {});
+}
+
+// Ready when the fonts and pictures are in and the words are fitted: the
+// fitting measures the text, which needs the font
+window.ready = Promise.all([document.fonts.ready, loaded(back), loaded(cover), loaded(avatar)]).then(function () {
+    return document.fonts.load("900 100px " + font, CFG.text);
+}).then(function () {
+    layout();
+    showBadge();
+
+    return { size: parseFloat(title.style.fontSize), lines: Math.round(title.getBoundingClientRect().height /
+        (parseFloat(title.style.fontSize) * 0.98)) };
+});
+</script>
+</body>
+</html>

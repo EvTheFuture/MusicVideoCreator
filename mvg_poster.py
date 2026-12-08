@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""
+A YouTube thumbnail for a song: its cover, its title in large type and the
+creator's picture, drawn by headless Chromium from mvg_poster.html and
+saved as a JPEG YouTube takes (1280x720, under 2 MB).
+
+  mvg_poster.py songs/<id>-<title>
+  mvg_poster.py songs/<id>-<title> --layout full,split,title
+
+Three layouts: full (the picture fills the frame, the title over it),
+split (the sharp cover on the right, the title on the left, a blurred
+backdrop) and title (the title alone over the blurred cover). Several at
+once make one file each, as variants for YouTube's thumbnail test.
+
+The design follows what YouTube and thumbnail designers advise: one
+subject, a few words in large bold type with strong contrast, and nothing
+that matters in the bottom right corner, where YouTube shows the length of
+the video.
+"""
+
+import argparse
+import atexit
+import base64
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+
+import mvg_drum
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PAGE = os.path.join(HERE, "mvg_poster.html")
+LAYOUTS = ("full", "split", "title")
+STYLES = ("bold", "neon", "glow", "clean")
+
+# YouTube refuses a thumbnail of 2 MB or more
+MAX_BYTES = 2 * 1024 * 1024 - 16 * 1024
+
+# Work folders and Chromium processes to clean up however the run ends
+WORK = []
+PROCS = []
+
+
+def cleanup():
+    """Stop Chromium and remove the work folders."""
+
+    for proc in PROCS:
+
+        if proc.poll() is None:
+            proc.kill()
+
+    for path in WORK:
+        shutil.rmtree(path, ignore_errors=True)
+
+
+def layouts(text):
+    """--layout: one or several of full, split and title, comma separated."""
+
+    out = []
+
+    for part in text.replace(" ", "").split(","):
+
+        if part not in LAYOUTS:
+            raise argparse.ArgumentTypeError("%r: use %s, or several of them like full,split" % (part, ", ".join(LAYOUTS)))
+
+        if part not in out:
+            out.append(part)
+
+    return out
+
+
+def frame_size(text):
+    """--size: WxH in 16:9, at least 640 wide."""
+
+    try:
+        w, h = (int(v) for v in text.lower().split("x"))
+    except ValueError:
+        raise argparse.ArgumentTypeError("%r: give the size as WxH, like 1280x720" % text)
+
+    if w < 640 or abs(w / h - 16 / 9) > 0.01:
+        raise argparse.ArgumentTypeError("%r: YouTube wants 16:9, at least 640 wide (1280x720 is best)" % text)
+
+    return w, h
+
+
+def unit(text):
+    """A number from 0 to 1."""
+
+    v = float(text)
+
+    if not 0 <= v <= 1:
+        raise argparse.ArgumentTypeError("%s: give a number from 0 to 1" % text)
+
+    return v
+
+
+def build_parser():
+    """The command line, also read by the front end."""
+
+    p = argparse.ArgumentParser(description="A YouTube thumbnail for a song folder")
+    p.add_argument("folder", help="the song's folder (songs/<id>-<title>)")
+    p.add_argument("-o", "--output",
+                   help="the file to write, .jpg or .png (default poster.jpg in the folder; with several layouts "
+                        "poster-<layout>.jpg)")
+    p.add_argument("--layout", type=layouts, default=["full"], metavar="LAYOUTS",
+                   help="full: the picture fills the frame, the title over it (default); split: the sharp cover "
+                        "on the right, the title on the left; title: the title alone over the blurred cover. "
+                        "Several, comma separated, make one file each")
+    p.add_argument("--style", choices=STYLES, default="bold",
+                   help="the title's look: bold (solid colour, thick outline, block shadow; default), neon "
+                        "(glowing tube), glow (warm white with a coloured halo), clean (white, soft shadow)")
+    p.add_argument("--text", help="the big text (default the song's title); 3 to 5 words read best")
+    p.add_argument("--line", default="", help="a short line above the big text, such as Lyric video")
+    p.add_argument("--artist", help="the name after 'by' (default the song's artist)")
+    p.add_argument("--no-artist", action="store_true", help="no 'by' line")
+    p.add_argument("--no-avatar", action="store_true", help="no round picture of the creator")
+    p.add_argument("--color", type=mvg_drum.colour, metavar="COLOUR",
+                   help="the title's colour as #rrggbb (default: from the cover)")
+    p.add_argument("--font", help="font family, as CSS names it (default the first installed of Anton, Barlow Condensed, "
+                        "Archivo Black, Barlow and Noto Sans)")
+    p.add_argument("--font-file", help="a font file of your own (.ttf, .otf, .woff2) for the title")
+    p.add_argument("--caps", action="store_true", help="the big text in capitals")
+    p.add_argument("--cover", help="the picture (or video) to use, default the song's cover picture")
+    p.add_argument("--at", type=float, default=0.0, metavar="SECONDS",
+                   help="with a video: the moment to take the picture from (default its start)")
+    p.add_argument("--x", type=unit, default=0.5, help="full layout: which part of the picture shows across, 0 "
+                   "left, 0.5 middle (default), 1 right")
+    p.add_argument("--y", type=unit, default=0.5, help="the same up and down, 0 top, 0.5 middle, 1 bottom")
+    p.add_argument("--zoom", type=float, default=1.0, help="enlarge the picture, 1 (default) to 3")
+    p.add_argument("--dim", type=unit, default=0.45,
+                   help="how much the picture behind the text is darkened, 0 - 1 (default 0.45)")
+    p.add_argument("--text-position", choices=["top", "bottom"], default="top",
+                   help="full layout: the title across the top (default) or along the bottom")
+    p.add_argument("--size", type=frame_size, default=(1280, 720), help="WxH (default 1280x720, YouTube's own)")
+    p.add_argument("--badge", default="", metavar="TEXT",
+                   help="draw YouTube's length badge, such as 3:43, to see what it covers; for checking only, "
+                        "not for upload")
+    p.add_argument("--chrome", help="Chromium binary (default: found on PATH)")
+    p.add_argument("--no-sandbox", action="store_true", help="run Chromium without its sandbox (as root)")
+
+    return p
+
+
+def picture_of(path, at, work):
+    """The picture to draw from: a still as it is, a video's picture at a
+    moment written out as PNG."""
+
+    if os.path.splitext(path)[1].lower() not in mvg_drum.VIDEO_TYPES:
+        return path
+
+    out = os.path.join(work, "frame.png")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "%.3f" % max(0.0, at), "-i", path, "-frames:v", "1",
+                    out], check=True)
+
+    if not os.path.exists(out):
+        sys.exit("%s has no picture at %.2f s" % (path, at))
+
+    return out
+
+
+def font_face(path):
+    """A font file of one's own as an @font-face the page loads first."""
+
+    if not path:
+        return ""
+
+    if not os.path.isfile(path):
+        sys.exit("No font file %s" % path)
+
+    return "@font-face { font-family: 'Poster Own'; src: url('file://%s'); font-weight: 100 900; }" % (
+        os.path.abspath(path).replace("'", "%27"))
+
+
+def config(opts, layout, picture, avatar, info):
+    """What the page draws."""
+
+    title, artist, _ = info
+
+    def url(path):
+        return "file://" + os.path.abspath(path) if path else ""
+
+    font = opts.font
+
+    if opts.font_file:
+        font = "'Poster Own', " + (opts.font or "sans-serif")
+
+    return {
+        "width": opts.size[0], "height": opts.size[1], "layout": layout, "style": opts.style,
+        "text": " ".join((opts.text if opts.text is not None else title or "").split()),
+        "line": " ".join(opts.line.split()),
+        "artist": "" if opts.no_artist else " ".join((opts.artist if opts.artist is not None else artist).split()),
+        "avatar": "" if opts.no_avatar else url(avatar), "cover": url(picture),
+        "palette": mvg_drum.palette(picture), "color": opts.color, "font": font, "caps": opts.caps,
+        "x": opts.x, "y": opts.y, "zoom": max(1.0, min(3.0, opts.zoom)), "dim": opts.dim,
+        "textPosition": opts.text_position, "badge": opts.badge,
+    }
+
+
+def shoot(cdp, html, path, opts):
+    """Draw one page and write it as the picture asked for."""
+
+    with open(path + ".html", "w", encoding="utf-8") as fh:
+        fh.write(html)
+
+    cdp.call("Page.navigate", url="file://" + path + ".html")
+
+    for _ in range(200):
+
+        if cdp.eval("document.readyState") == "complete":
+            break
+
+        time.sleep(0.05)
+
+    report = cdp.eval("window.ready")
+    shot = cdp.call("Page.captureScreenshot", format="png",
+                    clip={"x": 0, "y": 0, "width": opts.size[0], "height": opts.size[1], "scale": 1})
+    os.remove(path + ".html")
+
+    return base64.b64decode(shot["data"]), report
+
+
+def save(png, out, work):
+    """A PNG as asked for; a JPEG at the best quality under YouTube's 2 MB."""
+
+    if out.lower().endswith(".png"):
+
+        with open(out, "wb") as fh:
+            fh.write(png)
+
+        if len(png) > MAX_BYTES:
+            print("note: %s is over 2 MB, which YouTube refuses; .jpg stays under it" % out, file=sys.stderr)
+
+        return
+
+    src = os.path.join(work, "shot.png")
+
+    with open(src, "wb") as fh:
+        fh.write(png)
+
+    for q in (2, 3, 4, 6, 8, 12):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-q:v", str(q), "-pix_fmt", "yuvj444p",
+                        out + ".part.jpg"], check=True)
+
+        if os.path.getsize(out + ".part.jpg") <= MAX_BYTES:
+            break
+
+    os.replace(out + ".part.jpg", out)
+
+
+def main(argv=None):
+    """Command line entry point."""
+
+    opts = build_parser().parse_args(argv)
+    folder = opts.folder.rstrip("/")
+    song = os.path.join(folder, "song.json")
+
+    if not os.path.isfile(song):
+        sys.exit("%s is no song folder (no song.json); fetch the song first with mvg_song.py" % folder)
+
+    info = mvg_drum.song_info(song)
+    cover = opts.cover or mvg_drum.cover_file(folder, still=True) or mvg_drum.cover_file(folder)
+
+    if not cover or not os.path.isfile(cover):
+        sys.exit("No cover to draw from in %s; give one with --cover" % folder)
+
+    avatar = "" if opts.no_avatar else mvg_drum.first_file(folder, "avatar") or mvg_drum.ensure_avatar(folder, info[2])
+    work = tempfile.mkdtemp(prefix="mvg-poster-")
+    WORK.append(work)
+    picture = picture_of(cover, opts.at, work)
+
+    with open(PAGE, encoding="utf-8") as fh:
+        template = fh.read().replace("</style>", font_face(opts.font_file) + "\n</style>", 1)
+
+    # One file per layout; poster.jpg for one, poster-<layout>.jpg for more
+    outs = []
+
+    for layout in opts.layout:
+
+        if opts.output and len(opts.layout) == 1:
+            outs.append((layout, opts.output))
+        else:
+            stem, ext = os.path.splitext(opts.output or os.path.join(folder, "poster.jpg"))
+            outs.append((layout, stem + ("-" + layout if len(opts.layout) > 1 else "") + (ext or ".jpg")))
+
+    log = open(os.path.join(work, "chrome.log"), "wb")
+    proc, ws = mvg_drum.start_chrome(mvg_drum.find_chrome(opts.chrome), opts.size[0], opts.size[1],
+                                     os.path.join(work, "profile"), log, opts.no_sandbox)
+    PROCS.append(proc)
+    cdp = mvg_drum.Cdp(ws)
+    cdp.call("Emulation.setDeviceMetricsOverride", width=opts.size[0], height=opts.size[1], deviceScaleFactor=1,
+             mobile=False)
+    cdp.call("Page.enable")
+
+    for layout, out in outs:
+        cfg = config(opts, layout, picture, avatar, info)
+        png, report = shoot(cdp, mvg_drum.page_html(template, "", cfg), os.path.join(work, "poster"), opts)
+        save(png, out, work)
+        print("wrote %s, %s layout, %s look, title %d px in %d line%s"
+              % (out, layout, opts.style, round(report["size"]), report["lines"], "" if report["lines"] == 1 else "s"),
+              file=sys.stderr)
+
+    log.close()
+
+
+if __name__ == "__main__":
+
+    # Ctrl+C and kill: a short note instead of a traceback
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    atexit.register(cleanup)
+
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nstopped", file=sys.stderr)
+        sys.exit(130)
+    except urllib.error.URLError as err:
+        sys.exit("No answer from the network: %s" % getattr(err, "reason", err))
+    except RuntimeError as err:
+        sys.exit("Chromium failed: %s" % err)
