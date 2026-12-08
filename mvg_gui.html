@@ -6627,6 +6627,12 @@ $("play").addEventListener("click", function () {
 
 $("player").addEventListener("play", function () {
     S.playing = true;
+
+    // One sound at a time: a rendered video playing stops
+    for (const video of document.querySelectorAll("#videos video")) {
+        video.pause();
+    }
+
     $("play").textContent = "Pause";
     $("shotNote").textContent = "Playing: the preview is a still, pause to draw it";
 });
@@ -7146,8 +7152,17 @@ if (navigator.mediaSession) {
     }
 }
 
-// Space plays and pauses, unless something is being typed. Ctrl+Z undoes a
-// setting and Ctrl+Shift+Z or Ctrl+Y redoes it, except in a text field,
+// A rendered video starting stops the song, one sound at a time
+document.addEventListener("play", function (ev) {
+
+    if (ev.target.closest && ev.target.closest("#videos") && !$("player").paused) {
+        $("player").pause();
+    }
+}, true);
+
+// Space plays and pauses the song, unless something is being typed or a
+// rendered video is in view on the Render tab, which it plays and pauses
+// then. Ctrl+Z undoes a setting and Ctrl+Shift+Z or Ctrl+Y redoes it, except in a text field,
 // where the keys belong to the text
 document.addEventListener("keydown", function (ev) {
     const tag = ev.target.tagName;
@@ -7166,7 +7181,27 @@ document.addEventListener("keydown", function (ev) {
     }
 
     if (ev.key === " " && S.song && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "BUTTON" && tag !== "SELECT") {
+
+        // A rendered video has the key for itself: the one in focus, or on
+        // the Render tab the one shown there
+        if (ev.target.closest && ev.target.closest("video")) {
+            return;
+        }
+
+        const video = $("tab-render").hidden ? null : document.querySelector("#videos video");
         ev.preventDefault();
+
+        if (video) {
+
+            if (video.paused) {
+                video.play().catch(fail);
+            } else {
+                video.pause();
+            }
+
+            return;
+        }
+
         $("play").click();
     }
 });
