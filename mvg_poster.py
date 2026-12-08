@@ -137,6 +137,16 @@ def build_parser():
     p.add_argument("--avatar-position", choices=CORNERS, default="auto",
                    help="its corner: auto (bottom left, top left when the words take the bottom; default), or "
                         "one named. bottom-right is under YouTube's length badge")
+    p.add_argument("--avatar-zoom", type=float, default=1.0, metavar="ZOOM",
+                   help="the picture in its circle: 1 fills it (default), less shows more of the picture with "
+                        "the fill colour around it, more comes closer; 0.4 - 3")
+    p.add_argument("--avatar-x", type=float, default=0.0, metavar="PERCENT",
+                   help="move the picture in its circle right, %% of the circle (less than 0: left)")
+    p.add_argument("--avatar-y", type=float, default=0.0, metavar="PERCENT",
+                   help="move it down, %% of the circle (less than 0: up)")
+    p.add_argument("--avatar-mirror", action="store_true", help="the picture mirrored, facing the other way")
+    p.add_argument("--avatar-back", type=mvg_drum.colour, metavar="COLOUR",
+                   help="the colour around a zoomed out picture, #rrggbb (default the colour of its edges)")
     p.add_argument("--ring-style", choices=RINGS, default="glow",
                    help="the ring around it: glow (its colour, glowing; default), solid, metal (shaded as lit "
                         "from --light), none")
@@ -144,6 +154,8 @@ def build_parser():
                    help="the ring's colour as #rrggbb (default the words' colour, else from the cover)")
     p.add_argument("--ring-width", type=float, default=5.0, metavar="PX",
                    help="the ring's width, px of 1280x720 (default 5)")
+    p.add_argument("--ring-light", type=unit, default=0.7, metavar="STRENGTH",
+                   help="metal ring: how strongly it is lit, 0 flat - 1 dark against bright (default 0.7)")
     p.add_argument("--light", type=float, default=315.0, metavar="DEGREES",
                    help="where the light comes from: 0 top, 90 right, 180 bottom, 270 left (default 315, top "
                         "left). Shades a metal ring; shadows fall the other way")
@@ -170,6 +182,7 @@ def build_parser():
                         "creator's picture, or in a corner. bottom-right is under YouTube's length badge")
     p.add_argument("--artist-size", type=float, default=0.0, metavar="PX",
                    help="the 'by' line's text size, px of 1280x720 (default: from the big words' size)")
+    p.add_argument("--artist-font", help="the 'by' line's font family, as CSS names it (default Noto Sans)")
     p.add_argument("--artist-x", type=float, default=0.0, metavar="PX",
                    help="move a 'by' line on a place of its own right, px (less than 0: left)")
     p.add_argument("--artist-y", type=float, default=0.0, metavar="PX",
@@ -212,6 +225,23 @@ def picture_of(path, at, work):
     return out
 
 
+def edge_colour(path):
+    """The average colour along a picture's edges: what fills the circle
+    around a zoomed out avatar, so it seems to go on."""
+
+    if not path:
+        return [0, 0, 0]
+
+    try:
+        edges = mvg_drum.edge_colours(path, n=16)
+    except (OSError, subprocess.CalledProcessError):
+        return [0, 0, 0]
+
+    cols = [c for side in edges.values() for c in side]
+
+    return [round(sum(c[k] for c in cols) / len(cols)) for k in range(3)]
+
+
 def font_face(path):
     """A font file of one's own as an @font-face the page loads first."""
 
@@ -251,7 +281,10 @@ def config(opts, layout, picture, avatar, info):
         "artistPosition": opts.artist_position, "artistSize": max(0.0, opts.artist_size),
         "artistX": opts.artist_x, "artistY": opts.artist_y, "avatarSize": max(30.0, min(400.0, opts.avatar_size)),
         "avatarPosition": opts.avatar_position, "ringStyle": opts.ring_style, "ringColor": opts.ring_color,
-        "ringWidth": max(0.0, min(40.0, opts.ring_width)), "light": opts.light % 360,
+        "ringWidth": max(0.0, min(40.0, opts.ring_width)), "light": opts.light % 360, "ringLight": opts.ring_light,
+        "artistFont": opts.artist_font, "avatarZoom": max(0.4, min(3.0, opts.avatar_zoom)),
+        "avatarX": max(-100.0, min(100.0, opts.avatar_x)), "avatarY": max(-100.0, min(100.0, opts.avatar_y)),
+        "avatarMirror": opts.avatar_mirror, "avatarBack": opts.avatar_back, "avatarEdge": edge_colour(avatar),
     }
 
 
