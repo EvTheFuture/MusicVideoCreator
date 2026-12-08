@@ -1759,10 +1759,11 @@ def main(argv=None):
 
     rows, source = load_rows(opts, folder)
 
-    if not rows:
-        sys.exit("No timed lyrics from " + source)
-
-    print("lyrics from %s, %d lines" % (source, len(rows)), file=sys.stderr)
+    # No timed line at all: an instrumental, drawn without the lyric drum
+    if rows:
+        print("lyrics from %s, %d lines" % (source, len(rows)), file=sys.stderr)
+    else:
+        print("no timed lyrics in %s: an instrumental, without the lyric drum" % source, file=sys.stderr)
 
     with open(find_lyrics_js(opts.lyrics_js), encoding="utf-8") as fh:
         lyrics_js = fh.read()
@@ -1783,7 +1784,7 @@ def main(argv=None):
     intro = 0.0
 
     if not opts.no_intro and opts.start <= 0:
-        intro = min(opts.intro_length, rows[0]["t"] / 1000 - 1.5)
+        intro = min(opts.intro_length, rows[0]["t"] / 1000 - 1.5) if rows else opts.intro_length
 
         if intro < 2:
             print("no intro: the first line is sung at %.1f s" % (rows[0]["t"] / 1000), file=sys.stderr)

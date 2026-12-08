@@ -476,6 +476,13 @@ function slideTo(o, p) {
 
 // ---------------------------------------------------------------- drum
 
+// An instrumental has no lines: no drum, the title and the creator alone
+// in the middle of their place
+if (!CFG.rows.length) {
+    document.getElementById("roll").style.display = "none";
+    artistEl.style.marginBottom = "0";
+}
+
 const roll = makeCylRoll(document.getElementById("roll"));
 cylLayout(roll, { size: CFG.lyricSize, drum: CFG.drum });
 roll.steps = cylSteps(CFG.rows, cylEnds(CFG.rows, CFG.bpm), CFG.bpm);

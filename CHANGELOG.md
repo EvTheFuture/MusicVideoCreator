@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.5 (2026-12-09)
+
+- Instrumentals: a song without timed lyrics is drawn without the lyric drum, the title and the
+  creator in the middle of its place, where before the video and its preview stopped. The title
+  card shows for its whole length.
+
 ## 0.9.4 (2026-12-09)
 
 - GUI: thumbnail presets. The thumbnail's look kept under a name, above its settings, and given to
