@@ -305,6 +305,11 @@ h1, h2, h3 {
     font-size: 20px;
 }
 
+#toRender {
+    margin-left: auto;
+    align-self: center;
+}
+
 #monitor {
     position: relative;
     aspect-ratio: 16 / 9;
@@ -1262,6 +1267,7 @@ dialog p {
             <div id="songHead">
                 <h2 id="songTitle"></h2>
                 <span class="dim" id="songArtist"></span>
+                <button class="btn main" id="toRender" title="To the Render tab: the part of the song, the file's name and the button that starts it">Render video...</button>
             </div>
 
             <div id="monitor">
@@ -3509,6 +3515,14 @@ $("presetUpdate").addEventListener("click", function () {
 });
 
 $("find").addEventListener("input", filterRows);
+
+// Rendering is the point of it all and sits in the last tab: the way there
+// is always in sight, at the top
+$("toRender").addEventListener("click", function () {
+    document.querySelector('#tabs button[data-tab="render"]').click();
+    $("tabs").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("render").focus({ preventScroll: true });
+});
 
 $("undo").addEventListener("click", function () {
     undoStep(-1);
