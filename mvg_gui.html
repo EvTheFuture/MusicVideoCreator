@@ -814,7 +814,22 @@ table.files td:nth-child(3) {
     margin-bottom: 8px;
 }
 
-#presetRow select, #presetSave input, #find {
+#presetRow {
+    flex-wrap: wrap;
+}
+
+#presetRow select {
+    flex: 1 1 100%;
+}
+
+#presetRow .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#presetSave input, #find {
     flex: 1;
     min-width: 0;
 }
@@ -1281,11 +1296,13 @@ table.files td:nth-child(3) {
             <h2>Settings</h2>
             <div id="presetRow">
                 <select class="field" id="preset" aria-label="Preset"></select>
+                <button class="btn" id="presetUpdate" hidden></button>
                 <button class="btn" id="presetNew">Save as preset</button>
             </div>
             <form id="presetSave" hidden>
-                <input class="field" id="presetName" placeholder="Name of the preset" maxlength="60">
-                <button class="btn main">Save</button>
+                <input class="field" id="presetName" placeholder="Name of the preset" maxlength="60" list="presetNames">
+                <datalist id="presetNames"></datalist>
+                <button class="btn main" id="presetGo">Save</button>
                 <button class="btn quiet" type="button" id="presetCancel">Cancel</button>
             </form>
             <input class="field" id="find" type="search" placeholder="Find a setting" aria-label="Find a setting">
@@ -1306,7 +1323,7 @@ const KEY = "/*KEY*/";
 // and what is set for it
 const S = {
     schema: [], byDest: {}, groups: [], builtin: {}, presets: {}, last: {}, songs: [],
-    song: null, settings: {}, cover: "", time: 0, playing: false, lines: [], sections: [],
+    song: null, settings: {}, cover: "", preset: "", time: 0, playing: false, lines: [], sections: [],
     fetchJob: null, renderJob: null,
 };
 
@@ -1482,6 +1499,13 @@ async function openSong(id) {
         // A song opened for the first time starts from the last settings used
         S.settings = song.saved ? song.settings : Object.assign({}, S.last);
         S.cover = song.cover;
+
+        // Another song has settings of its own, not the preset used last
+        if (first) {
+            S.preset = "";
+            showPresets();
+        }
+
         S.time = first ? 0 : Math.min(S.time, song.length || 0);
         localStorage.setItem("mvg.song", id);
         $("noSong").hidden = true;
@@ -2106,33 +2130,55 @@ function filterRows() {
 function showPresets() {
 
     const sel = $("preset");
+    const names = Object.keys(S.presets).sort();
     sel.textContent = "";
     sel.append(h("option", { value: "", text: "Presets" }));
     const mine = h("optgroup", { label: "Yours" });
     const given = h("optgroup", { label: "Starting points" });
+    const update = h("optgroup", { label: "Overwrite a preset of yours with the settings as they are" });
+    const remove = h("optgroup", { label: "Delete a preset of yours" });
+    $("presetNames").textContent = "";
 
-    for (const name of Object.keys(S.presets).sort()) {
+    for (const name of names) {
         mine.append(h("option", { value: "mine:" + name, text: name }));
+        update.append(h("option", { value: "update:" + name, text: "Update " + name }));
+        remove.append(h("option", { value: "delete:" + name, text: "Delete " + name }));
+        $("presetNames").append(h("option", { value: name }));
     }
 
     for (const name of Object.keys(S.builtin)) {
         given.append(h("option", { value: "given:" + name, text: name }));
     }
 
-    if (mine.children.length) {
-        sel.append(mine);
-        const remove = h("optgroup", { label: "Delete a preset of yours" });
-
-        for (const name of Object.keys(S.presets).sort()) {
-            remove.append(h("option", { value: "delete:" + name, text: "Delete " + name }));
-        }
-
-        sel.append(given, remove);
+    if (names.length) {
+        sel.append(mine, given, update, remove);
     } else {
         sel.append(given);
     }
 
     sel.append(h("option", { value: "reset:", text: "Everything back to the defaults" }));
+
+    // The preset of one's own in use can be updated with one click
+    if (!(S.preset in S.presets)) {
+        S.preset = "";
+    }
+
+    $("presetUpdate").hidden = !S.preset;
+    $("presetUpdate").textContent = "Update " + S.preset;
+    $("presetUpdate").title = "Overwrite the preset " + S.preset + " with the settings as they are now";
+}
+
+// Keep the settings as they are under a name, a new one or one there is
+function savePreset(name) {
+
+    const there = name in S.presets;
+
+    return call("/api/preset", { name: name, settings: S.settings }).then(function (data) {
+        S.presets = data.presets;
+        S.preset = name;
+        showPresets();
+        toast((there ? "Updated the preset " : "Saved the preset ") + name);
+    });
 }
 
 function usePreset(value) {
@@ -2143,6 +2189,12 @@ function usePreset(value) {
     $("preset").value = "";
 
     if (!S.song || !what) {
+        return;
+    }
+
+    if (what === "update") {
+        savePreset(name).catch(fail);
+
         return;
     }
 
@@ -2168,6 +2220,8 @@ function usePreset(value) {
 
     const look = what === "mine" ? S.presets[name] : what === "given" ? S.builtin[name] : {};
     S.settings = Object.assign({}, look, keep);
+    S.preset = what === "mine" ? name : "";
+    showPresets();
     showSettings();
     changed();
     toast(what === "reset" ? "Everything is back to the defaults" : "Using the preset " + name);
@@ -2972,16 +3026,25 @@ $("presetCancel").addEventListener("click", function () {
     $("presetSave").hidden = true;
 });
 
+// A name there is already: the button says that saving overwrites it
+$("presetName").addEventListener("input", function () {
+    $("presetGo").textContent = this.value.trim() in S.presets ? "Overwrite" : "Save";
+});
+
 $("presetSave").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    const name = $("presetName").value.trim();
-    call("/api/preset", { name: name, settings: S.settings }).then(function (data) {
-        S.presets = data.presets;
-        showPresets();
+    savePreset($("presetName").value.trim()).then(function () {
         $("presetSave").hidden = true;
         $("presetName").value = "";
-        toast("Saved the preset " + name);
+        $("presetGo").textContent = "Save";
     }).catch(fail);
+});
+
+$("presetUpdate").addEventListener("click", function () {
+
+    if (S.preset) {
+        savePreset(S.preset).catch(fail);
+    }
 });
 
 $("find").addEventListener("input", filterRows);

@@ -63,7 +63,9 @@ and any browser shows it, so it runs the same on every Linux.
 - **Settings** on the right: every option of `mvg_drum.py`, read from its own parser, in groups,
   with a search field. A copper dot marks a changed setting, a click on it puts the default back;
   pointing at a setting shows its option and help at the bottom. Presets keep a look under a name
-  (in `~/.config/mvg/presets.json`); a few starting points come with the program.
+  (in `~/.config/mvg/presets.json`); a few starting points come with the program. A preset of your
+  own is overwritten with the settings as they are by "Update" beside it while it is in use, from the
+  presets list for any other, or by saving under its name again.
 
 Settings are remembered per song (`mvg.json` in its folder), and a song opened for the first time
 starts with the look last used. A preset holds the look only: title, artist, tempo and lyric timing
