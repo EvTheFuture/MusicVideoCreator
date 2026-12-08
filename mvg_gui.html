@@ -2268,10 +2268,39 @@ dialog p {
                     </select>
                     <label for="posterBySize">Text size</label>
                     <div class="inline"><input class="field num" type="number" id="posterBySize" data-key="artistSize" min="0" max="120" step="1" placeholder="auto"> px</div>
-                    <label class="free" for="posterBX">Move right</label>
-                    <div class="inline free"><input type="range" id="posterBX" data-key="artistX" min="-400" max="400" step="2" data-unit="px"></div>
-                    <label class="free" for="posterBY">Move down</label>
-                    <div class="inline free"><input type="range" id="posterBY" data-key="artistY" min="-300" max="300" step="2" data-unit="px"></div>
+                    <label for="posterByWeight">Weight</label>
+                    <div class="inline">
+                        <select class="field" id="posterByWeight" data-key="artistWeight" data-num="1">
+                            <option value="300">Light</option>
+                            <option value="400">Regular</option>
+                            <option value="500">Medium</option>
+                            <option value="600">Semibold</option>
+                            <option value="700">Bold</option>
+                            <option value="800">Extra bold</option>
+                            <option value="900">Black</option>
+                        </select>
+                        <label><input type="checkbox" data-key="artistCaps"> Capitals</label>
+                    </div>
+                    <span>Colour</span>
+                    <div class="inline" data-colour="artistColor">
+                        <label><input type="checkbox" class="auto"> White</label>
+                        <input type="color" class="well" aria-label="Colour of the by-line">
+                    </div>
+                    <label for="posterBX">Move right</label>
+                    <div class="inline"><input type="range" id="posterBX" data-key="artistX" min="-400" max="400" step="2" data-unit="px" title="From its place; over or under the big words it moves alone"></div>
+                    <label for="posterBY">Move down</label>
+                    <div class="inline"><input type="range" id="posterBY" data-key="artistY" min="-300" max="300" step="2" data-unit="px"></div>
+                    <label for="posterByShadow">Shadow</label>
+                    <div class="inline"><input type="range" id="posterByShadow" data-key="artistShadow" min="0" max="1" step="0.05" data-unit="%" title="Its darkness, 0 none"></div>
+                    <span>Shadow colour</span>
+                    <div class="inline" data-colour="artistShadowColor">
+                        <label><input type="checkbox" class="auto"> Black</label>
+                        <input type="color" class="well" aria-label="Colour of the by-line's shadow">
+                    </div>
+                    <label for="posterByShadowSize">Shadow softness</label>
+                    <div class="inline"><input type="range" id="posterByShadowSize" data-key="artistShadowSize" min="0" max="40" step="1" data-unit="px" title="0: as soft as the text is large"></div>
+                    <label for="posterByShadowDist">Shadow distance</label>
+                    <div class="inline"><input type="range" id="posterByShadowDist" data-key="artistShadowDistance" min="0" max="40" step="1" data-unit="px" title="Away from the light (Light from, under Creator's picture); 0: a little straight down"></div>
 
                     <h4>Creator's picture</h4>
                     <div class="avatarPick wide"></div>
@@ -3117,7 +3146,8 @@ const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false,
                  ringWidth: 5, light: 315, artistName: "", artistFont: "", avatarZoom: 1, avatarX: 0, avatarY: 0,
                  avatarMirror: false, avatarBack: "", ringLight: 0.7, coverShadow: 0.6, coverShadowSize: 30,
                  coverShadowDistance: 10, fillColor: "", edgeColor: "", titleLight: 0,
-                 avatarPick: "", coverRadius: 10 };
+                 avatarPick: "", coverRadius: 10, artistWeight: 700, artistCaps: false, artistColor: "",
+                 artistShadow: 0.85, artistShadowColor: "", artistShadowSize: 0, artistShadowDistance: 0 };
 
 // The two colours each look of the words has: the setting, its name and
 // what it is when left to the program
@@ -3183,7 +3213,8 @@ function posterWells() {
         const well = pair.querySelector(".well");
         pair.querySelector(".auto").checked = !p[key];
         well.value = p[key] || used[key] || { ringColor: p.color || "#c0c8d2", avatarBack: "#101418",
-            fillColor: "#ffffff", edgeColor: "#000000" }[key] || "#ffd23f";
+            fillColor: "#ffffff", edgeColor: "#000000", artistColor: "#ffffff",
+            artistShadowColor: "#000000" }[key] || "#ffd23f";
         well.classList.toggle("fromAuto", !p[key]);
     }
 }
@@ -3418,7 +3449,7 @@ async function posterSave(variants) {
             });
         } else {
             el.addEventListener("change", function () {
-                posterSet(key, el.value.trim());
+                posterSet(key, el.dataset.num ? Number(el.value) : el.value.trim());
             });
         }
     }

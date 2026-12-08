@@ -579,7 +579,8 @@ POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": Fal
           "artistName": "", "artistFont": "", "avatarZoom": 1.0, "avatarX": 0.0, "avatarY": 0.0,
           "avatarMirror": False, "avatarBack": "", "ringLight": 0.7, "coverShadow": 0.6, "coverShadowSize": 30.0,
           "coverShadowDistance": 10.0, "fillColor": "", "edgeColor": "", "titleLight": 0.0,
-          "avatarPick": "", "coverRadius": 10.0}
+          "avatarPick": "", "coverRadius": 10.0, "artistWeight": 700, "artistCaps": False, "artistColor": "",
+          "artistShadow": 0.85, "artistShadowColor": "", "artistShadowSize": 0.0, "artistShadowDistance": 0.0}
 
 
 def clean_poster(given, folder):
@@ -605,12 +606,12 @@ def clean_poster(given, folder):
     for key, most in (("text", 80), ("line", 60), ("font", 80), ("artistName", 60), ("artistFont", 80)):
         out[key] = " ".join(str(given.get(key) or "").split())[:most]
 
-    for key in ("caps", "artist", "avatar", "avatarMirror"):
+    for key in ("caps", "artist", "avatar", "avatarMirror", "artistCaps"):
 
         if key in given:
             out[key] = bool(given[key])
 
-    for key in ("color", "fillColor", "edgeColor", "ringColor", "avatarBack"):
+    for key in ("color", "fillColor", "edgeColor", "ringColor", "avatarBack", "artistColor", "artistShadowColor"):
 
         if re.fullmatch(r"#[0-9a-fA-F]{6}", str(given.get(key) or "")):
             out[key] = given[key].lower()
@@ -646,6 +647,11 @@ def clean_poster(given, folder):
     number("coverShadow", 0, 1)
     number("coverRadius", 0, 280)
     number("titleLight", 0, 1)
+    number("artistWeight", 100, 900)
+    number("artistShadow", 0, 1)
+    number("artistShadowSize", 0, 120)
+    number("artistShadowDistance", 0, 120)
+    out["artistWeight"] = int(round(out["artistWeight"] / 100.0)) * 100
     number("coverShadowSize", 0, 200)
     number("coverShadowDistance", 0, 200)
     out["lines"] = int(out["lines"])
@@ -738,7 +744,15 @@ def poster_command(folder, poster, badge="", layouts=None):
     if poster["font"]:
         cmd.append("--font=" + poster["font"])
 
-    for key, flag in (("color", "--color="), ("fillColor", "--fill-color="), ("edgeColor", "--edge-color=")):
+    cmd += ["--artist-weight=%d" % poster["artistWeight"], "--artist-shadow=%g" % poster["artistShadow"],
+            "--artist-shadow-size=%g" % poster["artistShadowSize"],
+            "--artist-shadow-distance=%g" % poster["artistShadowDistance"]]
+
+    if poster["artistCaps"]:
+        cmd.append("--artist-caps")
+
+    for key, flag in (("color", "--color="), ("fillColor", "--fill-color="), ("edgeColor", "--edge-color="),
+                      ("artistColor", "--artist-color="), ("artistShadowColor", "--artist-shadow-color=")):
 
         if poster[key]:
             cmd.append(flag + poster[key])

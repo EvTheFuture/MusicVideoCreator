@@ -352,7 +352,9 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 | `--text-scale PART`, `--text-x PX`, `--text-y PX` | the big words' size as part of the largest that fits (0.3 - 1), and moved right and down from their place |
 | `--artist NAME`, `--no-artist` | the "by" line's name, or none |
 | `--artist-position` | where the "by" line goes: `below` or `above` the big words (default below), `avatar` beside the creator's picture, or a corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`; bottom-right is under YouTube's length badge) |
-| `--artist-size PX`, `--artist-x PX`, `--artist-y PX` | its text size, and moved from its place when it has one of its own |
+| `--artist-size PX`, `--artist-x PX`, `--artist-y PX` | its text size, and moved from its place (over or under the big words it moves alone) |
+| `--artist-weight N`, `--artist-caps`, `--artist-color #rrggbb` | the "by" line's weight (700, bold), in capitals, its colour (white) |
+| `--artist-shadow N`, `--artist-shadow-color`, `--artist-shadow-size PX`, `--artist-shadow-distance PX` | its shadow: darkness (0.85), colour (black), softness and how far it falls away from `--light` (by default as soft as the text is large, a little straight down) |
 | `--artist-font NAME` | the "by" line's typeface (Noto Sans). The name itself is the song's creator at Mureka unless given with `--artist` |
 | `--no-avatar`, `--avatar-size PX`, `--avatar-position` | the creator's round picture: none, its size (122), its corner (`auto`: bottom left, top left when the words take the bottom) |
 | `--avatar-zoom ZOOM`, `--avatar-x %`, `--avatar-y %`, `--avatar-mirror` | the picture in its circle: below 1 shows more of it (its edge fades into `--avatar-back #rrggbb`, by default the colour of its edges), above 1 comes closer; moved, and mirrored to face the other way |

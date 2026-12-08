@@ -636,8 +636,46 @@ artist.textContent = CFG.artist ? "by " + CFG.artist : "";
 if (CFG.artistFont) {
     artist.style.fontFamily = CFG.artistFont + ", 'Noto Sans', sans-serif";
 }
+
+// The by-line's own look: weight, capitals, colour and shadow. Left as
+// they are, the stylesheet's (bold white with a soft dark shadow)
+const by = CFG.byline;
+
+if (by.weight !== 700) {
+    artist.style.fontWeight = String(by.weight);
+}
+
+if (by.caps) {
+    artist.style.textTransform = "uppercase";
+}
+
+if (by.color) {
+    artist.style.color = rgb(by.color);
+}
+
+// Its shadow: darkness, softness and distance. A distance given falls away
+// from the light like the other shadows; without one it falls a little
+// straight down, and without a softness it is as soft as the text is large
+if (by.shadow !== 0.85 || by.shadowSize > 0 || by.shadowDistance > 0 || by.shadowColor) {
+    const dark = by.shadowColor || [0, 0, 0];
+    const blur = by.shadowSize > 0 ? (by.shadowSize * px).toFixed(1) + "px" : "0.25em";
+    const off = by.shadowDistance > 0
+        ? (away[0] * by.shadowDistance * px).toFixed(1) + "px " + (away[1] * by.shadowDistance * px).toFixed(1) + "px"
+        : "0 0.05em";
+    artist.style.textShadow = by.shadow > 0
+        ? off + " " + blur + " " + rgb(dark, by.shadow) + ", 0 0 0.08em " + rgb(dark, Math.min(1, by.shadow * 1.06))
+        : "none";
+}
 line.style.display = CFG.line ? "" : "none";
 artist.style.display = CFG.artist ? "" : "none";
+
+// Over or under the big words it can be moved from its place as well,
+// without moving them
+if (!byFree && (CFG.artistX || CFG.artistY)) {
+    artist.style.position = "relative";
+    artist.style.left = (CFG.artistX * px).toFixed(1) + "px";
+    artist.style.top = (CFG.artistY * px).toFixed(1) + "px";
+}
 textLook(title, colour);
 
 // The cover as background: where it sits and how close, for the full

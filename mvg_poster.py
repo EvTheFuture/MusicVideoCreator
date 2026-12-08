@@ -204,8 +204,22 @@ def build_parser():
     p.add_argument("--artist-size", type=float, default=0.0, metavar="PX",
                    help="the 'by' line's text size, px of 1280x720 (default: from the big words' size)")
     p.add_argument("--artist-font", help="the 'by' line's font family, as CSS names it (default Noto Sans)")
+    p.add_argument("--artist-weight", type=int, choices=range(100, 1000, 100), default=700, metavar="WEIGHT",
+                   help="the 'by' line's weight, 100 thin - 900 black (default 700, bold)")
+    p.add_argument("--artist-caps", action="store_true", help="the 'by' line in capitals")
+    p.add_argument("--artist-color", type=mvg_drum.colour, metavar="COLOUR",
+                   help="the 'by' line's colour as #rrggbb (default white)")
+    p.add_argument("--artist-shadow", type=unit, default=0.85, metavar="DARKNESS",
+                   help="darkness of the 'by' line's shadow, 0 (none) - 1 (default 0.85)")
+    p.add_argument("--artist-shadow-color", type=mvg_drum.colour, metavar="COLOUR",
+                   help="its shadow's colour as #rrggbb (default black)")
+    p.add_argument("--artist-shadow-size", type=float, default=0.0, metavar="PX",
+                   help="how soft and wide its shadow is, px of 1280x720 (default: a quarter of the text size)")
+    p.add_argument("--artist-shadow-distance", type=float, default=0.0, metavar="PX",
+                   help="how far its shadow falls, away from --light, px (default: a little straight down)")
     p.add_argument("--artist-x", type=float, default=0.0, metavar="PX",
-                   help="move a 'by' line on a place of its own right, px (less than 0: left)")
+                   help="move the 'by' line right from its place, px (less than 0: left); over or under the "
+                        "big words it moves alone")
     p.add_argument("--artist-y", type=float, default=0.0, metavar="PX",
                    help="move it down, px (less than 0: up)")
     p.add_argument("--cover", help="the picture (or video) to use, default the song's cover picture")
@@ -305,7 +319,11 @@ def config(opts, layout, picture, avatar, info):
         "avatarPosition": opts.avatar_position, "ringStyle": opts.ring_style, "ringColor": opts.ring_color,
         "ringWidth": max(0.0, min(40.0, opts.ring_width)), "light": opts.light % 360, "ringLight": opts.ring_light,
         "titleLight": opts.title_light,
-        "artistFont": opts.artist_font, "avatarZoom": max(0.4, min(3.0, opts.avatar_zoom)),
+        "artistFont": opts.artist_font,
+        "byline": {"weight": opts.artist_weight, "caps": opts.artist_caps, "color": opts.artist_color,
+                   "shadow": opts.artist_shadow, "shadowColor": opts.artist_shadow_color,
+                   "shadowSize": max(0.0, min(120.0, opts.artist_shadow_size)),
+                   "shadowDistance": max(0.0, min(120.0, opts.artist_shadow_distance))}, "avatarZoom": max(0.4, min(3.0, opts.avatar_zoom)),
         "avatarX": max(-100.0, min(100.0, opts.avatar_x)), "avatarY": max(-100.0, min(100.0, opts.avatar_y)),
         "coverRadius": max(0.0, opts.cover_radius),
         "coverShadow": {"darkness": opts.cover_shadow, "size": max(0.0, min(200.0, opts.cover_shadow_size)),
