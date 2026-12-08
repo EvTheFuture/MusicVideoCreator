@@ -450,10 +450,29 @@ class Library:
             title, artist = name, ""
 
         picture = mvg_drum.cover_file(path, True)
+        saved = read_json(os.path.join(path, "mvg.json"), {})
 
         return {"id": name, "title": title or name, "artist": artist,
                 "picture": os.path.basename(picture) if picture else "",
-                "moving": os.path.exists(os.path.join(path, mvg_song.MUREKA_VIDEO))}
+                "moving": os.path.exists(os.path.join(path, mvg_song.MUREKA_VIDEO)),
+                "published": bool(saved.get("published")), "published_at": float(saved.get("published_at") or 0)}
+
+    def publish(self, song, flag):
+        """Mark a song as published, or not: a note of one's own of which
+        videos are out, with the time it was made."""
+
+        path = self.folder(song)
+        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved["published"] = bool(flag)
+
+        if flag:
+            saved["published_at"] = time.time()
+        else:
+            saved.pop("published_at", None)
+
+        write_json(os.path.join(path, "mvg.json"), saved)
+
+        return self.summary(song)
 
     def songs(self):
         """Every song folder, by title."""
@@ -982,6 +1001,8 @@ class Handler(BaseHTTPRequestHandler):
             elif what == "/api/remember":
                 lib.remember(song, body)
                 self.reply(200, {"ok": True})
+            elif what == "/api/published":
+                self.reply(200, lib.publish(song, body.get("published")))
             elif what == "/api/command":
                 cmd, _ = lib.command(song, body, self.render_extra(song, body))
                 self.reply(200, {"command": say(cmd)})

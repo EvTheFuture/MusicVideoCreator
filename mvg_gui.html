@@ -279,6 +279,11 @@ h1, h2, h3 {
     font-size: 12px;
 }
 
+#songs span i {
+    font-style: normal;
+    color: var(--good);
+}
+
 #empty {
     padding: 14px 16px;
     color: var(--dim);
@@ -305,8 +310,19 @@ h1, h2, h3 {
     font-size: 20px;
 }
 
-#toRender {
+#publishedBox {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin-left: auto;
+    align-self: center;
+}
+
+#publishedBox input, #listTools input {
+    accent-color: var(--good);
+}
+
+#toRender {
     align-self: center;
 }
 
@@ -1270,6 +1286,8 @@ dialog p {
             <div id="songHead">
                 <h2 id="songTitle"></h2>
                 <span class="dim" id="songArtist"></span>
+                <label id="publishedBox" title="A note of your own: tick it when this song's video is out, to keep track of which ones are">
+                    <input type="checkbox" id="published"> Published <span class="dim" id="publishedWhen"></span></label>
                 <button class="btn main" id="toRender" title="To the Render tab: the part of the song, the file's name and the button that starts it">Render video...</button>
             </div>
 
@@ -1630,9 +1648,39 @@ function showSongs() {
             },
         }, h("img", { src: pic, alt: "", loading: "lazy" }),
            h("div", null, h("b", { text: song.title }),
-             h("span", { text: (song.artist || "") + (song.moving ? (song.artist ? ", " : "") + "moving cover" : "") })))));
+             h("span", null, song.published ? h("i", { text: "Published", title: "Marked published " + dayOf(song.published_at) }) : "",
+               (song.published ? ", " : "") + [song.artist, song.moving ? "moving cover" : ""].filter(Boolean).join(", "))))));
     }
 }
+
+// A time as a day, in the reader's own way of writing dates
+function dayOf(seconds) {
+
+    return seconds ? new Date(seconds * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
+}
+
+// The open song's mark of being published, at the top and in the list
+function showPublished() {
+
+    const row = S.songs.find(function (s) {
+        return s.id === S.song.id;
+    });
+    $("published").checked = !!(row && row.published);
+    $("publishedWhen").textContent = row && row.published ? dayOf(row.published_at) : "";
+}
+
+$("published").addEventListener("change", function () {
+    call("/api/published", { song: S.song.id, published: this.checked }).then(function (row) {
+        S.songs = S.songs.map(function (s) {
+            return s.id === row.id ? row : s;
+        });
+        showSongs();
+        showPublished();
+    }).catch(function (err) {
+        showPublished();
+        fail(err);
+    });
+});
 
 async function loadState() {
 
@@ -1697,6 +1745,7 @@ async function openSong(id) {
         $("output").value = song.output;
         $("output").placeholder = song.title.replace(/[^\w\s.-]/g, "").trim().replace(/\s+/g, "_") + ".mp4";
         showSongs();
+        showPublished();
         showSettings();
         showFiles();
         showPicker();
