@@ -17,6 +17,8 @@
     --ink: #0f141b;
     --desk: #161d27;
     --raised: #1e2733;
+    --band: #1b232f;
+    --band-raised: #242e3c;
     --line: #2b3646;
     --text: #e6ebf2;
     --dim: #8f9db1;
@@ -738,11 +740,25 @@ table.files td:nth-child(3) {
     padding: 4px 0 12px;
 }
 
+.group {
+    padding-bottom: 6px;
+}
+
 .group > h3 {
     position: sticky;
     top: 0;
     z-index: 1;
     background: var(--desk);
+}
+
+/* Every second group a shade lighter, its heading with it, so it is plain
+   where one group ends and the next starts */
+.group.band, .group.band > h3 {
+    background: var(--band);
+}
+
+.group.band .row:hover, .group.band .row:focus-within {
+    background: var(--band-raised);
 }
 
 .group > h3 button {
@@ -1954,6 +1970,18 @@ function filterRows() {
 
         group.hidden = shown === 0;
         group.classList.toggle("found", !!words);
+    }
+
+    // Every second of the groups showing is the lighter one, also when a
+    // search has hidden some
+    let n = 0;
+
+    for (const group of document.querySelectorAll(".group")) {
+
+        if (!group.hidden) {
+            group.classList.toggle("band", n % 2 === 1);
+            n++;
+        }
     }
 }
 
