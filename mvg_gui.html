@@ -1418,6 +1418,13 @@ dialog p {
     display: none;
 }
 
+/* The drum needs no frame of the video's shape: a low band leaves the
+   text to edit in sight under it (the preview sets its shape inline) */
+#monitor.checking {
+    aspect-ratio: auto !important;
+    height: clamp(170px, 26vh, 300px);
+}
+
 #lyricsState {
     color: var(--dim);
 }
@@ -6224,6 +6231,20 @@ function keepCursorInSight() {
         area.scrollTop = Math.max(0, y - area.clientHeight * 0.35);
     }
 }
+
+// The drum turned by a drag and let go on a line: the song goes there,
+// ms as the drum gives it, playing on if it played
+window.checkSeek = function (ms) {
+
+    seek(ms / 1000);
+    check.last = -1;
+
+    // The line let go on, which is sung as soon as its head start is
+    // over, shown in the text right away
+    const row = checkRow(ms / 1000 + checkConfig().ahead / 1000 + 0.01);
+    check.quiet = 0;
+    keepRowInSight(row);
+};
 
 // Every screen frame while checking: the drum to the song's place, anew
 // when the text or a setting of it changed; the sung line lit

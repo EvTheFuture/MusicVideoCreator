@@ -7,6 +7,10 @@
     watch. Runs in real time like MurekaPlayer's own drum, where the video's
     page pins every animation to the frame being drawn.
 
+    The lines can be turned by dragging them up or down, as in the
+    player: let go, the song moves to the line in the middle (the GUI's
+    checkSeek).
+
     mvg_gui.py fills in MurekaPlayer's src/shared/lyrics.js.
 -->
 <html>
@@ -22,20 +26,26 @@ html, body {
     color: #fff;
 }
 
-/* A frame of the video's height, 720 px, scaled to the window: sizes in
-   px are as in a 1280x720 video */
+/* The drum and a little room round it, scaled to the window: sizes in px
+   are as in a 1280x720 video, so only the drum takes the room */
 #stage {
     position: absolute;
     left: 0;
     top: 0;
-    width: 1280px;
-    height: 720px;
+    width: 960px;
     transform-origin: 0 0;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+#stage.turning {
+    cursor: grabbing;
 }
 
 #roll {
     position: absolute;
-    left: 200px;
+    left: 40px;
     width: 880px;
     top: 50%;
     transform: translateY(-50%);
@@ -71,12 +81,17 @@ const box = document.getElementById("roll");
 let roll = null;
 let fitMin = 0.6;
 
-// The stage as large as fits the window, kept 16:9
+// The stage as large as fits the window: the drum's own height and a
+// little room above and below it
+let scale = 1;
+
 function scaleStage() {
 
-    const k = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
-    stage.style.transform = "translate(" + ((window.innerWidth - 1280 * k) / 2).toFixed(1) + "px, " +
-        ((window.innerHeight - 720 * k) / 2).toFixed(1) + "px) scale(" + k.toFixed(4) + ")";
+    const tall = (roll && roll.geo ? box.offsetHeight : 240) + 40;
+    stage.style.height = tall + "px";
+    scale = Math.min(window.innerWidth / 960, window.innerHeight / tall);
+    stage.style.transform = "translate(" + ((window.innerWidth - 960 * scale) / 2).toFixed(1) + "px, " +
+        ((window.innerHeight - tall * scale) / 2).toFixed(1) + "px) scale(" + scale.toFixed(4) + ")";
 }
 
 window.addEventListener("resize", scaleStage);
@@ -140,7 +155,87 @@ window.setup = function (cfg) {
     roll.steps = cylSteps(cfg.rows, cylEnds(cfg.rows, cfg.bpm || 0), cfg.bpm || 0);
     roll.ahead = cfg.ahead;
     document.getElementById("empty").hidden = cfg.rows.length > 0;
+    scaleStage();
 };
+
+// Turned by a drag up or down, as in the player: the lines alone show,
+// evenly apart; let go, the drum settles on the line in the middle and the
+// song moves there. A small move is a click and turns nothing
+let held = null;
+
+stage.addEventListener("pointerdown", function (ev) {
+
+    if (!roll || ev.button > 0) {
+        return;
+    }
+
+    held = { id: ev.pointerId, y: ev.clientY, on: false };
+
+    // A pointer the browser no longer knows cannot be held
+    try {
+        stage.setPointerCapture(ev.pointerId);
+    } catch (e) {
+        held.loose = true;
+    }
+});
+
+stage.addEventListener("pointermove", function (ev) {
+
+    if (!held || ev.pointerId !== held.id) {
+        return;
+    }
+
+    const dy = (ev.clientY - held.y) / scale;
+
+    if (!held.on) {
+
+        if (Math.abs(dy) < 4) {
+            return;
+        }
+
+        held.on = cylDragStart(roll);
+
+        if (!held.on) {
+            held = null;
+
+            return;
+        }
+
+        stage.classList.add("turning");
+    }
+
+    cylDragMove(roll, dy);
+});
+
+function letGo(ev) {
+
+    if (!held || ev.pointerId !== held.id) {
+        return;
+    }
+
+    const was = held;
+    held = null;
+    stage.classList.remove("turning");
+
+    if (!was.on) {
+        return;
+    }
+
+    const to = ev.type === "pointercancel" ? -1 : cylDragEnd(roll);
+
+    // Once settled, the song's place turns the drum again, from where the
+    // song went
+    setTimeout(function () {
+        cylDragFree(roll);
+
+        if (to >= 0 && window.parent && window.parent.checkSeek) {
+            window.parent.checkSeek(to);
+        }
+    }, 360);
+}
+
+stage.addEventListener("pointerup", letGo);
+stage.addEventListener("pointercancel", letGo);
 
 // The drum at the song's place in ms; force sets every row in place
 window.show = function (ms, force) {

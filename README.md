@@ -82,7 +82,8 @@ always the current one.
   next line, so the lines can be tapped in as the song plays; Ctrl+Shift+Enter sets its end;
   Alt+Enter plays the line from a second before it and stops after it; Alt+Left and Alt+Right move
   it 0.1 s (with Shift the lines after it too, for lyrics that drift). The speed can be lowered to
-  0.75x or 0.5x.
+  0.75x or 0.5x. Drag the lines on the drum up or down to turn it, as in MurekaPlayer: let go, and
+  the song moves to the line in the middle.
 - **Thumbnail**: the YouTube picture of the video, made by `mvg_poster.py` (see Thumbnail below), in
   four parts: the words (layout, look, other words, colour, typeface, bend, lines, size and place),
   the by-line (name, typeface, where it goes, size, place; the name is the video's Artist setting, or
