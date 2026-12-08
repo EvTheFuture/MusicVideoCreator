@@ -1,5 +1,7 @@
 # Changelog
 
+Versions: the third number goes up by one with each new feature.
+
 ## 0.9.1 (2026-12-08)
 
 The first release.
