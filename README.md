@@ -73,7 +73,16 @@ always the current one.
   scroll or use Zoom to make it smaller. A cover video plays there; with "One still frame as the
   background" it stands on the frame its slider chooses and follows the slider as it moves.
 - **Lyrics**: `lyrics.txt` to edit, with buttons to move the playhead to the cursor's line and to
-  set that line's start or end to the playhead. Ctrl+S saves.
+  set that line's start or end to the playhead. Ctrl+S saves. With "Check on the drum" (on by
+  default) the video above becomes the lyric drum alone while this tab is open, turned live by the
+  song, without background, spectrum or effects; the line being sung is lit in the text and a line
+  not understood is marked red. Every change shows on the drum at once, saved or not, with the
+  video's drum settings (size, radius, lines rolling in early, tempo, lyrics offset). For timing:
+  Ctrl+Space plays and pauses; Ctrl+Enter sets the cursor line's start to now and moves on to the
+  next line, so the lines can be tapped in as the song plays; Ctrl+Shift+Enter sets its end;
+  Alt+Enter plays the line from a second before it and stops after it; Alt+Left and Alt+Right move
+  it 0.1 s (with Shift the lines after it too, for lyrics that drift). The speed can be lowered to
+  0.75x or 0.5x.
 - **Thumbnail**: the YouTube picture of the video, made by `mvg_poster.py` (see Thumbnail below), in
   four parts: the words (layout, look, other words, colour, typeface, bend, lines, size and place),
   the by-line (name, typeface, where it goes, size, place; the name is the video's Artist setting, or

@@ -1637,6 +1637,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
             elif not self.allowed(query):
                 raise Fault("Not from this program's page", 403)
+            elif parts == ["check"]:
+
+                # The lyric drum alone, for the lyrics check: the page with
+                # the player's drum code in it
+                with open(os.path.join(HERE, "mvg_check.html"), encoding="utf-8") as fh:
+                    page = fh.read()
+
+                with open(mvg_drum.find_lyrics_js(None), encoding="utf-8") as fh:
+                    page = page.replace("/*LYRICS_JS*/", fh.read())
+
+                self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
             elif parts == ["api", "state"]:
                 self.reply(200, {"songs": self.library.songs(), "schema": SCHEMA,
                                  "groups": [{"name": n, "needs": needs} for n, needs, _ in GROUPS] +

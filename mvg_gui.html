@@ -1270,19 +1270,83 @@ dialog p {
 
 /* ------------------------------------------------------------ lyrics */
 
-#lyricsText {
-    display: block;
-    width: 100%;
-    height: 46vh;
-    min-height: 240px;
-    padding: 10px 12px;
+/* The text over a copy of itself drawn behind it: the copy's letters are
+   clear and only its marks show, the line being sung and the lines not
+   understood, through the text area's clear background. Both have the
+   same font, padding and border, so every line is where its mark is */
+#lyricsWrap {
+    position: relative;
     background: var(--ink);
+    border-radius: var(--radius);
+}
+
+#lyricsText, #lyricsBack {
+    margin: 0;
+    padding: 10px 12px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     font: 13px/1.6 "Noto Sans Mono", "DejaVu Sans Mono", monospace;
     tab-size: 4;
-    resize: vertical;
     white-space: pre;
+}
+
+#lyricsText {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 46vh;
+    min-height: 240px;
+    background: transparent;
+    resize: vertical;
+}
+
+#lyricsBack {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    color: transparent;
+    border-color: transparent;
+    pointer-events: none;
+}
+
+#lyricsBack mark {
+    color: transparent;
+    border-radius: 3px;
+}
+
+#lyricsBack mark.now {
+    background: rgba(232, 160, 96, 0.32);
+    box-shadow: -4px 0 0 var(--copper);
+}
+
+#lyricsBack mark.bad {
+    background: rgba(220, 70, 70, 0.22);
+}
+
+#checkTools .step {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+}
+
+#checkKeys kbd {
+    padding: 0 5px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font: 12px/1.5 "Noto Sans Mono", "DejaVu Sans Mono", monospace;
+}
+
+/* The lyrics check: the monitor shows the drum alone, live with the song */
+#checkView {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+#monitor.checking #shot, #monitor.checking #shotNote, #monitor.checking #shotError {
+    display: none;
 }
 
 #lyricsState {
@@ -1923,6 +1987,7 @@ dialog p {
                 <img id="shot" alt="Preview of the video at the playhead">
                 <span class="note" id="shotNote">No preview yet</span>
                 <pre id="shotError" hidden></pre>
+                <iframe id="checkView" title="The lyric drum alone, live with the song" hidden></iframe>
             </div>
             <div id="timeline" title="Click or drag to move the playhead">
                 <div id="playhead"></div>
@@ -1987,16 +2052,39 @@ dialog p {
             <section class="panel" id="tab-lyrics" hidden>
                 <div class="tools">
                     <button class="btn main" id="saveLyrics">Save lyrics</button>
-                    <button class="btn" id="gotoLine" title="Move the playhead to the line the cursor is on">Playhead to this line</button>
-                    <button class="btn" id="stampStart" title="Set the start of the line the cursor is on to the playhead's time">Line starts at playhead</button>
-                    <button class="btn" id="stampEnd" title="Set the end of the line the cursor is on to the playhead's time">Line ends at playhead</button>
                     <button class="btn quiet" id="resetLyrics">Back to Mureka's lyrics</button>
                     <span id="lyricsState"></span>
+                    <label title="While this tab is open the video above is the lyric drum alone, live with the song, and the line heard is lit in the text"><input type="checkbox" id="checkOn" checked> Check on the drum</label>
+                    <label>Speed <select class="field" id="checkSpeed" aria-label="Playing speed">
+                        <option value="1">1x</option>
+                        <option value="0.75">0.75x</option>
+                        <option value="0.5">0.5x</option>
+                    </select></label>
                 </div>
-                <textarea id="lyricsText" spellcheck="false" aria-label="Lyrics"></textarea>
+                <div class="tools" id="checkTools">
+                    <button class="btn" id="playLine" title="Play the line the cursor is on, from a second before it, and stop after it (Alt+Enter)">Play this line</button>
+                    <button class="btn" id="gotoLine" title="Move the playhead to the line the cursor is on">Playhead to this line</button>
+                    <button class="btn" id="stampStart" title="The line the cursor is on starts at the playhead, the cursor goes on to the next line (Ctrl+Enter)">Starts at playhead</button>
+                    <button class="btn" id="stampEnd" title="The line the cursor is on ends at the playhead (Ctrl+Shift+Enter)">Ends at playhead</button>
+                    <span class="step">Move it
+                        <button class="btn" id="nudgeEarlier" title="0.1 s earlier (Alt+Left)">-0.1 s</button>
+                        <button class="btn" id="nudgeLater" title="0.1 s later (Alt+Right)">+0.1 s</button>
+                    </span>
+                    <label title="Move the lines after it the same, for lyrics that drift (Alt+Shift+Left or Right)"><input type="checkbox" id="nudgeAll"> and all after it</label>
+                </div>
+                <div id="lyricsWrap">
+                    <pre id="lyricsBack" aria-hidden="true"></pre>
+                    <textarea id="lyricsText" spellcheck="false" aria-label="Lyrics"></textarea>
+                </div>
                 <p style="margin-top:8px">One line per lyric line: start, optionally " - " and the end, then the
                 words. Times as m:ss.cc. A name in [brackets] on its own line starts a section. Lines starting
-                with # are notes. Play the song, pause where a line should start, and set it from the playhead.</p>
+                with # are notes. The line being sung is lit while the song plays, a line not understood is
+                marked red; changes show on the drum at once, saved or not.</p>
+                <p class="dim" id="checkKeys">In the text: <kbd>Ctrl+Space</kbd> play or pause,
+                <kbd>Ctrl+Enter</kbd> the line starts now and the cursor goes on (tap along as the song
+                plays), <kbd>Ctrl+Shift+Enter</kbd> the line ends now, <kbd>Alt+Enter</kbd> play the line,
+                <kbd>Alt+Left</kbd> <kbd>Alt+Right</kbd> move it 0.1 s, with <kbd>Shift</kbd> the lines
+                after it too.</p>
             </section>
 
             <section class="panel" id="tab-poster" hidden>
@@ -4419,6 +4507,11 @@ const previewSoon = later(preview, 350);
 
 function schedulePreview() {
 
+    // The lyrics check shows the drum live instead
+    if (checking()) {
+        return;
+    }
+
     if ($("auto").checked && !S.playing) {
         previewSoon();
     } else if (!S.playing) {
@@ -5484,7 +5577,24 @@ function cursorLine() {
     return { from: from, to: to, text: text.slice(from, to), match: LINE.exec(text.slice(from, to)) };
 }
 
-function stamp(end) {
+// The song's place: the player's own while it plays, as S.time follows it
+// only a few times a second
+function nowTime() {
+
+    return S.playing ? $("player").currentTime : S.time;
+}
+
+// A lyric line as the text has it: an end only when after the start
+function lineText(start, stop, words) {
+
+    const span = clock(Math.max(0, start)) + (stop > start ? " - " + clock(stop) : "");
+
+    return span.padEnd(20) + " " + words;
+}
+
+// The cursor line starts (or ends) at the playhead. Tapping along: a start
+// moves the cursor on to the next lyric line, to tap it when it comes
+function stamp(end, onward) {
 
     const area = $("lyricsText");
     const line = cursorLine();
@@ -5495,14 +5605,330 @@ function stamp(end) {
         return;
     }
 
-    const start = end ? line.match[1] : clock(S.time);
-    const stop = end ? clock(S.time) : line.match[2];
-    const span = start + (stop ? " - " + stop : "");
-    const fresh = span.padEnd(20) + " " + line.match[3];
-    area.setRangeText(fresh, line.from, line.to, "end");
+    const at = nowTime();
+    const start = end ? seconds(line.match[1]) : at;
+    const stop = end ? at : (line.match[2] ? seconds(line.match[2]) : 0);
+    area.setRangeText(lineText(start, stop, line.match[3]), line.from, line.to, "end");
+
+    if (onward) {
+        const text = area.value;
+        let from = text.indexOf("\n", area.selectionStart);
+
+        while (from >= 0) {
+            const to = text.indexOf("\n", from + 1);
+
+            if (LINE.test(text.slice(from + 1, to < 0 ? text.length : to))) {
+                area.setSelectionRange(from + 1, from + 1);
+                break;
+            }
+
+            from = to;
+        }
+    }
+
+    area.dispatchEvent(new Event("input"));
+    area.focus();
+    keepCursorInSight();
+}
+
+// The cursor line, or it and every timed line after it, earlier or later
+function nudge(by, all) {
+
+    const area = $("lyricsText");
+    const here = cursorLine();
+
+    if (!here.match) {
+        toast("Put the cursor on a lyric line first", true);
+
+        return;
+    }
+
+    const rows = area.value.split("\n");
+    const first = area.value.slice(0, here.from).split("\n").length - 1;
+    const at = area.selectionStart - here.from;
+
+    for (let n = first; n < rows.length; n++) {
+        const m = LINE.exec(rows[n]);
+
+        if (m) {
+            const start = Math.max(0, seconds(m[1]) + by);
+            rows[n] = lineText(start, m[2] ? Math.max(0, seconds(m[2]) + by) : 0, m[3]);
+        }
+
+        if (!all) {
+            break;
+        }
+    }
+
+    const top = area.scrollTop;
+    area.value = rows.join("\n");
+    const from = rows.slice(0, first).join("\n").length + (first ? 1 : 0);
+    area.setSelectionRange(from + Math.min(at, rows[first].length), from + Math.min(at, rows[first].length));
+    area.scrollTop = top;
     area.dispatchEvent(new Event("input"));
     area.focus();
 }
+
+// Play the cursor line from a second before it, and stop just after it:
+// its end, else the next line's start
+function playLine() {
+
+    const here = cursorLine();
+
+    if (!here.match) {
+        toast("Put the cursor on a lyric line first", true);
+
+        return;
+    }
+
+    const start = seconds(here.match[1]);
+    const next = S.lines.find(function (l) {
+        return l.t > start + 0.01;
+    });
+    const stop = here.match[2] ? seconds(here.match[2]) : (next ? next.t : start + 5);
+    seek(start - 1);
+    check.stopAt = stop + 0.3;
+
+    if (!S.playing) {
+        $("play").click();
+    }
+
+    $("lyricsText").focus();
+}
+
+// ---------------------------------------------------------------- lyrics check
+
+// The lyrics check: on the Lyrics tab the monitor shows the lyric drum
+// alone, turned live by the song as it plays, and the line heard is lit in
+// the text. The drum is the player's own code in a page of its own
+// (mvg_check.html), so its real-time animations run as in the player,
+// apart from the video's page, which pins them to frames
+const check = { ready: false, key: "", row: -1, text: null, stopAt: null, quiet: 0, last: -1 };
+
+function checking() {
+
+    return !!S.song && $("checkOn").checked && !$("tab-lyrics").hidden;
+}
+
+// The drum's rows from the text as the video reads it: sections count up,
+// ; left out unless kept, everything moved by the lyrics offset
+function checkRows() {
+
+    const rows = [];
+    const keep = !!S.settings.keep_semicolons;
+    const offset = Number(S.settings.lyrics_offset) || 0;
+    let sec = -1;
+
+    for (const raw of $("lyricsText").value.split("\n")) {
+
+        if (!raw.trim() || raw.trim().startsWith("#")) {
+            continue;
+        }
+
+        if (SECTION.test(raw)) {
+            sec += 1;
+            continue;
+        }
+
+        const m = LINE.exec(raw);
+
+        if (!m) {
+            continue;
+        }
+
+        let text = m[3];
+
+        if (!keep) {
+            text = text.replace(/\s*;\s*/g, " ").replace(/\s{2,}/g, " ").trim();
+        }
+
+        const row = { t: seconds(m[1]) * 1000 + offset, text: text, s: Math.max(0, sec) };
+        const e = m[2] ? seconds(m[2]) * 1000 + offset : 0;
+
+        if (e > row.t) {
+            row.e = e;
+        }
+
+        if (text && row.t >= 0) {
+            rows.push(row);
+        }
+    }
+
+    return rows.sort(function (a, b) {
+        return a.t - b.t;
+    });
+}
+
+// The drum's settings as the video has them, its text size at 720 lines
+function checkConfig() {
+
+    const tall = parseInt(String(S.settings.size || "1920x1080").split("x")[1], 10) || 1080;
+    const size = Number(S.settings.lyric_size) > 0 ? S.settings.lyric_size * 720 / tall : 720 / 22;
+    const bpm = S.settings.bpm === null || S.settings.bpm === undefined || S.settings.bpm === ""
+        ? (S.song.tempo || 0) : Number(S.settings.bpm) || 0;
+
+    return { size: Math.round(size * 10) / 10, drum: Number(S.settings.drum) || 2, font: S.settings.font || "",
+             ahead: S.settings.ahead === undefined || S.settings.ahead === null ? 500 : Number(S.settings.ahead),
+             fitMin: Number(S.settings.fit_min) || 0.6, bpm: bpm,
+             offset: Number(S.settings.lyrics_offset) || 0, keep: !!S.settings.keep_semicolons };
+}
+
+// The text behind the text area: every line, the sung one and the ones not
+// understood marked
+function checkBack() {
+
+    const back = $("lyricsBack");
+    back.textContent = "";
+
+    $("lyricsText").value.split("\n").forEach(function (raw, n) {
+
+        if (n) {
+            back.append("\n");
+        }
+
+        const t = raw.trim();
+        const bad = t && !t.startsWith("#") && !SECTION.test(raw) && !LINE.test(raw);
+
+        if (n === check.row || bad) {
+            back.append(h("mark", { class: n === check.row ? "now" : "bad", text: raw || " " }));
+        } else {
+            back.append(raw);
+        }
+    });
+
+    // Room for the text area's last line and its scrollbar
+    back.append("\n\n");
+    back.scrollTop = $("lyricsText").scrollTop;
+    back.scrollLeft = $("lyricsText").scrollLeft;
+}
+
+// The text line of the lyric line heard at sec: from its start to its end,
+// or to the next line when it has none
+function checkRow(sec) {
+
+    const at = sec - (Number(S.settings.lyrics_offset) || 0) / 1000;
+    let now = null;
+
+    for (const line of S.lines) {
+
+        if (line.t <= at + 0.001) {
+            now = line;
+        }
+    }
+
+    return now && (!now.e || at <= now.e) ? now.row : -1;
+}
+
+// While the song plays, the sung line stays in sight in the text, unless
+// the text was scrolled or typed in a moment ago
+function keepRowInSight(row) {
+
+    const area = $("lyricsText");
+
+    if (row < 0 || Date.now() - check.quiet < 4000) {
+        return;
+    }
+
+    const lh = parseFloat(getComputedStyle(area).lineHeight) || 21;
+    const y = 10 + row * lh;
+
+    if (y < area.scrollTop + lh || y > area.scrollTop + area.clientHeight - 2 * lh) {
+        area.scrollTop = Math.max(0, y - area.clientHeight * 0.35);
+    }
+}
+
+function keepCursorInSight() {
+
+    const area = $("lyricsText");
+    const lh = parseFloat(getComputedStyle(area).lineHeight) || 21;
+    const row = area.value.slice(0, area.selectionStart).split("\n").length - 1;
+    const y = 10 + row * lh;
+
+    if (y < area.scrollTop || y > area.scrollTop + area.clientHeight - 2 * lh) {
+        area.scrollTop = Math.max(0, y - area.clientHeight * 0.35);
+    }
+}
+
+// Every screen frame while checking: the drum to the song's place, anew
+// when the text or a setting of it changed; the sung line lit
+function checkTick() {
+
+    requestAnimationFrame(checkTick);
+    const on = checking();
+    const view = $("checkView");
+    $("monitor").classList.toggle("checking", on);
+    view.hidden = !on;
+
+    if (!on) {
+
+        // Back from the check, the video's preview is drawn for the place
+        if (check.on) {
+            check.on = false;
+            schedulePreview();
+        }
+
+        return;
+    }
+
+    if (!check.on) {
+        check.on = true;
+        check.key = "";
+    }
+
+    if (!view.getAttribute("src")) {
+        view.addEventListener("load", function () {
+            check.ready = true;
+            check.key = "";
+        });
+        view.src = "/check?k=" + KEY;
+    }
+
+    const player = $("player");
+    const sec = S.playing ? player.currentTime : S.time;
+
+    // Play this line stops after it
+    if (S.playing && check.stopAt !== null && sec >= check.stopAt) {
+        check.stopAt = null;
+        player.pause();
+    }
+
+    if (!check.ready || !view.contentWindow || !view.contentWindow.setup) {
+        return;
+    }
+
+    const cfg = checkConfig();
+    const text = $("lyricsText").value;
+    const key = JSON.stringify(cfg) + "\n" + text;
+    let force = false;
+
+    if (key !== check.key) {
+        check.key = key;
+        view.contentWindow.setup(Object.assign({ rows: checkRows() }, cfg));
+        force = true;
+    }
+
+    // A jump of the playhead sets the drum in place rather than rolling it
+    if (Math.abs(sec - check.last) > 0.5) {
+        force = true;
+    }
+
+    check.last = sec;
+    view.contentWindow.show(sec * 1000, force);
+    const row = checkRow(sec);
+
+    if (row !== check.row || text !== check.text) {
+
+        if (row !== check.row && S.playing) {
+            keepRowInSight(row);
+        }
+
+        check.row = row;
+        check.text = text;
+        checkBack();
+    }
+}
+
+requestAnimationFrame(checkTick);
 
 // ---------------------------------------------------------------- render
 
@@ -5634,6 +6060,7 @@ $("player").addEventListener("timeupdate", function () {
 
 for (const what of ["pause", "ended"]) {
     $("player").addEventListener(what, function () {
+        check.stopAt = null;
         S.playing = false;
         $("play").textContent = "Play";
         S.time = this.currentTime;
@@ -5875,9 +6302,25 @@ $("lyricsText").addEventListener("input", function () {
 
 $("lyricsText").addEventListener("keydown", function (ev) {
 
-    if ((ev.ctrlKey || ev.metaKey) && ev.key === "s") {
+    const ctrl = ev.ctrlKey || ev.metaKey;
+
+    if (ctrl && ev.key === "s") {
         ev.preventDefault();
         saveLyrics(false);
+    } else if (ctrl && ev.code === "Space") {
+        ev.preventDefault();
+        $("play").click();
+    } else if (ctrl && ev.key === "Enter") {
+        ev.preventDefault();
+        stamp(ev.shiftKey, !ev.shiftKey);
+    } else if (ev.altKey && ev.key === "Enter") {
+        ev.preventDefault();
+        playLine();
+    } else if (ev.altKey && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
+        ev.preventDefault();
+        nudge(ev.key === "ArrowLeft" ? -0.1 : 0.1, ev.shiftKey);
+    } else if (!ev.altKey && !ctrl) {
+        check.quiet = Date.now();
     }
 });
 
@@ -5914,8 +6357,48 @@ $("gotoLine").addEventListener("click", function () {
 });
 
 $("stampStart").addEventListener("click", function () {
-    stamp(false);
+    stamp(false, true);
 });
+
+$("playLine").addEventListener("click", playLine);
+
+$("nudgeEarlier").addEventListener("click", function () {
+    nudge(-0.1, $("nudgeAll").checked);
+});
+
+$("nudgeLater").addEventListener("click", function () {
+    nudge(0.1, $("nudgeAll").checked);
+});
+
+$("checkSpeed").addEventListener("change", function () {
+    $("player").playbackRate = parseFloat(this.value) || 1;
+});
+
+$("checkOn").addEventListener("change", function () {
+    localStorage.setItem("mvg.check", this.checked ? "1" : "0");
+
+    // Back to the video's preview when the check is off
+    if (!this.checked) {
+        $("monitor").classList.remove("checking");
+        $("checkView").hidden = true;
+        schedulePreview();
+    }
+});
+
+$("checkOn").checked = localStorage.getItem("mvg.check") !== "0";
+
+// The marks behind the text follow its scrolling; scrolled by hand, the
+// text stays where it was put for a moment while the song plays on
+$("lyricsText").addEventListener("scroll", function () {
+    $("lyricsBack").scrollTop = this.scrollTop;
+    $("lyricsBack").scrollLeft = this.scrollLeft;
+});
+
+for (const what of ["wheel", "pointerdown"]) {
+    $("lyricsText").addEventListener(what, function () {
+        check.quiet = Date.now();
+    });
+}
 
 $("stampEnd").addEventListener("click", function () {
     stamp(true);

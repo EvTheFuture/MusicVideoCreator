@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<!--
+    The lyric drum alone, for checking the lyrics against the song: the
+    GUI plays the audio and calls show(ms) on every screen frame, and calls
+    setup() again whenever the lyrics text or the drum's settings change.
+    No background, spectrum or effects, so the lines are all there is to
+    watch. Runs in real time like MurekaPlayer's own drum, where the video's
+    page pins every animation to the frame being drawn.
+
+    mvg_gui.py fills in MurekaPlayer's src/shared/lyrics.js.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 45%, #1b2430 0%, #0b0f14 75%);
+    color: #fff;
+}
+
+/* A frame of the video's height, 720 px, scaled to the window: sizes in
+   px are as in a 1280x720 video */
+#stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1280px;
+    height: 720px;
+    transform-origin: 0 0;
+}
+
+#roll {
+    position: absolute;
+    left: 200px;
+    width: 880px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+#empty {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    text-align: center;
+    font: 22px/1.4 system-ui, sans-serif;
+    color: #8b97a6;
+}
+</style>
+</head>
+<body>
+<div id="stage">
+    <div id="roll" class="lyricRoll"></div>
+    <div id="empty" hidden>No timed lines to show</div>
+</div>
+
+<script>
+/*LYRICS_JS*/
+</script>
+
+<script>
+"use strict";
+
+const stage = document.getElementById("stage");
+const box = document.getElementById("roll");
+let roll = null;
+let fitMin = 0.6;
+
+// The stage as large as fits the window, kept 16:9
+function scaleStage() {
+
+    const k = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    stage.style.transform = "translate(" + ((window.innerWidth - 1280 * k) / 2).toFixed(1) + "px, " +
+        ((window.innerHeight - 720 * k) / 2).toFixed(1) + "px) scale(" + k.toFixed(4) + ")";
+}
+
+window.addEventListener("resize", scaleStage);
+scaleStage();
+
+// Lines wider than the drum shrink to fit, all strips of a row alike, as
+// in the video, so a line too long for it shows here as it will there
+const fitCtx = document.createElement("canvas").getContext("2d");
+let fitScale = new Map();
+let fitFont = null;
+
+function fitRows() {
+
+    const size = roll.geo.size;
+    const room = roll.box.clientWidth - 12;
+
+    for (const list of roll.strips) {
+        const el = list[0];
+        const text = el.dataset.dots === "1" ? "" : el.textContent;
+        let scale = 1;
+
+        if (text) {
+
+            if (!fitFont) {
+                const cs = getComputedStyle(el);
+                fitFont = cs.fontWeight + " " + size + "px " + cs.fontFamily;
+            }
+
+            if (!fitScale.has(text)) {
+                fitCtx.font = fitFont;
+                const w = fitCtx.measureText(text).width;
+                fitScale.set(text, w > room ? Math.max(fitMin, room / w) : 1);
+            }
+
+            scale = fitScale.get(text);
+        }
+
+        const px = (size * scale).toFixed(2) + "px";
+
+        if (el.style.fontSize !== px) {
+
+            for (const strip of list) {
+                strip.style.fontSize = px;
+            }
+        }
+    }
+}
+
+// The drum anew from the lines and settings: rows of {t, e, text, s} in
+// ms; size the text px at 720 lines, drum its radius in rows, ahead how
+// many ms early a line rolls in, bpm the tempo or 0
+window.setup = function (cfg) {
+
+    box.textContent = "";
+    box.style.font = cfg.size + "px/1.3 " + (cfg.font || "'Noto Sans'") + ", system-ui, sans-serif";
+    fitMin = cfg.fitMin || 0.6;
+    fitScale = new Map();
+    fitFont = null;
+    roll = makeCylRoll(box);
+    cylLayout(roll, { size: cfg.size, drum: cfg.drum });
+    roll.steps = cylSteps(cfg.rows, cylEnds(cfg.rows, cfg.bpm || 0), cfg.bpm || 0);
+    roll.ahead = cfg.ahead;
+    document.getElementById("empty").hidden = cfg.rows.length > 0;
+};
+
+// The drum at the song's place in ms; force sets every row in place
+window.show = function (ms, force) {
+
+    if (!roll) {
+        return;
+    }
+
+    cylShow(roll, ms, force);
+    fitRows();
+};
+</script>
+</body>
+</html>
