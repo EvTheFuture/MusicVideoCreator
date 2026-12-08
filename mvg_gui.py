@@ -405,6 +405,21 @@ def write_json(path, data):
     os.replace(path + ".part", path)
 
 
+def mureka_link(data, folder):
+    """A song's page at Mureka: by its share key when the details have one,
+    else by its number, which the song's folder starts with."""
+
+    about = data.get("song") if isinstance(data, dict) and isinstance(data.get("song"), dict) else data
+    about = about if isinstance(about, dict) else {}
+    key = about.get("share_key")
+
+    if not (isinstance(key, str) and key.isalnum()):
+        number = re.match(r"\d{6,}", str(about.get("song_id") or "")) or re.match(r"\d{6,}", folder)
+        key = number.group(0) if number else ""
+
+    return "https://www.mureka.ai/song-detail/" + key if key else ""
+
+
 class Fault(Exception):
     """Something to tell the page, with an HTTP status."""
 
@@ -596,11 +611,10 @@ class Library:
 
                     lines.append(timed.group(3) if timed else line.strip())
 
-        key = about.get("share_key")
         out = self.summary(song)
         out.update(style=said(style) if style is not None else "", facts=facts, remix=remix, source=source, rest=rest,
                    lyrics=re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip(),
-                   link="https://www.mureka.ai/song-detail/%s" % key if isinstance(key, str) and key.isalnum() else "")
+                   link=mureka_link(data, song))
 
         return out
 
@@ -717,11 +731,7 @@ class Library:
             lyrics = fh.read()
 
         audio = mvg_drum.first_file(path, "audio")
-        renders = [r for r in saved.get("renders", []) if os.path.isfile(os.path.join(path, r))]
-        own = mvg_drum.slug(out["title"]) + ".mp4"
-
-        if own not in renders and os.path.isfile(os.path.join(path, own)):
-            renders.append(own)
+        renders = self.renders(path, saved, out["title"])
 
         out.update(folder=path, length=self.length(path), audio=os.path.basename(audio) if audio else "",
                    files=self.files(path, out["title"], renders), lyrics=lyrics, renders=renders,
@@ -753,13 +763,66 @@ class Library:
         write_json(os.path.join(path, "mvg.json"), saved)
         write_json(os.path.join(CONFIG, "last.json"), clean_settings(settings, True))
 
-    def note_render(self, song, name):
-        """Remember a rendered video's name, so the page lists it."""
+    def note_render(self, song, name, job=None, start=0.0, duration=0.0):
+        """Remember a rendered video's name, so the page lists it, and of
+        the render that made it when it ended, how long it took and which
+        part of the song it is."""
 
         path = self.folder(song)
         saved = read_json(os.path.join(path, "mvg.json"), {})
         saved["renders"] = [r for r in saved.get("renders", []) if r != name] + [name]
+
+        if job:
+            log = saved.get("render_log") if isinstance(saved.get("render_log"), dict) else {}
+            log[name] = {"at": job.ended, "seconds": round(job.ended - job.started, 1), "start": start,
+                         "duration": duration}
+            saved["render_log"] = {r: log[r] for r in saved["renders"] if r in log}
+
         write_json(os.path.join(path, "mvg.json"), saved)
+
+    def renders(self, path, saved, title):
+        """The rendered videos there are in a song's folder, oldest first:
+        the ones noted, and one under the song's own name made by
+        mvg_drum.py on the command line."""
+
+        found = [r for r in saved.get("renders", []) if os.path.isfile(os.path.join(path, r))]
+        own = mvg_drum.slug(title) + ".mp4"
+
+        if own not in found and os.path.isfile(os.path.join(path, own)):
+            found.append(own)
+
+        return found
+
+    def brief(self, song):
+        """A song at a glance, for its menu in the list: its link to
+        Mureka, its length and what has been rendered of it."""
+
+        path = self.folder(song)
+        out = self.summary(song)
+        saved = read_json(os.path.join(path, "mvg.json"), {})
+        log = saved.get("render_log") if isinstance(saved.get("render_log"), dict) else {}
+        videos = []
+
+        for name in reversed(self.renders(path, saved, out["title"])):
+            note = log.get(name) if isinstance(log.get(name), dict) else {}
+            made = os.stat(os.path.join(path, name))
+
+            # A video made on the command line, or before renders were
+            # noted, has only what its file tells
+            videos.append({"name": name, "size": made.st_size, "at": float(note.get("at") or made.st_mtime),
+                           "seconds": float(note.get("seconds") or 0), "start": float(note.get("start") or 0),
+                           "duration": float(note.get("duration") or 0), "noted": bool(note)})
+
+        try:
+
+            with open(os.path.join(path, "song.json"), encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            data = {}
+
+        out.update(link=mureka_link(data, song), length=self.length(path), videos=videos, folder=path)
+
+        return out
 
     def command(self, song, body, extra=(), scale=1.0):
         """The mvg_drum.py command for a song with the page's settings."""
@@ -1095,6 +1158,8 @@ class Handler(BaseHTTPRequestHandler):
                                  "stale": stale()})
             elif parts == ["api", "events"]:
                 self.events()
+            elif parts == ["api", "brief"]:
+                self.reply(200, self.library.brief((query.get("id") or [""])[0]))
             elif parts == ["api", "info"]:
                 self.reply(200, self.library.info((query.get("id") or [""])[0]))
             elif parts == ["api", "song"]:
@@ -1167,7 +1232,10 @@ class Handler(BaseHTTPRequestHandler):
                 cmd, _ = lib.command(song, body, extra)
                 name = os.path.basename(extra[-1])
                 lib.remember(song, body)
-                self.reply(200, Job("render", song, cmd, lambda job: lib.note_render(song, name)).report())
+                start = max(0.0, float(body.get("start") or 0))
+                duration = max(0.0, float(body.get("duration") or 0))
+                self.reply(200, Job("render", song, cmd,
+                                    lambda job: lib.note_render(song, name, job, start, duration)).report())
             elif what == "/api/stop":
                 job = Job.jobs.get(str(body.get("id") or ""))
 

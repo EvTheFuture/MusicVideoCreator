@@ -313,6 +313,72 @@ h1, h2, h3 {
     color: var(--dim);
 }
 
+/* A song's menu: what can be done with it, then what there is to know */
+#songMenu {
+    position: fixed;
+    z-index: 20;
+    width: 300px;
+    padding: 6px 0;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55);
+}
+
+#songMenu header {
+    padding: 6px 14px 8px;
+}
+
+#songMenu header b {
+    display: block;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#songMenu header span, #songMenu dt {
+    color: var(--dim);
+}
+
+#songMenu hr {
+    margin: 6px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+}
+
+#songMenu button {
+    display: block;
+    width: 100%;
+    padding: 6px 14px;
+    background: none;
+    border: 0;
+    text-align: left;
+}
+
+#songMenu button:hover, #songMenu button:focus-visible {
+    background: var(--band-raised);
+    outline: none;
+}
+
+#songMenu button:disabled {
+    color: var(--dim);
+    cursor: default;
+    background: none;
+}
+
+#songMenu dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 5px 12px;
+    margin: 0;
+    padding: 4px 14px 6px;
+    font-size: 12px;
+}
+
+#songMenu dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
 /* ------------------------------------------------------------ monitor */
 
 #stale, #renew {
@@ -1556,6 +1622,9 @@ dialog p {
     <p id="pickNote"></p>
 </dialog>
 
+<!-- A song's menu in the list, opened with the right mouse button -->
+<div id="songMenu" role="menu" hidden></div>
+
 <!-- What Mureka told of the song, to read and to copy -->
 <dialog id="infoDialog" aria-labelledby="infoTitle">
     <header>
@@ -1792,8 +1861,13 @@ function showSongs() {
             ? "/thumb/" + encodeURIComponent(song.id) + "/" + encodeURIComponent(song.picture) + "?k=" + KEY : "";
         list.append(h("li", null, h("button", {
             "aria-current": S.song && S.song.id === song.id ? "true" : "false",
+            title: "Right click for the song's menu",
             onclick: function () {
                 openSong(song.id);
+            },
+            oncontextmenu: function (ev) {
+                ev.preventDefault();
+                songMenu(song, ev.clientX, ev.clientY, this).catch(fail);
             },
         }, h("img", { src: pic, alt: "", loading: "lazy" }),
            h("div", null, h("b", { text: song.title }),
@@ -1828,7 +1902,9 @@ async function copyText(text, what) {
     } catch (err) {
         const area = h("textarea", { style: "position:fixed;opacity:0" });
         area.value = text;
-        $("infoDialog").append(area);
+
+        // In a window open over the page only what is in it can be reached
+        (document.querySelector("dialog[open]") || document.body).append(area);
         area.select();
         document.execCommand("copy");
         area.remove();
@@ -1857,9 +1933,9 @@ function infoList(rows) {
 }
 
 // The window with what Mureka told of the open song
-async function showInfo() {
+async function showInfo(id) {
 
-    const info = await call("/api/info?id=" + encodeURIComponent(S.song.id));
+    const info = await call("/api/info?id=" + encodeURIComponent(id));
     const box = $("infoBody");
     box.textContent = "";
     $("infoTitle").textContent = info.title + (info.artist ? ", " + info.artist : "");
@@ -1906,7 +1982,7 @@ async function showInfo() {
 }
 
 $("toInfo").addEventListener("click", function () {
-    showInfo().catch(fail);
+    showInfo(S.song.id).catch(fail);
 });
 
 $("infoDone").addEventListener("click", function () {
@@ -1928,18 +2004,158 @@ for (const id of ["sortSongs", "hidePublished"]) {
     });
 }
 
-$("published").addEventListener("change", function () {
-    call("/api/published", { song: S.song.id, published: this.checked }).then(function (row) {
+// Mark a song published or not, the open one or another in the list
+function setPublished(id, flag) {
+
+    return call("/api/published", { song: id, published: flag }).then(function (row) {
         S.songs = S.songs.map(function (s) {
             return s.id === row.id ? row : s;
         });
         showSongs();
-        showPublished();
-    }).catch(function (err) {
+
+        if (S.song) {
+            showPublished();
+        }
+    });
+}
+
+$("published").addEventListener("change", function () {
+    setPublished(S.song.id, this.checked).catch(function (err) {
         showPublished();
         fail(err);
     });
 });
+
+// ---------------------------------------------------------------- song menu
+
+// A time as a day and the time of day
+function momentOf(seconds) {
+
+    return new Date(seconds * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+// A length of time in words: 3 min 12 s
+function spanOf(seconds) {
+
+    const s = Math.round(seconds);
+
+    return s >= 60 ? Math.floor(s / 60) + " min " + (s % 60) + " s" : s + " s";
+}
+
+function closeSongMenu() {
+
+    $("songMenu").hidden = true;
+}
+
+// The menu of a song in the list, at the pointer: what can be done with
+// the song, then what there is to know of it without opening it. from: the
+// song's row, which gets the focus back
+async function songMenu(song, x, y, from) {
+
+    const brief = await call("/api/brief?id=" + encodeURIComponent(song.id));
+    const menu = $("songMenu");
+    menu.textContent = "";
+
+    const item = function (text, run, off) {
+        const b = h("button", { type: "button", role: "menuitem", text: text, onclick: function () {
+            closeSongMenu();
+            run();
+        } });
+        b.disabled = !!off;
+        menu.append(b);
+    };
+
+    menu.append(h("header", null, h("b", { text: brief.title }),
+        h("span", { text: [brief.artist, brief.length ? clock(brief.length, 0) : ""].filter(Boolean).join(", ") })));
+    item(brief.link ? "Copy link to Mureka" : "No link to Mureka known", function () {
+        copyText(brief.link, "the link to Mureka").catch(fail);
+    }, !brief.link);
+    item("Open on Mureka", function () {
+        window.open(brief.link, "_blank", "noopener");
+    }, !brief.link);
+    item("More info", function () {
+        showInfo(song.id).catch(fail);
+    });
+    item(brief.published ? "Remove the Published mark" : "Mark as published", function () {
+        setPublished(song.id, !brief.published).catch(fail);
+    });
+    menu.append(h("hr"));
+
+    // What has been rendered: the newest video, and how many more
+    const facts = h("dl");
+    const video = brief.videos[0];
+
+    if (video) {
+        const part = video.start || video.duration
+            ? clock(video.start, 0) + " to " + (video.duration ? clock(video.start + video.duration, 0) : "the end")
+            : "the whole song";
+        facts.append(h("dt", { text: "Rendered" }), h("dd", { text: momentOf(video.at) }),
+                     h("dt", { text: "Video" }), h("dd", { text: video.name + ", " + megabytes(video.size) }));
+
+        // Only a render started here is known by more than its file
+        if (video.noted) {
+            facts.append(h("dt", { text: "Took" }), h("dd", { text: spanOf(video.seconds) }),
+                         h("dt", { text: "Part" }), h("dd", { text: part }));
+        }
+
+        if (brief.videos.length > 1) {
+            facts.append(h("dt", { text: "Older" }), h("dd", { text: brief.videos.slice(1).map(function (v) {
+                return v.name;
+            }).join(", ") }));
+        }
+    } else {
+        facts.append(h("dt", { text: "Rendered" }), h("dd", { text: "not yet" }));
+    }
+
+    facts.append(h("dt", { text: "Published" }), h("dd", { text: brief.published ? dayOf(brief.published_at) : "no" }),
+                 h("dt", { text: "Added here" }), h("dd", { text: dayOf(brief.added) }),
+                 h("dt", { text: "Cover" }), h("dd", { text: brief.moving ? "moving cover from Mureka" : brief.picture || "none" }),
+                 h("dt", { text: "Folder" }), h("dd", { text: brief.folder }));
+    menu.append(facts);
+
+    // At the pointer, moved in where it would reach over the window's edge
+    menu.hidden = false;
+    const box = menu.getBoundingClientRect();
+    menu.style.left = Math.max(4, Math.min(x, window.innerWidth - box.width - 4)) + "px";
+    menu.style.top = Math.max(4, Math.min(y, window.innerHeight - box.height - 4)) + "px";
+    menu.from = from;
+    menu.querySelector("button:not(:disabled)").focus();
+}
+
+// The menu closes on a click beside it, on Esc, and when what is under it
+// moves; the arrow keys walk through what it offers
+document.addEventListener("pointerdown", function (ev) {
+
+    if (!$("songMenu").hidden && !$("songMenu").contains(ev.target)) {
+        closeSongMenu();
+    }
+});
+
+$("songMenu").addEventListener("keydown", function (ev) {
+    const items = Array.from(this.querySelectorAll("button:not(:disabled)"));
+    const at = items.indexOf(document.activeElement);
+
+    if (ev.key === "Escape") {
+        closeSongMenu();
+
+        if (this.from && this.from.isConnected) {
+            this.from.focus();
+        }
+    } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        items[(at + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+    }
+});
+
+window.addEventListener("blur", closeSongMenu);
+window.addEventListener("resize", closeSongMenu);
+document.addEventListener("scroll", function (ev) {
+
+    // Only the list moving under the menu, not a render's log rolling on
+    if (ev.target === document || (ev.target.contains && ev.target.contains($("songs")))) {
+        closeSongMenu();
+    }
+}, true);
 
 async function loadState() {
 
