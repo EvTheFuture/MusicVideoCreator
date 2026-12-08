@@ -259,6 +259,12 @@ const avatar = document.getElementById("avatar");
 
 if (CFG.avatar) {
     avatar.src = CFG.avatar;
+
+    // --avatar-mirror: the picture faces the other way, on the title card
+    // too
+    if (CFG.avatarMirror) {
+        avatar.style.transform = "scaleX(-1)";
+    }
 } else {
     avatar.style.display = "none";
 }
@@ -287,6 +293,10 @@ if (CFG.intro > 0) {
 
     if (CFG.avatar) {
         face.src = CFG.avatar;
+
+        if (CFG.avatarMirror) {
+            face.style.transform = "scaleX(-1)";
+        }
     } else {
         face.style.display = "none";
     }

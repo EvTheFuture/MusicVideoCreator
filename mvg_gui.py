@@ -136,7 +136,7 @@ GROUPS = [
                    "cover_shadow_y", "cover_loop", "cover_fade"]),
     ("Background", "", ["background_opacity", "background_color", "still_background", "background_x",
                         "background_y", "background_zoom"]),
-    ("Title and lyrics", "", ["title", "artist", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
+    ("Title and lyrics", "", ["title", "artist", "avatar_mirror", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
                               "lyrics_offset", "bpm"]),
     ("Opening and end", "", ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
     ("Time", "", ["time", "time_position", "time_size", "time_x", "time_y"]),
@@ -174,7 +174,7 @@ RANGES = {
 
 # Names shown where the option's own name says too little
 LABELS = {
-    "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop",
+    "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
     "cover_shadow": "Shadow", "cover_shadow_size": "Shadow spread", "cover_shadow_y": "Shadow drop",
     "cover_fade": "Loop crossfade", "still_background": "One still frame of the video",
     "background_x": "Part of the cover, across", "background_y": "Part of the cover, up and down",

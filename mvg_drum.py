@@ -1513,6 +1513,9 @@ def build_parser():
     p.add_argument("--avatar", help="the creator's round picture (default: the picture of your own set for the "
                                     "song's creator in ~/.config/mvg/avatars.json, else avatar.* in the song "
                                     "folder, else the creator's picture at Mureka)")
+    p.add_argument("--avatar-mirror", action="store_true",
+                   help="the creator's picture mirrored, facing the other way (the thumbnail has its own, "
+                        "mvg_poster.py --avatar-mirror)")
     p.add_argument("--lyrics", help="lyrics file: lyrics.txt format or .lrc, default <folder>/lyrics.txt")
     p.add_argument("--mureka-lyrics", action="store_true", help="Mureka's lyrics, not the edited lyrics.txt")
     p.add_argument("--keep-semicolons", action="store_true",
@@ -1830,6 +1833,7 @@ def main(argv=None):
         "waveOpacity": opts.spectrum_opacity if opts.wave_opacity is None else opts.wave_opacity,
         "waveHeight": max(20.0, opts.wave_height),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
+        "avatarMirror": opts.avatar_mirror,
         "coverShadow": {"darkness": max(0.0, min(1.0, opts.cover_shadow)),
                         "size": max(0.0, opts.cover_shadow_size), "y": opts.cover_shadow_y},
         "bgOpacity": max(0.0, min(1.0, opts.background_opacity)), "bgColor": opts.background_color or [0, 0, 0],
