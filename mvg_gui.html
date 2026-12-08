@@ -1014,6 +1014,78 @@ dialog p {
     white-space: nowrap;
 }
 
+/* The page's own colour chooser: the browser's opens wherever its toolkit
+   puts it, on some desktops past the edge of the screen. This one stays
+   in the window, beside the well it was opened from */
+#colourPop {
+    position: fixed;
+    z-index: 50;
+    width: 232px;
+    padding: 12px;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+#colourPop[hidden] {
+    display: none;
+}
+
+#colourSV {
+    position: relative;
+    height: 150px;
+    border-radius: 4px;
+    background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+    cursor: crosshair;
+    touch-action: none;
+}
+
+#colourHue {
+    position: relative;
+    height: 14px;
+    margin-top: 10px;
+    border-radius: 7px;
+    background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+#colourSV .dot, #colourHue .dot {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+}
+
+#colourHue .dot {
+    top: 7px;
+}
+
+#colourPop .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+}
+
+#colourNow {
+    flex: 0 0 34px;
+    height: 28px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+#colourHex {
+    flex: 1;
+    min-width: 0;
+    font-family: "Noto Sans Mono", "DejaVu Sans Mono", monospace;
+}
+
 /* A button that opens a chooser, beside the field it fills */
 .ctl .browse, #posterForm .browse {
     flex: none;
@@ -2240,6 +2312,17 @@ dialog p {
 </dialog>
 
 <!-- A question before something is overwritten or deleted -->
+<!-- The page's own colour chooser, opened from any colour well -->
+<div id="colourPop" role="dialog" aria-label="Choose a colour" hidden>
+    <div id="colourSV"><span class="dot"></span></div>
+    <div id="colourHue"><span class="dot"></span></div>
+    <div class="row">
+        <span id="colourNow"></span>
+        <input class="field" id="colourHex" maxlength="7" spellcheck="false" aria-label="Colour as #rrggbb">
+        <button class="btn main" type="button" id="colourDone">Done</button>
+    </div>
+</div>
+
 <dialog id="ask" aria-labelledby="askText">
     <p id="askText"></p>
     <p id="askMore"></p>
@@ -2274,6 +2357,189 @@ const $ = function (id) {
 // ---------------------------------------------------------------- helpers
 
 // An element with attributes, listeners (on...) and children
+// ---------------------------------------------------------------- colour chooser
+
+// Every colour well opens the page's own chooser instead of the browser's:
+// the browser's opens where its toolkit puts it, on some desktops past the
+// edge of the screen. The well keeps its value and gets the same input and
+// change events, so whatever listens to it works as before
+const colourPick = { well: null, h: 0, s: 0, v: 0 };
+
+function hexToHsv(hex) {
+
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n >> 16 & 255) / 255;
+    const g = (n >> 8 & 255) / 255;
+    const b = (n & 255) / 255;
+    const max = Math.max(r, g, b);
+    const d = max - Math.min(r, g, b);
+    let hue = 0;
+
+    if (d) {
+        hue = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    }
+
+    return [hue / 6, max ? d / max : 0, max];
+}
+
+function hsvToHex(hue, sat, val) {
+
+    const f = function (n) {
+        const k = (n + hue * 6) % 6;
+
+        return Math.round(255 * (val - val * sat * Math.max(0, Math.min(k, 4 - k, 1))));
+    };
+
+    return "#" + [f(5), f(3), f(1)].map(function (c) {
+        return c.toString(16).padStart(2, "0");
+    }).join("");
+}
+
+// The chooser as the colour is: the square in its hue, the dots, the field
+function colourShow(typing) {
+
+    const hex = hsvToHex(colourPick.h, colourPick.s, colourPick.v);
+    document.getElementById("colourSV").style.backgroundColor = hsvToHex(colourPick.h, 1, 1);
+    const dot = document.querySelector("#colourSV .dot");
+    dot.style.left = (colourPick.s * 100) + "%";
+    dot.style.top = ((1 - colourPick.v) * 100) + "%";
+    document.querySelector("#colourHue .dot").style.left = (colourPick.h * 100) + "%";
+    document.getElementById("colourNow").style.background = hex;
+
+    if (!typing) {
+        document.getElementById("colourHex").value = hex;
+    }
+
+    return hex;
+}
+
+// The colour into the well, as the browser's chooser would give it: input
+// while it changes, change once it is chosen
+function colourSend(done) {
+
+    const well = colourPick.well;
+    const hex = hsvToHex(colourPick.h, colourPick.s, colourPick.v);
+
+    if (!well) {
+        return;
+    }
+
+    if (well.value !== hex) {
+        well.value = hex;
+        well.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    if (done && hex !== colourPick.sent) {
+        colourPick.sent = hex;
+        well.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+}
+
+function colourOpen(well) {
+
+    const pop = document.getElementById("colourPop");
+    colourPick.well = well;
+    colourPick.sent = well.value;
+    [colourPick.h, colourPick.s, colourPick.v] = hexToHsv(/^#[0-9a-f]{6}$/i.test(well.value) ? well.value : "#ffffff");
+    colourShow(false);
+    pop.hidden = false;
+
+    // Below the well, else above it, and never past the window's edges
+    const r = well.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    const tall = pop.offsetHeight;
+    const x = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+    const y = r.bottom + 6 + tall <= window.innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - tall);
+    pop.style.left = x + "px";
+    pop.style.top = y + "px";
+}
+
+function colourClose() {
+
+    colourSend(true);
+    document.getElementById("colourPop").hidden = true;
+    colourPick.well = null;
+}
+
+document.addEventListener("click", function (ev) {
+
+    const well = ev.target.closest && ev.target.closest('input[type="color"]');
+
+    if (well) {
+        ev.preventDefault();
+
+        if (colourPick.well === well) {
+            colourClose();
+        } else {
+
+            if (colourPick.well) {
+                colourClose();
+            }
+
+            colourOpen(well);
+        }
+
+        return;
+    }
+
+    // A click anywhere else takes the colour and closes the chooser
+    if (colourPick.well && !ev.target.closest("#colourPop")) {
+        colourClose();
+    }
+}, true);
+
+document.addEventListener("keydown", function (ev) {
+
+    if (colourPick.well && (ev.key === "Escape" || (ev.key === "Enter" && ev.target.id === "colourHex"))) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        colourClose();
+    }
+}, true);
+
+// The square and the bar follow the pointer while it is held
+for (const [id, set] of [["colourSV", function (x, y) {
+    colourPick.s = x;
+    colourPick.v = 1 - y;
+}], ["colourHue", function (x) {
+    colourPick.h = Math.min(0.9999, x);
+}]]) {
+    const el = document.getElementById(id);
+    const move = function (ev) {
+        const r = el.getBoundingClientRect();
+        set(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)),
+            Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height)));
+        colourShow(false);
+        colourSend(false);
+    };
+
+    el.addEventListener("pointerdown", function (ev) {
+        el.setPointerCapture(ev.pointerId);
+        move(ev);
+        el.addEventListener("pointermove", move);
+    });
+
+    for (const what of ["pointerup", "pointercancel"]) {
+        el.addEventListener(what, function () {
+            el.removeEventListener("pointermove", move);
+            colourSend(true);
+        });
+    }
+}
+
+document.getElementById("colourHex").addEventListener("input", function () {
+
+    const v = this.value.trim();
+
+    if (/^#?[0-9a-f]{6}$/i.test(v)) {
+        [colourPick.h, colourPick.s, colourPick.v] = hexToHsv("#" + v.replace("#", ""));
+        colourShow(true);
+        colourSend(true);
+    }
+});
+
+document.getElementById("colourDone").addEventListener("click", colourClose);
+
 function h(tag, props) {
 
     const el = document.createElement(tag);
