@@ -1,0 +1,1154 @@
+#!/usr/bin/env python3
+"""
+A graphical front end to mvg_drum.py, in the browser.
+
+Starts a small web server on this computer only and opens its page: the
+songs fetched so far, fetching more from a Mureka link, a song's files and
+its cover (Mureka's picture or moving cover, or a picture or video of one's
+own), every setting of mvg_drum.py with presets, a lyrics editor, a preview
+of any moment of the video and rendering with its progress.
+
+It needs nothing beyond what mvg_drum.py needs: Python's standard library
+serves the page, and any browser shows it, so it runs the same on every
+Linux. The options are read from mvg_drum.py's own parser, so a new option
+there shows up here without a change. Previews are mvg_drum.py --snapshot,
+renders are mvg_drum.py itself: what the page shows is what the command
+line makes, and the page shows that command line.
+
+Settings are remembered per song (mvg.json in the song's folder) and the
+last ones used start a new song. Presets are kept in
+$XDG_CONFIG_HOME/mvg/presets.json (~/.config/mvg).
+
+Usage:
+  mvg_gui.py [--songs DIR] [--port N] [--no-browser]
+"""
+
+import argparse
+import collections
+import json
+import mimetypes
+import os
+import re
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import mvg_drum
+import mvg_song
+
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "mvg")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "mvg")
+
+# One key per run: the page gets it and sends it with every request, so no
+# other page open in the browser can drive this server
+KEY = secrets.token_urlsafe(18)
+
+PICTURES = (".jpg", ".jpeg", ".png", ".webp")
+VIDEOS = mvg_drum.VIDEO_TYPES
+
+# Options the page handles in its own places (the song, its files, the
+# render's range and name) or that make no sense in it
+HIDDEN = {"help", "source", "audio", "cover", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
+          "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
+
+# Settings that belong to one song and stay out of presets
+PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro"}
+
+# Numbers where 0 means "worked out from the frame or the computer"
+AUTO_ZERO = {"lyric_size", "bands", "jobs"}
+
+# The page's groups of settings, in order: name, the spectrum style a group
+# needs to have any effect, and its options. Options named nowhere here
+# land in Advanced
+GROUPS = [
+    ("Cover", "", ["cover_aspect", "cover_size", "cover_width", "cover_loop", "cover_fade", "still_background"]),
+    ("Title and lyrics", "", ["title", "artist", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
+                              "lyrics_offset", "bpm"]),
+    ("Opening and end", "", ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
+    ("Time", "", ["time", "time_position", "time_size"]),
+    ("Background effects", "", ["fx", "fx_speed", "fx_over_text", "glow", "glow_smooth", "no_pulse"]),
+    ("Spectrum", "", ["spectrum", "spectrum_opacity", "spectrum_color", "bands", "gain", "smooth"]),
+    ("Ring", "ring", ["ring_from", "ring_mirror", "ring_length", "ring_rest", "ring_offset", "ring_depth",
+                      "ring_shadow"]),
+    ("Wave", "wave", ["wave_height", "wave_opacity", "wave_progress"]),
+    ("Video file", "", ["size", "fps", "quality", "codec", "bits", "encoder", "jobs"]),
+]
+
+# Sliders: lowest, highest and step
+RANGES = {
+    "cover_size": (0.2, 0.95, 0.01), "cover_width": (0.15, 0.6, 0.01), "cover_fade": (0, 3, 0.1),
+    "still_background": (0, 30, 0.5), "lyric_size": (20, 120, 1), "drum": (0.6, 3.5, 0.1),
+    "ahead": (0, 2000, 50), "fit_min": (0.3, 1, 0.05), "lyrics_offset": (-2000, 2000, 10),
+    "bpm": (0, 240, 1), "intro_length": (2, 10, 0.5), "fade_in": (0, 5, 0.1), "fade_out": (0, 10, 0.1),
+    "time_size": (12, 72, 1), "fx_speed": (0.1, 3, 0.1), "fx_over_text": (0, 1, 0.05),
+    "glow_smooth": (0, 1, 0.05), "spectrum_opacity": (0, 1, 0.05), "bands": (8, 128, 1), "gain": (0.2, 2, 0.05),
+    "smooth": (0, 1, 0.05), "ring_length": (5, 240, 1), "ring_rest": (0, 40, 1), "ring_offset": (0, 80, 1),
+    "ring_depth": (0.5, 2, 0.05), "ring_shadow": (0, 1, 0.05), "wave_height": (20, 500, 2),
+    "wave_opacity": (0, 1, 0.05), "wave_progress": (0, 1, 0.05), "fps": (12, 60, 1), "jobs": (1, 32, 1),
+    "crf": (0, 63, 1), "qp": (0, 255, 1),
+}
+
+# Names shown where the option's own name says too little
+LABELS = {
+    "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop",
+    "cover_fade": "Loop crossfade", "still_background": "Still background", "lyric_size": "Lyric size",
+    "drum": "Drum radius", "ahead": "Lines roll in early", "fit_min": "Shrink long lines to",
+    "keep_semicolons": "Keep ; in lyrics", "lyrics_offset": "Move all lyrics", "bpm": "Tempo",
+    "no_intro": "No title card", "intro": "Line under the title card", "intro_length": "Title card length",
+    "fade_in": "Fade in", "fade_out": "Fade out", "time": "Show", "time_position": "Where",
+    "time_size": "Text size", "fx": "Moving background", "fx_speed": "Speed", "fx_over_text": "Strength over lyrics",
+    "glow": "Glow behind the cover", "glow_smooth": "Glow calmness", "no_pulse": "Cover stays still on kicks",
+    "spectrum": "Styles", "spectrum_opacity": "Opacity", "spectrum_color": "Colours", "bands": "Bands",
+    "gain": "Height", "smooth": "Calmness", "ring_from": "Bars come from", "ring_mirror": "Mirrored half",
+    "ring_length": "Length", "ring_rest": "Silent bars peek out", "ring_offset": "Distance from the cover",
+    "ring_depth": "3D strength", "ring_shadow": "Shadow", "wave_height": "Height", "wave_opacity": "Opacity",
+    "wave_progress": "Progress fill", "size": "Frame size", "fps": "Frames per second", "quality": "Quality",
+    "codec": "Codec", "bits": "Colour depth", "encoder": "Encoder", "jobs": "Parallel workers",
+    "preset": "Encoder preset", "crf": "CRF", "qp": "QP", "vaapi_device": "VAAPI device",
+    "chrome": "Chromium binary", "no_sandbox": "Chromium without sandbox", "gpu": "Chromium draws on the GPU",
+}
+
+# Units after a number
+UNITS = {
+    "cover_fade": "s", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
+    "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "ring_length": "px",
+    "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows",
+}
+
+# Frame sizes offered, any other WxH can be typed
+SIZES = ["1280x720", "1920x1080", "2560x1440", "3840x2160"]
+
+# Starting points that come with the program
+BUILTIN = {
+    "Plain": {},
+    "Ring and glow": {"glow": True, "spectrum": ["ring"]},
+    "Wave with progress and time": {"spectrum": ["wave"], "wave_progress": 0.35, "time": "both"},
+    "Full show": {"glow": True, "fx": "stars", "spectrum": ["ring", "wave"], "wave_progress": 0.35, "time": "both",
+                  "ring_from": "center"},
+}
+
+# What Mureka's files in a song folder are
+KNOWN = {
+    "song.json": "Song details and timed lyrics",
+    "lyrics.lrc": "Lyrics as LRC, for other players",
+    "lyrics.txt": "The lyrics the video shows, yours to edit",
+    mvg_song.MUREKA_VIDEO: "Moving cover",
+    "mvg.json": "Settings remembered for this song",
+    "snapshot.png": "A snapshot",
+    "chrome.log": "Log of a failed render",
+}
+
+
+def make_schema():
+    """mvg_drum.py's options as the page needs them: what kind of control,
+    its choices, default, range, name, group and help."""
+
+    grouped = {dest: name for name, _, dests in GROUPS for dest in dests}
+    order = {dest: n for n, dest in enumerate(d for _, _, dests in GROUPS for d in dests)}
+    out = []
+
+    for a in mvg_drum.build_parser()._actions:
+        flags = [f for f in a.option_strings if f.startswith("--")]
+
+        if a.dest in HIDDEN or not flags:
+            continue
+
+        item = {"dest": a.dest, "flag": flags[0], "help": " ".join((a.help or "").split()),
+                "label": LABELS.get(a.dest, a.dest.replace("_", " ").capitalize()),
+                "group": grouped.get(a.dest, "Advanced"), "perSong": a.dest in PER_SONG,
+                "unit": UNITS.get(a.dest, "")}
+
+        if isinstance(a, argparse._StoreTrueAction):
+            item.update(kind="bool", default=False)
+        elif a.dest == "spectrum":
+            item.update(kind="multi", choices=["bars", "wave", "ring"], default=[])
+        elif a.choices:
+            item.update(kind="choice", choices=[str(c) for c in a.choices],
+                        default="" if a.default is None else str(a.default))
+        elif a.type in (int, float):
+            lo, hi, step = RANGES.get(a.dest, (None, None, 1 if a.type is int else 0.1))
+
+            # A switch with a value (--still-background [SECONDS]), a number
+            # that may be left to the program, or a plain number
+            if a.nargs == "?" and a.default is None:
+                item.update(kind="switch", default=None, const=a.const)
+            elif a.default is None or a.dest in AUTO_ZERO:
+                item.update(kind="number", optional=True, default=None)
+            else:
+                item.update(kind="number", optional=False, default=a.default)
+
+            item.update(min=lo, max=hi, step=step, whole=a.type is int)
+        else:
+            item.update(kind="text", default="auto" if a.dest == "cover_aspect" else (a.default or ""))
+
+            if a.dest == "size":
+                item["options"] = SIZES
+
+        out.append(item)
+
+    out.sort(key=lambda i: order.get(i["dest"], 1000))
+
+    return out
+
+
+SCHEMA = make_schema()
+
+
+def clean_settings(settings, preset=False):
+    """Only settings the schema knows, of the right kind and not at their
+    default; for a preset also none that belong to one song."""
+
+    out = {}
+
+    for item in SCHEMA:
+        dest = item["dest"]
+        value = (settings or {}).get(dest)
+
+        if value is None or (preset and item["perSong"]):
+            continue
+
+        if item["kind"] == "bool":
+            value = bool(value)
+        elif item["kind"] == "multi":
+            value = [c for c in item["choices"] if isinstance(value, list) and c in value]
+        elif item["kind"] == "choice":
+            value = str(value) if str(value) in item["choices"] else item["default"]
+        elif item["kind"] in ("number", "switch"):
+
+            try:
+                value = int(float(value)) if item["whole"] else round(float(value), 4)
+            except (TypeError, ValueError):
+                continue
+        else:
+            value = str(value).strip()
+
+        if value != item["default"] and value != "":
+            out[dest] = value
+
+    return out
+
+
+def setting_args(settings, scale=1.0):
+    """Settings as mvg_drum.py arguments. scale: a preview is rendered
+    smaller, sizes given in px of the frame shrink with it."""
+
+    args = []
+
+    for item in SCHEMA:
+        dest = item["dest"]
+
+        if dest not in settings or dest == "size":
+            continue
+
+        value = settings[dest]
+
+        if item["kind"] == "bool":
+            args.append(item["flag"])
+        elif item["kind"] == "multi":
+            args.append("%s=%s" % (item["flag"], ",".join(value)))
+        else:
+
+            if dest == "lyric_size" and scale != 1.0:
+                value = max(8, round(value * scale))
+
+            args.append("%s=%s" % (item["flag"], value))
+
+    return args
+
+
+def frame_size(settings):
+    """Width and height of the video's frame."""
+
+    m = re.fullmatch(r"(\d{2,5})x(\d{2,5})", str(settings.get("size") or "1920x1080"))
+
+    return (int(m.group(1)), int(m.group(2))) if m else (1920, 1080)
+
+
+def read_json(path, default):
+    """A JSON file's content, the default when it is not there or broken."""
+
+    try:
+
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data):
+    """Write JSON through a temporary file, so a crash never leaves half."""
+
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    with open(path + ".part", "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+
+    os.replace(path + ".part", path)
+
+
+class Fault(Exception):
+    """Something to tell the page, with an HTTP status."""
+
+    def __init__(self, text, status=400):
+        """Keep the status beside the text."""
+
+        super().__init__(text)
+        self.status = status
+
+
+class Library:
+    """The songs folder: its songs, their files, settings and lyrics."""
+
+    def __init__(self, root):
+        """root: the folder the song folders are in."""
+
+        self.root = os.path.abspath(root)
+        self.lengths = {}
+
+    def folder(self, song):
+        """A song's folder from its name, refused unless it is a song folder
+        right inside the songs folder."""
+
+        name = str(song or "")
+
+        if not name or name != os.path.basename(name) or name.startswith("."):
+            raise Fault("No such song")
+
+        path = os.path.join(self.root, name)
+
+        if not os.path.isfile(os.path.join(path, "song.json")):
+            raise Fault("No such song: " + name, 404)
+
+        return path
+
+    def file(self, song, name):
+        """A file right inside a song's folder."""
+
+        name = str(name or "")
+
+        if not name or name != os.path.basename(name) or name.startswith("."):
+            raise Fault("No such file")
+
+        path = os.path.join(self.folder(song), name)
+
+        if not os.path.isfile(path):
+            raise Fault("No such file: " + name, 404)
+
+        return path
+
+    def summary(self, name):
+        """What the list of songs shows of one."""
+
+        path = os.path.join(self.root, name)
+
+        try:
+            title, artist, _ = mvg_drum.song_info(os.path.join(path, "song.json"))
+        except (OSError, ValueError, AttributeError):
+            title, artist = name, ""
+
+        picture = mvg_drum.cover_file(path, True)
+
+        return {"id": name, "title": title or name, "artist": artist,
+                "picture": os.path.basename(picture) if picture else "",
+                "moving": os.path.exists(os.path.join(path, mvg_song.MUREKA_VIDEO))}
+
+    def songs(self):
+        """Every song folder, by title."""
+
+        found = []
+
+        if os.path.isdir(self.root):
+
+            for name in os.listdir(self.root):
+
+                if os.path.isfile(os.path.join(self.root, name, "song.json")):
+                    found.append(self.summary(name))
+
+        return sorted(found, key=lambda s: (s["title"].lower(), s["id"]))
+
+    def length(self, path):
+        """Length of a song's audio in seconds, measured once per file."""
+
+        audio = mvg_drum.first_file(path, "audio")
+
+        if not audio:
+            return 0.0
+
+        stamp = (audio, os.path.getmtime(audio))
+
+        if stamp not in self.lengths:
+
+            try:
+                self.lengths[stamp] = mvg_drum.probe_duration(audio)
+            except (subprocess.CalledProcessError, ValueError, OSError):
+                self.lengths[stamp] = 0.0
+
+        return self.lengths[stamp]
+
+    def files(self, path, title, renders):
+        """The files of a song folder: what each is, where it came from and
+        whether it can be the cover."""
+
+        out = []
+        auto = os.path.basename(mvg_drum.cover_file(path))
+        made = set(renders) | {mvg_drum.slug(title) + ".mp4"}
+
+        for name in sorted(os.listdir(path)):
+            full = os.path.join(path, name)
+            stem, ext = os.path.splitext(name.lower())
+
+            if not os.path.isfile(full) or name.startswith(".") or name.endswith(".part"):
+                continue
+
+            item = {"name": name, "size": os.path.getsize(full), "cover": "", "what": KNOWN.get(name, ""),
+                    "origin": "mureka", "auto": name == auto}
+
+            if name == mvg_song.MUREKA_VIDEO:
+                item["cover"] = "video"
+            elif name in ("lyrics.txt", "mvg.json"):
+                item["origin"] = "yours"
+            elif name in ("snapshot.png", "chrome.log") or name in made:
+                item.update(origin="made", what=item["what"] or "A rendered video")
+            elif stem == "cover" and ext in PICTURES:
+                item.update(cover="picture", what="Cover picture")
+            elif stem == "avatar":
+                item["what"] = "The creator's picture"
+            elif stem == "audio":
+                item["what"] = "The song"
+            elif name not in KNOWN:
+                item["origin"] = "yours"
+
+                if ext in PICTURES:
+                    item.update(cover="picture", what="A picture of yours")
+                elif ext in VIDEOS:
+                    item.update(cover="video", what="A video of yours")
+                else:
+                    item["what"] = "A file of yours"
+
+            out.append(item)
+
+        return out
+
+    def detail(self, song):
+        """Everything the page shows of one song."""
+
+        path = self.folder(song)
+        out = self.summary(song)
+        saved = read_json(os.path.join(path, "mvg.json"), {})
+        txt = os.path.join(path, "lyrics.txt")
+
+        # A folder from before lyrics.txt existed gets one now
+        if not os.path.exists(txt):
+
+            with open(os.path.join(path, "song.json"), encoding="utf-8") as fh:
+                mvg_song.write_lyrics_txt(json.load(fh), txt)
+
+        with open(txt, encoding="utf-8") as fh:
+            lyrics = fh.read()
+
+        audio = mvg_drum.first_file(path, "audio")
+        renders = [r for r in saved.get("renders", []) if os.path.isfile(os.path.join(path, r))]
+        own = mvg_drum.slug(out["title"]) + ".mp4"
+
+        if own not in renders and os.path.isfile(os.path.join(path, own)):
+            renders.append(own)
+
+        out.update(folder=path, length=self.length(path), audio=os.path.basename(audio) if audio else "",
+                   files=self.files(path, out["title"], renders), lyrics=lyrics, renders=renders,
+                   saved="settings" in saved,
+                   settings=clean_settings(saved.get("settings")), cover=str(saved.get("cover") or ""),
+                   start=float(saved.get("start") or 0), duration=float(saved.get("duration") or 0),
+                   output=str(saved.get("output") or ""), tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")))
+
+        # A cover chosen earlier and deleted since is forgotten
+        if out["cover"] and not os.path.isfile(os.path.join(path, out["cover"])):
+            out["cover"] = ""
+
+        return out
+
+    def remember(self, song, body):
+        """Keep a song's settings in its folder, and as the last ones used."""
+
+        path = self.folder(song)
+        saved = read_json(os.path.join(path, "mvg.json"), {})
+        settings = clean_settings(body.get("settings"))
+        saved.update(settings=settings, cover=os.path.basename(str(body.get("cover") or "")),
+                     start=max(0.0, float(body.get("start") or 0)), duration=max(0.0, float(body.get("duration") or 0)),
+                     output=os.path.basename(str(body.get("output") or "")))
+        write_json(os.path.join(path, "mvg.json"), saved)
+        write_json(os.path.join(CONFIG, "last.json"), clean_settings(settings, True))
+
+    def note_render(self, song, name):
+        """Remember a rendered video's name, so the page lists it."""
+
+        path = self.folder(song)
+        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved["renders"] = [r for r in saved.get("renders", []) if r != name] + [name]
+        write_json(os.path.join(path, "mvg.json"), saved)
+
+    def command(self, song, body, extra=(), scale=1.0):
+        """The mvg_drum.py command for a song with the page's settings."""
+
+        path = self.folder(song)
+        settings = clean_settings(body.get("settings"))
+        cmd = [sys.executable, os.path.join(HERE, "mvg_drum.py"), path] + setting_args(settings, scale)
+        cover = os.path.basename(str(body.get("cover") or ""))
+
+        if cover:
+            cmd.append("--cover=" + self.file(song, cover))
+
+        return cmd + list(extra), settings
+
+
+def say(cmd):
+    """A command as one would type it."""
+
+    def quote(word):
+        return word if re.fullmatch(r"[\w./:=,+-]+", word) else "'" + word.replace("'", "'\\''") + "'"
+
+    # The script as it is reached from here, the song's folder likewise
+    def near(path):
+        rel = os.path.relpath(path)
+
+        return path if rel.startswith("..") else rel
+
+    words = ["python3", near(cmd[1]), near(cmd[2])] + cmd[3:]
+
+    return " ".join(quote(w) for w in words)
+
+
+class Job:
+    """A fetch or a render running as its own process, with what it says."""
+
+    jobs = {}
+    lock = threading.Lock()
+
+    def __init__(self, kind, song, cmd, done=None):
+        """Start the command, and a thread reading its output."""
+
+        self.id = secrets.token_hex(6)
+        self.kind = kind
+        self.song = song
+        self.done = done
+        self.lines = collections.deque(maxlen=200)
+        self.now = ""
+        self.percent = 0
+        self.state = "running"
+        self.result = ""
+        self.started = time.time()
+        self.ended = 0.0
+        self.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                     stdin=subprocess.DEVNULL)
+
+        with Job.lock:
+            Job.jobs[self.id] = self
+
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        """Follow the process: lines end in a newline, progress in a return."""
+
+        buf = b""
+
+        while True:
+            chunk = self.proc.stderr.read1(4096)
+
+            if not chunk:
+                break
+
+            buf += chunk
+            parts = re.split(rb"[\r\n]", buf)
+            buf = parts.pop()
+
+            for raw in parts:
+                self.take(raw.decode("utf-8", "replace"))
+
+        if buf:
+            self.take(buf.decode("utf-8", "replace"))
+
+        code = self.proc.wait()
+        self.ended = time.time()
+
+        if self.state == "stopping" or code == 130:
+            self.state = "stopped"
+        elif code:
+            self.state = "failed"
+        else:
+            self.state = "done"
+            self.percent = 100
+
+            if self.done:
+                self.done(self)
+
+    def take(self, line):
+        """One line of output: progress lines only move the bar."""
+
+        line = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", line).rstrip()
+
+        if not line.strip():
+            return
+
+        m = re.match(r"\[[#-]+\]\s+(\d+)%\s+(.*)", line)
+
+        if m:
+            self.percent = int(m.group(1))
+            self.now = m.group(2)
+            return
+
+        self.now = line.strip()
+
+        # A line that only updates (a download's progress) replaces the
+        # one before it of the same file
+        head = line.split("downloading")[0]
+
+        if "downloading" in line and self.lines and self.lines[-1].startswith(head):
+            self.lines[-1] = line
+        else:
+            self.lines.append(line)
+
+        m = re.match(r"wrote (.+?)(, the frame at .*)?$", line) or re.match(r"\d+: .* -> (.+)$", line)
+
+        if m:
+            self.result = m.group(1)
+
+    def stop(self):
+        """Ask the process to stop: it cleans up after itself. SIGTERM and
+        not Ctrl+C's signal, which a process started in the background does
+        not hear."""
+
+        if self.proc.poll() is None:
+            self.state = "stopping"
+            self.proc.terminate()
+
+    def report(self):
+        """The job as the page shows it."""
+
+        return {"id": self.id, "kind": self.kind, "song": self.song, "state": self.state, "percent": self.percent,
+                "now": self.now, "lines": list(self.lines), "result": self.result,
+                "seconds": (self.ended or time.time()) - self.started}
+
+
+class Preview:
+    """One snapshot at a time: a newer request stops the one under way."""
+
+    def __init__(self):
+        """A folder of its own for the pictures."""
+
+        self.lock = threading.Lock()
+        self.count = 0
+        self.proc = None
+        self.folder = tempfile.mkdtemp(prefix="mvg-gui-")
+
+    def make(self, cmd):
+        """Run the snapshot command, return the PNG's bytes. Raises Fault
+        when it fails or a newer preview took its place."""
+
+        with self.lock:
+            self.count += 1
+            mine = self.count
+            out = os.path.join(self.folder, "preview-%d.png" % mine)
+
+            if self.proc and self.proc.poll() is None:
+                self.proc.terminate()
+
+            proc = subprocess.Popen(cmd + ["-o", out], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                    stdin=subprocess.DEVNULL)
+            self.proc = proc
+
+        err = proc.communicate()[1].decode("utf-8", "replace")
+
+        try:
+
+            if mine != self.count:
+                raise Fault("A newer preview took its place", 409)
+
+            if proc.returncode != 0 or not os.path.exists(out):
+                lines = [ln for ln in re.split(r"[\r\n]+", err) if ln.strip()]
+
+                # Of a refused option only what is wrong with it, not the
+                # list of all options before it
+                said = [ln.split("error: ", 1)[1] for ln in lines if re.match(r"\S+\.py: error: ", ln)]
+                raise Fault("\n".join(said or lines[-6:]) or "The preview failed", 500)
+
+            with open(out, "rb") as fh:
+                return fh.read()
+        finally:
+
+            if os.path.exists(out):
+                os.remove(out)
+
+
+class Server(ThreadingHTTPServer):
+    """The web server, quiet about a browser that hangs up mid-answer."""
+
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        """Only what is not a dropped connection is worth a traceback."""
+
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
+class Handler(BaseHTTPRequestHandler):
+    """The page, its data and the songs' files."""
+
+    protocol_version = "HTTP/1.1"
+    library = None
+    preview = None
+    local = True
+
+    def log_message(self, *args):
+        """Quiet: the terminal is for what goes wrong."""
+
+    def reply(self, status, body, kind="application/json"):
+        """Send a whole answer."""
+
+        if not isinstance(body, bytes):
+            body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def allowed(self, query):
+        """The run's key, in a header from the page's scripts or in the
+        address from its pictures and players. On this computer the request
+        must also be meant for it: a page elsewhere whose name was made to
+        point here does not get in."""
+
+        if self.local:
+            host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
+
+            if host not in ("127.0.0.1", "localhost", "::1"):
+                return False
+
+        given = self.headers.get("X-MVG-Key") or (query.get("k") or [""])[0]
+
+        return secrets.compare_digest(given, KEY)
+
+    def body(self):
+        """A request's JSON body."""
+
+        size = int(self.headers.get("Content-Length") or 0)
+
+        # Unread, the rest would be taken for the next request
+        if size > 4 * 1024 * 1024:
+            self.close_connection = True
+            raise Fault("Too much", 413)
+
+        try:
+            data = json.loads(self.rfile.read(size) or b"{}")
+        except ValueError:
+            raise Fault("Not JSON")
+
+        if not isinstance(data, dict):
+            raise Fault("Not an object")
+
+        return data
+
+    def do_GET(self):
+        """The page, state, a job, a file or a small picture of one."""
+
+        url = urllib.parse.urlsplit(self.path)
+        query = urllib.parse.parse_qs(url.query)
+        parts = [urllib.parse.unquote(p) for p in url.path.split("/") if p]
+
+        try:
+
+            # The page itself carries the key. Served to this computer
+            # freely, to others only with the key in the address
+            if not parts:
+
+                if not self.local and not self.allowed(query):
+                    raise Fault("Open the address mvg_gui.py printed, with its key", 403)
+
+                with open(os.path.join(HERE, "mvg_gui.html"), encoding="utf-8") as fh:
+                    self.reply(200, fh.read().replace("/*KEY*/", KEY).encode("utf-8"), "text/html; charset=utf-8")
+            elif not self.allowed(query):
+                raise Fault("Not from this program's page", 403)
+            elif parts == ["api", "state"]:
+                self.reply(200, {"songs": self.library.songs(), "schema": SCHEMA,
+                                 "groups": [{"name": n, "needs": needs} for n, needs, _ in GROUPS] +
+                                           [{"name": "Advanced", "needs": ""}],
+                                 "builtin": BUILTIN, "presets": read_json(os.path.join(CONFIG, "presets.json"), {}),
+                                 "last": clean_settings(read_json(os.path.join(CONFIG, "last.json"), {}), True),
+                                 "root": self.library.root})
+            elif parts == ["api", "song"]:
+                self.reply(200, self.library.detail((query.get("id") or [""])[0]))
+            elif parts == ["api", "job"]:
+                job = Job.jobs.get((query.get("id") or [""])[0])
+
+                if not job:
+                    raise Fault("No such job", 404)
+
+                self.reply(200, job.report())
+            elif len(parts) == 3 and parts[0] == "media":
+                self.send_file(self.library.file(parts[1], parts[2]))
+            elif len(parts) == 3 and parts[0] == "thumb":
+                self.send_file(self.thumb(parts[1], parts[2]))
+            else:
+                raise Fault("Nothing here", 404)
+        except Fault as err:
+            self.reply(err.status, {"error": str(err)})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def do_POST(self):
+        """Everything that changes or starts something."""
+
+        url = urllib.parse.urlsplit(self.path)
+        query = urllib.parse.parse_qs(url.query)
+        what = url.path
+        lib = self.library
+
+        try:
+
+            if not self.allowed(query):
+
+                # The body unread would be taken for the next request
+                self.close_connection = True
+                raise Fault("Not from this program's page", 403)
+
+            if what == "/api/upload":
+                self.reply(200, self.upload(query))
+                return
+
+            body = self.body()
+            song = body.get("song")
+
+            if what == "/api/fetch":
+                link = str(body.get("link") or "").strip()
+
+                if not link:
+                    raise Fault("Paste a Mureka song link first")
+
+                cmd = [sys.executable, os.path.join(HERE, "mvg_song.py"), link, "--songs", lib.root]
+
+                if body.get("refresh"):
+                    cmd.append("--refresh")
+
+                self.reply(200, Job("fetch", "", cmd).report())
+            elif what == "/api/remember":
+                lib.remember(song, body)
+                self.reply(200, {"ok": True})
+            elif what == "/api/command":
+                cmd, _ = lib.command(song, body, self.render_extra(song, body))
+                self.reply(200, {"command": say(cmd)})
+            elif what == "/api/preview":
+                self.make_preview(song, body)
+            elif what == "/api/render":
+                extra = self.render_extra(song, body)
+                cmd, _ = lib.command(song, body, extra)
+                name = os.path.basename(extra[-1])
+                lib.remember(song, body)
+                self.reply(200, Job("render", song, cmd, lambda job: lib.note_render(song, name)).report())
+            elif what == "/api/stop":
+                job = Job.jobs.get(str(body.get("id") or ""))
+
+                if job:
+                    job.stop()
+
+                self.reply(200, {"ok": True})
+            elif what == "/api/lyrics":
+                path = os.path.join(lib.folder(song), "lyrics.txt")
+
+                if body.get("reset"):
+
+                    with open(os.path.join(lib.folder(song), "song.json"), encoding="utf-8") as fh:
+                        mvg_song.write_lyrics_txt(json.load(fh), path)
+                else:
+
+                    with open(path + ".part", "w", encoding="utf-8") as fh:
+                        fh.write(str(body.get("text") or "").replace("\r\n", "\n").rstrip("\n") + "\n")
+
+                    os.replace(path + ".part", path)
+
+                with open(path, encoding="utf-8") as fh:
+                    self.reply(200, {"lyrics": fh.read()})
+            elif what == "/api/delete":
+                path = lib.file(song, body.get("name"))
+                mine = [f for f in lib.detail(song)["files"] if f["name"] == os.path.basename(path)]
+
+                # Mureka's files and the song's own stay
+                if not mine or mine[0]["origin"] == "mureka" or mine[0]["name"] in ("lyrics.txt", "mvg.json"):
+                    raise Fault("That file belongs to the song and stays")
+
+                os.remove(path)
+                self.reply(200, {"ok": True})
+            elif what == "/api/preset":
+                name = " ".join(str(body.get("name") or "").split())[:60]
+                presets = read_json(os.path.join(CONFIG, "presets.json"), {})
+
+                if not name or name in BUILTIN:
+                    raise Fault("Give the preset a name of its own")
+
+                if body.get("delete"):
+                    presets.pop(name, None)
+                else:
+                    presets[name] = clean_settings(body.get("settings"), True)
+
+                write_json(os.path.join(CONFIG, "presets.json"), presets)
+                self.reply(200, {"presets": presets})
+            else:
+                raise Fault("Nothing here", 404)
+        except Fault as err:
+            self.reply(err.status, {"error": str(err)})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def render_extra(self, song, body):
+        """The arguments of a render beyond the settings: its part of the
+        song and the file it makes, the last one."""
+
+        lib = self.library
+        info = lib.summary(song)
+        name = os.path.basename(str(body.get("output") or "")).strip() or mvg_drum.slug(info["title"]) + ".mp4"
+        name = re.sub(r"[^\w .()+,-]", "", name, flags=re.UNICODE).strip() or "video.mp4"
+
+        if not name.lower().endswith(".mp4"):
+            name = os.path.splitext(name)[0] + ".mp4"
+
+        # Never over the song's own files
+        if name in KNOWN or os.path.splitext(name)[0] in ("cover", "audio", "avatar"):
+            raise Fault("Choose another name for the video than " + name)
+
+        extra = []
+        start = max(0.0, float(body.get("start") or 0))
+        duration = max(0.0, float(body.get("duration") or 0))
+
+        if start:
+            extra.append("--start=%g" % start)
+
+        if duration:
+            extra.append("--duration=%g" % duration)
+
+        settings = clean_settings(body.get("settings"))
+
+        if "size" in settings:
+            extra.append("--size=%dx%d" % frame_size(settings))
+
+        return extra + ["-o", os.path.join(lib.folder(song), name)]
+
+    def make_preview(self, song, body):
+        """One frame of the video as the settings make it, as a PNG."""
+
+        settings = clean_settings(body.get("settings"))
+        w, h = frame_size(settings)
+        height = max(180, min(h, int(body.get("height") or 720)))
+        width = max(2, round(w * height / h / 2) * 2)
+        at = max(0.0, float(body.get("time") or 0))
+        cmd, _ = self.library.command(song, body, ["--snapshot=%.3f" % at, "--size=%dx%d" % (width, height)],
+                                      height / h)
+        started = time.time()
+        png = self.preview.make(cmd)
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(png)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-MVG-Seconds", "%.1f" % (time.time() - started))
+        self.end_headers()
+        self.wfile.write(png)
+
+    def upload(self, query):
+        """A picture or video of one's own into the song's folder. The body
+        is the file itself, written as it comes."""
+
+        size = int(self.headers.get("Content-Length") or 0)
+        self.close_connection = True
+        folder = self.library.folder((query.get("song") or [""])[0])
+        name = os.path.basename((query.get("name") or [""])[0].replace("\\", "/"))
+        stem, ext = os.path.splitext(name)
+        stem = mvg_song.safe_name(stem) or "cover"
+        ext = ext.lower()
+
+        if ext not in PICTURES + VIDEOS:
+            raise Fault("A cover is a picture (%s) or a video (%s)" % (" ".join(PICTURES), " ".join(VIDEOS)))
+
+        if size <= 0:
+            raise Fault("The file is empty")
+
+        # Mureka's own file names stay Mureka's
+        if stem in ("cover", "cover-mureka", "avatar", "audio", "snapshot"):
+            stem = "my-" + stem
+
+        name = stem + ext
+        path = os.path.join(folder, name)
+        left = size
+
+        with open(path + ".part", "wb") as fh:
+
+            while left > 0:
+                chunk = self.rfile.read(min(left, 1024 * 1024))
+
+                if not chunk:
+                    break
+
+                fh.write(chunk)
+                left -= len(chunk)
+
+        if left:
+            os.remove(path + ".part")
+            raise Fault("The upload was cut short")
+
+        os.replace(path + ".part", path)
+        self.close_connection = False
+
+        return {"name": name}
+
+    def thumb(self, song, name):
+        """A small picture of a picture or of a video's first frame, made
+        once and kept in the cache."""
+
+        path = self.library.file(song, name)
+        mark = "%s-%s-%d-%d.jpg" % (song[:40], mvg_song.safe_name(name), os.path.getmtime(path),
+                                    os.path.getsize(path))
+        small = os.path.join(CACHE, "thumbs", mark)
+
+        if not os.path.exists(small):
+            os.makedirs(os.path.dirname(small), exist_ok=True)
+            done = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-frames:v", "1", "-vf",
+                                   "scale=-2:240:flags=area", "-q:v", "4", small + ".part.jpg"],
+                                  stdin=subprocess.DEVNULL)
+
+            if done.returncode != 0 or not os.path.exists(small + ".part.jpg"):
+                raise Fault("No picture in " + name, 404)
+
+            os.replace(small + ".part.jpg", small)
+
+        return small
+
+    def send_file(self, path):
+        """A file, or the part of it a player asks for when seeking."""
+
+        size = os.path.getsize(path)
+        start, end, status = 0, size - 1, 200
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range") or "")
+
+        if m and (m.group(1) or m.group(2)):
+
+            if m.group(1):
+                start = int(m.group(1))
+                end = min(int(m.group(2)), size - 1) if m.group(2) else size - 1
+            else:
+                start = max(0, size - int(m.group(2)))
+
+            if start > end or start >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", "bytes */%d" % size)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+
+            status = 206
+
+        self.send_response(status)
+        self.send_header("Content-Type", mimetypes.guess_type(path)[0] or "application/octet-stream")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "private, max-age=3600")
+
+        if status == 206:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+
+        self.end_headers()
+        left = end - start + 1
+
+        with open(path, "rb") as fh:
+            fh.seek(start)
+
+            while left > 0:
+                chunk = fh.read(min(left, 256 * 1024))
+
+                if not chunk:
+                    break
+
+                self.wfile.write(chunk)
+                left -= len(chunk)
+
+
+def main():
+    """Command line entry point."""
+
+    p = argparse.ArgumentParser(description="Graphical front end to mvg_drum.py, in the browser")
+    p.add_argument("--songs", default="songs", metavar="DIR",
+                   help="the folder the song folders are in and fetched into (default songs)")
+    p.add_argument("--port", type=int, default=8765, help="port to serve on (default 8765, the next free one if taken)")
+    p.add_argument("--host", default="127.0.0.1",
+                   help="address to serve on (default 127.0.0.1: this computer only). On another address the "
+                        "page opens only with the key in the address that is printed")
+    p.add_argument("--no-browser", action="store_true", help="only print the address, open no browser")
+    args = p.parse_args()
+
+    for tool in ("ffmpeg", "ffprobe"):
+
+        if not shutil.which(tool):
+            sys.exit("%s is needed, see the README for what to install" % tool)
+
+    os.makedirs(args.songs, exist_ok=True)
+
+    if not os.path.exists(os.path.join(HERE, "mvg_gui.html")):
+        sys.exit("mvg_gui.html must be next to mvg_gui.py")
+
+    Handler.library = Library(args.songs)
+    Handler.preview = Preview()
+    Handler.local = args.host in ("127.0.0.1", "localhost", "::1")
+    server = None
+
+    for port in list(range(args.port, args.port + 20)) + [0]:
+
+        try:
+            server = Server((args.host, port), Handler)
+            break
+        except OSError:
+            continue
+
+    if not server:
+        sys.exit("No free port from %d on" % args.port)
+
+    url = "http://%s:%d/" % ("127.0.0.1" if Handler.local else args.host, server.server_address[1])
+
+    if not Handler.local:
+        url += "?k=" + KEY
+
+    print("mvg is at %s\nsongs in %s\nCtrl+C here stops it" % (url, Handler.library.root), file=sys.stderr)
+
+    if not args.no_browser:
+        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+
+    try:
+        server.serve_forever()
+    finally:
+
+        # Renders and fetches under way stop with the program
+        for job in list(Job.jobs.values()):
+            job.stop()
+
+        shutil.rmtree(Handler.preview.folder, ignore_errors=True)
+
+
+if __name__ == "__main__":
+
+    # Ctrl+C and kill: a short note instead of a traceback, and what is
+    # running is stopped
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nstopped", file=sys.stderr)
+        sys.exit(130)

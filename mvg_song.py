@@ -352,10 +352,11 @@ def fetch_cover_video(data, out, keep=True):
         return ""
 
 
-def fetch(link, out=None, audio=True, keep=True, video=True):
+def fetch(link, out=None, audio=True, keep=True, video=True, root="songs"):
     """Fetch a song into a folder: song.json, lyrics.lrc, lyrics.txt, cover.*,
     the moving cover when Mureka has one, avatar.* and audio.*. Returns the
-    folder. Files already there are kept when keep."""
+    folder: out, or <root>/<id>-<title>. Files already there are kept when
+    keep."""
 
     sid = song_id(song_key(link))
     status("reading song %s from Mureka" % sid, True)
@@ -366,7 +367,7 @@ def fetch(link, out=None, audio=True, keep=True, video=True):
 
     data = res["data"]
     song = data.get("song") if isinstance(data.get("song"), dict) else data
-    out = out or song_dir(sid, song.get("title", ""))
+    out = out or song_dir(sid, song.get("title", ""), root)
     os.makedirs(out, exist_ok=True)
     print("%s: %s -> %s" % (sid, song.get("title", "?"), out), file=sys.stderr)
 
@@ -417,12 +418,15 @@ def main():
     p = argparse.ArgumentParser(description="Fetch a Mureka song for mvg")
     p.add_argument("link", help="song-detail link, share key, numeric id or song folder")
     p.add_argument("-o", "--out", help="output folder, default songs/<id>-<title>")
+    p.add_argument("--songs", default="songs", metavar="DIR",
+                   help="the folder the song's own folder is made in (default songs)")
     p.add_argument("--no-audio", action="store_true")
     p.add_argument("--no-video", action="store_true", help="leave out the moving cover")
     p.add_argument("--refresh", action="store_true", help="download cover, video and audio again")
     args = p.parse_args()
 
-    fetch(args.link, args.out, audio=not args.no_audio, keep=not args.refresh, video=not args.no_video)
+    fetch(args.link, args.out, audio=not args.no_audio, keep=not args.refresh, video=not args.no_video,
+          root=args.songs)
 
 
 if __name__ == "__main__":

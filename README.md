@@ -9,6 +9,8 @@ Scripts, Python stdlib only:
 
 - `mvg_drum.py` + `mvg_drum.html`  lyric video with MurekaPlayer's lyric drum (web view landscape look):
   real cover, title, the creator's round picture and name, optional effects (keep both files together)
+- `mvg_gui.py` + `mvg_gui.html`  the same with a graphical front end in the browser: songs, files, settings,
+  presets, lyrics editor, preview and rendering
 - `mvg_song.py`  fetch a song from its Mureka link: song.json, lyrics.lrc, cover, audio
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 
@@ -30,6 +32,43 @@ python3 mvg_drum.py https://www.mureka.ai/song-detail/<share key>
 python3 mvg_drum.py songs/<id>-<title> --fx stars --glow --spectrum
 ```
 
+## The graphical front end
+
+```sh
+python3 mvg_gui.py
+```
+
+starts a small web server on this computer only and opens its page in the browser (`--no-browser`
+only prints the address, `--port N` takes another port than 8765, `--songs DIR` another folder than
+`songs`). It needs nothing more than `mvg_drum.py` does: Python's standard library serves the page
+and any browser shows it, so it runs the same on every Linux.
+
+- **Songs** on the left: the ones fetched so far, and a field to paste a Mureka song link into and
+  fetch it, with the download's progress.
+- **Preview** in the middle: a still of the video at the playhead, drawn by `mvg_drum.py --snapshot`
+  in a few seconds after every change (or on request, with "Preview after changes" off). Under it
+  the song in time: its sections as blocks, a tick per lyric line, and the playhead to click or
+  drag. Play plays the song; the preview is drawn where it is paused.
+- **Cover and files**: what is in the song's folder and where each file came from (Mureka, you,
+  rendered here), and the cover to choose: Mureka's picture, its moving cover, or a picture or video
+  of your own, added with a click or dropped onto the page.
+- **Lyrics**: `lyrics.txt` to edit, with buttons to move the playhead to the cursor's line and to
+  set that line's start or end to the playhead. Ctrl+S saves.
+- **Render**: the whole song or a part, the video's name, progress with the renderer's own output,
+  Stop, the rendered videos to watch, and the command line that does the same.
+- **Settings** on the right: every option of `mvg_drum.py`, read from its own parser, in groups,
+  with a search field. A copper dot marks a changed setting, a click on it puts the default back;
+  pointing at a setting shows its option and help at the bottom. Presets keep a look under a name
+  (in `~/.config/mvg/presets.json`); a few starting points come with the program.
+
+Settings are remembered per song (`mvg.json` in its folder), and a song opened for the first time
+starts with the look last used. A preset holds the look only: title, artist, tempo and lyric timing
+stay with the song.
+
+The server listens on 127.0.0.1 and takes requests only from its own page (a key made anew at each
+start), so other pages open in the browser cannot drive it. `--host` serves on another address, for
+a browser on another computer; the page then opens only with the key in the address that is printed.
+
 ## Song folders
 
 Songs are fetched into `songs/<id>-<title>`, e.g. `songs/123456789012345-my-song`:
@@ -43,6 +82,7 @@ Songs are fetched into `songs/<id>-<title>`, e.g. `songs/123456789012345-my-song
 | `cover-mureka.mp4` | the moving cover, a looped video, when the song was made with one on Mureka |
 | `avatar.*` | the creator's picture |
 | `audio.mp3` | the song |
+| `mvg.json` | the settings the graphical front end remembers for the song |
 
 To prepare a song before rendering, fetch it alone, then change or add files in its folder (edit
 `lyrics.txt`, put a video of your own there as `cover.mp4`) and render from the folder:

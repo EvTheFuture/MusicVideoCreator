@@ -1,0 +1,2590 @@
+<!DOCTYPE html>
+<!--
+    The page of mvg_gui.py: songs on the left, the preview with its
+    timeline and the song's files, lyrics and rendering in the middle,
+    every setting of mvg_drum.py on the right.
+
+    Plain HTML, CSS and JavaScript, nothing loaded from the network.
+    mvg_gui.py fills in the run's key and serves the data under /api.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Video Creator</title>
+<style>
+:root {
+    --ink: #0f141b;
+    --desk: #161d27;
+    --raised: #1e2733;
+    --line: #2b3646;
+    --text: #e6ebf2;
+    --dim: #8f9db1;
+    --copper: #e5a46a;
+    --copper-ink: #2a1a0b;
+    --steel: #8ab8e2;
+    --good: #86d3a6;
+    --bad: #f08f7e;
+    --radius: 6px;
+    color-scheme: dark;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html, body {
+    margin: 0;
+    height: 100%;
+}
+
+body {
+    background: var(--ink);
+    color: var(--text);
+    font: 13px/1.45 "Noto Sans", system-ui, sans-serif;
+}
+
+button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+:focus-visible {
+    outline: 2px solid var(--steel);
+    outline-offset: 1px;
+}
+
+h1, h2, h3 {
+    margin: 0;
+    font-weight: 600;
+}
+
+/* ------------------------------------------------------------ frame */
+
+#app {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr) 390px;
+    height: 100vh;
+}
+
+#rail, #stage, #desk {
+    overflow-y: auto;
+    min-height: 0;
+}
+
+#rail {
+    background: var(--desk);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+}
+
+#desk {
+    background: var(--desk);
+    border-left: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+}
+
+#stage {
+    padding: 18px 22px 40px;
+}
+
+/* ------------------------------------------------------------ parts */
+
+.btn {
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 5px 11px;
+    white-space: nowrap;
+}
+
+.btn:hover {
+    border-color: var(--dim);
+}
+
+.btn.main {
+    background: var(--copper);
+    border-color: var(--copper);
+    color: var(--copper-ink);
+    font-weight: 600;
+}
+
+.btn.main:hover {
+    filter: brightness(1.08);
+}
+
+.btn.quiet {
+    background: none;
+    border-color: transparent;
+    color: var(--dim);
+}
+
+.btn.quiet:hover {
+    color: var(--text);
+}
+
+.btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.field {
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 5px 8px;
+    min-width: 0;
+}
+
+.field::placeholder {
+    color: var(--dim);
+}
+
+.dim {
+    color: var(--dim);
+}
+
+.num {
+    font-variant-numeric: tabular-nums;
+}
+
+.bar {
+    height: 6px;
+    background: var(--raised);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.bar > i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--copper);
+    transition: width 0.3s;
+}
+
+.log {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--dim);
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 190px;
+    overflow-y: auto;
+}
+
+/* ------------------------------------------------------------ songs */
+
+#rail header {
+    padding: 16px 16px 12px;
+}
+
+#rail h1 {
+    font-size: 15px;
+    letter-spacing: 0.01em;
+}
+
+#rail header p {
+    margin: 2px 0 0;
+    color: var(--dim);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+#fetch {
+    padding: 0 16px 14px;
+    border-bottom: 1px solid var(--line);
+}
+
+#fetch form {
+    display: flex;
+    gap: 6px;
+}
+
+#fetch .field {
+    flex: 1;
+}
+
+#fetchState {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--dim);
+    overflow-wrap: anywhere;
+}
+
+#songs {
+    list-style: none;
+    margin: 0;
+    padding: 8px;
+    flex: 1;
+}
+
+#songs button {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    padding: 6px;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    text-align: left;
+}
+
+#songs button:hover {
+    background: var(--raised);
+}
+
+#songs button[aria-current="true"] {
+    background: var(--raised);
+    border-color: var(--copper);
+}
+
+#songs img {
+    width: 44px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: 4px;
+    background: var(--ink);
+}
+
+#songs b {
+    display: block;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#songs span {
+    display: block;
+    color: var(--dim);
+    font-size: 12px;
+}
+
+#empty {
+    padding: 14px 16px;
+    color: var(--dim);
+}
+
+/* ------------------------------------------------------------ monitor */
+
+#songHead {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+#songHead h2 {
+    font-size: 20px;
+}
+
+#monitor {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    max-height: 62vh;
+    margin: 0 auto;
+    background: #000;
+    border-radius: var(--radius) var(--radius) 0 0;
+    overflow: hidden;
+}
+
+#monitor img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+#monitor .note {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: rgba(15, 20, 27, 0.78);
+    font-size: 12px;
+    color: var(--dim);
+}
+
+#monitor.busy .note {
+    color: var(--copper);
+}
+
+#monitor.busy img {
+    opacity: 0.55;
+}
+
+#monitor pre {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 46px 18px 18px;
+    background: rgba(15, 20, 27, 0.9);
+    color: var(--bad);
+    white-space: pre-wrap;
+    overflow: auto;
+    font: inherit;
+}
+
+/* The song laid out in time: its sections as blocks, a tick per lyric
+   line, the playhead. The one place the whole song is seen at once */
+#timeline {
+    position: relative;
+    height: 44px;
+    background: var(--desk);
+    border: 1px solid var(--line);
+    border-top: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+    cursor: pointer;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+}
+
+#timeline .sec {
+    position: absolute;
+    top: 0;
+    bottom: 12px;
+    padding: 4px 6px;
+    border-left: 1px solid var(--ink);
+    background: #263447;
+    color: var(--text);
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#timeline .sec.alt {
+    background: #1f2b3c;
+}
+
+#timeline .sec.chorus {
+    background: #3a3140;
+}
+
+#timeline .tick {
+    position: absolute;
+    bottom: 0;
+    height: 12px;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--copper);
+    opacity: 0.75;
+}
+
+#timeline .part {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(15, 20, 27, 0.62);
+    pointer-events: none;
+}
+
+#playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: #fff;
+    pointer-events: none;
+}
+
+#transport {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 18px;
+    flex-wrap: wrap;
+}
+
+#clock {
+    font-size: 22px;
+    font-weight: 600;
+    min-width: 6.2em;
+}
+
+#clock small {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--dim);
+}
+
+#lineNow {
+    flex: 1;
+    min-width: 8em;
+    color: var(--dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#transport label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--dim);
+}
+
+/* ------------------------------------------------------------ tabs */
+
+#tabs {
+    display: flex;
+    gap: 2px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 16px;
+}
+
+#tabs button {
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    padding: 8px 14px;
+    color: var(--dim);
+    font-weight: 600;
+}
+
+#tabs button[aria-selected="true"] {
+    color: var(--text);
+    border-bottom-color: var(--copper);
+}
+
+.panel[hidden] {
+    display: none;
+}
+
+.panel h3 {
+    font-size: 14px;
+    margin: 0 0 4px;
+}
+
+.panel p {
+    margin: 0 0 10px;
+    color: var(--dim);
+    max-width: 68ch;
+}
+
+.tools {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+/* ------------------------------------------------------------ files */
+
+#covers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 22px;
+}
+
+.card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    background: var(--desk);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    text-align: left;
+}
+
+.card:hover {
+    border-color: var(--dim);
+}
+
+.card[aria-pressed="true"] {
+    border-color: var(--copper);
+    box-shadow: 0 0 0 1px var(--copper);
+}
+
+.card .pic {
+    height: 96px;
+    background: var(--ink) center / cover no-repeat;
+}
+
+.card .txt {
+    padding: 7px 9px 8px;
+}
+
+.card b {
+    display: block;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.card span {
+    display: block;
+    color: var(--dim);
+    font-size: 12px;
+}
+
+.card .tag {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    padding: 1px 7px;
+    border-radius: 99px;
+    background: rgba(15, 20, 27, 0.82);
+    font-size: 11px;
+    color: var(--text);
+}
+
+.card .bin {
+    position: absolute;
+    right: 5px;
+    top: 5px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(15, 20, 27, 0.82);
+    color: var(--text);
+    font-size: 16px;
+    line-height: 24px;
+    text-align: center;
+}
+
+.card .bin:hover {
+    background: var(--bad);
+    color: var(--ink);
+}
+
+.card.add {
+    justify-content: center;
+    align-items: center;
+    min-height: 150px;
+    border-style: dashed;
+    color: var(--dim);
+    text-align: center;
+    padding: 12px;
+    cursor: pointer;
+}
+
+.card.add.over {
+    border-color: var(--copper);
+    color: var(--text);
+}
+
+table.files {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+table.files th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--dim);
+    padding: 4px 10px 4px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+table.files td {
+    padding: 5px 10px 5px 0;
+    border-bottom: 1px solid var(--raised);
+    vertical-align: top;
+}
+
+table.files td:nth-child(3) {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.from {
+    display: inline-block;
+    padding: 0 7px;
+    border-radius: 99px;
+    font-size: 11px;
+    border: 1px solid var(--line);
+    color: var(--dim);
+}
+
+.from.mureka {
+    color: var(--steel);
+    border-color: #35506c;
+}
+
+.from.yours {
+    color: var(--copper);
+    border-color: #6b4a2b;
+}
+
+/* ------------------------------------------------------------ lyrics */
+
+#lyricsText {
+    display: block;
+    width: 100%;
+    height: 46vh;
+    min-height: 240px;
+    padding: 10px 12px;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font: 13px/1.6 "Noto Sans Mono", "DejaVu Sans Mono", monospace;
+    tab-size: 4;
+    resize: vertical;
+    white-space: pre;
+}
+
+#lyricsState {
+    color: var(--dim);
+}
+
+#lyricsState.unsaved {
+    color: var(--copper);
+}
+
+/* ------------------------------------------------------------ render */
+
+.grid2 {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 8px 14px;
+    align-items: center;
+    max-width: 620px;
+    margin-bottom: 14px;
+}
+
+.grid2 .inline {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.grid2 input[type="number"] {
+    width: 86px;
+}
+
+#renderJob {
+    max-width: 760px;
+    margin: 14px 0;
+}
+
+#renderNow {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 5px;
+}
+
+#command {
+    user-select: all;
+}
+
+#videos video {
+    display: block;
+    width: 100%;
+    max-width: 760px;
+    border-radius: var(--radius);
+    background: #000;
+    margin: 6px 0 4px;
+}
+
+/* ------------------------------------------------------------ settings */
+
+#deskHead {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--line);
+}
+
+#deskHead h2 {
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+#presetRow, #presetSave {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+#presetRow select, #presetSave input, #find {
+    flex: 1;
+    min-width: 0;
+}
+
+#find {
+    width: 100%;
+}
+
+#groups {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0 12px;
+}
+
+.group > h3 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--desk);
+}
+
+.group > h3 button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 9px 16px;
+    background: none;
+    border: 0;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.group > h3 button::before {
+    content: "";
+    width: 0;
+    height: 0;
+    border: 4px solid transparent;
+    border-left-color: var(--dim);
+    transform: rotate(90deg) translate(2px, 2px);
+}
+
+.group.shut > h3 button::before {
+    transform: none;
+}
+
+.group.shut .rows {
+    display: none;
+}
+
+/* A search looks into shut groups too */
+.group.shut.found .rows {
+    display: block;
+}
+
+.group .count {
+    margin-left: auto;
+    color: var(--copper);
+    font-weight: 400;
+    font-size: 12px;
+}
+
+.group .needs {
+    color: var(--dim);
+    font-weight: 400;
+    font-size: 12px;
+}
+
+.group.idle .rows {
+    opacity: 0.5;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 5fr) minmax(0, 7fr);
+    gap: 8px;
+    align-items: center;
+    padding: 4px 16px 4px 10px;
+    min-height: 34px;
+}
+
+.row:hover, .row:focus-within {
+    background: var(--raised);
+}
+
+.row .dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: default;
+}
+
+.row.changed .dot {
+    background: var(--copper);
+    cursor: pointer;
+}
+
+.row.changed .name {
+    color: var(--text);
+}
+
+.row .name {
+    color: #c3ccd9;
+}
+
+.row .ctl {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+}
+
+.row input[type="range"] {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--copper);
+}
+
+.row input[type="number"] {
+    width: 68px;
+    flex: none;
+}
+
+.row input[type="text"], .row select {
+    flex: 1;
+    width: 100%;
+}
+
+.row .unit {
+    color: var(--dim);
+    font-size: 12px;
+    flex: none;
+}
+
+.seg {
+    display: flex;
+    flex: 1;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.seg button {
+    flex: 1;
+    padding: 4px 6px;
+    background: var(--ink);
+    border: 0;
+    border-left: 1px solid var(--line);
+    color: var(--dim);
+}
+
+.seg button:first-child {
+    border-left: 0;
+}
+
+.seg button[aria-pressed="true"] {
+    background: var(--copper);
+    color: var(--copper-ink);
+    font-weight: 600;
+}
+
+.switch {
+    position: relative;
+    width: 34px;
+    height: 18px;
+    flex: none;
+}
+
+.switch input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.switch i {
+    position: absolute;
+    inset: 0;
+    border-radius: 99px;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    pointer-events: none;
+}
+
+.switch i::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--dim);
+    transition: transform 0.12s;
+}
+
+.switch input:checked + i {
+    background: var(--copper);
+    border-color: var(--copper);
+}
+
+.switch input:checked + i::after {
+    background: var(--copper-ink);
+    transform: translateX(16px);
+}
+
+.switch input:focus-visible + i {
+    outline: 2px solid var(--steel);
+    outline-offset: 1px;
+}
+
+#hint {
+    padding: 10px 16px 12px;
+    border-top: 1px solid var(--line);
+    background: var(--ink);
+    min-height: 74px;
+    font-size: 12px;
+    color: var(--dim);
+}
+
+#hint b {
+    color: var(--steel);
+    font-weight: 600;
+    margin-right: 6px;
+}
+
+/* ------------------------------------------------------------ notes */
+
+#toasts {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 10;
+    max-width: 420px;
+}
+
+.toast {
+    padding: 9px 13px;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--good);
+    border-radius: var(--radius);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.toast.bad {
+    border-left-color: var(--bad);
+}
+
+@media (max-width: 1180px) {
+
+    html, body {
+        height: auto;
+    }
+
+    #app {
+        grid-template-columns: 1fr;
+        height: auto;
+    }
+
+    #rail, #stage, #desk {
+        overflow: visible;
+    }
+
+    #rail, #desk {
+        border: 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    #songs {
+        display: flex;
+        overflow-x: auto;
+    }
+
+    #songs li {
+        flex: 0 0 220px;
+    }
+
+    #groups {
+        overflow: visible;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    * {
+        transition: none !important;
+    }
+}
+</style>
+</head>
+<body>
+<div id="app">
+    <aside id="rail">
+        <header>
+            <h1>Music Video Creator</h1>
+            <p id="root"></p>
+        </header>
+        <div id="fetch">
+            <form id="fetchForm">
+                <input class="field" id="link" placeholder="Paste a Mureka song link" aria-label="Mureka song link">
+                <button class="btn main" id="fetchGo">Fetch</button>
+            </form>
+            <div id="fetchState" hidden>
+                <div class="bar"><i id="fetchBar"></i></div>
+                <div id="fetchNow"></div>
+            </div>
+        </div>
+        <ul id="songs"></ul>
+        <div id="empty" hidden>No songs yet. Paste a song's link from Mureka above and fetch it.</div>
+    </aside>
+
+    <main id="stage">
+        <div id="noSong" class="dim">Choose a song on the left, or fetch one from Mureka.</div>
+        <div id="song" hidden>
+            <div id="songHead">
+                <h2 id="songTitle"></h2>
+                <span class="dim" id="songArtist"></span>
+            </div>
+
+            <div id="monitor">
+                <img id="shot" alt="Preview of the video at the playhead">
+                <span class="note" id="shotNote">No preview yet</span>
+                <pre id="shotError" hidden></pre>
+            </div>
+            <div id="timeline" title="Click or drag to move the playhead">
+                <div id="playhead"></div>
+            </div>
+
+            <div id="transport">
+                <button class="btn" id="play">Play</button>
+                <button class="btn quiet" id="prevLine" title="To the lyric line before">Line before</button>
+                <button class="btn quiet" id="nextLine" title="To the next lyric line">Next line</button>
+                <span class="num" id="clock"></span>
+                <span id="lineNow"></span>
+                <label><input type="checkbox" id="auto" checked> Preview after changes</label>
+                <select class="field" id="previewHeight" aria-label="Preview size">
+                    <option value="540">Draft, 540p</option>
+                    <option value="720" selected>Good, 720p</option>
+                    <option value="1080">Full, 1080p</option>
+                </select>
+                <button class="btn" id="refresh">Preview now</button>
+            </div>
+            <audio id="player" preload="metadata"></audio>
+
+            <div id="tabs" role="tablist">
+                <button role="tab" data-tab="files" aria-selected="true">Cover and files</button>
+                <button role="tab" data-tab="lyrics" aria-selected="false">Lyrics</button>
+                <button role="tab" data-tab="render" aria-selected="false">Render</button>
+            </div>
+
+            <section class="panel" id="tab-files">
+                <h3>Cover</h3>
+                <p>The cover shows on the left of the video and, blurred, behind everything. A video plays
+                looped. Choose one of the song's own, or add a picture or video of yours.</p>
+                <div id="covers"></div>
+
+                <h3>In this song's folder</h3>
+                <p id="folderPath"></p>
+                <div class="tools">
+                    <button class="btn" id="refetch">Fetch again from Mureka</button>
+                    <span class="dim">Downloads cover, moving cover and audio anew. Your lyrics and files stay.</span>
+                </div>
+                <table class="files">
+                    <thead><tr><th>File</th><th>What it is</th><th>Size</th><th>From</th></tr></thead>
+                    <tbody id="files"></tbody>
+                </table>
+            </section>
+
+            <section class="panel" id="tab-lyrics" hidden>
+                <div class="tools">
+                    <button class="btn main" id="saveLyrics">Save lyrics</button>
+                    <button class="btn" id="gotoLine" title="Move the playhead to the line the cursor is on">Playhead to this line</button>
+                    <button class="btn" id="stampStart" title="Set the start of the line the cursor is on to the playhead's time">Line starts at playhead</button>
+                    <button class="btn" id="stampEnd" title="Set the end of the line the cursor is on to the playhead's time">Line ends at playhead</button>
+                    <button class="btn quiet" id="resetLyrics">Back to Mureka's lyrics</button>
+                    <span id="lyricsState"></span>
+                </div>
+                <textarea id="lyricsText" spellcheck="false" aria-label="Lyrics"></textarea>
+                <p style="margin-top:8px">One line per lyric line: start, optionally " - " and the end, then the
+                words. Times as m:ss.cc. A name in [brackets] on its own line starts a section. Lines starting
+                with # are notes. Play the song, pause where a line should start, and set it from the playhead.</p>
+            </section>
+
+            <section class="panel" id="tab-render" hidden>
+                <div class="grid2">
+                    <span>Part of the song</span>
+                    <div class="inline">
+                        <label><input type="radio" name="part" id="partAll" checked> All of it</label>
+                        <label><input type="radio" name="part" id="partSome"> From</label>
+                        <input class="field num" type="number" id="start" min="0" step="1" value="0"> s for
+                        <input class="field num" type="number" id="duration" min="1" step="1" value="30"> s
+                        <button class="btn quiet" id="startHere">Start at the playhead</button>
+                    </div>
+                    <span>Video file</span>
+                    <input class="field" id="output" aria-label="Name of the video file">
+                </div>
+                <div class="tools">
+                    <button class="btn main" id="render">Render video</button>
+                    <button class="btn" id="stop" hidden>Stop</button>
+                </div>
+                <div id="renderJob" hidden>
+                    <div id="renderNow"><span id="renderText"></span><span class="num" id="renderPercent"></span></div>
+                    <div class="bar"><i id="renderBar"></i></div>
+                    <pre class="log" id="renderLog"></pre>
+                </div>
+                <h3 style="margin-top:20px">Rendered videos</h3>
+                <div id="videos"></div>
+                <h3 style="margin-top:20px">The same on the command line</h3>
+                <pre class="log" id="command"></pre>
+            </section>
+        </div>
+    </main>
+
+    <aside id="desk">
+        <div id="deskHead">
+            <h2>Settings</h2>
+            <div id="presetRow">
+                <select class="field" id="preset" aria-label="Preset"></select>
+                <button class="btn" id="presetNew">Save as preset</button>
+            </div>
+            <form id="presetSave" hidden>
+                <input class="field" id="presetName" placeholder="Name of the preset" maxlength="60">
+                <button class="btn main">Save</button>
+                <button class="btn quiet" type="button" id="presetCancel">Cancel</button>
+            </form>
+            <input class="field" id="find" type="search" placeholder="Find a setting" aria-label="Find a setting">
+        </div>
+        <div id="groups"></div>
+        <div id="hint">Point at a setting to see what it does. A copper dot marks a changed setting: click the
+        dot to put it back.</div>
+    </aside>
+</div>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+"use strict";
+
+const KEY = "/*KEY*/";
+
+// Everything the page knows: the options' schema, the songs, the open song
+// and what is set for it
+const S = {
+    schema: [], byDest: {}, groups: [], builtin: {}, presets: {}, last: {}, songs: [],
+    song: null, settings: {}, cover: "", time: 0, playing: false, lines: [], sections: [],
+    fetchJob: null, renderJob: null,
+};
+
+const $ = function (id) {
+    return document.getElementById(id);
+};
+
+// ---------------------------------------------------------------- helpers
+
+// An element with attributes, listeners (on...) and children
+function h(tag, props) {
+
+    const el = document.createElement(tag);
+
+    for (const key of Object.keys(props || {})) {
+        const v = props[key];
+
+        if (key === "class") {
+            el.className = v;
+        } else if (key === "text") {
+            el.textContent = v;
+        } else if (key.startsWith("on")) {
+            el.addEventListener(key.slice(2), v);
+        } else if (v === true) {
+            el.setAttribute(key, "");
+        } else if (v !== false && v !== null && v !== undefined) {
+            el.setAttribute(key, v);
+        }
+    }
+
+    for (let i = 2; i < arguments.length; i++) {
+        const kid = arguments[i];
+
+        if (kid !== null && kid !== undefined && kid !== false) {
+            el.append(kid);
+        }
+    }
+
+    return el;
+}
+
+async function call(path, body) {
+
+    const res = await fetch(path, {
+        method: body === undefined ? "GET" : "POST",
+        headers: { "X-MVG-Key": KEY, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = await res.json().catch(function () {
+        return { error: "The program gave no answer" };
+    });
+
+    if (!res.ok) {
+        throw new Error(data.error || res.statusText);
+    }
+
+    return data;
+}
+
+function media(name, kind) {
+
+    return "/" + (kind || "media") + "/" + encodeURIComponent(S.song.id) + "/" + encodeURIComponent(name) + "?k=" + KEY;
+}
+
+function toast(text, bad) {
+
+    const el = h("div", { class: "toast" + (bad ? " bad" : ""), text: text });
+    $("toasts").append(el);
+    setTimeout(function () {
+        el.remove();
+    }, bad ? 9000 : 3500);
+}
+
+function fail(err) {
+
+    toast(err.message || String(err), true);
+}
+
+function megabytes(n) {
+
+    return n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " kB";
+}
+
+// Seconds as m:ss.cc, the lyrics file's form, or m:ss.d for the display
+function clock(sec, digits) {
+
+    const d = digits === undefined ? 2 : digits;
+    const whole = Math.max(0, sec);
+    const m = Math.floor(whole / 60);
+    const s = whole - m * 60;
+    const text = s.toFixed(d);
+
+    return m + ":" + (s < 10 ? "0" : "") + (text.startsWith("60") ? (59.99).toFixed(d) : text);
+}
+
+function seconds(text) {
+
+    let sec = 0;
+
+    for (const part of String(text).split(":")) {
+        sec = sec * 60 + parseFloat(part);
+    }
+
+    return sec;
+}
+
+function same(a, b) {
+
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function later(fn, ms) {
+
+    let timer = 0;
+
+    return function () {
+        clearTimeout(timer);
+        timer = setTimeout(fn, ms);
+    };
+}
+
+// ---------------------------------------------------------------- songs
+
+function showSongs() {
+
+    const list = $("songs");
+    list.textContent = "";
+    $("empty").hidden = S.songs.length > 0;
+
+    for (const song of S.songs) {
+        const pic = song.picture
+            ? "/thumb/" + encodeURIComponent(song.id) + "/" + encodeURIComponent(song.picture) + "?k=" + KEY : "";
+        list.append(h("li", null, h("button", {
+            "aria-current": S.song && S.song.id === song.id ? "true" : "false",
+            onclick: function () {
+                openSong(song.id);
+            },
+        }, h("img", { src: pic, alt: "", loading: "lazy" }),
+           h("div", null, h("b", { text: song.title }),
+             h("span", { text: (song.artist || "") + (song.moving ? (song.artist ? ", " : "") + "moving cover" : "") })))));
+    }
+}
+
+async function loadState() {
+
+    const data = await call("/api/state");
+    S.schema = data.schema;
+    S.groups = data.groups;
+    S.builtin = data.builtin;
+    S.presets = data.presets;
+    S.last = data.last;
+    S.songs = data.songs;
+    S.byDest = {};
+
+    for (const item of S.schema) {
+        S.byDest[item.dest] = item;
+    }
+
+    $("root").textContent = data.root;
+    showSongs();
+    showPresets();
+}
+
+async function openSong(id) {
+
+    try {
+        const song = await call("/api/song?id=" + encodeURIComponent(id));
+        const first = !S.song || S.song.id !== id;
+        $("player").pause();
+        S.song = song;
+
+        // A song opened for the first time starts from the last settings used
+        S.settings = song.saved ? song.settings : Object.assign({}, S.last);
+        S.cover = song.cover;
+        S.time = first ? 0 : Math.min(S.time, song.length || 0);
+        localStorage.setItem("mvg.song", id);
+        $("noSong").hidden = true;
+        $("song").hidden = false;
+        $("songTitle").textContent = song.title;
+        $("songArtist").textContent = song.artist;
+        $("player").src = song.audio ? media(song.audio) : "";
+        $("lyricsText").value = song.lyrics;
+        lyricsSaved();
+        $("partAll").checked = !(song.start || song.duration);
+        $("partSome").checked = !$("partAll").checked;
+        $("start").value = song.start || 0;
+        $("duration").value = song.duration || 30;
+        $("output").value = song.output;
+        $("output").placeholder = song.title.replace(/[^\w\s.-]/g, "").trim().replace(/\s+/g, "_") + ".mp4";
+        showSongs();
+        showSettings();
+        showFiles();
+        showVideos();
+        readLyrics();
+
+        // The song's very start is black (the fade in): open on the first
+        // sung line instead, where there is something to judge
+        if (first && S.lines.length) {
+            S.time = Math.min(song.length, S.lines[0].t + 0.5);
+        }
+
+        showTime();
+        showCommand();
+        preview();
+    } catch (err) {
+        fail(err);
+    }
+}
+
+// What a preview, a render and the song's memory are made from
+function request() {
+
+    const some = $("partSome").checked;
+
+    return {
+        song: S.song.id, settings: S.settings, cover: S.cover, output: $("output").value.trim(),
+        start: some ? Math.max(0, parseFloat($("start").value) || 0) : 0,
+        duration: some ? Math.max(0, parseFloat($("duration").value) || 0) : 0,
+    };
+}
+
+const remember = later(function () {
+
+    if (!S.song) {
+        return;
+    }
+
+    call("/api/remember", request()).catch(fail);
+
+    // The look, without what belongs to this song, starts the next new song
+    S.last = {};
+
+    for (const dest of Object.keys(S.settings)) {
+
+        if (!S.byDest[dest].perSong) {
+            S.last[dest] = S.settings[dest];
+        }
+    }
+}, 600);
+
+const showCommand = later(function () {
+
+    if (S.song) {
+        call("/api/command", request()).then(function (data) {
+            $("command").textContent = data.command;
+        }).catch(function (err) {
+            $("command").textContent = err.message;
+        });
+    }
+}, 400);
+
+// After any change to what the video looks like
+function changed() {
+
+    remember();
+    showCommand();
+    schedulePreview();
+}
+
+// ---------------------------------------------------------------- preview
+
+let previewRun = 0;
+let shotUrl = "";
+
+async function preview() {
+
+    if (!S.song) {
+        return;
+    }
+
+    const run = ++previewRun;
+    const monitor = $("monitor");
+    const size = String(S.settings.size || "1920x1080").split("x");
+    monitor.style.aspectRatio = (parseInt(size[0], 10) || 16) + " / " + (parseInt(size[1], 10) || 9);
+    monitor.classList.add("busy");
+    $("shotNote").textContent = "Drawing " + clock(S.time, 1);
+
+    try {
+        const res = await fetch("/api/preview", {
+            method: "POST",
+            headers: { "X-MVG-Key": KEY, "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign(request(), {
+                time: S.time, height: parseInt($("previewHeight").value, 10),
+            })),
+        });
+
+        // A newer preview is on its way
+        if (run !== previewRun || res.status === 409) {
+            return;
+        }
+
+        if (!res.ok) {
+            const data = await res.json().catch(function () {
+                return {};
+            });
+            throw new Error(data.error || "The preview failed");
+        }
+
+        const blob = await res.blob();
+
+        if (run !== previewRun) {
+            return;
+        }
+
+        URL.revokeObjectURL(shotUrl);
+        shotUrl = URL.createObjectURL(blob);
+        $("shot").src = shotUrl;
+        $("shotError").hidden = true;
+        $("shotNote").textContent = clock(S.time, 1) + ", drawn in " + res.headers.get("X-MVG-Seconds") + " s";
+    } catch (err) {
+
+        if (run === previewRun) {
+            $("shotError").textContent = err.message;
+            $("shotError").hidden = false;
+            $("shotNote").textContent = "The preview failed";
+        }
+    } finally {
+
+        if (run === previewRun) {
+            monitor.classList.remove("busy");
+        }
+    }
+}
+
+const previewSoon = later(preview, 350);
+
+function schedulePreview() {
+
+    if ($("auto").checked && !S.playing) {
+        previewSoon();
+    } else if (!S.playing) {
+        $("shotNote").textContent = "Changed since this preview";
+    }
+}
+
+// ---------------------------------------------------------------- time
+
+const LINE = /^\s*(\d+(?::\d+){0,2}(?:\.\d+)?)\s*(?:-\s*(\d+(?::\d+){0,2}(?:\.\d+)?))?\s+(\S.*?)\s*$/;
+const SECTION = /^\s*\[([^\]]*)\]\s*$/;
+
+// The lyrics text as sections and timed lines, for the timeline
+function readLyrics() {
+
+    S.lines = [];
+    S.sections = [];
+    let pending = null;
+
+    $("lyricsText").value.split("\n").forEach(function (raw, n) {
+
+        if (!raw.trim() || raw.trim().startsWith("#")) {
+            return;
+        }
+
+        const sec = SECTION.exec(raw);
+
+        if (sec) {
+            pending = sec[1].trim() || "Section";
+            return;
+        }
+
+        const m = LINE.exec(raw);
+
+        if (!m) {
+            return;
+        }
+
+        const line = { t: seconds(m[1]), e: m[2] ? seconds(m[2]) : 0, text: m[3], row: n };
+
+        if (pending !== null) {
+            S.sections.push({ name: pending, t: line.t });
+            pending = null;
+        }
+
+        S.lines.push(line);
+    });
+
+    S.lines.sort(function (a, b) {
+        return a.t - b.t;
+    });
+    S.sections.sort(function (a, b) {
+        return a.t - b.t;
+    });
+    showTimeline();
+}
+
+function showTimeline() {
+
+    const box = $("timeline");
+    const total = S.song ? S.song.length : 0;
+
+    for (const old of box.querySelectorAll(".sec, .tick, .part")) {
+        old.remove();
+    }
+
+    if (!total) {
+        return;
+    }
+
+    S.sections.forEach(function (sec, i) {
+        const end = i + 1 < S.sections.length ? S.sections[i + 1].t : total;
+        const chorus = /chorus|refr|hook/i.test(sec.name);
+        box.append(h("div", {
+            class: "sec" + (chorus ? " chorus" : i % 2 ? " alt" : ""), text: sec.name,
+            style: "left:" + (sec.t / total * 100) + "%;width:" + (Math.max(0, end - sec.t) / total * 100) + "%",
+        }));
+    });
+
+    for (const line of S.lines) {
+        box.append(h("div", { class: "tick", title: clock(line.t) + "  " + line.text,
+                              style: "left:" + (line.t / total * 100) + "%" }));
+    }
+
+    // The part being rendered, when it is not the whole song
+    const req = request();
+
+    if (req.start > 0) {
+        box.append(h("div", { class: "part", style: "left:0;width:" + (req.start / total * 100) + "%" }));
+    }
+
+    if (req.duration > 0 && req.start + req.duration < total) {
+        box.append(h("div", { class: "part", style: "left:" + ((req.start + req.duration) / total * 100) + "%;right:0" }));
+    }
+
+    box.append($("playhead"));
+}
+
+function showTime() {
+
+    const total = S.song ? S.song.length : 0;
+    $("clock").textContent = "";
+    $("clock").append(clock(S.time, 1), h("small", { text: " / " + clock(total, 0) }));
+    $("playhead").style.left = (total ? S.time / total * 100 : 0) + "%";
+    let now = null;
+
+    for (const line of S.lines) {
+
+        if (line.t <= S.time + 0.001) {
+            now = line;
+        }
+    }
+
+    $("lineNow").textContent = now ? now.text : "";
+}
+
+function seek(sec) {
+
+    const total = S.song ? S.song.length : 0;
+    S.time = Math.max(0, Math.min(total, sec));
+    const player = $("player");
+
+    if (player.readyState > 0 && Math.abs(player.currentTime - S.time) > 0.05) {
+        player.currentTime = S.time;
+    }
+
+    showTime();
+    schedulePreview();
+}
+
+function stepLine(way) {
+
+    const starts = S.lines.map(function (l) {
+        return l.t;
+    });
+    const next = way > 0
+        ? starts.find(function (t) {
+            return t > S.time + 0.05;
+        })
+        : starts.reverse().find(function (t) {
+            return t < S.time - 0.05;
+        });
+
+    if (next !== undefined) {
+        seek(next);
+    }
+}
+
+// ---------------------------------------------------------------- settings
+
+function valueOf(dest) {
+
+    return dest in S.settings ? S.settings[dest] : S.byDest[dest].default;
+}
+
+function setValue(dest, value) {
+
+    const item = S.byDest[dest];
+
+    if (value === "" || value === null || value === undefined || same(value, item.default)) {
+        delete S.settings[dest];
+    } else {
+        S.settings[dest] = value;
+    }
+
+    markRows();
+    changed();
+}
+
+function hint(item) {
+
+    $("hint").textContent = "";
+    $("hint").append(h("b", { text: item.flag }), item.help);
+}
+
+// The control of one option, and how to show a value in it
+function control(item) {
+
+    const value = valueOf(item.dest);
+
+    if (item.kind === "bool") {
+        const box = h("input", { type: "checkbox", "aria-label": item.label, onchange: function () {
+            setValue(item.dest, box.checked);
+        } });
+        box.checked = !!value;
+
+        return [h("label", { class: "switch" }, box, h("i"))];
+    }
+
+    if (item.kind === "multi") {
+        const seg = h("div", { class: "seg" });
+
+        for (const choice of item.choices) {
+            seg.append(h("button", { type: "button", text: choice,
+                                     "aria-pressed": value.includes(choice) ? "true" : "false", onclick: function () {
+                const now = valueOf(item.dest);
+                const next = item.choices.filter(function (c) {
+                    return c === choice ? !now.includes(c) : now.includes(c);
+                });
+                setValue(item.dest, next);
+
+                for (const b of seg.children) {
+                    b.setAttribute("aria-pressed", next.includes(b.textContent) ? "true" : "false");
+                }
+            } }));
+        }
+
+        return [seg];
+    }
+
+    if (item.kind === "choice") {
+        const choices = item.default === "" ? [""].concat(item.choices) : item.choices;
+
+        // A few short choices side by side, more of them in a list
+        if (choices.join("").length <= 22 && choices.length <= 5) {
+            const seg = h("div", { class: "seg" });
+
+            for (const choice of choices) {
+                seg.append(h("button", { type: "button", text: choice || "auto", "data-v": choice,
+                                         "aria-pressed": String(value) === choice ? "true" : "false", onclick: function () {
+                    setValue(item.dest, choice);
+
+                    for (const b of seg.children) {
+                        b.setAttribute("aria-pressed", b.dataset.v === choice ? "true" : "false");
+                    }
+                } }));
+            }
+
+            return [seg];
+        }
+
+        const sel = h("select", { class: "field", "aria-label": item.label, onchange: function () {
+            setValue(item.dest, sel.value);
+        } });
+
+        for (const choice of choices) {
+            sel.append(h("option", { value: choice, text: choice || "auto" }));
+        }
+
+        sel.value = String(value);
+
+        return [sel];
+    }
+
+    if (item.kind === "number" || item.kind === "switch") {
+        const out = [];
+        const ranged = item.min !== null && item.max !== null;
+        const num = h("input", { class: "field num", type: "number", step: item.step, "aria-label": item.label,
+                                 min: item.min, max: item.max });
+        const slide = ranged && !item.optional
+            ? h("input", { type: "range", min: item.min, max: item.max, step: item.step, "aria-label": item.label }) : null;
+        let on = null;
+
+        const read = function (text) {
+            const v = item.whole ? parseInt(text, 10) : parseFloat(text);
+
+            return isNaN(v) ? null : v;
+        };
+
+        // A switch: off, or on with its number (--still-background 2)
+        if (item.kind === "switch") {
+            on = h("input", { type: "checkbox", "aria-label": item.label, onchange: function () {
+                num.disabled = !on.checked;
+
+                if (slide) {
+                    slide.disabled = !on.checked;
+                }
+
+                setValue(item.dest, on.checked ? (read(num.value) === null ? item.const : read(num.value)) : null);
+            } });
+            on.checked = value !== null;
+            out.push(h("label", { class: "switch" }, on, h("i")));
+        }
+
+        if (item.optional) {
+            num.placeholder = item.dest === "bpm" && S.song && S.song.tempo ? String(S.song.tempo) : "auto";
+        }
+
+        num.value = value === null ? (item.kind === "switch" ? item.const : "") : value;
+
+        if (slide) {
+            slide.value = value === null ? item.const : value;
+            slide.disabled = item.kind === "switch" && value === null;
+            slide.addEventListener("input", function () {
+                num.value = slide.value;
+            });
+            slide.addEventListener("change", function () {
+                setValue(item.dest, read(slide.value));
+            });
+            out.push(slide);
+        }
+
+        num.disabled = item.kind === "switch" && value === null;
+        num.addEventListener("change", function () {
+
+            if (slide) {
+                slide.value = num.value;
+            }
+
+            // A switch that is on keeps its number even when that is the
+            // one it starts with
+            if (item.kind === "switch") {
+                S.settings[item.dest] = read(num.value) === null ? item.const : read(num.value);
+                markRows();
+                changed();
+            } else {
+                setValue(item.dest, read(num.value));
+            }
+        });
+        out.push(num);
+
+        if (item.unit) {
+            out.push(h("span", { class: "unit", text: item.unit }));
+        }
+
+        return out;
+    }
+
+    const text = h("input", { class: "field", type: "text", "aria-label": item.label, onchange: function () {
+        setValue(item.dest, text.value.trim());
+    } });
+    text.value = value;
+
+    if (item.dest === "title" && S.song) {
+        text.placeholder = S.song.title;
+    } else if (item.dest === "artist" && S.song) {
+        text.placeholder = S.song.artist;
+    } else if (item.default) {
+        text.placeholder = item.default;
+    }
+
+    if (item.options) {
+        const list = h("datalist", { id: "list-" + item.dest });
+
+        for (const option of item.options) {
+            list.append(h("option", { value: option }));
+        }
+
+        text.setAttribute("list", list.id);
+
+        return [text, list];
+    }
+
+    return [text];
+}
+
+function showSettings() {
+
+    const box = $("groups");
+    const shut = JSON.parse(localStorage.getItem("mvg.shut") || '["Advanced"]');
+    box.textContent = "";
+
+    for (const group of S.groups) {
+        const rows = h("div", { class: "rows" });
+
+        for (const item of S.schema) {
+
+            if (item.group !== group.name) {
+                continue;
+            }
+
+            const row = h("div", { class: "row", "data-dest": item.dest,
+                                   "data-find": (item.label + " " + item.flag + " " + item.help).toLowerCase(),
+                                   onmouseenter: function () {
+                                       hint(item);
+                                   }, onfocusin: function () {
+                                       hint(item);
+                                   } },
+                h("button", { class: "dot", type: "button", title: "Back to the default", tabindex: "-1", onclick: function () {
+
+                    if (item.dest in S.settings) {
+                        delete S.settings[item.dest];
+                        showSettings();
+                        changed();
+                    }
+                } }),
+                h("span", { class: "name", text: item.label }));
+            const ctl = h("div", { class: "ctl" });
+
+            for (const part of control(item)) {
+                ctl.append(part);
+            }
+
+            row.append(ctl);
+            rows.append(row);
+        }
+
+        if (!rows.children.length) {
+            continue;
+        }
+
+        const section = h("section", { class: "group" + (shut.includes(group.name) ? " shut" : ""),
+                                       "data-name": group.name, "data-needs": group.needs },
+            h("h3", null, h("button", { type: "button", "aria-expanded": shut.includes(group.name) ? "false" : "true",
+                                        onclick: function () {
+                section.classList.toggle("shut");
+                const now = Array.from(document.querySelectorAll(".group.shut")).map(function (g) {
+                    return g.dataset.name;
+                });
+                localStorage.setItem("mvg.shut", JSON.stringify(now));
+                this.setAttribute("aria-expanded", section.classList.contains("shut") ? "false" : "true");
+            } }, h("span", { text: group.name }), h("span", { class: "needs" }), h("span", { class: "count" }))),
+            rows);
+        box.append(section);
+    }
+
+    markRows();
+    filterRows();
+}
+
+// Which settings are changed, how many per group, and which groups have no
+// effect because their spectrum style is off
+function markRows() {
+
+    const styles = valueOf("spectrum");
+
+    for (const group of document.querySelectorAll(".group")) {
+        let count = 0;
+
+        for (const row of group.querySelectorAll(".row")) {
+            const is = row.dataset.dest in S.settings;
+            row.classList.toggle("changed", is);
+            count += is ? 1 : 0;
+        }
+
+        const idle = group.dataset.needs && !styles.includes(group.dataset.needs);
+        group.classList.toggle("idle", !!idle);
+        group.querySelector(".count").textContent = count ? count + " changed" : "";
+        group.querySelector(".needs").textContent = idle
+            ? "turn on the " + group.dataset.needs + " under Spectrum" : "";
+    }
+}
+
+function filterRows() {
+
+    const words = $("find").value.trim().toLowerCase();
+
+    for (const group of document.querySelectorAll(".group")) {
+        let shown = 0;
+
+        for (const row of group.querySelectorAll(".row")) {
+            const hit = !words || row.dataset.find.includes(words);
+            row.hidden = !hit;
+            shown += hit ? 1 : 0;
+        }
+
+        group.hidden = shown === 0;
+        group.classList.toggle("found", !!words);
+    }
+}
+
+// ---------------------------------------------------------------- presets
+
+function showPresets() {
+
+    const sel = $("preset");
+    sel.textContent = "";
+    sel.append(h("option", { value: "", text: "Presets" }));
+    const mine = h("optgroup", { label: "Yours" });
+    const given = h("optgroup", { label: "Starting points" });
+
+    for (const name of Object.keys(S.presets).sort()) {
+        mine.append(h("option", { value: "mine:" + name, text: name }));
+    }
+
+    for (const name of Object.keys(S.builtin)) {
+        given.append(h("option", { value: "given:" + name, text: name }));
+    }
+
+    if (mine.children.length) {
+        sel.append(mine);
+        const remove = h("optgroup", { label: "Delete a preset of yours" });
+
+        for (const name of Object.keys(S.presets).sort()) {
+            remove.append(h("option", { value: "delete:" + name, text: "Delete " + name }));
+        }
+
+        sel.append(given, remove);
+    } else {
+        sel.append(given);
+    }
+
+    sel.append(h("option", { value: "reset:", text: "Everything back to the defaults" }));
+}
+
+function usePreset(value) {
+
+    const at = value.indexOf(":");
+    const what = value.slice(0, at);
+    const name = value.slice(at + 1);
+    $("preset").value = "";
+
+    if (!S.song || !what) {
+        return;
+    }
+
+    if (what === "delete") {
+        call("/api/preset", { name: name, delete: true }).then(function (data) {
+            S.presets = data.presets;
+            showPresets();
+            toast("Deleted the preset " + name);
+        }).catch(fail);
+
+        return;
+    }
+
+    // A preset changes the look and leaves what belongs to the song
+    const keep = {};
+
+    for (const dest of Object.keys(S.settings)) {
+
+        if (S.byDest[dest].perSong) {
+            keep[dest] = S.settings[dest];
+        }
+    }
+
+    const look = what === "mine" ? S.presets[name] : what === "given" ? S.builtin[name] : {};
+    S.settings = Object.assign({}, look, keep);
+    showSettings();
+    changed();
+    toast(what === "reset" ? "Everything is back to the defaults" : "Using the preset " + name);
+}
+
+// ---------------------------------------------------------------- files
+
+function coverCard(file, auto) {
+
+    const name = auto ? "" : file.name;
+    const card = h("button", { class: "card", type: "button", "aria-pressed": S.cover === name ? "true" : "false",
+                               onclick: function () {
+        S.cover = name;
+        showFiles();
+        changed();
+    } });
+    const pic = h("div", { class: "pic" });
+
+    if (file) {
+        pic.style.backgroundImage = "url('" + media(file.name, "thumb") + "')";
+    }
+
+    card.append(pic);
+
+    if (file && file.cover === "video") {
+        card.append(h("span", { class: "tag", text: "video" }));
+    }
+
+    const what = auto
+        ? (file ? "Now " + file.name : "No cover in the folder")
+        : (file.origin === "mureka" ? "From Mureka" : "Yours") + ", " + megabytes(file.size);
+    card.append(h("div", { class: "txt" }, h("b", { text: auto ? "Automatic" : file.name }), h("span", { text: what })));
+
+    if (!auto && file.origin === "yours") {
+        card.append(h("span", { class: "bin", role: "button", title: "Delete " + file.name, text: "\u00d7", onclick: function (ev) {
+            ev.stopPropagation();
+            call("/api/delete", { song: S.song.id, name: file.name }).then(function () {
+
+                if (S.cover === file.name) {
+                    S.cover = "";
+                }
+
+                return reloadSong();
+            }).then(changed).catch(fail);
+        } }));
+    }
+
+    return card;
+}
+
+function showFiles() {
+
+    const covers = $("covers");
+    covers.textContent = "";
+    const files = S.song.files;
+    covers.append(coverCard(files.find(function (f) {
+        return f.auto;
+    }), true));
+
+    for (const file of files) {
+
+        if (file.cover) {
+            covers.append(coverCard(file, false));
+        }
+    }
+
+    // A picture or video of one's own: chosen in the file dialog or dropped
+    const pick = h("input", { type: "file", hidden: true, accept: "image/*,video/*,.mkv", onchange: function () {
+        upload(pick.files[0]);
+    } });
+    const add = h("label", { class: "card add" }, pick, h("span", { id: "addText", text: "Add a picture or video of yours: click, or drop it here" }));
+    add.addEventListener("dragover", function (ev) {
+        ev.preventDefault();
+        add.classList.add("over");
+    });
+    add.addEventListener("dragleave", function () {
+        add.classList.remove("over");
+    });
+    add.addEventListener("drop", function (ev) {
+        ev.preventDefault();
+        add.classList.remove("over");
+        upload(ev.dataTransfer.files[0]);
+    });
+    covers.append(add);
+
+    $("folderPath").textContent = S.song.folder;
+    const body = $("files");
+    body.textContent = "";
+    const origin = { mureka: "Mureka", yours: "you", made: "rendered here" };
+
+    for (const file of files) {
+        body.append(h("tr", null,
+            h("td", null, h("a", { href: media(file.name), target: "_blank", rel: "noopener", text: file.name,
+                                   style: "color:inherit" })),
+            h("td", { class: "dim", text: file.what }),
+            h("td", { class: "num", text: megabytes(file.size) }),
+            h("td", null, h("span", { class: "from " + file.origin, text: origin[file.origin] }))));
+    }
+}
+
+function upload(file) {
+
+    if (!file || !S.song) {
+        return;
+    }
+
+    const note = $("addText");
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload?song=" + encodeURIComponent(S.song.id) + "&name=" + encodeURIComponent(file.name));
+    xhr.setRequestHeader("X-MVG-Key", KEY);
+    xhr.upload.onprogress = function (ev) {
+        note.textContent = "Adding " + file.name + ", " + Math.round(ev.loaded / ev.total * 100) + "%";
+    };
+    xhr.onerror = function () {
+        fail(new Error("Adding " + file.name + " failed"));
+        showFiles();
+    };
+    xhr.onload = function () {
+        let data = {};
+
+        try {
+            data = JSON.parse(xhr.responseText);
+        } catch (err) {
+            data = { error: "The program gave no answer" };
+        }
+
+        if (xhr.status !== 200) {
+            fail(new Error(data.error));
+            showFiles();
+
+            return;
+        }
+
+        // The file just added becomes the cover
+        S.cover = data.name;
+        reloadSong().then(changed).catch(fail);
+    };
+    xhr.send(file);
+}
+
+// The song's files and renders anew, the page's unsaved state kept
+async function reloadSong() {
+
+    const song = await call("/api/song?id=" + encodeURIComponent(S.song.id));
+    S.song.files = song.files;
+    S.song.renders = song.renders;
+    S.song.moving = song.moving;
+    showFiles();
+    showVideos();
+}
+
+// ---------------------------------------------------------------- lyrics
+
+function lyricsSaved() {
+
+    $("lyricsState").textContent = "";
+    $("lyricsState").classList.remove("unsaved");
+}
+
+async function saveLyrics(reset) {
+
+    try {
+        const data = await call("/api/lyrics", reset ? { song: S.song.id, reset: true }
+                                                      : { song: S.song.id, text: $("lyricsText").value });
+        $("lyricsText").value = data.lyrics;
+        S.song.lyrics = data.lyrics;
+        lyricsSaved();
+        readLyrics();
+        showTime();
+        toast(reset ? "The lyrics are Mureka's again" : "Saved the lyrics");
+        schedulePreview();
+    } catch (err) {
+        fail(err);
+    }
+}
+
+// The line the cursor is on: where it starts and ends in the text
+function cursorLine() {
+
+    const area = $("lyricsText");
+    const text = area.value;
+    const from = text.lastIndexOf("\n", area.selectionStart - 1) + 1;
+    let to = text.indexOf("\n", area.selectionStart);
+    to = to < 0 ? text.length : to;
+
+    return { from: from, to: to, text: text.slice(from, to), match: LINE.exec(text.slice(from, to)) };
+}
+
+function stamp(end) {
+
+    const area = $("lyricsText");
+    const line = cursorLine();
+
+    if (!line.match) {
+        toast("Put the cursor on a lyric line first", true);
+
+        return;
+    }
+
+    const start = end ? line.match[1] : clock(S.time);
+    const stop = end ? clock(S.time) : line.match[2];
+    const span = start + (stop ? " - " + stop : "");
+    const fresh = span.padEnd(20) + " " + line.match[3];
+    area.setRangeText(fresh, line.from, line.to, "end");
+    area.dispatchEvent(new Event("input"));
+    area.focus();
+}
+
+// ---------------------------------------------------------------- render
+
+function showVideos() {
+
+    const box = $("videos");
+    box.textContent = "";
+
+    if (!S.song.renders.length) {
+        box.append(h("p", { text: "None yet. A render of the whole song takes a few minutes." }));
+
+        return;
+    }
+
+    // The newest first, with a player; the others as links
+    const list = S.song.renders.slice().reverse();
+    const stamp = "&t=" + Date.now();
+    box.append(h("div", null, h("b", { text: list[0] })), h("video", { controls: true, preload: "metadata",
+                                                                      src: media(list[0]) + stamp }));
+
+    for (const name of list.slice(1)) {
+        box.append(h("div", null, h("a", { href: media(name), target: "_blank", rel: "noopener", text: name,
+                                           style: "color:var(--steel)" })));
+    }
+}
+
+// Follow a fetch or a render until it ends
+function follow(job, show, done) {
+
+    show(job);
+
+    if (job.state !== "running" && job.state !== "stopping") {
+        done(job);
+
+        return;
+    }
+
+    setTimeout(function () {
+        call("/api/job?id=" + job.id).then(function (now) {
+            follow(now, show, done);
+        }).catch(fail);
+    }, 500);
+}
+
+function showRender(job) {
+
+    S.renderJob = job;
+    const running = job.state === "running" || job.state === "stopping";
+    $("renderJob").hidden = false;
+    $("render").disabled = running;
+    $("stop").hidden = !running;
+    $("renderBar").style.width = job.percent + "%";
+    $("renderPercent").textContent = running ? job.percent + "%" : "";
+    $("renderText").textContent = job.state === "done" ? "Done in " + clock(job.seconds, 0)
+        : job.state === "failed" ? "The render failed"
+        : job.state === "stopped" ? "Stopped" : job.state === "stopping" ? "Stopping" : job.now || "Starting";
+    const log = $("renderLog");
+    log.textContent = job.lines.join("\n");
+    log.scrollTop = log.scrollHeight;
+}
+
+function showFetch(job) {
+
+    S.fetchJob = job;
+    const running = job.state === "running";
+    $("fetchState").hidden = false;
+    $("fetchGo").disabled = running;
+    $("fetchBar").style.width = (running ? 60 : 100) + "%";
+    $("fetchNow").textContent = job.state === "failed" ? job.lines.slice(-2).join("\n") : job.now;
+}
+
+function fetchSong(link, refresh) {
+
+    call("/api/fetch", { link: link, refresh: !!refresh }).then(function (job) {
+        follow(job, showFetch, function (end) {
+
+            if (end.state !== "done") {
+                toast("Fetching failed:\n" + end.lines.slice(-2).join("\n"), true);
+
+                return;
+            }
+
+            $("link").value = "";
+            const id = end.result.replace(/\/+$/, "").split("/").pop();
+            loadState().then(function () {
+                return openSong(id);
+            }).catch(fail);
+            toast("Fetched " + id);
+        });
+    }).catch(fail);
+}
+
+// ---------------------------------------------------------------- wiring
+
+$("fetchForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    fetchSong($("link").value.trim(), false);
+});
+
+$("refetch").addEventListener("click", function () {
+    fetchSong(S.song.folder, true);
+});
+
+$("play").addEventListener("click", function () {
+    const player = $("player");
+
+    if (player.paused) {
+        player.currentTime = S.time;
+        player.play().catch(fail);
+    } else {
+        player.pause();
+    }
+});
+
+$("player").addEventListener("play", function () {
+    S.playing = true;
+    $("play").textContent = "Pause";
+    $("shotNote").textContent = "Playing: the preview is a still, pause to draw it";
+});
+
+$("player").addEventListener("timeupdate", function () {
+
+    if (S.playing) {
+        S.time = this.currentTime;
+        showTime();
+    }
+});
+
+for (const what of ["pause", "ended"]) {
+    $("player").addEventListener(what, function () {
+        S.playing = false;
+        $("play").textContent = "Play";
+        S.time = this.currentTime;
+        showTime();
+        schedulePreview();
+    });
+}
+
+$("prevLine").addEventListener("click", function () {
+    stepLine(-1);
+});
+
+$("nextLine").addEventListener("click", function () {
+    stepLine(1);
+});
+
+$("refresh").addEventListener("click", preview);
+$("previewHeight").addEventListener("change", function () {
+    localStorage.setItem("mvg.height", this.value);
+    preview();
+});
+
+$("auto").addEventListener("change", function () {
+    localStorage.setItem("mvg.auto", this.checked ? "1" : "0");
+});
+
+// The timeline: click or drag moves the playhead, the preview follows when
+// the pointer is let go
+(function () {
+
+    const box = $("timeline");
+    let down = false;
+
+    const at = function (ev) {
+        const r = box.getBoundingClientRect();
+
+        return (ev.clientX - r.left) / r.width * (S.song ? S.song.length : 0);
+    };
+
+    box.addEventListener("pointerdown", function (ev) {
+        down = true;
+        box.setPointerCapture(ev.pointerId);
+        S.time = Math.max(0, at(ev));
+        showTime();
+    });
+    box.addEventListener("pointermove", function (ev) {
+
+        if (down) {
+            S.time = Math.max(0, Math.min(S.song.length, at(ev)));
+            showTime();
+        }
+    });
+    box.addEventListener("pointerup", function (ev) {
+        down = false;
+        seek(at(ev));
+    });
+}());
+
+for (const tab of document.querySelectorAll("#tabs button")) {
+    tab.addEventListener("click", function () {
+
+        for (const other of document.querySelectorAll("#tabs button")) {
+            other.setAttribute("aria-selected", other === tab ? "true" : "false");
+            $("tab-" + other.dataset.tab).hidden = other !== tab;
+        }
+
+        localStorage.setItem("mvg.tab", tab.dataset.tab);
+    });
+}
+
+$("lyricsText").addEventListener("input", function () {
+    $("lyricsState").textContent = "Not saved yet";
+    $("lyricsState").classList.add("unsaved");
+    readLyrics();
+});
+
+$("lyricsText").addEventListener("keydown", function (ev) {
+
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "s") {
+        ev.preventDefault();
+        saveLyrics(false);
+    }
+});
+
+$("saveLyrics").addEventListener("click", function () {
+    saveLyrics(false);
+});
+
+$("resetLyrics").addEventListener("click", function () {
+
+    // Asked twice: the edits are gone after it
+    if (this.dataset.sure) {
+        delete this.dataset.sure;
+        this.textContent = "Back to Mureka's lyrics";
+        saveLyrics(true);
+    } else {
+        this.dataset.sure = "1";
+        this.textContent = "Discard my edits? Click again";
+        const me = this;
+        setTimeout(function () {
+            delete me.dataset.sure;
+            me.textContent = "Back to Mureka's lyrics";
+        }, 4000);
+    }
+});
+
+$("gotoLine").addEventListener("click", function () {
+    const line = cursorLine();
+
+    if (line.match) {
+        seek(seconds(line.match[1]));
+    } else {
+        toast("Put the cursor on a lyric line first", true);
+    }
+});
+
+$("stampStart").addEventListener("click", function () {
+    stamp(false);
+});
+
+$("stampEnd").addEventListener("click", function () {
+    stamp(true);
+});
+
+for (const id of ["partAll", "partSome", "start", "duration", "output"]) {
+    $(id).addEventListener("change", function () {
+        showTimeline();
+        remember();
+        showCommand();
+    });
+}
+
+$("startHere").addEventListener("click", function () {
+    $("partSome").checked = true;
+    $("start").value = Math.floor(S.time);
+    showTimeline();
+    remember();
+    showCommand();
+});
+
+$("render").addEventListener("click", function () {
+    call("/api/render", request()).then(function (job) {
+        follow(job, showRender, function (end) {
+
+            if (end.state === "done") {
+                toast("Rendered " + end.result.split("/").pop());
+                reloadSong().catch(fail);
+            } else if (end.state === "failed") {
+                toast("The render failed, see its log", true);
+            }
+        });
+    }).catch(fail);
+});
+
+$("stop").addEventListener("click", function () {
+
+    if (S.renderJob) {
+        call("/api/stop", { id: S.renderJob.id }).catch(fail);
+    }
+});
+
+$("preset").addEventListener("change", function () {
+    usePreset(this.value);
+});
+
+$("presetNew").addEventListener("click", function () {
+    $("presetSave").hidden = false;
+    $("presetName").focus();
+});
+
+$("presetCancel").addEventListener("click", function () {
+    $("presetSave").hidden = true;
+});
+
+$("presetSave").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    const name = $("presetName").value.trim();
+    call("/api/preset", { name: name, settings: S.settings }).then(function (data) {
+        S.presets = data.presets;
+        showPresets();
+        $("presetSave").hidden = true;
+        $("presetName").value = "";
+        toast("Saved the preset " + name);
+    }).catch(fail);
+});
+
+$("find").addEventListener("input", filterRows);
+
+// Space plays and pauses, unless something is being typed
+document.addEventListener("keydown", function (ev) {
+    const tag = ev.target.tagName;
+
+    if (ev.key === " " && S.song && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "BUTTON" && tag !== "SELECT") {
+        ev.preventDefault();
+        $("play").click();
+    }
+});
+
+// ---------------------------------------------------------------- start
+
+(async function () {
+
+    try {
+        $("auto").checked = localStorage.getItem("mvg.auto") !== "0";
+        $("previewHeight").value = localStorage.getItem("mvg.height") || "720";
+        const tab = document.querySelector('#tabs button[data-tab="' + (localStorage.getItem("mvg.tab") || "files") + '"]');
+
+        if (tab) {
+            tab.click();
+        }
+
+        await loadState();
+        const lastSong = localStorage.getItem("mvg.song");
+        const first = S.songs.find(function (s) {
+            return s.id === lastSong;
+        }) || S.songs[0];
+
+        if (first) {
+            await openSong(first.id);
+        }
+    } catch (err) {
+        fail(err);
+    }
+}());
+</script>
+</body>
+</html>
