@@ -122,7 +122,7 @@ Songs are fetched into `songs/<id>-<title>`, e.g. `songs/123456789012345-my-song
 | `lyrics.lrc` | the lyrics as LRC, for other players |
 | `cover.jpg` / `cover.png` | the cover picture |
 | `cover-mureka.mp4` | the moving cover, a looped video, when the song was made with one on Mureka |
-| `avatar.*` | the creator's picture |
+| `avatar.*` | the creator's picture at Mureka |
 | `audio.mp3` | the song |
 | `mvg.json` | the settings the graphical front end remembers for the song |
 
@@ -137,6 +137,11 @@ python3 mvg_drum.py songs/<id>-<title>
 `--fetch-only` lists the folder and says which cover and audio a render takes. Given a folder, it
 fetches the song again (song.json and missing files; `--refresh` downloads cover, video and audio
 anew) and keeps `lyrics.txt` and everything added. `mvg_song.py LINK` does the same fetch.
+
+The creator's round picture is, in this order: `--avatar FILE`; a picture of your own set for the
+song's creator (its name at Mureka) in `~/.config/mvg/avatars.json`, which maps a name to a picture
+in `~/.config/mvg/avatars/`; `avatar.*` in the song's folder. The front end fills both (see Creator's
+picture there), so your own picture is on every song of yours and other creators keep theirs.
 
 The title is made safe for file names: lower case, letters and digits of any language
 (å, ä, ö and Thai are kept), every other run of characters turns into one `-`, and it is

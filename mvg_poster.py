@@ -131,6 +131,8 @@ def build_parser():
     p.add_argument("--line", default="", help="a short line above the big text, such as Lyric video")
     p.add_argument("--artist", help="the name after 'by' (default the song's artist)")
     p.add_argument("--no-artist", action="store_true", help="no 'by' line")
+    p.add_argument("--avatar", help="the creator's round picture (default: the picture of your own set for the "
+                                    "song's creator, else avatar.* in the song folder, else Mureka's)")
     p.add_argument("--no-avatar", action="store_true", help="no round picture of the creator")
     p.add_argument("--avatar-size", type=float, default=122.0, metavar="PX",
                    help="the creator's picture across, px of 1280x720 (default 122)")
@@ -355,7 +357,8 @@ def main(argv=None):
     if not cover or not os.path.isfile(cover):
         sys.exit("No cover to draw from in %s; give one with --cover" % folder)
 
-    avatar = "" if opts.no_avatar else mvg_drum.first_file(folder, "avatar") or mvg_drum.ensure_avatar(folder, info[2])
+    avatar = "" if opts.no_avatar else (opts.avatar or mvg_drum.own_avatar(info[1]) or
+                                        mvg_drum.first_file(folder, "avatar") or mvg_drum.ensure_avatar(folder, info[2]))
     work = tempfile.mkdtemp(prefix="mvg-poster-")
     WORK.append(work)
     picture = picture_of(cover, opts.at, work)

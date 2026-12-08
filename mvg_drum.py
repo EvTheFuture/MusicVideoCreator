@@ -525,6 +525,28 @@ def song_info(path):
     return song.get("title", ""), artist, user.get("profile_image") or ""
 
 
+# Pictures of one's own for the creator's round picture, kept for every
+# song, and which creator gets which: avatars.json maps a creator's name
+# at Mureka to a picture there. The front end fills both
+AVATARS = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "mvg", "avatars")
+AVATAR_RULES = AVATARS + ".json"
+
+
+def own_avatar(artist):
+    """The picture of one's own set for a creator, when there is one."""
+
+    try:
+
+        with open(AVATAR_RULES, encoding="utf-8") as fh:
+            name = json.load(fh).get(artist) or ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+    path = os.path.join(AVATARS, os.path.basename(str(name)))
+
+    return path if name and os.path.isfile(path) else ""
+
+
 def ensure_avatar(folder, remote):
     """avatar.* in the folder, downloaded from Mureka when missing."""
 
@@ -1481,7 +1503,9 @@ def build_parser():
     p.add_argument("--background-color", type=colour, default="#000000", metavar="COLOUR",
                    help="the base colour under the background, as #rrggbb or #rgb: what the background is "
                         "dimmed towards with --background-opacity (default #000000, black)")
-    p.add_argument("--avatar", help="default: avatar.* in the song folder, else the creator's picture")
+    p.add_argument("--avatar", help="the creator's round picture (default: the picture of your own set for the "
+                                    "song's creator in ~/.config/mvg/avatars.json, else avatar.* in the song "
+                                    "folder, else the creator's picture at Mureka)")
     p.add_argument("--lyrics", help="lyrics file: lyrics.txt format or .lrc, default <folder>/lyrics.txt")
     p.add_argument("--mureka-lyrics", action="store_true", help="Mureka's lyrics, not the edited lyrics.txt")
     p.add_argument("--keep-semicolons", action="store_true",
@@ -1710,7 +1734,7 @@ def main(argv=None):
     title, artist, avatar_remote = song_info(opts.song)
     opts.title = opts.title if opts.title is not None else title
     opts.artist = opts.artist if opts.artist is not None else artist
-    opts.avatar = opts.avatar or ensure_avatar(folder, avatar_remote)
+    opts.avatar = opts.avatar or own_avatar(artist) or ensure_avatar(folder, avatar_remote)
     opts.width, opts.height = (int(x) for x in opts.size.split("x"))
     cover_layout(opts)
     opts.lyric_size = opts.lyric_size or round(opts.height / 22)
