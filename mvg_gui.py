@@ -671,6 +671,26 @@ TEMPLATE_PARTS = ("video", "thumbnail", "pictures")
 POSTER_PER_SONG = ("text", "line", "picture", "at", "x", "y", "zoom")
 
 
+# Presets of the thumbnail's look, by name: its settings without what
+# belongs to one song (its words, its picture and the part of it shown, its
+# own creator's picture)
+POSTER_PRESETS = os.path.join(CONFIG, "poster-presets.json")
+
+
+def poster_presets():
+    """The thumbnail presets kept, by name."""
+
+    found = read_json(POSTER_PRESETS, {})
+
+    return {name: p for name, p in found.items() if isinstance(p, dict)}
+
+
+def poster_look(poster):
+    """A thumbnail's settings without what belongs to its song."""
+
+    return {k: v for k, v in clean_poster(poster, "").items() if k not in POSTER_PER_SONG and k != "avatarPick"}
+
+
 def clean_template(body):
     """A template from the page: the parts asked for, of the song's state."""
 
@@ -683,7 +703,7 @@ def clean_template(body):
     poster = clean_poster(body.get("poster"), "")
 
     if "thumbnail" in parts:
-        out["thumbnail"] = {k: v for k, v in poster.items() if k not in POSTER_PER_SONG and k != "avatarPick"}
+        out["thumbnail"] = poster_look(poster)
 
     if "pictures" in parts:
         out["pictures"] = {"avatar": clean_avatar(body.get("avatar")), "avatarPick": poster["avatarPick"]}
@@ -1817,6 +1837,7 @@ class Handler(BaseHTTPRequestHandler):
                                  "groups": [{"name": n, "needs": needs} for n, needs, _ in GROUPS] +
                                            [{"name": "Advanced", "needs": ""}],
                                  "builtin": BUILTIN, "presets": read_json(os.path.join(CONFIG, "presets.json"), {}),
+                                 "posterPresets": poster_presets(),
                                  "last": clean_settings(read_json(os.path.join(CONFIG, "last.json"), {}), True),
                                  "root": self.library.root, "templates": templates(),
                                  "stale": stale()})
@@ -2025,6 +2046,20 @@ class Handler(BaseHTTPRequestHandler):
             elif what == "/api/template-undo":
                 back = [str(i) for i in body.get("songs") or [] if lib.undo_template(str(i))]
                 self.reply(200, {"songs": back})
+            elif what == "/api/poster-preset":
+                name = " ".join(str(body.get("name") or "").split())[:60]
+                kept = poster_presets()
+
+                if not name:
+                    raise Fault("Give the preset a name")
+
+                if body.get("delete"):
+                    kept.pop(name, None)
+                else:
+                    kept[name] = poster_look(body.get("poster"))
+
+                write_json(POSTER_PRESETS, kept)
+                self.reply(200, {"posterPresets": kept})
             elif what == "/api/preset":
                 name = " ".join(str(body.get("name") or "").split())[:60]
                 presets = read_json(os.path.join(CONFIG, "presets.json"), {})

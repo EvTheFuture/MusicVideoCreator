@@ -320,6 +320,15 @@ h1, h2, h3 {
     color: var(--dim);
 }
 
+/* The thumbnail's presets, above its settings */
+#posterPresetRow {
+    margin: 0 0 14px;
+}
+
+#posterPresetName {
+    width: 220px;
+}
+
 /* Templates: a song's look kept under a name, given to other songs */
 #templateDialog {
     width: min(720px, 94vw);
@@ -2194,6 +2203,11 @@ dialog p {
                 <p id="posterError" hidden></p>
 
                 <p id="posterWarn" hidden></p>
+                <div class="tools" id="posterPresetRow">
+                    <select class="field" id="posterPreset" aria-label="Thumbnail presets"></select>
+                    <input class="field" id="posterPresetName" placeholder="Name of a new preset" maxlength="60">
+                    <button class="btn" type="button" id="posterPresetSave" title="Keep the thumbnail's look under this name: everything but its words, its picture and the part of it shown">Save as preset</button>
+                </div>
                 <div class="grid2" id="posterForm">
                     <h4>Words</h4>
                     <span>Layout</span>
@@ -4197,6 +4211,104 @@ call("/api/avatars").then(function (data) {
     showAvatars();
 }).catch(function () {});
 
+// ---------------------------------------------------------------- thumbnail presets
+
+// The thumbnail's look kept under a name, to give to any song's thumbnail:
+// what belongs to the song (its words, its picture and the part of it
+// shown, its own creator's picture) stays the song's
+const POSTER_OWN = ["text", "line", "picture", "at", "x", "y", "zoom", "avatarPick"];
+
+function showPosterPresets() {
+
+    const sel = $("posterPreset");
+    const names = Object.keys(S.posterPresets || {}).sort(function (a, b) {
+        return a.localeCompare(b);
+    });
+    sel.textContent = "";
+    sel.append(h("option", { value: "", text: names.length ? "Thumbnail presets" : "No thumbnail presets yet" }));
+
+    if (names.length) {
+        const use = h("optgroup", { label: "Yours" });
+        const update = h("optgroup", { label: "Overwrite with the thumbnail as it is" });
+        const remove = h("optgroup", { label: "Delete" });
+
+        for (const name of names) {
+            use.append(h("option", { value: "use:" + name, text: name }));
+            update.append(h("option", { value: "update:" + name, text: "Update " + name }));
+            remove.append(h("option", { value: "delete:" + name, text: "Delete " + name }));
+        }
+
+        sel.append(use, update, remove);
+    }
+}
+
+async function keepPosterPreset(name) {
+
+    const data = await call("/api/poster-preset", { name: name, poster: S.poster });
+    S.posterPresets = data.posterPresets;
+    showPosterPresets();
+    toast("Kept the thumbnail preset " + name);
+}
+
+$("posterPreset").addEventListener("change", function () {
+
+    const value = this.value;
+    const name = value.slice(value.indexOf(":") + 1);
+    this.value = "";
+
+    if (value.startsWith("use:") && S.posterPresets[name]) {
+        const own = {};
+
+        for (const key of POSTER_OWN) {
+            own[key] = S.poster[key];
+        }
+
+        S.poster = Object.assign({}, POSTER, S.posterPresets[name], own);
+        showPoster();
+        showAvatars();
+        remember();
+        posterSoon();
+        toast("The thumbnail has the look of " + name);
+    } else if (value.startsWith("update:")) {
+        keepPosterPreset(name).catch(fail);
+    } else if (value.startsWith("delete:")) {
+        ask("Delete the thumbnail preset " + name + "?", "Thumbnails made with it keep their look.", "Delete")
+            .then(function (yes) {
+
+                if (yes) {
+                    return call("/api/poster-preset", { name: name, delete: true }).then(function (data) {
+                        S.posterPresets = data.posterPresets;
+                        showPosterPresets();
+                    });
+                }
+            }).catch(fail);
+    }
+});
+
+$("posterPresetSave").addEventListener("click", async function () {
+
+    const name = $("posterPresetName").value.trim();
+
+    if (!name) {
+        toast("Give the preset a name", true);
+        $("posterPresetName").focus();
+
+        return;
+    }
+
+    if (name in (S.posterPresets || {}) &&
+        !await ask("Overwrite the thumbnail preset " + name + "?", "It is kept anew from this thumbnail.", "Overwrite")) {
+        return;
+    }
+
+    try {
+        await keepPosterPreset(name);
+        $("posterPresetName").value = "";
+    } catch (err) {
+        fail(err);
+    }
+});
+
 // ---------------------------------------------------------------- templates
 
 // The template chosen to give, the parts of it to give, the songs it
@@ -4596,6 +4708,8 @@ async function loadState() {
     S.groups = data.groups;
     S.builtin = data.builtin;
     S.presets = data.presets;
+    S.posterPresets = data.posterPresets || {};
+    showPosterPresets();
     S.templates = data.templates || {};
     S.last = data.last;
     S.songs = data.songs;

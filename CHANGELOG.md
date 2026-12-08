@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.4 (2026-12-09)
+
+- GUI: thumbnail presets. The thumbnail's look kept under a name, above its settings, and given to
+  any song's thumbnail; its words, picture, the part of it shown and its own creator's picture stay
+  the song's. Kept in `~/.config/mvg/poster-presets.json`; updated or deleted from the same list.
+
 ## 0.9.3 (2026-12-09)
 
 - GUI: the thumbnail's part of its picture chosen on the picture itself, with the frame the video's
