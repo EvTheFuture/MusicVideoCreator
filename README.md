@@ -64,9 +64,10 @@ always the current one.
   in a few seconds after every change (or on request, with "Preview after changes" off). Under it
   the song in time: its sections as blocks, a tick per lyric line, and the playhead to click or
   drag. Play plays the song; the preview is drawn where it is paused.
-- **Cover and files**: what is in the song's folder and where each file came from (Mureka, you,
-  rendered here), and the cover to choose: Mureka's picture, its moving cover, or a picture or video
-  of your own, added with a click or dropped onto the page.
+- **Video** (the first tab): the video's cover, background and creator's picture, and what is in
+  the song's folder and where each file came from (Mureka, you, rendered here). The cover to choose:
+  Mureka's picture, its moving cover, or a picture or video of your own, added with a click or
+  dropped onto the page.
 - **Background**: "Choose on the cover" among the Background settings (or the button under the covers)
   opens the cover as it is in the middle of the page, with a frame in the video's shape over it. The
   part inside the frame becomes the blurred background: drag the frame to move it, pull its corner,
@@ -112,7 +113,7 @@ always the current one.
   own is overwritten with the settings as they are by "Update" beside it while it is in use, from the
   presets list for any other, or by saving under its name again, each time after a question. The line
   under the list names the preset in use and says when the settings have changed since.
-- **Creator's picture**, in Cover and files and in Thumbnail: the round picture beside the name, in
+- **Creator's picture**, in Video and in Thumbnail: the round picture beside the name, in
   the video and on the thumbnail. Automatic (your own picture for this creator, else Mureka's),
   Mureka's, or one of your own: added by Upload, by dropping a file, or from the clipboard (click
   among the pictures and press Ctrl+V, or Paste, which the browser may ask about first). The first
