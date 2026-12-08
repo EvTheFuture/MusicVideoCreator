@@ -1,0 +1,76 @@
+# Changelog
+
+## 0.9.1 (2026-12-08)
+
+The first release.
+
+### Fetching songs (`mvg_song.py`)
+
+- Fetches a song from its Mureka link, share key or id: `song.json`, lyrics, cover picture, audio,
+  the creator's picture and the moving cover Mureka made for the song.
+- Progress while fetching, and a network failure said in one line.
+
+### The video (`mvg_drum.py`)
+
+- A lyric video with MurekaPlayer's lyric drum: the cover, title, the creator's round picture and
+  name, and the timed lyrics rolling on the drum.
+- Covers of any shape (`--cover-aspect`, `--cover-size`, `--cover-width`), a picture or a video. A
+  video plays looped (`--cover-loop repeat|pingpong`, `--cover-fade`) and, blurred, is the
+  background too, or one still frame of it (`--still-background`).
+- The background: which part of the cover it is cut from and how close (`--background-x`, `-y`,
+  `-zoom`), dimmed towards a base colour (`--background-opacity`, `--background-color`), its blur
+  growing with the frame.
+- Effects that follow the music: moving backgrounds (`--fx`), a glow behind the cover, a pulse on
+  kicks, and spectrum styles: bars, a wave along the bottom and a ring around the cover, following
+  its shape. The wave can fill as the song plays (`--wave-progress`), with a line at the fill's end
+  of its own (`--wave-head-*`).
+- The song's time: elapsed, remaining and total, each with its own place and size (`--time`,
+  `--elapsed-*`, `--remaining-*`, `--total-*`).
+- The shadow under the cover (`--cover-shadow`, `-size`, `-y`) and the creator's picture mirrored
+  (`--avatar-mirror`).
+- A picture of one's own as a creator's picture, set per creator.
+- Quick checks: a part of the song (`--start`, `--duration`), one frame as a PNG (`--snapshot`),
+  a folder prepared without rendering (`--fetch-only`).
+- Rendered in parallel by several workers; Ctrl+C or kill stops at once and cleans up.
+
+### The thumbnail (`mvg_poster.py`)
+
+- A YouTube thumbnail, 1280x720 under 2 MB, in three layouts (`full`, `split`, `title`); all
+  three at once for YouTube Studio's thumbnail test.
+- Four looks for the title (`bold`, `neon`, `glow`, `clean`), each with two colours of its own
+  (`--color`, `--fill-color`, `--edge-color`), any typeface or a font file of one's own, bent along
+  an arc (`--arch`), and lit from the light's side for a hint of depth (`--title-light`).
+- The by-line: its place, size, offset, typeface, weight, capitals, colour and shadow.
+- The creator's picture: size, zoom, place in its circle, mirrored, its corner, and a ring (glow,
+  solid, metal shaded from `--light`, none) with its colour, width and light.
+- The cover beside the words: how round its corners are and its shadow.
+- YouTube's length badge drawn in a preview, to see what it covers.
+
+### The graphical front end (`mvg_gui.py`)
+
+- Songs in a list, sorted by title, by when they were added or published, published ones hidden;
+  a menu on each (copy links and the cover, more info, mark as published, give a template).
+  Fetching a song from its link.
+- A preview of the video at the playhead, drawn after each change; the song played with its
+  sections on a timeline; every setting of the video grouped, with search, undo and redo.
+- Presets of the video's settings, and templates: a song's video settings, thumbnail look and
+  creator's pictures kept under a name and given to any number of songs, with a way back.
+- Video: the cover chosen, added by upload, drop or paste; the background's part chosen on the
+  cover itself; the creator's picture, one's own added by upload, drop or paste.
+- Lyrics: an editor with a live check on the lyric drum while the song plays, the sung line lit
+  and lines not understood marked. Lines tapped in as the song plays, moved by 0.1 s alone or with
+  the lines after them, played on their own or from the cursor, at a lower speed if wanted; the
+  drum turned by dragging to move in the song.
+- Thumbnail: every setting of `mvg_poster.py`, drawn after each change also at the size of a
+  phone's feed, the colours left to the program shown as they came out; the thumbnail's own
+  creator's picture.
+- A font browser with samples in the song's own words, filters, favourites and fonts of one's
+  own; a colour chooser that stays inside the window.
+- Rendering with progress, the rendered videos played in the page. A song left on the automatic
+  creator's picture keeps the one it was made with.
+- Served on this computer only, with a key of its own; an open tab is used again and reloads
+  itself when the program or the page changes.
+
+### Fallback (`mvg_render.py`)
+
+- A lyric video without a browser: karaoke lyrics by libass over the blurred cover.

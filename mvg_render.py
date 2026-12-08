@@ -26,6 +26,8 @@ import subprocess
 import sys
 import tempfile
 
+import mvg_version
+
 # Fallback time per sung sound when a line has no end time
 UNIT_MS = 350
 
@@ -433,6 +435,7 @@ def main():
     """Command line entry point."""
 
     p = argparse.ArgumentParser(description="Mureka song to lyric video")
+    p.add_argument("--version", action="version", version="%(prog)s " + mvg_version.VERSION)
     p.add_argument("--audio", required=True, help="mp3, wav or flac from Mureka")
     p.add_argument("--lyrics", required=True, help="song JSON or .lrc")
     p.add_argument("--cover", required=True, help="cover image")

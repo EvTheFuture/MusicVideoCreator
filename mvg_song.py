@@ -30,9 +30,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import mvg_version
+
 SITE = "https://www.mureka.ai"
 FILES = "https://static-cos.mureka.ai/"
-UA = "Mozilla/5.0 (X11; Linux x86_64) mvg/0.1"
+UA = "Mozilla/5.0 (X11; Linux x86_64) mvg/" + mvg_version.VERSION
 
 # The moving cover Mureka made for the song, a looped video, is saved under
 # this name; cover.* stays free for a picture or a video of one's own
@@ -416,6 +418,7 @@ def main():
     """Command line entry point."""
 
     p = argparse.ArgumentParser(description="Fetch a Mureka song for mvg")
+    p.add_argument("--version", action="version", version="%(prog)s " + mvg_version.VERSION)
     p.add_argument("link", help="song-detail link, share key, numeric id or song folder")
     p.add_argument("-o", "--out", help="output folder, default songs/<id>-<title>")
     p.add_argument("--songs", default="songs", metavar="DIR",

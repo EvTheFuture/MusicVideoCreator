@@ -32,6 +32,7 @@ import time
 import urllib.error
 
 import mvg_drum
+import mvg_version
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "mvg_poster.html")
@@ -117,6 +118,7 @@ def build_parser():
     """The command line, also read by the front end."""
 
     p = argparse.ArgumentParser(description="A YouTube thumbnail for a song folder")
+    p.add_argument("--version", action="version", version="%(prog)s " + mvg_version.VERSION)
     p.add_argument("folder", help="the song's folder (songs/<id>-<title>)")
     p.add_argument("-o", "--output",
                    help="the file to write, .jpg or .png (default poster.jpg in the folder; with several layouts "

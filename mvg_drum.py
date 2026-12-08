@@ -101,6 +101,8 @@ import time
 import urllib.error
 import urllib.request
 
+import mvg_version
+
 # Chromium binaries tried in order when --chrome is not given
 CHROMES = ["chromium", "chromium-browser", "google-chrome", "google-chrome-stable",
            "chrome-headless-shell", "chrome"]
@@ -1210,7 +1212,7 @@ def find_lyrics_js(given):
 
     os.makedirs(os.path.dirname(cache), exist_ok=True)
     print("fetching lyrics.js from GitHub", file=sys.stderr)
-    req = urllib.request.Request(LYRICS_JS_URL, headers={"User-Agent": "mvg/0.1"})
+    req = urllib.request.Request(LYRICS_JS_URL, headers={"User-Agent": "mvg/" + mvg_version.VERSION})
 
     with urllib.request.urlopen(req, timeout=30) as res, open(cache, "wb") as fh:
         fh.write(res.read())
@@ -1468,6 +1470,7 @@ def build_parser():
     the options, their choices, defaults and help from it."""
 
     p = argparse.ArgumentParser(description="Lyric video with MurekaPlayer's lyric drum")
+    p.add_argument("--version", action="version", version="%(prog)s " + mvg_version.VERSION)
     p.add_argument("source", help="Mureka song link, share key, id, or a folder with song.json")
     p.add_argument("--audio", help="default: audio.* in the song folder")
     p.add_argument("--cover", help="picture or video, default: cover.* in the song folder; a video plays "

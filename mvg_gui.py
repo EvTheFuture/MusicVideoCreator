@@ -47,6 +47,7 @@ sys.path.insert(0, HERE)
 import mvg_drum
 import mvg_poster
 import mvg_song
+import mvg_version
 
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "mvg")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "mvg")
@@ -1770,6 +1771,7 @@ class Handler(BaseHTTPRequestHandler):
 
                 with open(PAGE, encoding="utf-8") as fh:
                     page = fh.read().replace("/*KEY*/", KEY).replace("/*RUN*/", RUN).replace("/*PAGE*/", stamp)
+                    page = page.replace("/*VERSION*/", mvg_version.VERSION)
 
                 self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
             elif not self.allowed(query):
@@ -2251,6 +2253,7 @@ def main():
     """Command line entry point."""
 
     p = argparse.ArgumentParser(description="Graphical front end to mvg_drum.py, in the browser")
+    p.add_argument("--version", action="version", version="%(prog)s " + mvg_version.VERSION)
     p.add_argument("--songs", default="songs", metavar="DIR",
                    help="the folder the song folders are in and fetched into (default songs)")
     p.add_argument("--port", type=int, default=8765, help="port to serve on (default 8765, the next free one if taken)")

@@ -9,12 +9,17 @@ Scripts, Python stdlib only:
 
 - `mvg_drum.py` + `mvg_drum.html`  lyric video with MurekaPlayer's lyric drum (web view landscape look):
   real cover, title, the creator's round picture and name, optional effects (keep both files together)
-- `mvg_gui.py` + `mvg_gui.html`  the same with a graphical front end in the browser: songs, files, settings,
-  presets, lyrics editor, preview and rendering
+- `mvg_gui.py` + `mvg_gui.html` + `mvg_check.html`  the same with a graphical front end in the browser:
+  songs, files, settings, presets and templates, the lyrics editor with a live check on the drum,
+  preview, thumbnail and rendering
 - `mvg_poster.py` + `mvg_poster.html`  the YouTube thumbnail of a song: cover, title in large type and the
   creator's picture, 1280x720 under 2 MB
 - `mvg_song.py`  fetch a song from its Mureka link: song.json, lyrics.lrc, cover, audio
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
+- `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
+
+Version 0.9.1, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+find each other there.
 
 ## Alpine
 
@@ -240,7 +245,7 @@ instead of them, and later fetches never overwrite it. One line per lyric line:
 
 ```
 [Verse 1]
-0:26.84 - 0:29.60    Sunshine on the windshield
+0:26.84 - 0:29.60    The first line of the verse
 0:31.20              The end may be left out, the drum works it out
 [Pre-Chorus]
 0:44.48 - 0:47.36    ...
