@@ -12,9 +12,13 @@ encodes on the GPU (VAAPI) when it can, else on the CPU.
 Layout: blurred cover background, the cover on the left, title, the
 creator's round picture and name, and the drum on the right.
 
-Cover: it keeps its own shape, or the one --cover-aspect gives (16:9,
-4:5, ...), as large as fits --cover-size (height) and --cover-width; ring,
-bars and glow follow it.
+Cover: a picture or a video (--cover, or cover.* in the song folder). A
+video plays looped as the cover and, blurred, as the background: ffmpeg
+writes its frames as pictures once, and every video frame shows those of
+its time in the loop (--cover-loop pingpong plays there and back,
+--cover-fade crossfades the end into the start). The cover keeps its own
+shape, or the one --cover-aspect gives (16:9, 4:5, ...), as large as fits
+--cover-size (height) and --cover-width; ring, bars and glow follow it.
 
 Optional, off by default:
   --fx stars    a slow warp of stars out from behind the cover
@@ -95,6 +99,9 @@ CHROMES = ["chromium", "chromium-browser", "google-chrome", "google-chrome-stabl
 # The drum's code, used when no MurekaPlayer checkout is found
 LYRICS_JS_URL = "https://raw.githubusercontent.com/EvTheFuture/MurekaPlayer/master/src/shared/lyrics.js"
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+# A cover.* of one of these types in the song folder is used before a picture
+VIDEO_TYPES = (".mp4", ".m4v", ".mov", ".webm", ".mkv", ".gif")
 
 # The analyser's audio rate: 11 kHz of spectrum is plenty for the effects
 SAMPLE_RATE = 22050
@@ -532,7 +539,7 @@ def ensure_avatar(folder, remote):
 
 def media_info(path):
     """A picture's or video's width and height as shown, and whether it is a
-    video (a video cover shows its first frame)."""
+    video."""
 
     out = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                                    "stream=width,height:stream_side_data=rotation:format=format_name",
@@ -573,11 +580,12 @@ def cover_aspect(text):
 
 
 def cover_layout(opts):
-    """The cover's shape and place in the frame: sets opts.cover_crop (an ffmpeg filter cutting the cover to its shape from
+    """The cover's shape and place in the frame: sets opts.cover_video,
+    opts.cover_crop (an ffmpeg filter cutting the cover to its shape from
     the middle, with a trailing comma, or empty) and opts.cover_w and
     opts.cover_h, the box it is shown in."""
 
-    w, h, _ = media_info(opts.cover)
+    w, h, opts.cover_video = media_info(opts.cover)
     aspect = opts.cover_aspect or w / h
 
     # The largest cut of that shape out of the middle
@@ -652,13 +660,18 @@ BACKDROP = "boxblur=40:2,eq=brightness=-0.28:saturation=1.15"
 def prepare(opts, work):
     """Blurred background picture, and the audio as raw floats for the analyser."""
 
-    bg = os.path.join(work, "bg.jpg")
+    bg = ""
     w, h = opts.width, opts.height
-    grain = ",noise=alls=%d:allf=u" % opts.grain if opts.grain else ""
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.cover, "-vf",
-                    "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,%s%s"
-                    % (w, h, w, h, BACKDROP, grain),
-                    "-frames:v", "1", "-q:v", "1", bg], check=True)
+
+    # A cover video brings its own background frames, see prepare_loop
+    if not opts.cover_video:
+        bg = os.path.join(work, "bg.jpg")
+        grain = ",noise=alls=%d:allf=u" % opts.grain if opts.grain else ""
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.cover, "-vf",
+                        "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,%s%s"
+                        % (w, h, w, h, BACKDROP, grain),
+                        "-frames:v", "1", "-q:v", "1", bg], check=True)
+
     pcm = ""
 
     if opts.fx != "none" or opts.glow or opts.spectrum:
@@ -668,6 +681,99 @@ def prepare(opts, work):
                         "-ar", str(SAMPLE_RATE), "-f", "f32le", pcm], check=True)
 
     return bg, pcm
+
+
+def fade_loop(folder, count, k, quality):
+    """Blend the last k frames of a loop into its first k and drop the last
+    k: the loop then ends on the frame before the one it starts with, and
+    runs round without a jump. Returns the new frame count."""
+
+    names = os.path.join(folder, "%06d.jpg")
+    mixed = os.path.join(folder, "x%06d.jpg")
+
+    # Frame N of k goes from all end (A) to all start (B)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-start_number", str(count - k), "-i", names,
+                    "-start_number", "0", "-i", names, "-filter_complex",
+                    "[0:v][1:v]blend=all_expr=A*(1-(N+0.5)/%d)+B*(N+0.5)/%d" % (k, k),
+                    "-frames:v", str(k), "-q:v", str(quality), "-start_number", "0", mixed], check=True)
+
+    for j in range(k):
+        os.replace(mixed % j, names % j)
+        os.remove(names % (count - k + j))
+
+    return count - k
+
+
+def prepare_loop(opts, work, total):
+    """A cover video as numbered pictures at the video's frame rate: cover/
+    in the cover's shape and size, bg/ blurred for the background, and
+    edges.u8 with the colours along each cover picture's edges. Returns what
+    the frame page needs to show them."""
+
+    w, h = opts.width, opts.height
+    cdir = os.path.join(work, "cover")
+    bdir = os.path.join(work, "bg")
+    os.makedirs(cdir)
+    os.makedirs(bdir)
+
+    # Grain that changes with each frame: still grain over a moving picture
+    # looks like dirt on the glass
+    grain = ",noise=alls=%d:allf=t+u" % opts.grain if opts.grain else ""
+
+    # Written in full range, as JPEG has it and the browser reads it. The
+    # backdrop is blurred and darkened before that the way a still cover's
+    # is (colour at full resolution, video range), so both come out alike.
+    # No more of the video than the song is long
+    graph = ("[0:v]fps=%d,split[a][b];"
+             "[a]%sscale=%d:%d:flags=lanczos:out_range=pc[c];"
+             "[b]scale=%d:%d:force_original_aspect_ratio=increase,format=yuv444p,crop=%d:%d,%s%s,"
+             "scale=out_range=pc[g]"
+             % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h, w, h, w, h, BACKDROP, grain))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-t", "%.3f" % total, "-i", opts.cover,
+                    "-filter_complex", graph,
+                    "-map", "[c]", "-q:v", "2", "-start_number", "0", os.path.join(cdir, "%06d.jpg"),
+                    "-map", "[g]", "-q:v", "3", "-start_number", "0", os.path.join(bdir, "%06d.jpg")],
+                   check=True)
+    count = len(glob.glob(os.path.join(cdir, "*.jpg")))
+
+    if not count:
+        sys.exit("No frames in the cover video " + opts.cover)
+
+    # A crossfade from the end into the start, at most a third of the loop
+    k = min(int(opts.cover_fade * opts.fps + 0.5), count // 3)
+
+    if k > 0 and opts.cover_loop == "repeat":
+        fade_loop(cdir, count, k, 2)
+        count = fade_loop(bdir, count, k, 3)
+
+    # The edge colours of every cover picture, for the ring and the bars
+    n = 96
+    edges = os.path.join(work, "edges.u8")
+    dec = subprocess.Popen(["ffmpeg", "-v", "error", "-start_number", "0", "-i", os.path.join(cdir, "%06d.jpg"),
+                            "-vf", "scale=%d:%d:flags=area" % (n, n), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                           stdout=subprocess.PIPE)
+
+    with open(edges, "wb") as fh:
+
+        for _ in range(count):
+            raw = dec.stdout.read(n * n * 3)
+
+            if len(raw) < n * n * 3:
+                dec.kill()
+                sys.exit("Could not read the cover video's frames back")
+
+            e = edges_of(raw, n)
+            fh.write(bytes(v for side in ("top", "bottom", "left", "right") for c in e[side] for v in c))
+
+    dec.stdout.close()
+    dec.wait()
+    size = sum(os.path.getsize(f) for d in (cdir, bdir) for f in glob.glob(os.path.join(d, "*.jpg")))
+    print("cover video: %d frames, a loop of %.1f s%s, %d MB of pictures in %s"
+          % (count, (2 * count - 2 if opts.cover_loop == "pingpong" and count > 1 else count) / opts.fps,
+             " there and back" if opts.cover_loop == "pingpong" else "", size // 1000000, work), file=sys.stderr)
+
+    return {"count": count, "mode": opts.cover_loop, "cover": "file://" + cdir, "bg": "file://" + bdir,
+            "edges": "file://" + edges, "edgeN": n}
 
 
 def page_html(template, lyrics_js, cfg):
@@ -766,6 +872,16 @@ def song_folder(source, refresh):
     import mvg_song
 
     return mvg_song.fetch(source, keep=not refresh)
+
+
+def cover_file(folder):
+    """cover.* in the folder, a video before a picture: the picture is the
+    one fetched with the song, a video is put there on purpose."""
+
+    found = sorted(f for f in glob.glob(os.path.join(folder, "cover.*")) if not f.endswith(".part"))
+    videos = [f for f in found if os.path.splitext(f)[1].lower() in VIDEO_TYPES]
+
+    return (videos or found or [""])[0]
 
 
 def first_file(folder, stem):
@@ -1021,13 +1137,20 @@ def main():
     p = argparse.ArgumentParser(description="Lyric video with MurekaPlayer's lyric drum")
     p.add_argument("source", help="Mureka song link, share key, id, or a folder with song.json")
     p.add_argument("--audio", help="default: audio.* in the song folder")
-    p.add_argument("--cover", help="default: cover.* in the song folder")
+    p.add_argument("--cover", help="picture or video, default: cover.* in the song folder; a video plays "
+                                   "looped as the cover and, blurred, as the background")
     p.add_argument("--cover-aspect", type=cover_aspect, default=0.0, metavar="W:H",
                    help="the cover's shape: auto (default) the picture's or video's own, or e.g. 1:1, 16:9, "
                         "4:5, cut from its middle; ring, bars and glow follow the shape")
     p.add_argument("--cover-width", type=float, default=0.44,
                    help="the widest the cover gets, as part of the frame's width (default 0.44); a wide cover "
                         "is as large as fits this and --cover-size")
+    p.add_argument("--cover-loop", choices=["repeat", "pingpong"], default="repeat",
+                   help="a cover video starts over at its end (default), or pingpong: plays forwards then "
+                        "backwards, without a jump whatever the video")
+    p.add_argument("--cover-fade", type=float, default=0.0, metavar="SECONDS",
+                   help="with --cover-loop repeat: crossfade the video's end into its start over this long, "
+                        "hiding the jump of a video that does not loop by itself (default 0: none)")
     p.add_argument("--avatar", help="default: avatar.* in the song folder, else the creator's picture")
     p.add_argument("--lyrics", help="lyrics file: lyrics.txt format or .lrc, default <folder>/lyrics.txt")
     p.add_argument("--mureka-lyrics", action="store_true", help="Mureka's lyrics, not the edited lyrics.txt")
@@ -1163,7 +1286,7 @@ def main():
     folder = song_folder(opts.source, opts.refresh)
     opts.song = os.path.join(folder, "song.json")
     opts.audio = opts.audio or first_file(folder, "audio")
-    opts.cover = opts.cover or first_file(folder, "cover")
+    opts.cover = opts.cover or cover_file(folder)
 
     if not opts.audio or not opts.cover:
         sys.exit("No audio or cover in %s" % folder)
@@ -1223,16 +1346,22 @@ def main():
     work = tempfile.mkdtemp(prefix="mvg-drum-")
     print("preparing background%s" % (" and audio analysis" if effects else ""), file=sys.stderr)
     bg, pcm = prepare(opts, work)
+    loop = prepare_loop(opts, work, total) if opts.cover_video else None
 
     def url(path):
         return "file://" + os.path.abspath(path) if path else ""
+
+    # A cover video starts on its first pictures
+    first = "/000000.jpg"
 
     cfg = {
         "width": opts.width, "height": opts.height, "fps": opts.fps, "start": opts.start,
         "end": opts.start + length, "fadeIn": fade_in, "fadeOut": fade_out,
         "intro": intro, "introText": opts.intro or "",
         "title": opts.title, "artist": opts.artist,
-        "bg": url(bg), "cover": url(opts.cover), "avatar": url(opts.avatar), "pcm": url(pcm),
+        "bg": loop["bg"] + first if loop else url(bg),
+        "cover": loop["cover"] + first if loop else url(opts.cover), "loop": loop,
+        "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": rows, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,

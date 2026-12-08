@@ -1580,6 +1580,104 @@ function drawSpectrum() {
     }
 }
 
+// ---------------------------------------------------------------- cover video
+
+// A video as the cover: mvg_drum.py has written its frames as numbered
+// pictures, once in the cover's shape and once blurred for the background,
+// at the video's frame rate, and the colours along the edges of each. A
+// frame of the video shows the pictures of its time in the loop, so every
+// worker shows the same ones. A <video> element would not do: it cannot be
+// put on an exact frame, and plays codecs only as the browser's build has
+// them
+const loop = CFG.loop;
+let loopEdges = null;
+let loopShown = -1;
+
+function loopIndex(ms) {
+
+    const n = loop.count;
+    const i = Math.round(ms / 1000 * CFG.fps);
+
+    // Forwards then backwards: no jump at the end, whatever the video
+    if (loop.mode === "pingpong" && n > 1) {
+        const span = 2 * n - 2;
+        const k = ((i % span) + span) % span;
+
+        return k < n ? k : span - k;
+    }
+
+    return ((i % n) + n) % n;
+}
+
+function loopEdge(i) {
+
+    // Per picture: top, bottom, left and right, loop.edgeN colours each
+    const n = loop.edgeN;
+    const out = {};
+    let at = i * 4 * n * 3;
+
+    for (const side of ["top", "bottom", "left", "right"]) {
+        const list = [];
+
+        for (let k = 0; k < n; k++) {
+            list.push([loopEdges[at], loopEdges[at + 1], loopEdges[at + 2]]);
+            at += 3;
+        }
+
+        out[side] = list;
+    }
+
+    return out;
+}
+
+async function showLoop(ms) {
+
+    const i = loopIndex(ms);
+
+    if (i === loopShown) {
+        return;
+    }
+
+    loopShown = i;
+    const name = "/" + String(i).padStart(6, "0") + ".jpg";
+    cover.src = loop.cover + name;
+    bg.src = loop.bg + name;
+
+    // Decoded before the frame is taken, so no frame shows the last picture
+    await Promise.all([cover.decode(), bg.decode()]);
+
+    if (loopEdges) {
+        edge = loopEdge(i);
+        ringTint();
+    }
+}
+
+function loadEdges() {
+
+    return new Promise(function (ok) {
+
+        if (!loop || !loop.edges) {
+            ok(0);
+            return;
+        }
+
+        const x = new XMLHttpRequest();
+        x.open("GET", loop.edges);
+        x.responseType = "arraybuffer";
+
+        x.onload = function () {
+            loopEdges = new Uint8Array(x.response);
+            ok(loopEdges.length);
+        };
+
+        x.onerror = function () {
+            ok(-1);
+        };
+
+        x.send();
+    });
+}
+
 // ---------------------------------------------------------------- frames
 
 const born = new WeakMap();
@@ -1607,6 +1705,10 @@ function step(ms) {
 window.frame = async function (ms) {
 
     const dt = step(ms);
+
+    if (loop) {
+        await showLoop(ms);
+    }
 
     if (fxOn) {
         g.clearRect(0, 0, W, H);
@@ -1772,7 +1874,8 @@ function imageReady(img) {
 }
 
 window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), imageReady(cover),
-                            imageReady(avatar), imageReady(document.getElementById("introAvatar"))]).then(function (r) {
+                            imageReady(avatar), imageReady(document.getElementById("introAvatar")),
+                            loadEdges()]).then(function (r) {
 
     fitTitle();
     measureSlide();

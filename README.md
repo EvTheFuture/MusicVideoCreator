@@ -40,21 +40,41 @@ or an earlier title) is renamed on the next fetch, so `lyrics.txt` and
 renders come along. A folder path, with or without the title, also works as the song
 argument.
 
-## Cover shape
+## Cover: picture or video, any shape
 
-The cover keeps the shape of its picture, square for Mureka's covers. `--cover-aspect W:H` gives it
-another, cut from the middle of the picture:
+`--cover FILE` takes a picture or a video; without it `cover.*` in the song folder is used (a
+video there, such as `cover.mp4`, is used before the fetched picture).
+
+A video plays looped as the cover and, blurred, as the background, in step with each other. Before
+rendering, ffmpeg writes its frames as pictures (the cover in its shape and size, the background
+blurred at frame size) at the video's frame rate, and each frame of the lyric video shows the
+pictures of its time in the loop. A `<video>` element in the page would not do: it cannot be put on an
+exact frame, and every parallel worker must show the same one. The ring and the bars take their
+colours from the edge of the cover frame showing, so they follow the video.
 
 | Option | |
 |---|---|
-| `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle |
+| `--cover-loop repeat\|pingpong` | `repeat` (default) starts over at the end; `pingpong` plays forwards then backwards, so there is no jump whatever the video (odd for motion with a direction, such as rain) |
+| `--cover-fade SECONDS` | with `repeat`: crossfades the video's last seconds into its first, hiding the jump of a video that does not loop by itself; the loop gets that much shorter (default 0) |
+| `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's or video's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle |
 | `--cover-size` | the tallest the cover gets, as part of the frame's height (default 0.62) |
 | `--cover-width` | the widest it gets, as part of the frame's width (default 0.44), so a wide cover leaves room for the lyrics |
 
-The cover is as large as fits both limits: a 16:9 cover is 845 x 475 px at 1080p, a 9:16 one
+The cover is as large as fits both limits: a 16:9 video is 845 x 475 px at 1080p, a 9:16 one
 377 x 670 (`--cover-size 0.8` makes a tall one larger). Ring, bars, glow and shadow follow the shape;
 the ring keeps the spacing of its bars, so a wide or tall cover gets a few more than the 4 per band of
 a square one.
+
+```sh
+python3 mvg_drum.py songs/<id>-<title> --cover clip.mp4 --cover-fade 0.5 --glow --spectrum ring
+python3 mvg_drum.py songs/<id>-<title> --cover clip.mp4 --cover-aspect 1:1 --cover-loop pingpong
+```
+
+Costs of a cover video: the pictures take about 0.2 MB per frame of the loop in the temporary folder
+(60 MB for 10 s at 30 fps; no more of the video is used than the song is long; `TMPDIR=/path` puts
+them elsewhere), and a moving background means every frame is drawn anew in full, which made
+rendering about a third slower in a test. Glow, stars and bokeh keep the colours of the video's first
+frame.
 
 ## Editing the lyrics
 
@@ -239,7 +259,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--font` | 'Noto Sans' | CSS font family |
 | `--cover-size`, `--cover-width` | 0.62, 0.44 | the tallest and widest the cover gets, as parts of the frame |
 | `--start`, `--duration` | whole song | seconds, for quick tests |
-| `--cover`, `--audio`, `--avatar` | from the song folder | own files instead |
+| `--cover`, `--audio`, `--avatar` | from the song folder | own files instead; the cover may be a video (see Cover) |
 | `-q`, `--quality` | max | low, normal, high, max (see Quality and codec) |
 | `--codec` | hevc | hevc, av1, h264 (see Quality and codec) |
 | `-j`, `--jobs` | half the CPU threads, max 8 | parallel Chromium workers |
