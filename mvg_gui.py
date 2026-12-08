@@ -414,6 +414,143 @@ def write_json(path, data):
     os.replace(path + ".part", path)
 
 
+# ---------------------------------------------------------------- avatars
+
+def avatars():
+    """The pictures of one's own for the creator's picture, and which
+    creator gets which."""
+
+    pictures = []
+
+    if os.path.isdir(mvg_drum.AVATARS):
+
+        for name in sorted(os.listdir(mvg_drum.AVATARS)):
+            path = os.path.join(mvg_drum.AVATARS, name)
+
+            if os.path.isfile(path) and not name.startswith(".") and name.lower().endswith(PICTURES):
+                pictures.append({"name": name, "size": os.path.getsize(path), "at": os.path.getmtime(path)})
+
+    rules = read_json(mvg_drum.AVATAR_RULES, {})
+    rules = {k: v for k, v in rules.items() if isinstance(v, str) and any(p["name"] == v for p in pictures)}
+
+    return {"pictures": pictures, "rules": rules}
+
+
+def clean_avatar(value):
+    """A song's choice of creator's picture: "", "mureka" or a picture of
+    one's own by name."""
+
+    value = os.path.basename(str(value or ""))
+
+    if value in ("", "mureka"):
+        return value
+
+    return value if os.path.isfile(os.path.join(mvg_drum.AVATARS, value)) else ""
+
+
+def avatar_file(folder, choice):
+    """The picture a song's choice means, for --avatar; nothing when the
+    renderer's own order decides (the creator's rule, then Mureka's)."""
+
+    choice = clean_avatar(choice)
+
+    if choice == "mureka":
+        return mvg_drum.first_file(folder, "avatar")
+
+    return os.path.join(mvg_drum.AVATARS, choice) if choice else ""
+
+
+def add_avatar(name, read, size):
+    """A picture of one's own into the avatar folder, under a name of its
+    own. Only what ffprobe reads as a picture stays."""
+
+    stem, ext = os.path.splitext(os.path.basename(name.replace("\\", "/")))
+    ext = ext.lower().replace(".jpeg", ".jpg")
+
+    if ext not in PICTURES:
+        raise Fault("A picture is %s" % " ".join(PICTURES))
+
+    if not 0 < size <= 30 * 1024 * 1024:
+        raise Fault("A picture of up to 30 MB")
+
+    os.makedirs(mvg_drum.AVATARS, exist_ok=True)
+    stem = mvg_song.safe_name(stem) or "picture"
+    path = os.path.join(mvg_drum.AVATARS, stem + ext)
+    n = 2
+
+    while os.path.exists(path):
+        path = os.path.join(mvg_drum.AVATARS, "%s-%d%s" % (stem, n, ext))
+        n += 1
+
+    left = size
+
+    with open(path + ".part", "wb") as fh:
+
+        while left > 0:
+            chunk = read(min(left, 1024 * 1024))
+
+            if not chunk:
+                break
+
+            fh.write(chunk)
+            left -= len(chunk)
+
+    try:
+
+        if left:
+            raise Fault("The upload was cut short")
+
+        # media_info ends the program on a file without a picture: here
+        # that only means this file is refused
+        try:
+            info = mvg_drum.media_info(path + ".part")
+        except (OSError, ValueError, KeyError, subprocess.CalledProcessError, SystemExit):
+            info = None
+
+        if not info:
+            raise Fault("%s is no picture that can be read" % os.path.basename(name))
+    except Fault:
+        os.remove(path + ".part")
+        raise
+
+    os.replace(path + ".part", path)
+
+    return os.path.basename(path)
+
+
+def remove_avatar(name):
+    """A picture of one's own deleted, and the rules that named it."""
+
+    name = clean_avatar(name)
+
+    if name in ("", "mureka"):
+        raise Fault("No such picture", 404)
+
+    os.remove(os.path.join(mvg_drum.AVATARS, name))
+    rules = read_json(mvg_drum.AVATAR_RULES, {})
+    write_json(mvg_drum.AVATAR_RULES, {k: v for k, v in rules.items() if v != name})
+
+
+def set_avatar_rule(creator, name):
+    """The picture every song by a creator gets, or none (back to
+    Mureka's)."""
+
+    creator = " ".join(creator.split())[:100]
+    name = clean_avatar(name)
+
+    if not creator:
+        raise Fault("Which creator?")
+
+    rules = read_json(mvg_drum.AVATAR_RULES, {})
+
+    if name and name != "mureka":
+        rules[creator] = name
+    else:
+        rules.pop(creator, None)
+
+    write_json(mvg_drum.AVATAR_RULES, rules)
+
+
 # A thumbnail's settings as the page keeps them, with their defaults
 POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": False, "color": "", "font": "",
           "picture": "", "at": 0.0, "x": 0.5, "y": 0.5, "zoom": 1.0, "dim": 0.45, "textPosition": "top",
@@ -1018,7 +1155,10 @@ class Library:
                    settings=clean_settings(saved.get("settings")), cover=str(saved.get("cover") or ""),
                    start=float(saved.get("start") or 0), duration=float(saved.get("duration") or 0),
                    output=str(saved.get("output") or ""), preset=str(saved.get("preset") or ""),
-                   poster=clean_poster(saved.get("poster"), path), tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")))
+                   poster=clean_poster(saved.get("poster"), path), avatar=str(saved.get("avatar") or ""),
+                   creator=mvg_drum.song_info(os.path.join(path, "song.json"))[1],
+                   mureka_avatar=os.path.basename(mvg_drum.first_file(path, "avatar")),
+                   tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")))
 
         # A cover chosen earlier and deleted since is forgotten
         if out["cover"] and not os.path.isfile(os.path.join(path, out["cover"])):
@@ -1036,6 +1176,11 @@ class Library:
         # The thumbnail's settings come along only from its own tab
         if "poster" in body:
             saved["poster"] = clean_poster(body.get("poster"), path)
+
+        # Which creator's picture the song has: "" by the creator's rule,
+        # "mureka" Mureka's, else a picture of one's own by name
+        if "avatar" in body:
+            saved["avatar"] = clean_avatar(body.get("avatar"))
 
         # Noted with the first thing kept for a song, before a fetch anew
         # can make its song.json look younger
@@ -1121,9 +1266,13 @@ class Library:
         settings = clean_settings(body.get("settings"))
         cmd = [sys.executable, os.path.join(HERE, "mvg_drum.py"), path] + setting_args(settings, scale)
         cover = os.path.basename(str(body.get("cover") or ""))
+        avatar = avatar_file(path, body.get("avatar"))
 
         if cover:
             cmd.append("--cover=" + self.file(song, cover))
+
+        if avatar:
+            cmd.append("--avatar=" + avatar)
 
         return cmd + list(extra), settings
 
@@ -1448,6 +1597,16 @@ class Handler(BaseHTTPRequestHandler):
                                  "stale": stale()})
             elif parts == ["api", "events"]:
                 self.events()
+            elif parts == ["api", "avatars"]:
+                self.reply(200, avatars())
+            elif len(parts) == 2 and parts[0] == "avatarfile":
+                name = os.path.basename(parts[1])
+                path = os.path.join(mvg_drum.AVATARS, name)
+
+                if not name or name.startswith(".") or not os.path.isfile(path):
+                    raise Fault("No such picture", 404)
+
+                self.send_file(path)
             elif parts == ["api", "fonts"]:
                 fresh = bool((query.get("fresh") or [""])[0])
                 self.reply(200, {"fonts": fonts(fresh), "version": FONTS["version"]})
@@ -1500,6 +1659,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 raise Fault("Not from this program's page", 403)
 
+            if what == "/api/avatar-add":
+                size = int(self.headers.get("Content-Length") or 0)
+                self.close_connection = True
+                name = add_avatar((query.get("name") or [""])[0], self.rfile.read, size)
+                self.close_connection = False
+                self.reply(200, dict(avatars(), added=name))
+
+                return
+
             if what == "/api/font":
                 size = int(self.headers.get("Content-Length") or 0)
                 self.close_connection = True
@@ -1531,6 +1699,12 @@ class Handler(BaseHTTPRequestHandler):
             elif what == "/api/remember":
                 lib.remember(song, body)
                 self.reply(200, {"ok": True})
+            elif what == "/api/avatar-delete":
+                remove_avatar(str(body.get("name") or ""))
+                self.reply(200, avatars())
+            elif what == "/api/avatar-rule":
+                set_avatar_rule(str(body.get("creator") or ""), str(body.get("name") or ""))
+                self.reply(200, avatars())
             elif what == "/api/published":
                 self.reply(200, lib.publish(song, body.get("published")))
             elif what == "/api/command":
@@ -1645,6 +1819,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.library.folder(song)
         badge = re.sub(r"[^0-9:]", "", str(body.get("badge") or ""))[:8]
         cmd = poster_command(path, clean_poster(body.get("poster"), path), badge)
+        avatar = avatar_file(path, body.get("avatar"))
+        cmd += ["--avatar=" + avatar] if avatar else []
         started = time.time()
         png = self.poster_preview.make(cmd)
         self.send_response(200)
@@ -1663,6 +1839,8 @@ class Handler(BaseHTTPRequestHandler):
         poster = clean_poster(body.get("poster"), path)
         layouts = list(mvg_poster.LAYOUTS) if body.get("variants") else [poster["layout"]]
         cmd = poster_command(path, poster, "", layouts) + ["-o", os.path.join(path, "poster.jpg")]
+        avatar = avatar_file(path, body.get("avatar"))
+        cmd += ["--avatar=" + avatar] if avatar else []
         done = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
 
         if done.returncode:

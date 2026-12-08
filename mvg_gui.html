@@ -676,7 +676,7 @@ h1, h2, h3 {
     color: var(--text);
 }
 
-.card .bin {
+.card .bin, .face span.bin {
     position: absolute;
     right: 5px;
     top: 5px;
@@ -690,7 +690,7 @@ h1, h2, h3 {
     text-align: center;
 }
 
-.card .bin:hover {
+.card .bin:hover, .face span.bin:hover {
     background: var(--bad);
     color: var(--ink);
 }
@@ -709,6 +709,87 @@ h1, h2, h3 {
 .card.add.over {
     border-color: var(--copper);
     color: var(--text);
+}
+
+/* The creator's pictures: round, as they are shown */
+.avatarPick {
+    margin-bottom: 22px;
+    outline-offset: 4px;
+    border-radius: var(--radius);
+}
+
+.avatarPick.wide {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+}
+
+.avatarPick .faces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.face {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 108px;
+    padding: 10px 6px 8px;
+    background: var(--desk);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font-size: 12px;
+    text-align: center;
+}
+
+.face:hover {
+    border-color: var(--dim);
+}
+
+.face[aria-pressed="true"] {
+    border-color: var(--copper);
+    box-shadow: 0 0 0 1px var(--copper);
+}
+
+.face img, .face .none {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--ink);
+}
+
+.face span {
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--dim);
+}
+
+.face b {
+    font-weight: 600;
+}
+
+.face.add {
+    justify-content: center;
+    border-style: dashed;
+    color: var(--dim);
+}
+
+.face.add.over, .avatarPick.over .face.add {
+    border-color: var(--copper);
+    color: var(--text);
+}
+
+.avatarPick .rule {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 8px;
+    color: var(--dim);
 }
 
 table.files {
@@ -1755,6 +1836,12 @@ dialog p {
                     </div>
                 </div>
 
+                <h3>Creator's picture</h3>
+                <p>The round picture beside the name, in the video and on the thumbnail. Add a picture of
+                your own by uploading it, dropping it here, or pasting it: click among the pictures and
+                press Ctrl+V, or use Paste.</p>
+                <div class="avatarPick"></div>
+
                 <h3>In this song's folder</h3>
                 <p id="folderPath"></p>
                 <div class="tools">
@@ -1881,6 +1968,7 @@ dialog p {
                     <div class="inline free"><input type="range" id="posterBY" data-key="artistY" min="-300" max="300" step="2" data-unit="px"></div>
 
                     <h4>Creator's picture</h4>
+                    <div class="avatarPick wide"></div>
                     <span>Show</span>
                     <label><input type="checkbox" data-key="avatar"> The round picture</label>
                     <label for="posterAvSize">Size</label>
@@ -2105,7 +2193,7 @@ const PAGE = "/*PAGE*/";
 // and what is set for it
 const S = {
     schema: [], byDest: {}, groups: [], builtin: {}, presets: {}, last: {}, songs: [],
-    song: null, settings: {}, cover: "", preset: "", poster: {}, time: 0, playing: false, lines: [], sections: [],
+    song: null, settings: {}, cover: "", preset: "", poster: {}, avatar: "", time: 0, playing: false, lines: [], sections: [],
     fetchJob: null, renderJob: null,
 };
 
@@ -2636,7 +2724,7 @@ async function posterPreview() {
         const res = await fetch("/api/poster", {
             method: "POST",
             headers: { "X-MVG-Key": KEY, "Content-Type": "application/json" },
-            body: JSON.stringify({ song: S.song.id, poster: posterBody(),
+            body: JSON.stringify({ song: S.song.id, poster: posterBody(), avatar: S.avatar,
                                    badge: $("posterBadge").checked && S.song.length ? clock(S.song.length, 0) : "" }),
         });
 
@@ -2686,7 +2774,8 @@ async function posterSave(variants) {
     $("posterSaved").textContent = variants ? "Saving three layouts" : "Saving";
 
     try {
-        const data = await call("/api/poster-save", { song: S.song.id, poster: posterBody(), variants: variants });
+        const data = await call("/api/poster-save", { song: S.song.id, poster: posterBody(), avatar: S.avatar,
+                                                      variants: variants });
         $("posterSaved").textContent = "";
         const names = data.files.map(function (f) {
             return f.name + " (" + megabytes(f.size) + ")";
@@ -3090,6 +3179,255 @@ function fontsForVideo() {
     $("posterByFontBrowse").addEventListener("click", fontsForByline);
 }());
 
+// ---------------------------------------------------------------- creator's picture
+
+// The pictures of one's own, which creator gets which, and the song's
+// choice: "" the creator's own rule (else Mureka's), "mureka", or a name
+const A = { pictures: [], rules: {} };
+
+function avatarUrl(name) {
+
+    return "/avatarfile/" + encodeURIComponent(name) + "?k=" + KEY;
+}
+
+function setAvatars(data) {
+
+    A.pictures = data.pictures;
+    A.rules = data.rules;
+}
+
+
+// After a choice: kept with the song, and video and thumbnail drawn anew
+function avatarChoose(value) {
+
+    S.avatar = value;
+    showAvatars();
+    remember();
+    showCommand();
+    schedulePreview();
+    posterSoon();
+}
+
+function showAvatars() {
+
+    if (!S.song) {
+        return;
+    }
+
+    const creator = S.song.creator || "this creator";
+    const own = A.rules[S.song.creator];
+
+    for (const box of document.querySelectorAll(".avatarPick")) {
+        const faces = h("div", { class: "faces" });
+        box.textContent = "";
+        box.tabIndex = 0;
+        box.title = "Click here and press Ctrl+V to paste a picture";
+
+        const face = function (value, src, name, note) {
+            const b = h("button", { type: "button", class: "face", "aria-pressed": S.avatar === value ? "true" : "false",
+                                    onclick: function () {
+                avatarChoose(value);
+            } }, src ? h("img", { src: src, alt: "" }) : h("div", { class: "none" }),
+               h("b", { text: name }), h("span", { text: note }));
+            faces.append(b);
+
+            return b;
+        };
+
+        // Automatic: the creator's picture of one's own, else Mureka's
+        const mureka = S.song.mureka_avatar ? media(S.song.mureka_avatar) : "";
+        face("", own ? avatarUrl(own) : mureka, "Automatic", own ? "yours for " + creator : "Mureka's");
+        face("mureka", S.song.mureka_avatar ? media(S.song.mureka_avatar) : "", "Mureka's",
+             S.song.mureka_avatar ? creator : "none fetched");
+
+        for (const pic of A.pictures) {
+            const b = face(pic.name, avatarUrl(pic.name), pic.name.replace(/\.[^.]+$/, ""),
+                           own === pic.name ? "for " + creator : "yours");
+            b.append(h("span", { class: "bin", role: "button", title: "Delete " + pic.name, text: "\u00d7",
+                                 onclick: function (ev) {
+                ev.stopPropagation();
+                ask("Delete the picture " + pic.name + "?", "Songs that use it get their creator's picture back.",
+                    "Delete").then(function (yes) {
+
+                    if (yes) {
+                        return call("/api/avatar-delete", { name: pic.name }).then(function (data) {
+                            setAvatars(data);
+
+                            if (S.avatar === pic.name) {
+                                S.avatar = "";
+                            }
+
+                            avatarChoose(S.avatar);
+                        });
+                    }
+                }).catch(fail);
+            } }));
+        }
+
+        // Adding one: a click to choose a file; pasting and dropping work
+        // on the whole picker
+        const file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: true,
+                                  onchange: function () {
+            avatarAdd(this.files[0]);
+            this.value = "";
+        } });
+        const add = h("div", { class: "face add" },
+            h("button", { type: "button", class: "btn", text: "Upload", onclick: function () {
+                file.click();
+            } }),
+            h("button", { type: "button", class: "btn", text: "Paste", onclick: avatarPaste }),
+            h("span", { text: "or drop, or Ctrl+V" }), file);
+        faces.append(add);
+        box.append(faces);
+
+        // The channel's picture: a picture of one's own for every song by
+        // this creator. With one of one's own chosen, it can be made that;
+        // otherwise the one set can be let go, back to Mureka's
+        if (S.song.creator) {
+            const mine = S.avatar && S.avatar !== "mureka" ? S.avatar : "";
+            const check = h("input", { type: "checkbox", onchange: function () {
+                call("/api/avatar-rule", { creator: S.song.creator, name: this.checked ? mine : "" })
+                    .then(function (data) {
+                        setAvatars(data);
+                        showAvatars();
+                        schedulePreview();
+                        posterSoon();
+                    }).catch(fail);
+            } });
+            let text = "Choose a picture of yours to use it for every song by " + creator;
+
+            if (mine) {
+                check.checked = own === mine;
+                text = "Use this picture for every song by " + creator;
+            } else if (own) {
+                check.checked = true;
+                text = "Every song by " + creator + " has " + own + " (untick: Mureka's again)";
+            } else {
+                check.disabled = true;
+            }
+
+            box.append(h("label", { class: "rule" }, check, text));
+        }
+    }
+}
+
+// A picture of one's own added: kept for every song, chosen for this one,
+// and the creator's picture for this creator when there is none yet
+async function avatarAdd(file) {
+
+    if (!file || !S.song) {
+        return;
+    }
+
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+        fail(new Error("A picture is PNG, JPEG or WebP"));
+
+        return;
+    }
+
+    const name = file.name && file.name !== "image.png" ? file.name : "pasted." + file.type.split("/")[1].replace("jpeg", "jpg");
+
+    try {
+        const res = await fetch("/api/avatar-add?name=" + encodeURIComponent(name), {
+            method: "POST", headers: { "X-MVG-Key": KEY }, body: file,
+        });
+        const data = await res.json().catch(function () {
+            return { error: "The program gave no answer" };
+        });
+
+        if (!res.ok) {
+            throw new Error(data.error);
+        }
+
+        setAvatars(data);
+        let note = "";
+
+        if (S.song.creator && !A.rules[S.song.creator]) {
+            setAvatars(await call("/api/avatar-rule", { creator: S.song.creator, name: data.added }));
+            note = ", for every song by " + S.song.creator;
+        }
+
+        avatarChoose(data.added);
+        toast("Added " + data.added + note);
+    } catch (err) {
+        fail(err);
+    }
+}
+
+// Paste: the clipboard's picture, read when the browser lets a page do
+// that on a click (it may ask first); else Ctrl+V does it
+async function avatarPaste() {
+
+    try {
+
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+            throw new Error("no clipboard");
+        }
+
+        for (const item of await navigator.clipboard.read()) {
+            const type = item.types.find(function (t) {
+                return /^image\/(png|jpeg|webp)$/.test(t);
+            });
+
+            if (type) {
+                const blob = await item.getType(type);
+                await avatarAdd(new File([blob], "pasted." + type.split("/")[1].replace("jpeg", "jpg"), { type: type }));
+
+                return;
+            }
+        }
+
+        toast("There is no picture on the clipboard", true);
+    } catch (err) {
+        toast("This browser does not let the button read the clipboard: click among the pictures and press Ctrl+V", true);
+    }
+}
+
+(function () {
+
+    // Ctrl+V on a picker, and a file dropped on it
+    document.addEventListener("paste", function (ev) {
+        const box = ev.target.closest && ev.target.closest(".avatarPick");
+
+        if (!box || !ev.clipboardData) {
+            return;
+        }
+
+        const file = Array.from(ev.clipboardData.files || []).find(function (f) {
+            return f.type.startsWith("image/");
+        });
+
+        if (file) {
+            ev.preventDefault();
+            avatarAdd(file);
+        } else {
+            toast("There is no picture on the clipboard", true);
+        }
+    });
+
+    for (const kind of ["dragover", "dragleave", "drop"]) {
+        document.addEventListener(kind, function (ev) {
+            const box = ev.target.closest && ev.target.closest(".avatarPick");
+
+            if (!box) {
+                return;
+            }
+
+            ev.preventDefault();
+            box.classList.toggle("over", kind === "dragover");
+
+            if (kind === "drop" && ev.dataTransfer.files.length) {
+                avatarAdd(ev.dataTransfer.files[0]);
+            }
+        });
+    }
+}());
+
+call("/api/avatars").then(function (data) {
+    setAvatars(data);
+    showAvatars();
+}).catch(function () {});
+
 // ---------------------------------------------------------------- song menu
 
 // A time as a day and the time of day
@@ -3305,6 +3643,7 @@ async function openSong(id) {
         S.settings = song.saved ? song.settings : Object.assign({}, S.last);
         S.cover = song.cover;
         S.poster = Object.assign({}, POSTER, song.poster);
+        S.avatar = song.avatar || "";
 
         // The preset this song's settings came from; without one on
         // record, one that holds exactly these settings
@@ -3340,6 +3679,7 @@ async function openSong(id) {
         showSettings();
         showFiles();
         showPoster();
+        showAvatars();
         showPicker();
         showVideos();
         readLyrics();
@@ -3366,7 +3706,7 @@ function request() {
 
     return {
         song: S.song.id, settings: S.settings, cover: S.cover, output: $("output").value.trim(), preset: S.preset,
-        poster: S.poster,
+        poster: S.poster, avatar: S.avatar,
         start: some ? Math.max(0, parseFloat($("start").value) || 0) : 0,
         duration: some ? Math.max(0, parseFloat($("duration").value) || 0) : 0,
     };

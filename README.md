@@ -94,6 +94,12 @@ always the current one.
   own is overwritten with the settings as they are by "Update" beside it while it is in use, from the
   presets list for any other, or by saving under its name again, each time after a question. The line
   under the list names the preset in use and says when the settings have changed since.
+- **Creator's picture**, in Cover and files and in Thumbnail: the round picture beside the name, in
+  the video and on the thumbnail. Automatic (your own picture for this creator, else Mureka's),
+  Mureka's, or one of your own: added by Upload, by dropping a file, or from the clipboard (click
+  among the pictures and press Ctrl+V, or Paste, which the browser may ask about first). The first
+  one added for a creator becomes that creator's picture for every song; the tick under the
+  pictures sets or lets go of that. Your pictures are kept in `~/.config/mvg/avatars/`.
 - **Typefaces**: "Browse" beside the video's Font setting and beside the thumbnail's Typeface opens
   every installed typeface as a sample of the song's own words (a lyric line, or the thumbnail's
   words), at its regular weight or its heaviest. Find by name, or show only heavy ones, condensed
