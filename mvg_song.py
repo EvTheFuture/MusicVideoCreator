@@ -40,12 +40,27 @@ MUREKA_VIDEO = "cover-mureka.mp4"
 NAME_MAX = 60
 
 
+def status(text, end=False):
+    """A progress line that updates in place on a terminal; elsewhere only
+    the finished line (end) is printed, so logs stay short."""
+
+    if sys.stderr.isatty():
+        sys.stderr.write("\r" + text + "\x1b[K" + ("\n" if end else ""))
+        sys.stderr.flush()
+    elif end:
+        print(text, file=sys.stderr)
+
+
+def request(url):
+    """A request with a browser like user agent, as Mureka's site expects."""
+
+    return urllib.request.Request(url, headers={"User-Agent": UA, "Referer": SITE + "/"})
+
+
 def get(url, binary=False):
     """GET a URL with a browser like user agent."""
 
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": SITE + "/"})
-
-    with urllib.request.urlopen(req, timeout=30) as res:
+    with urllib.request.urlopen(request(url), timeout=30) as res:
         data = res.read()
 
     return data if binary else data.decode("utf-8", "replace")
@@ -71,6 +86,7 @@ def song_id(key):
     if re.fullmatch(r"\d+", key):
         return key
 
+    status("looking up %s on Mureka" % key, True)
     html = get(SITE + "/song-detail/" + urllib.parse.quote(key))
 
     for pat in (r"<link[^>]*rel=[\"']canonical[\"'][^>]*>", r"<meta[^>]*og:url[^>]*>"):
@@ -248,18 +264,55 @@ def ext_of(url, default):
     return e if e in (".mp3", ".wav", ".flac", ".m4a", ".jpg", ".jpeg", ".png", ".webp") else default
 
 
+def megabytes(n):
+    """Bytes as MB with one decimal, or kB below 1 MB."""
+
+    return "%.1f MB" % (n / 1e6) if n >= 1e6 else "%d kB" % round(n / 1e3)
+
+
 def save_file(url, path, keep):
-    """Download url to path, kept as it is when keep and already there."""
+    """Download url to path, kept as it is when keep and already there. The
+    file comes in pieces with its progress on one line: the song and a
+    moving cover are several MB and would otherwise look like a hang. It is
+    written as .part first, so a download cut short is never taken for the
+    file, and that .part is removed when it fails or is stopped."""
+
+    name = os.path.basename(path)
 
     if keep and os.path.exists(path) and os.path.getsize(path) > 0:
+        status("  %-20s already here" % name, True)
         return path
 
-    data = get(url, binary=True)
+    t0 = time.time()
+    done = 0
 
-    with open(path + ".part", "wb") as fh:
-        fh.write(data)
+    try:
 
-    os.replace(path + ".part", path)
+        with urllib.request.urlopen(request(url), timeout=30) as res, open(path + ".part", "wb") as fh:
+            size = int(res.headers.get("Content-Length") or 0)
+
+            while True:
+                chunk = res.read(256 * 1024)
+
+                if not chunk:
+                    break
+
+                fh.write(chunk)
+                done += len(chunk)
+                got = "%s of %s  %3d%%" % (megabytes(done), megabytes(size), done * 100 // size) if size else \
+                    megabytes(done)
+                status("  %-20s downloading %s" % (name, got))
+
+        os.replace(path + ".part", path)
+    except BaseException:
+
+        if os.path.exists(path + ".part"):
+            os.remove(path + ".part")
+
+        status("  %-20s not downloaded" % name, True)
+        raise
+
+    status("  %-20s %s in %.1f s" % (name, megabytes(done), time.time() - t0), True)
 
     return path
 
@@ -303,6 +356,7 @@ def fetch(link, out=None, audio=True, keep=True, video=True):
     folder. Files already there are kept when keep."""
 
     sid = song_id(song_key(link))
+    status("reading song %s from Mureka" % sid, True)
     res = json.loads(get("%s/api/pgc/song/detail?time=%d&song_id=%s" % (SITE, int(time.time() * 1000), sid)))
 
     if res.get("code") != 0 or not isinstance(res.get("data"), dict):
@@ -312,6 +366,7 @@ def fetch(link, out=None, audio=True, keep=True, video=True):
     song = data.get("song") if isinstance(data.get("song"), dict) else data
     out = out or song_dir(sid, song.get("title", ""))
     os.makedirs(out, exist_ok=True)
+    print("%s: %s -> %s" % (sid, song.get("title", "?"), out), file=sys.stderr)
 
     with open(os.path.join(out, "song.json"), "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=2)
@@ -351,8 +406,6 @@ def fetch(link, out=None, audio=True, keep=True, video=True):
     if video:
         print("moving cover: %s" % (os.path.basename(moving) if moving else "none on Mureka"), file=sys.stderr)
 
-    print("%s: %s -> %s" % (sid, song.get("title", "?"), out), file=sys.stderr)
-
     return out
 
 
@@ -373,7 +426,7 @@ def main():
 if __name__ == "__main__":
 
     # Ctrl+C: a short note instead of a traceback; a download cut short
-    # leaves only its .part file, never a broken song file
+    # leaves nothing behind
     try:
         main()
     except KeyboardInterrupt:

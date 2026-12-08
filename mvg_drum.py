@@ -686,6 +686,36 @@ def prepare(opts, work):
     return bg, pcm
 
 
+def status(text, end=False):
+    """A progress line that updates in place on a terminal; elsewhere only
+    the finished line (end) is printed, so logs stay short."""
+
+    if sys.stderr.isatty():
+        sys.stderr.write("\r" + text + "\x1b[K" + ("\n" if end else ""))
+        sys.stderr.flush()
+    elif end:
+        print(text, file=sys.stderr)
+
+
+def run_counted(cmd, label, frames):
+    """Run ffmpeg showing how many of the frames it has written so far, from
+    its -progress report on stdout: writing a long cover video's pictures
+    takes a while and would otherwise look like a hang."""
+
+    proc = subprocess.Popen(cmd[:1] + ["-nostats", "-progress", "pipe:1"] + cmd[1:], stdout=subprocess.PIPE,
+                            text=True)
+
+    for line in proc.stdout:
+
+        if line.startswith("frame="):
+            n = int(line[6:].strip() or 0)
+            status("%s %d of %d frames  %3d%%" % (label, n, frames, min(100, n * 100 // max(1, frames))))
+
+    if proc.wait() != 0:
+        status("%s failed" % label, True)
+        raise subprocess.CalledProcessError(proc.returncode, cmd)
+
+
 def fade_loop(folder, count, k, quality):
     """Blend the last k frames of a loop into its first k and drop the last
     k: the loop then ends on the frame before the one it starts with, and
@@ -732,11 +762,16 @@ def prepare_loop(opts, work, total):
              "[b]scale=%d:%d:force_original_aspect_ratio=increase,format=yuv444p,crop=%d:%d,%s%s,"
              "scale=out_range=pc[g]"
              % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h, w, h, w, h, BACKDROP, grain))
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-t", "%.3f" % total, "-i", opts.cover,
-                    "-filter_complex", graph,
-                    "-map", "[c]", "-q:v", "2", "-start_number", "0", os.path.join(cdir, "%06d.jpg"),
-                    "-map", "[g]", "-q:v", "3", "-start_number", "0", os.path.join(bdir, "%06d.jpg")],
-                   check=True)
+    try:
+        expect = round(min(probe_duration(opts.cover), total) * opts.fps)
+    except (subprocess.CalledProcessError, ValueError):
+        expect = 0
+
+    run_counted(["ffmpeg", "-v", "error", "-y", "-t", "%.3f" % total, "-i", opts.cover,
+                 "-filter_complex", graph,
+                 "-map", "[c]", "-q:v", "2", "-start_number", "0", os.path.join(cdir, "%06d.jpg"),
+                 "-map", "[g]", "-q:v", "3", "-start_number", "0", os.path.join(bdir, "%06d.jpg")],
+                "cover video %s: writing" % os.path.basename(opts.cover), expect)
     count = len(glob.glob(os.path.join(cdir, "*.jpg")))
 
     if not count:
@@ -746,6 +781,7 @@ def prepare_loop(opts, work, total):
     k = min(int(opts.cover_fade * opts.fps + 0.5), count // 3)
 
     if k > 0 and opts.cover_loop == "repeat":
+        status("cover video: crossfading the last %d frames into the first" % k)
         fade_loop(cdir, count, k, 2)
         count = fade_loop(bdir, count, k, 3)
 
@@ -758,8 +794,11 @@ def prepare_loop(opts, work, total):
 
     with open(edges, "wb") as fh:
 
-        for _ in range(count):
+        for i in range(count):
             raw = dec.stdout.read(n * n * 3)
+
+            if i % 10 == 0:
+                status("cover video: reading the edge colours, %d of %d frames" % (i, count))
 
             if len(raw) < n * n * 3:
                 dec.kill()
@@ -771,9 +810,9 @@ def prepare_loop(opts, work, total):
     dec.stdout.close()
     dec.wait()
     size = sum(os.path.getsize(f) for d in (cdir, bdir) for f in glob.glob(os.path.join(d, "*.jpg")))
-    print("cover video: %d frames, a loop of %.1f s%s, %d MB of pictures in %s"
-          % (count, (2 * count - 2 if opts.cover_loop == "pingpong" and count > 1 else count) / opts.fps,
-             " there and back" if opts.cover_loop == "pingpong" else "", size // 1000000, work), file=sys.stderr)
+    status("cover video: %d frames, a loop of %.1f s%s, %d MB of pictures in %s"
+           % (count, (2 * count - 2 if opts.cover_loop == "pingpong" and count > 1 else count) / opts.fps,
+              " there and back" if opts.cover_loop == "pingpong" else "", size // 1000000, work), True)
 
     return {"count": count, "mode": opts.cover_loop, "cover": "file://" + cdir, "bg": "file://" + bdir,
             "edges": "file://" + edges, "edgeN": n}
@@ -1495,6 +1534,9 @@ def main():
            "info": None, "info_ready": threading.Event(), "procs": procs}
     threads = [threading.Thread(target=render_part, args=(k, cuts[k], cuts[k + 1], ctx), daemon=True)
                for k in range(jobs)]
+
+    # Until the first worker has its page ready nothing else is said
+    print("starting %d Chromium worker%s" % (jobs, "s" if jobs > 1 else ""), file=sys.stderr)
 
     for t in threads:
         t.start()
