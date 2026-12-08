@@ -4583,6 +4583,7 @@ async function openSong(id) {
 
         S.time = first ? 0 : Math.min(S.time, song.length || 0);
         localStorage.setItem("mvg.song", id);
+        requestAnimationFrame(fitLyrics);
         $("noSong").hidden = true;
         $("song").hidden = false;
         $("songTitle").textContent = song.title;
@@ -6232,6 +6233,24 @@ function keepCursorInSight() {
     }
 }
 
+// The text reaches down to the bottom of the window, as seen with the page
+// at its top: the whole of it stays in sight under the drum while the song
+// plays and the lines are edited. The help under it is scrolled to
+function fitLyrics() {
+
+    const area = $("lyricsText");
+    const column = $("stage");
+
+    if ($("tab-lyrics").hidden || !area.offsetParent) {
+        return;
+    }
+
+    const top = area.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop;
+    area.style.height = Math.max(240, Math.floor(column.clientHeight - top - 18)) + "px";
+}
+
+window.addEventListener("resize", later(fitLyrics, 100));
+
 // The drum turned by a drag and let go on a line: the song goes there,
 // ms as the drum gives it, playing on if it played
 window.checkSeek = function (ms) {
@@ -6262,6 +6281,7 @@ function checkTick() {
         if (check.on) {
             check.on = false;
             schedulePreview();
+            requestAnimationFrame(fitLyrics);
         }
 
         return;
@@ -6270,6 +6290,7 @@ function checkTick() {
     if (!check.on) {
         check.on = true;
         check.key = "";
+        requestAnimationFrame(fitLyrics);
     }
 
     if (!view.getAttribute("src")) {
@@ -6683,6 +6704,10 @@ for (const tab of document.querySelectorAll("#tabs button")) {
         }
 
         localStorage.setItem("mvg.tab", tab.dataset.tab);
+
+        if (tab.dataset.tab === "lyrics") {
+            requestAnimationFrame(fitLyrics);
+        }
 
         // The thumbnail is drawn when its tab is opened
         if (tab.dataset.tab === "poster" && S.song) {
