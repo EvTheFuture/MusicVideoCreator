@@ -2385,12 +2385,17 @@ dialog p {
                         <button type="button" data-v="top">Top</button>
                         <button type="button" data-v="bottom">Bottom</button>
                     </div>
-                    <label class="full" for="posterX">Part across</label>
-                    <div class="inline full"><input type="range" id="posterX" data-key="x" min="0" max="1" step="0.01" data-unit="%"></div>
-                    <label class="full" for="posterY">Part up and down</label>
-                    <div class="inline full"><input type="range" id="posterY" data-key="y" min="0" max="1" step="0.01" data-unit="%"></div>
-                    <label class="full" for="posterZoom">Zoom</label>
-                    <div class="inline full"><input type="range" id="posterZoom" data-key="zoom" min="1" max="3" step="0.05" data-unit="x"></div>
+                    <span>Part of it</span>
+                    <div class="inline">
+                        <button class="btn" type="button" id="posterPick">Choose on the picture</button>
+                        <span class="dim" id="posterPickState"></span>
+                    </div>
+                    <label for="posterX">Part across</label>
+                    <div class="inline"><input type="range" id="posterX" data-key="x" min="0" max="1" step="0.01" data-unit="%"></div>
+                    <label for="posterY">Part up and down</label>
+                    <div class="inline"><input type="range" id="posterY" data-key="y" min="0" max="1" step="0.01" data-unit="%"></div>
+                    <label for="posterZoom">Zoom</label>
+                    <div class="inline"><input type="range" id="posterZoom" data-key="zoom" min="1" max="3" step="0.05" data-unit="x"></div>
                     <label for="posterRadius" title="In the Cover beside layout">Cover's corners</label>
                     <div class="inline"><input type="range" id="posterRadius" data-key="coverRadius" min="0" max="280" step="1" data-unit="px" title="In the Cover beside layout: 0 square, about 270 a circle"></div>
                     <label for="posterShadow" title="In the Cover beside layout">Cover's shadow</label>
@@ -2471,13 +2476,11 @@ dialog p {
         <h3 id="pickTitle">The background's part of the cover</h3>
         <button class="btn main" id="pickDone">Done</button>
     </header>
-    <p>The blurred background is cut from the cover: the part inside the frame. Pull the frame's corner
-    (or scroll, or use Zoom) to make it smaller, drag it to where it should be. With a video the
-    background moves along, or stays on the one still frame the slider chooses.</p>
+    <p id="pickAbout"></p>
     <div id="pick">
         <video id="pickVideo" muted loop playsinline preload="auto"></video>
         <img id="pickImage" alt="The cover the background is cut from" draggable="false">
-        <div id="pickBox"><span>Background</span><i id="pickGrip" title="Pull to make the frame smaller or larger"></i></div>
+        <div id="pickBox"><span id="pickLabel">Background</span><i id="pickGrip" title="Pull to make the frame smaller or larger"></i></div>
     </div>
     <div class="tools" id="pickTools">
         <label id="pickStillLabel"><input type="checkbox" id="pickStill"> One still frame as the background</label>
@@ -3242,6 +3245,10 @@ function showPoster() {
 
     const p = S.poster;
     const form = $("posterForm");
+
+    // Beside the picker's button, the part chosen now
+    $("posterPickState").textContent = p.zoom > 1 || p.x !== 0.5 || p.y !== 0.5
+        ? "Now a part of it, zoomed " + Number(p.zoom).toFixed(2) + "x" : "Now all that fits";
     const choices = S.song.files.filter(function (f) {
         return f.cover;
     });
@@ -5377,7 +5384,9 @@ function showSettings() {
         if (group.name === "Background") {
             rows.prepend(h("div", { class: "act" },
                 h("button", { class: "btn pickOpen", type: "button", text: "Choose on the cover",
-                              onclick: openPicker }),
+                              onclick: function () {
+                    openPicker("video");
+                } }),
                 h("span", { class: "dim", text: "drag a frame over the cover" })));
         }
 
@@ -5752,13 +5761,53 @@ function showFiles() {
 // The part of the cover the background is cut from, chosen on the cover
 // itself: a frame in the video's shape to drag, a video that plays, or
 // stands on the still frame while its slider is moved
-const pick = { name: "", video: false, x: 0.5, y: 0.5, zoom: 1, note: "" };
+// The picker chooses the part of a picture for the video's background, or
+// for the thumbnail (mode "poster"), each in its own frame shape and with
+// its own settings
+const pick = { mode: "video", name: "", video: false, x: 0.5, y: 0.5, zoom: 1, max: 4, note: "" };
 
-function pickFile() {
+const PICK_TEXT = {
+    video: ["The background's part of the cover", "Background",
+            "The blurred background is cut from the cover: the part inside the frame. Pull the frame's corner " +
+            "(or scroll, or use Zoom) to make it smaller, drag it to where it should be. With a video the " +
+            "background moves along, or stays on the one still frame the slider chooses."],
+    poster: ["The thumbnail's part of the picture", "Thumbnail",
+             "The thumbnail is cut from its picture: the part inside the frame, sharp in the Picture layout and " +
+             "blurred behind the words in the others. Pull the frame's corner (or scroll, or use Zoom) to make " +
+             "it smaller, drag it to where it should be. From a video, the slider chooses the moment."],
+};
 
-    return S.song.files.find(function (f) {
+// The picture each one is cut from: the video's cover; the thumbnail's own
+// picture, else the cover picture as mvg_poster.py takes it, else the cover
+function pickFile(mode) {
+
+    const files = S.song.files;
+    const cover = files.find(function (f) {
         return S.cover ? f.name === S.cover : f.auto;
     }) || null;
+
+    if ((mode || pick.mode) !== "poster") {
+        return cover;
+    }
+
+    return files.find(function (f) {
+        return S.poster.picture ? f.name === S.poster.picture : /^cover\.[^.]+$/.test(f.name) && f.cover === "picture";
+    }) || cover;
+}
+
+// The part chosen, into the settings of the one the picker is for
+function pickCommit() {
+
+    if (pick.mode === "poster") {
+        S.poster.x = pick.x;
+        S.poster.y = pick.y;
+        S.poster.zoom = pick.zoom;
+        showPoster();
+        remember();
+        posterSoon();
+    } else {
+        pickSet({ background_x: pick.x, background_y: pick.y, background_zoom: pick.zoom });
+    }
 }
 
 // The frame's size on the cover at a zoom, as parts of the cover's width and
@@ -5769,7 +5818,7 @@ function pickFrame(zoom) {
     const el = pick.video && !$("pickVideo").hidden ? $("pickVideo") : $("pickImage");
     const cw = el.videoWidth || el.naturalWidth;
     const ch = el.videoHeight || el.naturalHeight;
-    const size = String(S.settings.size || "1920x1080").split("x");
+    const size = String(pick.mode === "poster" ? "1280x720" : S.settings.size || "1920x1080").split("x");
     const w = parseInt(size[0], 10) || 1920;
     const h = parseInt(size[1], 10) || 1080;
 
@@ -5812,7 +5861,7 @@ function placeBox() {
 function pickZoomTo(zoom, keep) {
 
     const before = pickFrame(pick.zoom);
-    const next = Math.round(Math.max(1, Math.min(4, zoom)) * 20) / 20;
+    const next = Math.round(Math.max(1, Math.min(pick.max, zoom)) * 20) / 20;
     const after = pickFrame(next);
 
     if (!before || !after) {
@@ -5833,12 +5882,19 @@ function pickZoomTo(zoom, keep) {
 
 function showPicker() {
 
-    const file = S.song ? pickFile() : null;
-    $("backdrop").hidden = !file;
+    const cover = S.song ? pickFile("video") : null;
+    $("backdrop").hidden = !cover;
 
     for (const button of document.querySelectorAll(".pickOpen, #pickOpen")) {
-        button.disabled = !file;
+        button.disabled = !cover;
     }
+
+    $("posterPick").disabled = !(S.song && pickFile("poster"));
+    const file = S.song ? pickFile(pick.mode) : null;
+    const text = PICK_TEXT[pick.mode];
+    $("pickTitle").textContent = text[0];
+    $("pickLabel").textContent = text[1];
+    $("pickAbout").textContent = text[2];
 
     if (!file) {
         $("pickDialog").close();
@@ -5867,28 +5923,41 @@ function showPicker() {
         }
     }
 
-    const still = "still_background" in S.settings;
+    // The thumbnail is always one still moment of a video
+    const poster = pick.mode === "poster";
+    const still = poster || "still_background" in S.settings;
+    const at = poster ? Number(S.poster.at) || 0 : S.settings.still_background;
 
-    // A program started before these settings came (see the note at the
-    // top of the page) does not know them yet
-    pick.x = S.byDest.background_x ? valueOf("background_x") : 0.5;
-    pick.y = S.byDest.background_y ? valueOf("background_y") : 0.5;
-    pick.zoom = S.byDest.background_zoom ? valueOf("background_zoom") : 1;
-    $("pickStillLabel").hidden = !pick.video;
+    if (poster) {
+        pick.x = S.poster.x;
+        pick.y = S.poster.y;
+        pick.zoom = S.poster.zoom;
+    } else {
+
+        // A program started before these settings came (see the note at
+        // the top of the page) does not know them yet
+        pick.x = S.byDest.background_x ? valueOf("background_x") : 0.5;
+        pick.y = S.byDest.background_y ? valueOf("background_y") : 0.5;
+        pick.zoom = S.byDest.background_zoom ? valueOf("background_zoom") : 1;
+    }
+
+    pick.max = poster ? 3 : 4;
+    $("pickZoom").max = pick.max;
+    $("pickStillLabel").hidden = !pick.video || poster;
     $("pickStill").checked = still;
     $("pickTime").hidden = !pick.video || !still;
     $("pickTimeText").hidden = !pick.video || !still;
     $("pickZoom").value = pick.zoom;
 
     if (still) {
-        $("pickTime").value = S.settings.still_background;
-        $("pickTimeText").textContent = Number(S.settings.still_background).toFixed(2) + " s into the video";
+        $("pickTime").value = at;
+        $("pickTimeText").textContent = Number(at).toFixed(2) + " s into the video";
     }
 
     // In words beside the button, what is chosen now
     const part = pick.zoom > 1 || pick.x !== 0.5 || pick.y !== 0.5;
-    $("pickState").textContent = (part ? "Now a part of it, zoomed " + pick.zoom.toFixed(2) + "x" : "Now all that fits")
-        + (still ? ", one still frame" : "");
+    const state = (part ? "Now a part of it, zoomed " + pick.zoom.toFixed(2) + "x" : "Now all that fits");
+    $(poster ? "posterPickState" : "pickState").textContent = state + (still && !poster ? ", one still frame" : "");
 
     // Still: the video stands on its frame. Moving: it plays, as long as
     // the window with it is open
@@ -5897,8 +5966,8 @@ function showPicker() {
         if (still || !$("pickDialog").open) {
             video.pause();
 
-            if (still && Math.abs(video.currentTime - S.settings.still_background) > 0.02) {
-                video.currentTime = S.settings.still_background;
+            if (still && Math.abs(video.currentTime - at) > 0.02) {
+                video.currentTime = at;
             }
         } else if (video.paused) {
             video.play().catch(function () {});
@@ -6747,7 +6816,7 @@ $("pickImage").addEventListener("load", placeBox);
         if (from) {
             from = null;
             view.classList.remove("held");
-            pickSet({ background_x: pick.x, background_y: pick.y, background_zoom: pick.zoom });
+            pickCommit();
         }
     };
 
@@ -6755,9 +6824,7 @@ $("pickImage").addEventListener("load", placeBox);
     view.addEventListener("pointerup", letGo);
     view.addEventListener("pointercancel", letGo);
 
-    const zoomed = later(function () {
-        pickSet({ background_x: pick.x, background_y: pick.y, background_zoom: pick.zoom });
-    }, 350);
+    const zoomed = later(pickCommit, 350);
 
     view.addEventListener("wheel", function (ev) {
         ev.preventDefault();
@@ -6770,9 +6837,7 @@ $("pickZoom").addEventListener("input", function () {
     pickZoomTo(parseFloat(this.value), 0.5);
 });
 
-$("pickZoom").addEventListener("change", function () {
-    pickSet({ background_x: pick.x, background_y: pick.y, background_zoom: pick.zoom });
-});
+$("pickZoom").addEventListener("change", pickCommit);
 
 // The still frame's time: the video shows it while the slider moves
 $("pickTime").addEventListener("input", function () {
@@ -6781,7 +6846,12 @@ $("pickTime").addEventListener("input", function () {
 });
 
 $("pickTime").addEventListener("change", function () {
-    pickSet({ still_background: parseFloat(this.value) });
+
+    if (pick.mode === "poster") {
+        posterSet("at", parseFloat(this.value));
+    } else {
+        pickSet({ still_background: parseFloat(this.value) });
+    }
 });
 
 $("pickStill").addEventListener("change", function () {
@@ -6790,7 +6860,9 @@ $("pickStill").addEventListener("change", function () {
 
 // The window opens in the middle of the page, from the files tab and from
 // the Background settings. Esc and a click beside it close it too
-function openPicker() {
+function openPicker(mode) {
+
+    pick.mode = mode === "poster" ? "poster" : "video";
 
     if (!S.song || !pickFile()) {
         return;
@@ -6800,7 +6872,13 @@ function openPicker() {
     showPicker();
 }
 
-$("pickOpen").addEventListener("click", openPicker);
+$("pickOpen").addEventListener("click", function () {
+    openPicker("video");
+});
+
+$("posterPick").addEventListener("click", function () {
+    openPicker("poster");
+});
 
 $("pickDone").addEventListener("click", function () {
     $("pickDialog").close();
@@ -6818,7 +6896,16 @@ $("pickDialog").addEventListener("close", function () {
 });
 
 $("pickCentre").addEventListener("click", function () {
-    pickSet({ background_x: 0.5, background_y: 0.5 });
+
+    if (pick.mode === "poster") {
+        pick.x = 0.5;
+        pick.y = 0.5;
+        pick.zoom = S.poster.zoom;
+        pickCommit();
+        showPicker();
+    } else {
+        pickSet({ background_x: 0.5, background_y: 0.5 });
+    }
 });
 
 $("prevLine").addEventListener("click", function () {

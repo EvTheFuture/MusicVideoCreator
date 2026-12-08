@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.3 (2026-12-09)
+
+- GUI: the thumbnail's part of its picture chosen on the picture itself, with the frame the video's
+  background has (drag it, pull its corner, scroll or zoom; from a video, its moment too). Part
+  across, up and down and Zoom are there in every layout now, as they cut the blurred background
+  of the other layouts too.
+
 ## 0.9.2 (2026-12-09)
 
 - Thumbnail: the words' lines, wrapped, lined up on the left, in the middle or on the right

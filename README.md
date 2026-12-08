@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.2, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.3, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -97,7 +97,8 @@ always the current one.
   the by-line (name, typeface, where it goes, size, place; the name is the video's Artist setting, or
   the song's creator at Mureka, unless given), the creator's picture (size, zoom and place in its
   circle, mirrored, corner, ring style, colour, width and light strength, where the light comes from) and the picture (any picture or video in the folder, at a
-  moment of the video, and which part shows). A warning says when something is placed under
+  moment of the video, and which part shows, chosen with a frame on the picture as for the video's
+  background). A warning says when something is placed under
   YouTube's length badge. Drawn anew after each change, also
   at the size of a phone's feed with YouTube's length badge over it, to see whether it still reads.
   "Save thumbnail" writes `poster.jpg` in the song's folder, "Save three layouts to test" one file per
