@@ -109,6 +109,9 @@ always the current one.
   among the pictures and press Ctrl+V, or Paste, which the browser may ask about first). The first
   one added for a creator becomes that creator's picture for every song; the tick under the
   pictures sets or lets go of that. Your pictures are kept in `~/.config/mvg/avatars/`.
+  A song left on Automatic keeps the picture it had once its video is rendered or its thumbnail
+  saved, so a creator's picture set later, in another song, does not change a song already made.
+  The thumbnail has a picture of its own to choose: "As the video" by default, or any other.
 - **Typefaces**: "Browse" beside the video's Font setting and beside the thumbnail's Typeface opens
   every installed typeface as a sample of the song's own words (a lyric line, or the thumbnail's
   words), at its regular weight or its heaviest. Find by name, or show only heavy ones, condensed

@@ -2998,7 +2998,8 @@ const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false,
                  artistX: 0, artistY: 0, avatarSize: 122, avatarPosition: "auto", ringStyle: "glow", ringColor: "",
                  ringWidth: 5, light: 315, artistName: "", artistFont: "", avatarZoom: 1, avatarX: 0, avatarY: 0,
                  avatarMirror: false, avatarBack: "", ringLight: 0.7, coverShadow: 0.6, coverShadowSize: 30,
-                 coverShadowDistance: 10, fillColor: "", edgeColor: "", titleLight: 0 };
+                 coverShadowDistance: 10, fillColor: "", edgeColor: "", titleLight: 0,
+                 avatarPick: "" };
 
 // The two colours each look of the words has: the setting, its name and
 // what it is when left to the program
@@ -3240,6 +3241,14 @@ async function posterSave(variants) {
     try {
         const data = await call("/api/poster-save", { song: S.song.id, poster: posterBody(), avatar: S.avatar,
                                                       variants: variants });
+
+        // A song left to its creator's rule keeps the picture it was made
+        // with, whatever rule comes later
+        if (data.avatar !== undefined && data.avatar !== S.avatar) {
+            S.avatar = data.avatar;
+            showAvatars();
+        }
+
         $("posterSaved").textContent = "";
         const names = data.files.map(function (f) {
             return f.name + " (" + megabytes(f.size) + ")";
@@ -3759,17 +3768,38 @@ function showAvatars() {
 
     const creator = S.song.creator || "this creator";
     const own = A.rules[S.song.creator];
+    const mureka = S.song.mureka_avatar ? media(S.song.mureka_avatar) : "";
 
+    // The picture a choice of the video's shows
+    const shows = function (value) {
+
+        if (value === "mureka" || (!value && !own)) {
+            return mureka;
+        }
+
+        return avatarUrl(value || own);
+    };
+
+    // The picker on the Thumbnail tab is the thumbnail's own: by default
+    // the video's picture, or another of its own
     for (const box of document.querySelectorAll(".avatarPick")) {
+        const poster = box.classList.contains("wide");
+        const chosen = poster ? S.poster.avatarPick || "" : S.avatar;
         const faces = h("div", { class: "faces" });
         box.textContent = "";
         box.tabIndex = 0;
         box.title = "Click here and press Ctrl+V to paste a picture";
 
         const face = function (value, src, name, note) {
-            const b = h("button", { type: "button", class: "face", "aria-pressed": S.avatar === value ? "true" : "false",
+            const b = h("button", { type: "button", class: "face", "aria-pressed": chosen === value ? "true" : "false",
                                     onclick: function () {
-                avatarChoose(value);
+
+                if (poster) {
+                    posterSet("avatarPick", value);
+                    showAvatars();
+                } else {
+                    avatarChoose(value);
+                }
             } }, src ? h("img", { src: src, alt: "" }) : h("div", { class: "none" }),
                h("b", { text: name }), h("span", { text: note }));
             faces.append(b);
@@ -3777,9 +3807,14 @@ function showAvatars() {
             return b;
         };
 
-        // Automatic: the creator's picture of one's own, else Mureka's
-        const mureka = S.song.mureka_avatar ? media(S.song.mureka_avatar) : "";
-        face("", own ? avatarUrl(own) : mureka, "Automatic", own ? "yours for " + creator : "Mureka's");
+        // Automatic: the creator's picture of one's own, else Mureka's.
+        // For the thumbnail: whatever the video has
+        if (poster) {
+            face("", shows(S.avatar), "As the video", "the video's picture");
+        } else {
+            face("", own ? avatarUrl(own) : mureka, "Automatic", own ? "yours for " + creator : "Mureka's");
+        }
+
         face("mureka", S.song.mureka_avatar ? media(S.song.mureka_avatar) : "", "Mureka's",
              S.song.mureka_avatar ? creator : "none fetched");
 
@@ -3800,6 +3835,10 @@ function showAvatars() {
                                 S.avatar = "";
                             }
 
+                            if (S.poster.avatarPick === pic.name) {
+                                S.poster.avatarPick = "";
+                            }
+
                             avatarChoose(S.avatar);
                         });
                     }
@@ -3811,14 +3850,16 @@ function showAvatars() {
         // on the whole picker
         const file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: true,
                                   onchange: function () {
-            avatarAdd(this.files[0]);
+            avatarAdd(this.files[0], poster);
             this.value = "";
         } });
         const add = h("div", { class: "face add" },
             h("button", { type: "button", class: "btn", text: "Upload", onclick: function () {
                 file.click();
             } }),
-            h("button", { type: "button", class: "btn", text: "Paste", onclick: avatarPaste }),
+            h("button", { type: "button", class: "btn", text: "Paste", onclick: function () {
+                avatarPaste(poster);
+            } }),
             h("span", { text: "or drop, or Ctrl+V" }), file);
         faces.append(add);
         box.append(faces);
@@ -3827,7 +3868,7 @@ function showAvatars() {
         // this creator. With one of one's own chosen, it can be made that;
         // otherwise the one set can be let go, back to Mureka's
         if (S.song.creator) {
-            const mine = S.avatar && S.avatar !== "mureka" ? S.avatar : "";
+            const mine = chosen && chosen !== "mureka" ? chosen : "";
             const check = h("input", { type: "checkbox", onchange: function () {
                 call("/api/avatar-rule", { creator: S.song.creator, name: this.checked ? mine : "" })
                     .then(function (data) {
@@ -3854,9 +3895,10 @@ function showAvatars() {
     }
 }
 
-// A picture of one's own added: kept for every song, chosen for this one,
-// and the creator's picture for this creator when there is none yet
-async function avatarAdd(file) {
+// A picture of one's own added: kept for every song, chosen for this one
+// (for its thumbnail only, added there), and the creator's picture for
+// this creator when there is none yet
+async function avatarAdd(file, poster) {
 
     if (!file || !S.song) {
         return;
@@ -3890,7 +3932,16 @@ async function avatarAdd(file) {
             note = ", for every song by " + S.song.creator;
         }
 
-        avatarChoose(data.added);
+        if (poster) {
+            S.poster.avatarPick = data.added;
+            showPoster();
+            remember();
+            posterSoon();
+            showAvatars();
+        } else {
+            avatarChoose(data.added);
+        }
+
         toast("Added " + data.added + note);
     } catch (err) {
         fail(err);
@@ -3899,7 +3950,7 @@ async function avatarAdd(file) {
 
 // Paste: the clipboard's picture, read when the browser lets a page do
 // that on a click (it may ask first); else Ctrl+V does it
-async function avatarPaste() {
+async function avatarPaste(poster) {
 
     try {
 
@@ -3914,7 +3965,8 @@ async function avatarPaste() {
 
             if (type) {
                 const blob = await item.getType(type);
-                await avatarAdd(new File([blob], "pasted." + type.split("/")[1].replace("jpeg", "jpg"), { type: type }));
+                await avatarAdd(new File([blob], "pasted." + type.split("/")[1].replace("jpeg", "jpg"), { type: type }),
+                                poster);
 
                 return;
             }
@@ -3942,7 +3994,7 @@ async function avatarPaste() {
 
         if (file) {
             ev.preventDefault();
-            avatarAdd(file);
+            avatarAdd(file, box.classList.contains("wide"));
         } else {
             toast("There is no picture on the clipboard", true);
         }
@@ -3960,7 +4012,7 @@ async function avatarPaste() {
             box.classList.toggle("over", kind === "dragover");
 
             if (kind === "drop" && ev.dataTransfer.files.length) {
-                avatarAdd(ev.dataTransfer.files[0]);
+                avatarAdd(ev.dataTransfer.files[0], box.classList.contains("wide"));
             }
         });
     }
@@ -6437,6 +6489,14 @@ function startRender() {
     }
 
     call("/api/render", request()).then(function (job) {
+
+        // A song left to its creator's rule keeps the picture it was made
+        // with, whatever rule comes later
+        if (job.avatar !== undefined && job.avatar !== S.avatar) {
+            S.avatar = job.avatar;
+            showAvatars();
+        }
+
         follow(job, showRender, function (end) {
 
             if (end.state === "done") {

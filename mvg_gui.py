@@ -451,6 +451,22 @@ def clean_avatar(value):
     return value if os.path.isfile(os.path.join(mvg_drum.AVATARS, value)) else ""
 
 
+def pinned_avatar(folder, choice):
+    """A song's choice made fixed: "" (by the creator's rule) becomes the
+    picture the rule gives now, or Mureka's. Kept once a video or a
+    thumbnail is made, so a rule set later for the creator, in another
+    song, does not change a song already made."""
+
+    choice = clean_avatar(choice)
+
+    if choice:
+        return choice
+
+    own = mvg_drum.own_avatar(mvg_drum.song_info(os.path.join(folder, "song.json"))[1])
+
+    return os.path.basename(own) if own else "mureka"
+
+
 def avatar_file(folder, choice):
     """The picture a song's choice means, for --avatar; nothing when the
     renderer's own order decides (the creator's rule, then Mureka's)."""
@@ -562,7 +578,8 @@ POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": Fal
           "avatarPosition": "auto", "ringStyle": "glow", "ringColor": "", "ringWidth": 5.0, "light": 315.0,
           "artistName": "", "artistFont": "", "avatarZoom": 1.0, "avatarX": 0.0, "avatarY": 0.0,
           "avatarMirror": False, "avatarBack": "", "ringLight": 0.7, "coverShadow": 0.6, "coverShadowSize": 30.0,
-          "coverShadowDistance": 10.0, "fillColor": "", "edgeColor": "", "titleLight": 0.0}
+          "coverShadowDistance": 10.0, "fillColor": "", "edgeColor": "", "titleLight": 0.0,
+          "avatarPick": ""}
 
 
 def clean_poster(given, folder):
@@ -598,6 +615,9 @@ def clean_poster(given, folder):
         if re.fullmatch(r"#[0-9a-fA-F]{6}", str(given.get(key) or "")):
             out[key] = given[key].lower()
 
+    # The thumbnail's own creator's picture: "" the video's, else as a
+    # song's choice is
+    out["avatarPick"] = clean_avatar(given.get("avatarPick"))
     picture = os.path.basename(str(given.get("picture") or ""))
 
     if picture and os.path.isfile(os.path.join(folder, picture)):
@@ -1240,6 +1260,14 @@ class Library:
         write_json(os.path.join(path, "mvg.json"), saved)
         write_json(os.path.join(CONFIG, "last.json"), clean_settings(settings, True))
 
+    def pin_avatar(self, song, choice):
+        """Keep a song's creator's picture as chosen, nothing else."""
+
+        path = self.folder(song)
+        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved["avatar"] = clean_avatar(choice)
+        write_json(os.path.join(path, "mvg.json"), saved)
+
     def note_render(self, song, name, job=None, start=0.0, duration=0.0):
         """Remember a rendered video's name, so the page lists it, and of
         the render that made it when it ended, how long it took and which
@@ -1778,18 +1806,22 @@ class Handler(BaseHTTPRequestHandler):
             elif what == "/api/poster":
                 self.make_poster(song, body)
             elif what == "/api/poster-save":
-                self.reply(200, self.save_poster(song, body))
+                body["avatar"] = pinned_avatar(lib.folder(song), body.get("avatar"))
+                done = self.save_poster(song, body)
+                lib.pin_avatar(song, body["avatar"])
+                self.reply(200, dict(done, avatar=body["avatar"]))
             elif what == "/api/preview":
                 self.make_preview(song, body)
             elif what == "/api/render":
+                body["avatar"] = pinned_avatar(lib.folder(song), body.get("avatar"))
                 extra = self.render_extra(song, body)
                 cmd, _ = lib.command(song, body, extra)
                 name = os.path.basename(extra[-1])
                 lib.remember(song, body)
                 start = max(0.0, float(body.get("start") or 0))
                 duration = max(0.0, float(body.get("duration") or 0))
-                self.reply(200, Job("render", song, cmd,
-                                    lambda job: lib.note_render(song, name, job, start, duration)).report())
+                job = Job("render", song, cmd, lambda job: lib.note_render(song, name, job, start, duration))
+                self.reply(200, dict(job.report(), avatar=body["avatar"]))
             elif what == "/api/stop":
                 job = Job.jobs.get(str(body.get("id") or ""))
 
@@ -1885,8 +1917,9 @@ class Handler(BaseHTTPRequestHandler):
 
         path = self.library.folder(song)
         badge = re.sub(r"[^0-9:]", "", str(body.get("badge") or ""))[:8]
-        cmd = poster_command(path, clean_poster(body.get("poster"), path), badge)
-        avatar = avatar_file(path, body.get("avatar"))
+        poster = clean_poster(body.get("poster"), path)
+        cmd = poster_command(path, poster, badge)
+        avatar = avatar_file(path, poster["avatarPick"] or body.get("avatar"))
         cmd += ["--avatar=" + avatar] if avatar else []
         started = time.time()
         said = []
@@ -1912,7 +1945,7 @@ class Handler(BaseHTTPRequestHandler):
         poster = clean_poster(body.get("poster"), path)
         layouts = list(mvg_poster.LAYOUTS) if body.get("variants") else [poster["layout"]]
         cmd = poster_command(path, poster, "", layouts) + ["-o", os.path.join(path, "poster.jpg")]
-        avatar = avatar_file(path, body.get("avatar"))
+        avatar = avatar_file(path, poster["avatarPick"] or body.get("avatar"))
         cmd += ["--avatar=" + avatar] if avatar else []
         done = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
 
