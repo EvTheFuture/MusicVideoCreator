@@ -90,6 +90,12 @@ always the current one.
   own is overwritten with the settings as they are by "Update" beside it while it is in use, from the
   presets list for any other, or by saving under its name again, each time after a question. The line
   under the list names the preset in use and says when the settings have changed since.
+- **Typefaces**: "Browse" beside the video's Font setting and beside the thumbnail's Typeface opens
+  every installed typeface as a sample of the song's own words (a lyric line, or the thumbnail's
+  words), at its regular weight or its heaviest. Find by name, or show only heavy ones, condensed
+  ones, display type (one style only, like Anton), ones with Thai, or your own; a click uses it.
+  "Add a font file" takes a .ttf or .otf into `~/.local/share/fonts/mvg`, where fontconfig finds it,
+  so the video and the thumbnail can use it by name too.
 - **Undo** and **Redo** above the settings (Ctrl+Z, Ctrl+Shift+Z) take back and bring again one
   change at a time, of a setting, the cover or the preset.
 
@@ -304,7 +310,8 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 
 The title is set in tall, heavy type: the first installed of Anton, Barlow Condensed, Archivo Black,
 Barlow and Noto Sans. On Alpine `doas apk add font-barlow font-noto-extra` gives Barlow and Noto's
-heavy weights; any other font works with `--font` or `--font-file`.
+heavy weights; any other font works with `--font` or `--font-file`, and the front end shows them
+all as samples to choose from.
 
 ## Quality and codec
 

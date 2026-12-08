@@ -498,24 +498,142 @@ def poster_command(folder, poster, badge="", layouts=None):
     return cmd
 
 
-FONT_LIST = []
+# The font files the page may load, by their number in the last list;
+# only these are served, nothing else of the disk
+FONTS = {"list": [], "files": [], "version": 0}
+
+# Font files of one's own go where fontconfig looks for a user's fonts, so
+# every program finds them by name, the video's lyrics and the thumbnail
+OWN_FONTS = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "fonts", "mvg")
+
+# What a browser can load as a web font; Type 1 and collections it cannot
+WEB_FONTS = (".ttf", ".otf", ".woff", ".woff2")
 
 
-def fonts():
-    """The font families installed, for the page to offer by name; read
-    once, as fc-list takes a moment."""
+def fonts(fresh=False):
+    """The installed font families from fontconfig, read once: each with
+    its styles, whether it has heavy weights, a condensed width, Thai, and
+    the files to show a sample in, at its regular and its heaviest."""
 
-    if not FONT_LIST:
+    if FONTS["list"] and not fresh:
+        return FONTS["list"]
 
-        try:
-            out = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True, timeout=20).stdout
-        except (OSError, subprocess.SubprocessError):
-            out = ""
+    form = "%{family[0]}\t%{style[0]}\t%{weight}\t%{width}\t%{slant}\t%{spacing}\t%{lang}\t%{file}\n"
 
-        names = {name.strip() for line in out.splitlines() for name in line.split(",")[:1] if name.strip()}
-        FONT_LIST.extend(sorted(names, key=str.lower) or ["Noto Sans"])
+    try:
+        out = subprocess.run(["fc-list", "--format", form], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        out = ""
 
-    return FONT_LIST
+    families = {}
+
+    for row in out.splitlines():
+        cols = row.split("\t")
+
+        if len(cols) != 8 or not cols[0].strip():
+            continue
+
+        name, style, weight, width, slant, spacing, langs, path = cols
+
+        def num(text, default):
+            try:
+                return float(text.split()[0].strip("[]"))
+            except (ValueError, IndexError):
+                return default
+
+        fam = families.setdefault(name.strip(), {"name": name.strip(), "styles": [], "thai": False, "mono": False,
+                                                 "yours": False})
+        fam["styles"].append({"style": style.strip(), "weight": num(weight, 80), "width": num(width, 100),
+                              "italic": num(slant, 0) > 0, "path": path})
+        fam["thai"] = fam["thai"] or "th" in langs.split("|")
+        fam["mono"] = fam["mono"] or num(spacing, 0) >= 100
+        fam["yours"] = fam["yours"] or path.startswith(OWN_FONTS + os.sep)
+
+    files = []
+    out = []
+
+    def file_id(style):
+        """A style's file as a number the page can ask for, when a browser
+        can load it."""
+
+        if not style or not style["path"].lower().endswith(WEB_FONTS):
+            return -1
+
+        files.append(style["path"])
+
+        return len(files) - 1
+
+    for fam in sorted(families.values(), key=lambda f: f["name"].lower()):
+        upright = [s for s in fam["styles"] if not s["italic"]] or fam["styles"]
+        heaviest = max(upright, key=lambda s: (s["weight"], -abs(s["width"] - 100)))
+        regular = min(upright, key=lambda s: (abs(s["weight"] - 80), abs(s["width"] - 100)))
+        names = sorted({s["style"] for s in fam["styles"]}, key=lambda n: (n.lower() != "regular", n))
+
+        # fontconfig's weights: 80 regular, 200 bold, 205 extra bold, 210
+        # black; widths below 100 are condensed
+        # A family of one upright style is most often display type made
+        # for headlines, like Anton, whatever weight its file gives
+        out.append({"name": fam["name"], "styles": names, "count": len(names), "heaviest": heaviest["style"],
+                    "heavy": heaviest["weight"] >= 205, "condensed": any(s["width"] < 100 for s in fam["styles"]),
+                    "display": len({s["style"] for s in upright}) == 1 and not fam["mono"],
+                    "thai": fam["thai"], "mono": fam["mono"], "yours": fam["yours"],
+                    "regularFile": file_id(regular), "heavyFile": file_id(heaviest)})
+
+    # The numbers change with each reading: the version keeps a browser
+    # from showing a file it kept under the same number before
+    FONTS["list"] = out
+    FONTS["files"] = files
+    FONTS["version"] = int(time.time() * 1000)
+
+    return out
+
+
+def add_font(name, read, size):
+    """A font file of one's own into the user's font folder, made known to
+    fontconfig at once. Returns the family names it brought."""
+
+    stem, ext = os.path.splitext(os.path.basename(name.replace("\\", "/")))
+    ext = ext.lower()
+
+    if ext not in (".ttf", ".otf"):
+        raise Fault("A font is a .ttf or .otf file")
+
+    if not 0 < size <= 40 * 1024 * 1024:
+        raise Fault("A font file of up to 40 MB")
+
+    os.makedirs(OWN_FONTS, exist_ok=True)
+    path = os.path.join(OWN_FONTS, (mvg_song.safe_name(stem) or "font") + ext)
+    left = size
+
+    with open(path + ".part", "wb") as fh:
+
+        while left > 0:
+            chunk = read(min(left, 1024 * 1024))
+
+            if not chunk:
+                break
+
+            fh.write(chunk)
+            left -= len(chunk)
+
+    if left:
+        os.remove(path + ".part")
+        raise Fault("The upload was cut short")
+
+    # Only what fontconfig reads as a font stays
+    found = subprocess.run(["fc-scan", "--format", "%{family[0]}\n", path + ".part"], capture_output=True,
+                           text=True).stdout.split()
+
+    if not found:
+        os.remove(path + ".part")
+        raise Fault("%s is no font fontconfig can read" % os.path.basename(name))
+
+    os.replace(path + ".part", path)
+    subprocess.run(["fc-cache", "-f", OWN_FONTS], capture_output=True)
+    fonts(fresh=True)
+
+    return sorted(set(subprocess.run(["fc-scan", "--format", "%{family[0]}\n", path], capture_output=True,
+                                     text=True).stdout.splitlines()))
 
 
 def mureka_link(data, folder):
@@ -1285,7 +1403,8 @@ class Handler(BaseHTTPRequestHandler):
             elif parts == ["api", "events"]:
                 self.events()
             elif parts == ["api", "fonts"]:
-                self.reply(200, {"fonts": fonts()})
+                fresh = bool((query.get("fresh") or [""])[0])
+                self.reply(200, {"fonts": fonts(fresh), "version": FONTS["version"]})
             elif parts == ["api", "brief"]:
                 self.reply(200, self.library.brief((query.get("id") or [""])[0]))
             elif parts == ["api", "info"]:
@@ -1303,6 +1422,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_file(self.library.file(parts[1], parts[2]))
             elif len(parts) == 3 and parts[0] == "thumb":
                 self.send_file(self.thumb(parts[1], parts[2]))
+            elif len(parts) == 2 and parts[0] == "fontfile" and parts[1].isdigit():
+
+                # Only a file of the font list, by its number there
+                number = int(parts[1])
+
+                if number >= len(FONTS["files"]) or not os.path.isfile(FONTS["files"][number]):
+                    raise Fault("No such font file", 404)
+
+                self.send_file(FONTS["files"][number])
             else:
                 raise Fault("Nothing here", 404)
         except Fault as err:
@@ -1325,6 +1453,15 @@ class Handler(BaseHTTPRequestHandler):
                 # The body unread would be taken for the next request
                 self.close_connection = True
                 raise Fault("Not from this program's page", 403)
+
+            if what == "/api/font":
+                size = int(self.headers.get("Content-Length") or 0)
+                self.close_connection = True
+                added = add_font((query.get("name") or [""])[0], self.rfile.read, size)
+                self.close_connection = False
+                self.reply(200, {"added": added, "fonts": fonts(), "version": FONTS["version"]})
+
+                return
 
             if what == "/api/upload":
                 self.reply(200, self.upload(query))

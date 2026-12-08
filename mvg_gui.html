@@ -793,6 +793,109 @@ dialog p {
     max-width: min(460px, 94vw);
 }
 
+#fontDialog {
+    width: min(1040px, 94vw);
+    height: 90vh;
+}
+
+#fontDialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+#fontDialog .tools {
+    margin-bottom: 8px;
+}
+
+#fontFind, #fontSample {
+    flex: 1 1 220px;
+    min-width: 0;
+}
+
+#fontFilter {
+    flex: 0 1 auto;
+}
+
+#fontDialog label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    color: var(--dim);
+}
+
+#fontDialog input[type="range"] {
+    accent-color: var(--copper);
+}
+
+#fontCount {
+    margin: 2px 0 8px;
+}
+
+#fontList {
+    flex: 1;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 8px;
+    align-content: start;
+    padding-right: 4px;
+}
+
+/* One typeface: its sample large, its name and what it has under it */
+.fontCard {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px 12px;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    text-align: left;
+}
+
+.fontCard:hover {
+    border-color: var(--dim);
+}
+
+.fontCard[aria-pressed="true"] {
+    border-color: var(--copper);
+    background: var(--raised);
+}
+
+.fontCard .sample {
+    color: var(--text);
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fontCard .meta {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    min-width: 0;
+    font-size: 12px;
+}
+
+.fontCard .meta b {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.fontCard .meta span {
+    color: var(--dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A button that opens a chooser, beside the field it fills */
+.ctl .browse, #posterForm .browse {
+    flex: none;
+}
+
 #infoDialog {
     width: min(760px, 94vw);
 }
@@ -1694,6 +1797,7 @@ dialog p {
                     <div class="inline">
                         <input class="field" id="posterFont" data-key="font" list="posterFonts" placeholder="Anton, Barlow Condensed, ...">
                         <datalist id="posterFonts"></datalist>
+                        <button class="btn browse" type="button" id="posterFontBrowse">Browse</button>
                     </div>
                     <span>Also</span>
                     <div class="inline">
@@ -1819,6 +1923,34 @@ dialog p {
         <button class="btn main" id="infoDone">Close</button>
     </header>
     <div id="infoBody"></div>
+</dialog>
+
+<!-- The installed typefaces as samples, to choose one by its look -->
+<dialog id="fontDialog" aria-labelledby="fontTitle">
+    <header>
+        <h3 id="fontTitle">Choose a typeface</h3>
+        <button class="btn main" id="fontDone">Close</button>
+    </header>
+    <div class="tools">
+        <input class="field" id="fontFind" type="search" placeholder="Find by name" aria-label="Find a typeface by name">
+        <div class="seg" id="fontFilter">
+            <button type="button" data-v="all" title="Every typeface installed">All</button>
+            <button type="button" data-v="heavy" title="With an extra bold or black weight">Heavy</button>
+            <button type="button" data-v="condensed" title="With a narrow width, more letters in the same room">Condensed</button>
+            <button type="button" data-v="display" title="One style only: most often made for headlines">Display</button>
+            <button type="button" data-v="thai" title="With Thai letters">Thai</button>
+            <button type="button" data-v="yours" title="The font files you added">Yours</button>
+        </div>
+    </div>
+    <div class="tools">
+        <input class="field" id="fontSample" placeholder="Text to show" aria-label="Text to show in each typeface">
+        <label>Size <input type="range" id="fontSize" min="18" max="96" step="2" value="44"></label>
+        <label><input type="checkbox" id="fontHeavy"> At its heaviest</label>
+        <button class="btn" id="fontAdd" title="A .ttf or .otf file, kept in your fonts folder for every program">Add a font file</button>
+        <input type="file" id="fontFile" accept=".ttf,.otf" hidden>
+    </div>
+    <p class="dim" id="fontCount"></p>
+    <div id="fontList"></div>
 </dialog>
 
 <!-- A question before something is overwritten or deleted -->
@@ -2411,13 +2543,309 @@ async function posterSave(variants) {
     });
 }());
 
-// The installed typefaces to choose from by name, read once
-call("/api/fonts").then(function (data) {
+// ---------------------------------------------------------------- typefaces
 
-    for (const name of data.fonts) {
-        $("posterFonts").append(h("option", { value: name }));
+// The installed typefaces, read once from the program: each with its
+// styles and the files to show a sample in
+const F = { list: [], version: 0, target: null, filter: "all", loaded: {}, watch: null };
+
+function setFonts(data) {
+
+    const list = data.fonts;
+
+    // Samples loaded from an earlier reading may be under other numbers
+    if (data.version !== F.version) {
+        F.loaded = {};
+        F.version = data.version;
     }
-}).catch(function () {});
+
+    F.list = list;
+    const names = $("posterFonts");
+    names.textContent = "";
+
+    for (const f of list) {
+        names.append(h("option", { value: f.name }));
+    }
+}
+
+call("/api/fonts").then(setFonts).catch(function () {});
+
+// A family's name as CSS takes it, and back
+function cssFamily(name) {
+
+    return "'" + name.replace(/['\\]/g, "") + "'";
+}
+
+function firstFamily(css) {
+
+    return String(css || "").split(",")[0].trim().replace(/^['"]|['"]$/g, "");
+}
+
+// A sample is drawn in the font's own file, loaded when its card comes into
+// sight, so a long list does not load hundreds of files at once. A font a
+// browser cannot load from its file (a collection, Type 1) is asked for by
+// its name, which works where the browser may use the installed fonts
+function loadSample(card, f) {
+
+    const id = F.target && F.target.heavy() ? f.heavyFile : f.regularFile;
+    const sample = card.querySelector(".sample");
+    const named = cssFamily(f.name) + ", sans-serif";
+
+    if (id < 0) {
+        sample.style.fontFamily = named;
+
+        return;
+    }
+
+    const alias = "mvgfont-" + F.version + "-" + id;
+
+    if (!F.loaded[id]) {
+        const face = new FontFace(alias, "url(/fontfile/" + id + "?k=" + KEY + "&v=" + F.version + ")",
+                                  { weight: "1 1000" });
+        F.loaded[id] = face.load().then(function (done) {
+            document.fonts.add(done);
+
+            return true;
+        }).catch(function () {
+            return false;
+        });
+    }
+
+    sample.style.fontFamily = named;
+    F.loaded[id].then(function (ok) {
+
+        if (ok) {
+            sample.style.fontFamily = "'" + alias + "', " + named;
+        }
+    });
+}
+
+function fontWanted(f, words) {
+
+    if (words && !f.name.toLowerCase().includes(words)) {
+        return false;
+    }
+
+    return F.filter === "all" || f[F.filter];
+}
+
+// The list as the search and the filter have it
+function showFonts() {
+
+    const box = $("fontList");
+    const words = $("fontFind").value.trim().toLowerCase();
+    const text = $("fontSample").value || "The quick brown fox";
+    const size = $("fontSize").value + "px";
+    const heavy = $("fontHeavy").checked;
+    const current = firstFamily(F.target.value());
+    const shown = F.list.filter(function (f) {
+        return fontWanted(f, words);
+    });
+    box.textContent = "";
+
+    if (F.watch) {
+        F.watch.disconnect();
+    }
+
+    F.watch = new IntersectionObserver(function (seen) {
+
+        for (const entry of seen) {
+
+            if (entry.isIntersecting) {
+                F.watch.unobserve(entry.target);
+                loadSample(entry.target, entry.target.font);
+            }
+        }
+    }, { root: box, rootMargin: "300px" });
+
+    // First the default, which leaves the choice to the program
+    const auto = h("button", { type: "button", class: "fontCard", "aria-pressed": current ? "false" : "true",
+                               onclick: function () {
+        F.target.use("");
+    } }, h("div", { class: "sample", text: text, style: "font-size:" + size + ";font-weight:" + (heavy ? 900 : 400) +
+                     ";font-family:" + F.target.fallback }),
+       h("div", { class: "meta" }, h("b", { text: "Default" }), h("span", { text: F.target.about })));
+    box.append(auto);
+
+    for (const f of shown) {
+        const facts = [f.count + (f.count === 1 ? " style" : " styles")];
+
+        if (f.count > 1) {
+            facts.push("up to " + f.heaviest);
+        }
+
+        for (const k of ["condensed", "thai", "mono", "yours"]) {
+
+            if (f[k]) {
+                facts.push({ condensed: "condensed", thai: "Thai", mono: "monospaced", yours: "yours" }[k]);
+            }
+        }
+
+        const card = h("button", { type: "button", class: "fontCard", title: f.styles.join(", "),
+                                   "aria-pressed": f.name === current ? "true" : "false", onclick: function () {
+            F.target.use(cssFamily(f.name));
+        } }, h("div", { class: "sample", text: text, style: "font-size:" + size + ";font-weight:" + (heavy ? 900 : 400) }),
+           h("div", { class: "meta" }, h("b", { text: f.name }), h("span", { text: facts.join(", ") })));
+        card.font = f;
+        box.append(card);
+        F.watch.observe(card);
+    }
+
+    $("fontCount").textContent = shown.length + " of " + F.list.length + " typefaces" +
+        (F.filter === "yours" && !shown.length ? ". Add a font file to see it here." : "");
+}
+
+const showFontsSoon = later(showFonts, 150);
+
+// Open the window for a field: what it holds, how to set it, what to show.
+// The fonts are read anew, so one installed meanwhile is there
+async function openFonts(target) {
+
+    try {
+        setFonts(await call("/api/fonts?fresh=1"));
+    } catch (err) {
+        fail(err);
+    }
+
+    F.target = target;
+    $("fontTitle").textContent = target.title;
+    $("fontSample").value = target.sample();
+    $("fontHeavy").checked = target.heavy();
+
+    for (const b of $("fontFilter").children) {
+        b.setAttribute("aria-pressed", b.dataset.v === F.filter ? "true" : "false");
+    }
+
+    $("fontDialog").showModal();
+    showFonts();
+    $("fontFind").focus();
+
+    // The one in use in sight
+    const on = $("fontList").querySelector('[aria-pressed="true"]');
+
+    if (on) {
+        on.scrollIntoView({ block: "center" });
+    }
+}
+
+// For the thumbnail's words
+function fontsForPoster() {
+
+    openFonts({
+        title: "Typeface of the thumbnail's words",
+        about: "Anton, else Barlow Condensed, Archivo Black, Barlow or Noto Sans",
+        fallback: "Anton, 'Barlow Condensed', 'Archivo Black', Barlow, 'Noto Sans', sans-serif",
+        value: function () {
+            return S.poster.font;
+        },
+        sample: function () {
+            return S.poster.text || (S.song ? S.song.title : "");
+        },
+        heavy: function () {
+            return $("fontDialog").open ? $("fontHeavy").checked : true;
+        },
+        use: function (css) {
+            $("fontDialog").close();
+            posterSet("font", css);
+        },
+    });
+}
+
+// For the lyrics and the title in the video
+function fontsForVideo() {
+
+    const line = S.lines.find(function (l) {
+        return l.t >= S.time - 0.5;
+    }) || S.lines[0];
+
+    openFonts({
+        title: "Typeface of the video's lyrics and title",
+        about: "Noto Sans; Thai and other scripts from the fonts installed for them",
+        fallback: "'Noto Sans', sans-serif",
+        value: function () {
+            return S.settings.font || "";
+        },
+        sample: function () {
+            return line ? line.text : (S.song ? S.song.title : "");
+        },
+        heavy: function () {
+            return $("fontDialog").open ? $("fontHeavy").checked : false;
+        },
+        use: function (css) {
+            $("fontDialog").close();
+            setValue("font", css);
+            showSettings();
+        },
+    });
+}
+
+(function () {
+
+    for (const b of $("fontFilter").children) {
+        b.addEventListener("click", function () {
+            F.filter = b.dataset.v;
+
+            for (const other of $("fontFilter").children) {
+                other.setAttribute("aria-pressed", other === b ? "true" : "false");
+            }
+
+            showFonts();
+        });
+    }
+
+    $("fontFind").addEventListener("input", showFontsSoon);
+    $("fontSample").addEventListener("input", showFontsSoon);
+    $("fontSize").addEventListener("input", showFontsSoon);
+    $("fontHeavy").addEventListener("change", showFonts);
+    $("fontDone").addEventListener("click", function () {
+        $("fontDialog").close();
+    });
+    $("fontDialog").addEventListener("click", function (ev) {
+
+        if (beside(ev, this)) {
+            this.close();
+        }
+    });
+    $("fontAdd").addEventListener("click", function () {
+        $("fontFile").click();
+    });
+    $("fontFile").addEventListener("change", function () {
+        const file = this.files[0];
+        this.value = "";
+
+        if (!file) {
+            return;
+        }
+
+        $("fontCount").textContent = "Adding " + file.name;
+        fetch("/api/font?name=" + encodeURIComponent(file.name), {
+            method: "POST", headers: { "X-MVG-Key": KEY }, body: file,
+        }).then(function (res) {
+            return res.json().then(function (data) {
+
+                if (!res.ok) {
+                    throw new Error(data.error || "Adding the font failed");
+                }
+
+                return data;
+            });
+        }).then(function (data) {
+            setFonts(data);
+            F.filter = "yours";
+
+            for (const b of $("fontFilter").children) {
+                b.setAttribute("aria-pressed", b.dataset.v === "yours" ? "true" : "false");
+            }
+
+            showFonts();
+            toast("Added " + data.added.join(", ") + ", for the video and the thumbnail");
+        }).catch(function (err) {
+            showFonts();
+            fail(err);
+        });
+    });
+    $("posterFontBrowse").addEventListener("click", fontsForPoster);
+}());
 
 // ---------------------------------------------------------------- song menu
 
@@ -3300,6 +3728,11 @@ function control(item) {
         text.placeholder = S.song.artist;
     } else if (item.default) {
         text.placeholder = item.default;
+    }
+
+    // The video's typeface, also chosen by its look
+    if (item.dest === "font") {
+        return [text, h("button", { class: "btn browse", type: "button", text: "Browse", onclick: fontsForVideo })];
     }
 
     if (item.options) {
