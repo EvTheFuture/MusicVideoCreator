@@ -221,6 +221,15 @@ const bg = document.getElementById("bg");
 bg.src = CFG.bg;
 place(bg, 0, 0, W, H);
 
+// --background-opacity and --background-color: the background dimmed
+// towards a base colour under it. Only the background: the cover, the
+// spectrum and the text over it keep their strength
+document.body.style.background = "rgb(" + CFG.bgColor.join(",") + ")";
+
+if (CFG.bgOpacity < 1) {
+    bg.style.opacity = CFG.bgOpacity;
+}
+
 const cover = document.getElementById("cover");
 cover.src = CFG.cover;
 cover.style.borderRadius = Math.round(coverSize * 0.025) + "px";

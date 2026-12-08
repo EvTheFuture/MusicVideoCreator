@@ -2886,7 +2886,9 @@ function control(item) {
         }, onchange: function () {
             setValue(item.dest, well.value);
         } });
-        well.value = /^#[0-9a-f]{6}$/i.test(value) ? value : "#ffffff";
+        well.value = [value, item.default, "#ffffff"].find(function (c) {
+            return /^#[0-9a-f]{6}$/i.test(c);
+        });
 
         return [text, well];
     }

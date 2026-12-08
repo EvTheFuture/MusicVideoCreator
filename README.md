@@ -152,6 +152,8 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--still-background [SECONDS]` | the background is one blurred still frame of the video (the one at SECONDS, default the first) while the cover plays: calmer behind the lyrics, and faster to render |
 | `--background-x`, `--background-y` | which part of the cover the blurred background is cut from: 0 the left or top end, 0.5 the middle (default), 1 the right or bottom end. There is room to move only where the cover is larger than the frame: up and down for a square cover in a 16:9 frame, both ways with a zoom |
 | `--background-zoom` | enlarges the cover before the background is cut from it, 1 (default: it just fills the frame) to 8: a smaller part fills the background, and it can be moved both ways |
+| `--background-opacity N` | how much of the blurred background shows over the base colour, 0 - 1 (default 1): lower dims a background that is too bright. Only the background: cover, spectrum and text keep their strength |
+| `--background-color #rrggbb` | the base colour under the background, which it is dimmed towards (default black) |
 | `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's or video's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle |
 | `--cover-size` | the tallest the cover gets, as part of the frame's height (default 0.62) |
 | `--cover-width` | the widest it gets, as part of the frame's width (default 0.44), so a wide cover leaves room for the lyrics |

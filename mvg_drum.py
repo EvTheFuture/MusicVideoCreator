@@ -1475,6 +1475,12 @@ def build_parser():
                    help="enlarge the cover before the background is cut from it, 1 (default: it just fills the "
                         "frame) to 8; a smaller part of the cover then fills the background, and there is room "
                         "to move it both ways")
+    p.add_argument("--background-opacity", type=float, default=1.0,
+                   help="how much of the blurred background shows over the base colour, 0 - 1: lower dims a "
+                        "background that is too bright (default 1, all of it)")
+    p.add_argument("--background-color", type=colour, default="#000000", metavar="COLOUR",
+                   help="the base colour under the background, as #rrggbb or #rgb: what the background is "
+                        "dimmed towards with --background-opacity (default #000000, black)")
     p.add_argument("--avatar", help="default: avatar.* in the song folder, else the creator's picture")
     p.add_argument("--lyrics", help="lyrics file: lyrics.txt format or .lrc, default <folder>/lyrics.txt")
     p.add_argument("--mureka-lyrics", action="store_true", help="Mureka's lyrics, not the edited lyrics.txt")
@@ -1793,6 +1799,7 @@ def main(argv=None):
         "waveOpacity": opts.spectrum_opacity if opts.wave_opacity is None else opts.wave_opacity,
         "waveHeight": max(20.0, opts.wave_height),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
+        "bgOpacity": max(0.0, min(1.0, opts.background_opacity)), "bgColor": opts.background_color or [0, 0, 0],
         "waveHead": {"width": 0.0 if opts.no_wave_head else max(0.0, opts.wave_head_width),
                      "opacity": None if opts.wave_head_opacity is None else max(0.0, min(1.0, opts.wave_head_opacity)),
                      "height": None if opts.wave_head_height is None else max(0.0, opts.wave_head_height),
