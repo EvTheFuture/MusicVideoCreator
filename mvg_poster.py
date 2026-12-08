@@ -159,6 +159,9 @@ def build_parser():
                    help="the ring's width, px of 1280x720 (default 5)")
     p.add_argument("--ring-light", type=unit, default=0.7, metavar="STRENGTH",
                    help="metal ring: how strongly it is lit, 0 flat - 1 dark against bright (default 0.7)")
+    p.add_argument("--title-light", type=unit, default=0.0, metavar="STRENGTH",
+                   help="light the big words from --light, a hint of depth: a highlight on the letters' edges "
+                        "facing it and a shade on the far ones, 0 (none, default) - 1")
     p.add_argument("--light", type=float, default=315.0, metavar="DEGREES",
                    help="where the light comes from: 0 top, 90 right, 180 bottom, 270 left (default 315, top "
                         "left). Shades a metal ring; shadows fall the other way")
@@ -298,6 +301,7 @@ def config(opts, layout, picture, avatar, info):
         "artistX": opts.artist_x, "artistY": opts.artist_y, "avatarSize": max(30.0, min(400.0, opts.avatar_size)),
         "avatarPosition": opts.avatar_position, "ringStyle": opts.ring_style, "ringColor": opts.ring_color,
         "ringWidth": max(0.0, min(40.0, opts.ring_width)), "light": opts.light % 360, "ringLight": opts.ring_light,
+        "titleLight": opts.title_light,
         "artistFont": opts.artist_font, "avatarZoom": max(0.4, min(3.0, opts.avatar_zoom)),
         "avatarX": max(-100.0, min(100.0, opts.avatar_x)), "avatarY": max(-100.0, min(100.0, opts.avatar_y)),
         "coverShadow": {"darkness": opts.cover_shadow, "size": max(0.0, min(200.0, opts.cover_shadow_size)),

@@ -343,6 +343,7 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 | `--avatar-zoom ZOOM`, `--avatar-x %`, `--avatar-y %`, `--avatar-mirror` | the picture in its circle: below 1 shows more of it (its edge fades into `--avatar-back #rrggbb`, by default the colour of its edges), above 1 comes closer; moved, and mirrored to face the other way |
 | `--ring-style`, `--ring-color #rrggbb`, `--ring-width PX` | the ring around it: `glow` (default), `solid`, `metal` (shaded as lit), `none`; its colour (the words' colour or the cover's) and width (5) |
 | `--ring-light STRENGTH` | a metal ring's light, 0 flat - 1 dark against bright (0.7) |
+| `--title-light STRENGTH` | the big words lit from `--light`, a hint of depth: a highlight on the letters' edges facing it and a shade on the far ones, 0 (none, default) - 1 |
 | `--light DEGREES` | where the light comes from, 0 top, 90 right (315, top left): shades a metal ring, and shadows of the ring and of the bold look fall the other way |
 | `--cover FILE`, `--at SECONDS` | another picture, or a picture from a video at a moment (default the song's cover picture). A picture made for the thumbnail in 16:9 fills the full layout without being cut |
 | `--x`, `--y`, `--zoom` | full layout: which part of the picture shows, and how close |

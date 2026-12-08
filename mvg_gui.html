@@ -2142,6 +2142,10 @@ dialog p {
                         <datalist id="posterFonts"></datalist>
                         <button class="btn browse" type="button" id="posterFontBrowse">Browse</button>
                     </div>
+                    <label for="posterTitleLight">Light on the letters</label>
+                    <div class="inline">
+                        <input type="range" id="posterTitleLight" data-key="titleLight" min="0" max="1" step="0.05" data-unit="%" title="A hint of depth: the letters lit from the light's side (Light from, under Creator's picture), 0 none">
+                    </div>
                     <label for="posterArch">Bend</label>
                     <div class="inline">
                         <input type="range" id="posterArch" data-key="arch" min="-1" max="1" step="0.05" title="Above 0 like a rainbow, below 0 like a smile">
@@ -2994,7 +2998,7 @@ const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false,
                  artistX: 0, artistY: 0, avatarSize: 122, avatarPosition: "auto", ringStyle: "glow", ringColor: "",
                  ringWidth: 5, light: 315, artistName: "", artistFont: "", avatarZoom: 1, avatarX: 0, avatarY: 0,
                  avatarMirror: false, avatarBack: "", ringLight: 0.7, coverShadow: 0.6, coverShadowSize: 30,
-                 coverShadowDistance: 10, fillColor: "", edgeColor: "" };
+                 coverShadowDistance: 10, fillColor: "", edgeColor: "", titleLight: 0 };
 
 // The two colours each look of the words has: the setting, its name and
 // what it is when left to the program

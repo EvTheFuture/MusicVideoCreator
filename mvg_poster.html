@@ -126,6 +126,23 @@ body {
     text-shadow: none !important;
 }
 
+/* The title's light: a copy of its letters over it, the fill only, of
+   which the filter keeps just the light and shade */
+#title .sheen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    filter: url(#lit);
+}
+
+#title .sheen, #title .sheen * {
+    -webkit-text-stroke: 0 !important;
+    text-shadow: none !important;
+}
+
 /* The by-line on a place of its own */
 #artist.free {
     position: absolute;
@@ -154,6 +171,36 @@ body {
 </div>
 <div id="ring"><div id="clip"><img id="avatar" alt=""></div></div>
 <div id="badge"></div>
+<!-- The title's light: its letters as a raised surface, lit from --light.
+     A highlight on the edges facing the light and a shade on the far ones,
+     each only where there is a letter; sizes are set from the text's -->
+<svg width="0" height="0" style="position:absolute">
+    <filter id="lit" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="bump"/>
+        <feSpecularLighting in="bump" surfaceScale="4" specularConstant="1.1" specularExponent="26"
+                            lighting-color="#fff" result="hi">
+            <feDistantLight id="litFrom" azimuth="225" elevation="38"/>
+        </feSpecularLighting>
+        <feComposite in="hi" in2="SourceAlpha" operator="in" result="hiIn"/>
+        <feComponentTransfer in="hiIn" result="hiK">
+            <feFuncA id="litHi" type="linear" slope="0.8"/>
+        </feComponentTransfer>
+        <feSpecularLighting in="bump" surfaceScale="4" specularConstant="1" specularExponent="10"
+                            lighting-color="#fff" result="lo">
+            <feDistantLight id="litAway" azimuth="45" elevation="38"/>
+        </feSpecularLighting>
+        <feColorMatrix in="lo" type="matrix" result="loDark"
+                       values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
+        <feComposite in="loDark" in2="SourceAlpha" operator="in" result="loIn"/>
+        <feComponentTransfer in="loIn" result="loK">
+            <feFuncA id="litLo" type="linear" slope="0.4"/>
+        </feComponentTransfer>
+        <feMerge>
+            <feMergeNode in="loK"/>
+            <feMergeNode in="hiK"/>
+        </feMerge>
+    </filter>
+</svg>
 <script>
 "use strict";
 
@@ -515,6 +562,38 @@ function bend(el, amount) {
     el.style[amount > 0 ? "marginBottom" : "marginTop"] = room.toFixed(1) + "px";
 }
 
+// The title lit from --light, a hint of depth: a copy of its letters
+// laid over it, whose filter turns them into a raised surface and keeps
+// only its light and shade. The bevel's width goes with the text size
+function lightTitle(size) {
+
+    if (!(CFG.titleLight > 0)) {
+        return;
+    }
+
+    const toward = (CFG.light + 270) % 360;
+    $("litFrom").setAttribute("azimuth", toward);
+    $("litAway").setAttribute("azimuth", (toward + 180) % 360);
+    $("lit").querySelector("feGaussianBlur").setAttribute("stdDeviation", (size * 0.018).toFixed(2));
+
+    for (const spec of $("lit").querySelectorAll("feSpecularLighting")) {
+        spec.setAttribute("surfaceScale", (size * 0.035).toFixed(2));
+    }
+
+    $("litHi").setAttribute("slope", (CFG.titleLight * 1.1).toFixed(3));
+    $("litLo").setAttribute("slope", (CFG.titleLight * 0.6).toFixed(3));
+
+    const sheen = document.createElement("div");
+    sheen.className = "sheen";
+    sheen.setAttribute("aria-hidden", "true");
+
+    for (const node of Array.from(title.childNodes)) {
+        sheen.append(node.cloneNode(true));
+    }
+
+    title.append(sheen);
+}
+
 // ---------------------------------------------------------------- build
 
 // Tall, heavy display type reads best at a thumbnail's size. The first
@@ -734,6 +813,7 @@ function layout() {
     artist.style.fontSize = (CFG.artistSize ? CFG.artistSize * px : small) + "px";
     line.style.color = rgb(lighter(colour, 0.25));
     bend(title, CFG.arch);
+    lightTitle(size);
     words.style.fontSize = small + "px";
     words.style.alignItems = box.align === "center" ? "center" : "flex-start";
     words.style.textAlign = box.align;
