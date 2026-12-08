@@ -727,6 +727,81 @@ dialog p {
     max-width: min(460px, 94vw);
 }
 
+#infoDialog {
+    width: min(760px, 94vw);
+}
+
+/* The title and Close stay in sight while the rest scrolls */
+#infoDialog header {
+    position: sticky;
+    top: -18px;
+    margin-top: -18px;
+    padding: 18px 0 8px;
+    background: var(--desk);
+}
+
+#infoBody h4 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 18px 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#infoBody h4 .btn {
+    padding: 1px 9px;
+    font-weight: 400;
+}
+
+#infoBody pre {
+    margin: 0;
+    padding: 10px 12px;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+#infoBody pre.long {
+    max-height: 42vh;
+    overflow: auto;
+}
+
+#infoBody dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    margin: 0;
+}
+
+#infoBody dt {
+    color: var(--dim);
+}
+
+#infoBody dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+#infoBody details {
+    margin-top: 18px;
+}
+
+#infoBody summary {
+    cursor: pointer;
+    color: var(--dim);
+    margin-bottom: 8px;
+}
+
+#infoBody a {
+    color: var(--steel);
+}
+
 #ask #askText {
     color: var(--text);
     font-size: 15px;
@@ -1319,6 +1394,7 @@ dialog p {
             <div id="songHead">
                 <h2 id="songTitle"></h2>
                 <span class="dim" id="songArtist"></span>
+                <button class="btn" id="toInfo" title="The style prompt, the lyrics, where the song comes from and the rest of what Mureka told of it">More info</button>
                 <label id="publishedBox" title="A note of your own: tick it when this song's video is out, to keep track of which ones are">
                     <input type="checkbox" id="published"> Published <span class="dim" id="publishedWhen"></span></label>
                 <button class="btn main" id="toRender" title="To the Render tab: the part of the song, the file's name and the button that starts it">Render video...</button>
@@ -1480,6 +1556,15 @@ dialog p {
     <p id="pickNote"></p>
 </dialog>
 
+<!-- What Mureka told of the song, to read and to copy -->
+<dialog id="infoDialog" aria-labelledby="infoTitle">
+    <header>
+        <h3 id="infoTitle"></h3>
+        <button class="btn main" id="infoDone">Close</button>
+    </header>
+    <div id="infoBody"></div>
+</dialog>
+
 <!-- A question before something is overwritten or deleted -->
 <dialog id="ask" aria-labelledby="askText">
     <p id="askText"></p>
@@ -1615,10 +1700,19 @@ $("askNo").addEventListener("click", function () {
 
 $("ask").addEventListener("click", function (ev) {
 
-    if (ev.target === this) {
+    if (beside(ev, this)) {
         this.close("");
     }
 });
+
+// Whether a click on a window open over the page fell beside it, on the
+// dimmed page: the click is the window's own then, but outside its edges
+function beside(ev, box) {
+
+    const r = box.getBoundingClientRect();
+
+    return ev.target === box && (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom);
+}
 
 function megabytes(n) {
 
@@ -1723,6 +1817,108 @@ function showPublished() {
     $("published").checked = !!(row && row.published);
     $("publishedWhen").textContent = row && row.published ? dayOf(row.published_at) : "";
 }
+
+// ---------------------------------------------------------------- more info
+
+// Text to the clipboard, the old way too where the new one is not allowed
+async function copyText(text, what) {
+
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch (err) {
+        const area = h("textarea", { style: "position:fixed;opacity:0" });
+        area.value = text;
+        $("infoDialog").append(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+    }
+
+    toast("Copied " + what);
+}
+
+// A heading with a Copy button, and the text under it
+function infoBlock(box, title, text, what, long) {
+
+    box.append(h("h4", null, title, h("button", { class: "btn", type: "button", text: "Copy", onclick: function () {
+        copyText(text, what).catch(fail);
+    } })), h("pre", { class: long ? "long" : "", text: text }));
+}
+
+function infoList(rows) {
+
+    const list = h("dl");
+
+    for (const row of rows) {
+        list.append(h("dt", { text: row[0] }), h("dd", { text: row[1] }));
+    }
+
+    return list;
+}
+
+// The window with what Mureka told of the open song
+async function showInfo() {
+
+    const info = await call("/api/info?id=" + encodeURIComponent(S.song.id));
+    const box = $("infoBody");
+    box.textContent = "";
+    $("infoTitle").textContent = info.title + (info.artist ? ", " + info.artist : "");
+
+    if (info.style) {
+        infoBlock(box, "Style prompt", info.style, "the style prompt", false);
+    }
+
+    // Where the song comes from: said by Mureka in fields of many names,
+    // shown as they are named there
+    box.append(h("h4", null, "Remix and source"));
+
+    if (info.source.length) {
+        box.append(info.remix ? h("p", { text: "Mureka marks this song as a remix." }) : "", infoList(info.source));
+    } else {
+        box.append(h("p", { text: info.remix ? "Mureka marks this song as a remix, and names no source in its details."
+                                             : "Nothing in Mureka's details of this song names a source." }));
+    }
+
+    const facts = info.facts.slice();
+
+    if (info.published) {
+        facts.push(["Marked published here", dayOf(info.published_at)]);
+    }
+
+    facts.push(["Added here", dayOf(info.added)]);
+    box.append(h("h4", null, "About the song"), infoList(facts));
+
+    if (info.link) {
+        box.append(h("p", { style: "margin-top:10px" }, h("a", { href: info.link, target: "_blank", rel: "noopener", text: info.link })));
+    }
+
+    if (info.lyrics) {
+        infoBlock(box, "Lyrics", info.lyrics, "the lyrics", true);
+    }
+
+    if (info.rest.length) {
+        box.append(h("details", null, h("summary", { text: "Everything else Mureka sent, " + info.rest.length + " fields" }),
+                     infoList(info.rest)));
+    }
+
+    $("infoDialog").showModal();
+    $("infoDone").focus();
+}
+
+$("toInfo").addEventListener("click", function () {
+    showInfo().catch(fail);
+});
+
+$("infoDone").addEventListener("click", function () {
+    $("infoDialog").close();
+});
+
+$("infoDialog").addEventListener("click", function (ev) {
+
+    if (beside(ev, this)) {
+        this.close();
+    }
+});
 
 for (const id of ["sortSongs", "hidePublished"]) {
     $(id).addEventListener("change", function () {
@@ -3432,7 +3628,7 @@ $("pickDone").addEventListener("click", function () {
 
 $("pickDialog").addEventListener("click", function (ev) {
 
-    if (ev.target === this) {
+    if (beside(ev, this)) {
         this.close();
     }
 });

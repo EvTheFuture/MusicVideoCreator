@@ -287,6 +287,22 @@ for _part, _side, _what in mvg_drum.STAMPS:
 
 SCHEMA = make_schema()
 
+# Mureka's details of a song the page shows by name: the name, and the
+# fields it may be in. Mureka's answers differ between songs and over time,
+# so several names are tried and whatever is not named here is listed as it
+# came (see Library.info)
+INFO_STYLE = ("description", "prompt", "style_prompt", "style", "desc")
+INFO_FACTS = (("Genres", ("genres",)), ("Moods", ("moods",)), ("Model", ("model",)), ("Voice", ("vocal_gender", "gender")),
+              ("Tempo", ("bpm",)), ("Length", ("duration_milliseconds",)), ("Made", ("generate_at", "created_at")),
+              ("Published on Mureka", ("publish_at",)), ("Remixing by others", ("allow_remix",)),
+              ("Mureka's number", ("song_id", "id")))
+
+# Words in a field's name that tell of where a song comes from
+INFO_SOURCE = re.compile(r"remix|origin|source|parent|refer|ref_|cover_from|extend|control_type|generation_method")
+
+# Fields that are of no use to read: links to files, the waveform
+INFO_SKIP = re.compile(r"(^|\.)(lyrics|wave_list|rows|words)($|\.)|url$|(^|\.)(cover|mp3|flac|wav|profile_image)")
+
 
 def clean_settings(settings, preset=False):
     """Only settings the schema knows, of the right kind and not at their
@@ -465,6 +481,128 @@ class Library:
             return float(saved.get("added") or os.path.getmtime(os.path.join(path, "song.json")))
         except (OSError, TypeError, ValueError):
             return 0.0
+
+    def info(self, song):
+        """What Mureka told of a song, for reading and copying: the style it
+        was made with, where it comes from, facts by name, the lyrics as
+        plain text and, as it came, everything else."""
+
+        path = self.folder(song)
+
+        with open(os.path.join(path, "song.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+
+        data = data if isinstance(data, dict) else {}
+        about = data.get("song") if isinstance(data.get("song"), dict) else data
+        flat = []
+
+        def said(value):
+            """A value as text: a list joined, a time as a date."""
+
+            if isinstance(value, bool):
+                return "yes" if value else "no"
+
+            if isinstance(value, list):
+                return ", ".join(said(v) for v in value)
+
+            return str(value).strip()
+
+        def walk(node, name):
+            """Every field with a plain value, by its full name."""
+
+            if isinstance(node, dict):
+
+                for key, value in node.items():
+                    walk(value, (name + "." if name else "") + str(key))
+            elif isinstance(node, list) and any(isinstance(v, (dict, list)) for v in node):
+
+                for i, value in enumerate(node[:20]):
+                    walk(value, "%s.%d" % (name, i + 1))
+            elif node not in (None, "", [], {}) and not INFO_SKIP.search(name) and len(said(node)) < 4000:
+                flat.append((name, node))
+
+        walk(data, "")
+        used = set()
+
+        def first(names):
+            """The first of some fields that says something, of the song
+            itself before the rest of the answer."""
+
+            for where in ("song.", ""):
+
+                for wanted in names:
+
+                    for name, value in flat:
+
+                        if name in (where + wanted, where + wanted + ".content") and said(value):
+                            used.add(name)
+
+                            return value
+
+            return None
+
+        def when(value):
+            """Seconds or milliseconds since 1970 as a day and time."""
+
+            try:
+                stamp = float(value)
+
+                return time.strftime("%Y-%m-%d %H:%M", time.localtime(stamp / 1000 if stamp > 1e11 else stamp))
+            except (TypeError, ValueError, OverflowError, OSError):
+                return said(value)
+
+        style = first(INFO_STYLE)
+        facts = []
+
+        for label, names in INFO_FACTS:
+            value = first(names)
+
+            if value is None:
+                continue
+
+            if label == "Tempo":
+                value = "%s BPM" % said(value)
+            elif label == "Length":
+                value = mvg_song.clock(float(value)).split(".")[0] if isinstance(value, (int, float)) else said(value)
+            elif label in ("Made", "Published on Mureka"):
+                value = when(value)
+            elif label == "Remixing by others":
+                value = {"1": "allowed", "2": "not allowed"}.get(said(value), said(value))
+
+            facts.append([label, said(value)])
+
+        # Where the song comes from: every field whose name tells of it.
+        # Mureka marks a remix with the number 11 among its control types
+        source = [[name, when(value) if name.endswith("_at") else said(value)] for name, value in flat
+                  if name not in used and INFO_SOURCE.search(name.lower())]
+        kinds = about.get("control_types")
+        remix = about.get("remixed") is True or (isinstance(kinds, list) and any(str(k) == "11" for k in kinds))
+        rest = [[name, when(value) if name.endswith("_at") else said(value)] for name, value in flat
+                if name not in used and not INFO_SOURCE.search(name.lower())]
+
+        # The lyrics the video shows, without their times
+        lines = []
+        txt = os.path.join(path, "lyrics.txt")
+
+        if os.path.exists(txt):
+
+            with open(txt, encoding="utf-8") as fh:
+
+                for line in fh.read().splitlines():
+                    timed = mvg_drum.TXT_LINE.match(line)
+
+                    if line.lstrip().startswith("#"):
+                        continue
+
+                    lines.append(timed.group(3) if timed else line.strip())
+
+        key = about.get("share_key")
+        out = self.summary(song)
+        out.update(style=said(style) if style is not None else "", facts=facts, remix=remix, source=source, rest=rest,
+                   lyrics=re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip(),
+                   link="https://www.mureka.ai/song-detail/%s" % key if isinstance(key, str) and key.isalnum() else "")
+
+        return out
 
     def publish(self, song, flag):
         """Mark a song as published, or not: a note of one's own of which
@@ -957,6 +1095,8 @@ class Handler(BaseHTTPRequestHandler):
                                  "stale": stale()})
             elif parts == ["api", "events"]:
                 self.events()
+            elif parts == ["api", "info"]:
+                self.reply(200, self.library.info((query.get("id") or [""])[0]))
             elif parts == ["api", "song"]:
                 self.reply(200, self.library.detail((query.get("id") or [""])[0]))
             elif parts == ["api", "job"]:

@@ -48,7 +48,12 @@ again, or when `mvg_gui.html` has changed, and no second tab is opened then. So 
 always the current one.
 
 - **Songs** on the left: the ones fetched so far, and a field to paste a Mureka song link into and
-  fetch it, with the download's progress.
+  fetch it, with the download's progress. The list is sorted by title, by when a song was added or
+  by when it was marked published, and can leave the published ones out.
+- **Published**, beside the open song's title: a tick box of your own for the songs whose video is
+  out, with the day it was ticked. **More info** there shows what Mureka told of the song: the style
+  prompt and the lyrics, each with a Copy button, whether it is a remix and of what as far as Mureka
+  says, genres, moods, model and dates, and every other field as it came.
 - **Preview** in the middle: a still of the video at the playhead, drawn by `mvg_drum.py --snapshot`
   in a few seconds after every change (or on request, with "Preview after changes" off). Under it
   the song in time: its sections as blocks, a tick per lyric line, and the playhead to click or
