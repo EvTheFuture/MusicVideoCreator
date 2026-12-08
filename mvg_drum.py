@@ -763,7 +763,7 @@ def prepare(opts, work):
 
     pcm = ""
 
-    if opts.fx != "none" or opts.glow or opts.spectrum or opts.panel in ("vinyl", "visualizer"):
+    if opts.fx != "none" or opts.glow or opts.spectrum or opts.panel in ("vinyl", "visualizer", "notes"):
         # Two channels, interleaved, for the ring's left and right halves
         pcm = os.path.join(work, "audio.f32")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.audio, "-ac", str(opts.channels),
@@ -1173,15 +1173,15 @@ def first_file(folder, stem):
     return found[0] if found else ""
 
 
-def song_notes(opts, folder, rows):
-    """The notes to fade in one after another: --notes, else notes.txt in the
-    song folder, else what Mureka says of the song (genres, moods, tempo)
-    and that it is an instrumental."""
+def song_words(opts, folder, rows):
+    """The words to fade in one after another: --words, else words.txt in
+    the song folder, else what Mureka says of the song (genres, moods,
+    tempo) and that it is an instrumental."""
 
-    if opts.notes:
-        return [n.strip() for n in opts.notes.split("|") if n.strip()]
+    if opts.words:
+        return [n.strip() for n in opts.words.split("|") if n.strip()]
 
-    path = os.path.join(folder, "notes.txt")
+    path = os.path.join(folder, "words.txt")
 
     if os.path.isfile(path):
 
@@ -1677,17 +1677,23 @@ def build_parser():
     p.add_argument("--size", default="1920x1080")
     p.add_argument("--fps", type=int, default=30)
     p.add_argument("--lyric-size", type=int, default=0, help="text px, default height / 22")
-    p.add_argument("--panel", choices=["auto", "drum", "vinyl", "visualizer", "notes", "none"], default="auto",
+    p.add_argument("--panel", choices=["auto", "drum", "vinyl", "visualizer", "notes", "words", "none"],
+                   default="auto",
                    help="what is under the title and the creator: the lyric drum, a spinning record with the "
-                        "cover as its label, a large spectrum, notes fading in one after another, or nothing; "
-                        "auto (default): the drum, for an instrumental (no timed lyrics) the record")
+                        "cover as its label, a large spectrum, music notes flowing along a staff that waves like a "
+                        "flag, words fading in one after another, or nothing; auto (default): the drum, for an "
+                        "instrumental (no timed lyrics) the record")
     p.add_argument("--vinyl-rpm", type=float, default=33.3, metavar="RPM",
                    help="how fast the record turns, turns a minute (default 33.3)")
-    p.add_argument("--notes", metavar="TEXT",
-                   help="the notes, separated by |; default notes.txt in the song folder, one a line, else "
+    p.add_argument("--notes-travel", type=float, default=6.0, metavar="SECONDS",
+                   help="how long a music note takes along the staff (default 6)")
+    p.add_argument("--notes-wave", type=float, default=0.5, metavar="STRENGTH",
+                   help="how much the staff waves, 0 (flat) - 1 (default 0.5)")
+    p.add_argument("--words", metavar="TEXT",
+                   help="the words, separated by |; default words.txt in the song folder, one a line, else "
                         "genres, moods, tempo and that it is an instrumental, from Mureka")
-    p.add_argument("--notes-every", type=float, default=6.0, metavar="SECONDS",
-                   help="how long each note shows (default 6)")
+    p.add_argument("--words-every", type=float, default=6.0, metavar="SECONDS",
+                   help="how long each of the words shows (default 6)")
     p.add_argument("--drum", type=float, default=2, help="drum radius in rows, 0.6 - 3.5")
     p.add_argument("--ahead", type=int, default=500, help="ms each line rolls in early")
     p.add_argument("--font", default="'Noto Sans'")
@@ -1820,7 +1826,7 @@ def main(argv=None):
     elif opts.panel == "drum" and not rows:
         opts.panel = "none"
 
-    notes = song_notes(opts, folder, rows) if opts.panel == "notes" else []
+    words = song_words(opts, folder, rows) if opts.panel == "words" else []
 
     with open(find_lyrics_js(opts.lyrics_js), encoding="utf-8") as fh:
         lyrics_js = fh.read()
@@ -1878,8 +1884,9 @@ def main(argv=None):
         "bg": loop["bg"] + first if loop and loop["bg"] else url(bg),
         "cover": loop["cover"] + first if loop else url(opts.cover), "loop": loop,
         "avatar": url(opts.avatar), "pcm": url(pcm),
-        "rows": rows, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)), "notes": notes,
-        "notesEvery": max(1.0, opts.notes_every), "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
+        "rows": rows, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)), "words": words,
+        "wordsEvery": max(1.0, opts.words_every), "notesTravel": max(1.0, min(30.0, opts.notes_travel)),
+        "notesWave": max(0.0, min(1.0, opts.notes_wave)), "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
         "glowSmooth": opts.glow_smooth,

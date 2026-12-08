@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.9 (2026-12-09)
+
+- Video: music notes in the lyrics' place (`--panel notes`): a semi-transparent five line staff
+  waving like a flag, notes born on the beat while the music plays, as high on it as the music's
+  weight is, in the cover's colours, riding the waves out (`--notes-travel`, `--notes-wave`).
+  The fading lines of 0.9.8 are `--panel words` now (`--words`, `--words-every`, `words.txt`).
+
 ## 0.9.8 (2026-12-09)
 
 - Video: notes in the lyrics' place (`--panel notes`), lines fading in one after another

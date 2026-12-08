@@ -97,11 +97,11 @@ body {
 }
 
 /* What is in the lyrics' place instead of the drum (--panel) */
-#vinyl, #viz, #notes {
+#vinyl, #viz, #staff, #words {
     display: none;
 }
 
-#notes {
+#words {
     font-weight: 600;
     line-height: 1.3;
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
@@ -162,7 +162,8 @@ body {
     <div id="roll" class="lyricRoll"></div>
     <canvas id="vinyl"></canvas>
     <canvas id="viz"></canvas>
-    <div id="notes"></div>
+    <canvas id="staff"></canvas>
+    <div id="words"></div>
 </div>
 <div id="time"></div>
 <div id="intro">
@@ -701,33 +702,196 @@ function drawViz() {
     zg.globalCompositeOperation = "source-over";
 }
 
-// The notes, one after another, each faded in and out over its time
-const notesEl = document.getElementById("notes");
-let noteShown = -1;
+// The words, one after another, each faded in and out over its time
+const wordsEl = document.getElementById("words");
+let wordsShown = -1;
 
-if (CFG.panel === "notes") {
-    notesEl.style.display = "block";
-    notesEl.style.fontSize = Math.round(CFG.lyricSize * 1.1) + "px";
-    notesEl.style.minHeight = (Math.round(CFG.lyricSize * 1.1) * 2.6) + "px";
+if (CFG.panel === "words") {
+    wordsEl.style.display = "block";
+    wordsEl.style.fontSize = Math.round(CFG.lyricSize * 1.1) + "px";
+    wordsEl.style.minHeight = (Math.round(CFG.lyricSize * 1.1) * 2.6) + "px";
 }
 
-function drawNotes(sec) {
+function drawWords(sec) {
 
-    if (!CFG.notes.length) {
+    if (!CFG.words.length) {
         return;
     }
 
     const t = Math.max(0, sec - CFG.intro);
-    const i = Math.floor(t / CFG.notesEvery) % CFG.notes.length;
-    const into = t % CFG.notesEvery;
-    const fade = Math.min(0.8, CFG.notesEvery / 4);
+    const i = Math.floor(t / CFG.wordsEvery) % CFG.words.length;
+    const into = t % CFG.wordsEvery;
+    const fade = Math.min(0.8, CFG.wordsEvery / 4);
 
-    if (i !== noteShown) {
-        noteShown = i;
-        notesEl.textContent = CFG.notes[i];
+    if (i !== wordsShown) {
+        wordsShown = i;
+        wordsEl.textContent = CFG.words[i];
     }
 
-    notesEl.style.opacity = Math.max(0, Math.min(1, into / fade, (CFG.notesEvery - into) / fade)).toFixed(3);
+    wordsEl.style.opacity = Math.max(0, Math.min(1, into / fade, (CFG.wordsEvery - into) / fade)).toFixed(3);
+}
+
+// Music notes flowing along a staff that waves like a flag: fastened on
+// the left, its waves running out to the right, the far side of each wave
+// narrower and dimmer, so it seems to turn in the air. The notes come on
+// the beat (the tempo, else every 0.4 s) while the music is loud enough,
+// each as high on the staff as the strongest band of the music at its
+// moment, and ride the waves out. A note's every detail comes from its
+// moment alone, so a render split over workers draws the same notes
+const staff = document.getElementById("staff");
+const sg2 = staff.getContext("2d");
+const noteEvery = CFG.bpm > 0 ? 60 / CFG.bpm / (CFG.bpm < 100 ? 2 : 1) : 0.4;
+const noteCache = new Map();
+let noteBand = null;
+
+if (CFG.panel === "notes") {
+    staff.style.display = "block";
+    staff.width = panelW;
+    staff.height = Math.round(H * 0.36);
+}
+
+// The note born on beat i: null in a quiet moment, else its step on the
+// staff (0 the bottom line, 8 the top one, below and above for ledger
+// notes), its kind and its colour
+function noteAt(i) {
+
+    if (noteCache.has(i)) {
+        return noteCache.get(i);
+    }
+
+    let note = null;
+
+    if (pcm) {
+        noteBand = noteBand || new Float32Array(BANDS);
+        const loud = spectrumOf(Math.round(i * noteEvery * SR), -1, noteBand);
+        let sum = 0;
+        let weight = 0;
+
+        // Where the music's weight is, above the deepest bass: its middle,
+        // the louder bands counting more, as a part of the way up
+        for (let b = 3; b < BANDS; b++) {
+            const v = noteBand[b] * noteBand[b];
+            sum += v * (b - 3);
+            weight += v;
+        }
+
+        const r = rng(i * 7919 + 17);
+
+        if (loud > 0.45 && weight > 0 && r() < 0.85) {
+            const f = Math.max(0, Math.min(1, sum / weight / Math.max(1, BANDS - 4) * 1.6 - 0.2));
+            note = { step: Math.max(-3, Math.min(11, Math.round(-2 + f * 12 + (r() - 0.5) * 4))),
+                     kind: r() < 0.35 ? 8 : 4, colour: specColor(f) };
+        }
+    }
+
+    noteCache.set(i, note);
+
+    return note;
+}
+
+function drawStaff(sec) {
+
+    const w = staff.width;
+    const h = staff.height;
+    const gap = h * 0.075;
+    const wave = CFG.notesWave;
+    const phase = sec * 2.2;
+    sg2.clearRect(0, 0, w, h);
+
+    // At x along the staff: its middle line's height and its scale (the
+    // turn of the cloth: wide near, narrow far)
+    const at = function (x) {
+        const u = x / w;
+        const k = u * 9 - phase;
+
+        return { y: h / 2 + Math.sin(k) * h * 0.14 * wave * (0.25 + u),
+                 s: 1 + Math.cos(k) * 0.32 * wave * (0.2 + u) };
+    };
+
+    // The five lines, fading in from the pole and out at the free end
+    for (let line = -2; line <= 2; line++) {
+        sg2.beginPath();
+
+        for (let x = 0; x <= w; x += 6) {
+            const p = at(x);
+            const y = p.y + line * gap * p.s;
+
+            if (x === 0) {
+                sg2.moveTo(x, y);
+            } else {
+                sg2.lineTo(x, y);
+            }
+        }
+
+        const fadeLines = sg2.createLinearGradient(0, 0, w, 0);
+        fadeLines.addColorStop(0, "rgba(255, 255, 255, 0)");
+        fadeLines.addColorStop(0.08, "rgba(255, 255, 255, 0.38)");
+        fadeLines.addColorStop(0.85, "rgba(255, 255, 255, 0.3)");
+        fadeLines.addColorStop(1, "rgba(255, 255, 255, 0)");
+        sg2.strokeStyle = fadeLines;
+        sg2.lineWidth = Math.max(1, gap * 0.07);
+        sg2.stroke();
+    }
+
+    // The notes on it now: born within the last stretch of travel
+    const last = Math.floor(sec / noteEvery);
+    const first = Math.max(0, Math.ceil((sec - CFG.notesTravel) / noteEvery));
+    sg2.save();
+    sg2.globalCompositeOperation = "lighter";
+
+    for (let i = first; i <= last; i++) {
+        const note = noteAt(i);
+
+        if (!note) {
+            continue;
+        }
+
+        const u = (sec - i * noteEvery) / CFG.notesTravel;
+        const x = w * (0.04 + u * 0.94);
+        const p = at(x);
+        const sp = gap * p.s;
+        const y = p.y + (4 - note.step) * sp / 2;
+        const alpha = Math.min(1, u * 8, (1 - u) * 6) * (0.55 + 0.35 * (p.s - 0.7));
+        const c = note.colour;
+
+        // Short ledger lines above or below the staff
+        sg2.strokeStyle = "rgba(255, 255, 255, " + (0.35 * alpha).toFixed(3) + ")";
+        sg2.lineWidth = Math.max(1, gap * 0.07);
+
+        for (let st = note.step < 0 ? -2 : 10; note.step < 0 ? st >= note.step : st <= note.step;
+             st += note.step < 0 ? -2 : 2) {
+            const ly = p.y + (4 - st) * sp / 2;
+            sg2.beginPath();
+            sg2.moveTo(x - sp * 0.95, ly);
+            sg2.lineTo(x + sp * 0.95, ly);
+            sg2.stroke();
+        }
+
+        // The head, its stem up on the right, and an eighth's flag
+        sg2.shadowColor = rgba(c, 0.9 * alpha);
+        sg2.shadowBlur = sp * 0.9;
+        sg2.fillStyle = rgba(lighter(c, 0.35), 0.9 * alpha);
+        sg2.strokeStyle = rgba(lighter(c, 0.35), 0.9 * alpha);
+        sg2.beginPath();
+        sg2.ellipse(x, y, sp * 0.62, sp * 0.44, -0.35, 0, Math.PI * 2);
+        sg2.fill();
+        sg2.lineWidth = Math.max(1.2, sp * 0.12);
+        sg2.beginPath();
+        sg2.moveTo(x + sp * 0.56, y - sp * 0.1);
+        sg2.lineTo(x + sp * 0.56, y - sp * 3.2);
+        sg2.stroke();
+
+        if (note.kind === 8) {
+            sg2.beginPath();
+            sg2.moveTo(x + sp * 0.56, y - sp * 3.2);
+            sg2.bezierCurveTo(x + sp * 1.5, y - sp * 2.4, x + sp * 1.7, y - sp * 1.7, x + sp * 1.2, y - sp * 1.1);
+            sg2.stroke();
+        }
+
+        sg2.shadowBlur = 0;
+    }
+
+    sg2.restore();
 }
 
 function drawPanel(sec) {
@@ -737,7 +901,9 @@ function drawPanel(sec) {
     } else if (CFG.panel === "visualizer") {
         drawViz();
     } else if (CFG.panel === "notes") {
-        drawNotes(sec);
+        drawStaff(sec);
+    } else if (CFG.panel === "words") {
+        drawWords(sec);
     }
 }
 
