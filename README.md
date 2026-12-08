@@ -74,9 +74,12 @@ always the current one.
   background" it stands on the frame its slider chooses and follows the slider as it moves.
 - **Lyrics**: `lyrics.txt` to edit, with buttons to move the playhead to the cursor's line and to
   set that line's start or end to the playhead. Ctrl+S saves.
-- **Thumbnail**: the YouTube picture of the video, made by `mvg_poster.py` (see Thumbnail below):
-  layout, look of the words, other words, colour, typeface, picture (any picture or video in the
-  folder, at a moment of the video), and where the picture sits. Drawn anew after each change, also
+- **Thumbnail**: the YouTube picture of the video, made by `mvg_poster.py` (see Thumbnail below), in
+  four parts: the words (layout, look, other words, colour, typeface, bend, lines, size and place),
+  the by-line (where it goes, size, place), the creator's picture (size, corner, ring style, colour
+  and width, where the light comes from) and the picture (any picture or video in the folder, at a
+  moment of the video, and which part shows). A warning says when something is placed under
+  YouTube's length badge. Drawn anew after each change, also
   at the size of a phone's feed with YouTube's length badge over it, to see whether it still reads.
   "Save thumbnail" writes `poster.jpg` in the song's folder, "Save three layouts to test" one file per
   layout for YouTube Studio's thumbnail test. The settings are kept with the song.

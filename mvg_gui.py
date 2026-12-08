@@ -417,7 +417,9 @@ def write_json(path, data):
 # A thumbnail's settings as the page keeps them, with their defaults
 POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": False, "color": "", "font": "",
           "picture": "", "at": 0.0, "x": 0.5, "y": 0.5, "zoom": 1.0, "dim": 0.45, "textPosition": "top",
-          "artist": True, "avatar": True}
+          "artist": True, "avatar": True, "arch": 0.0, "lines": 0, "textScale": 1.0, "textX": 0.0, "textY": 0.0,
+          "artistPosition": "below", "artistSize": 0.0, "artistX": 0.0, "artistY": 0.0, "avatarSize": 122.0,
+          "avatarPosition": "auto", "ringStyle": "glow", "ringColor": "", "ringWidth": 5.0, "light": 315.0}
 
 
 def clean_poster(given, folder):
@@ -434,7 +436,8 @@ def clean_poster(given, folder):
             pass
 
     for key, choices in (("layout", mvg_poster.LAYOUTS), ("style", mvg_poster.STYLES),
-                         ("textPosition", ("top", "bottom"))):
+                         ("textPosition", ("top", "bottom")), ("artistPosition", mvg_poster.BYLINE),
+                         ("avatarPosition", mvg_poster.CORNERS), ("ringStyle", mvg_poster.RINGS)):
 
         if given.get(key) in choices:
             out[key] = given[key]
@@ -447,8 +450,10 @@ def clean_poster(given, folder):
         if key in given:
             out[key] = bool(given[key])
 
-    if re.fullmatch(r"#[0-9a-fA-F]{6}", str(given.get("color") or "")):
-        out["color"] = given["color"].lower()
+    for key in ("color", "ringColor"):
+
+        if re.fullmatch(r"#[0-9a-fA-F]{6}", str(given.get(key) or "")):
+            out[key] = given[key].lower()
 
     picture = os.path.basename(str(given.get("picture") or ""))
 
@@ -460,6 +465,18 @@ def clean_poster(given, folder):
     number("y", 0, 1)
     number("zoom", 1, 3)
     number("dim", 0, 1)
+    number("arch", -1, 1)
+    number("lines", 0, 4)
+    number("textScale", 0.3, 1)
+    number("textX", -1280, 1280)
+    number("textY", -720, 720)
+    number("artistSize", 0, 120)
+    number("artistX", -1280, 1280)
+    number("artistY", -720, 720)
+    number("avatarSize", 30, 400)
+    number("ringWidth", 0, 40)
+    number("light", 0, 359)
+    out["lines"] = int(out["lines"])
 
     return out
 
@@ -470,7 +487,19 @@ def poster_command(folder, poster, badge="", layouts=None):
     cmd = [sys.executable, os.path.join(HERE, "mvg_poster.py"), folder,
            "--layout=" + ",".join(layouts or [poster["layout"]]), "--style=" + poster["style"],
            "--dim=%g" % poster["dim"], "--x=%g" % poster["x"], "--y=%g" % poster["y"], "--zoom=%g" % poster["zoom"],
-           "--text-position=" + poster["textPosition"]]
+           "--text-position=" + poster["textPosition"], "--arch=%g" % poster["arch"],
+           "--text-scale=%g" % poster["textScale"], "--text-x=%g" % poster["textX"], "--text-y=%g" % poster["textY"],
+           "--artist-position=" + poster["artistPosition"], "--artist-size=%g" % poster["artistSize"],
+           "--artist-x=%g" % poster["artistX"], "--artist-y=%g" % poster["artistY"],
+           "--avatar-size=%g" % poster["avatarSize"], "--avatar-position=" + poster["avatarPosition"],
+           "--ring-style=" + poster["ringStyle"], "--ring-width=%g" % poster["ringWidth"],
+           "--light=%g" % poster["light"]]
+
+    if poster["lines"]:
+        cmd.append("--lines=%d" % poster["lines"])
+
+    if poster["ringColor"]:
+        cmd.append("--ring-color=" + poster["ringColor"])
 
     if poster["text"]:
         cmd.append("--text=" + poster["text"])

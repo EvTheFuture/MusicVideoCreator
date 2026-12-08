@@ -1207,8 +1207,39 @@ dialog p {
     border-radius: var(--radius);
 }
 
-#posterForm.notFull .full {
+#posterForm.notFull .full, #posterForm.inBlock .free {
     display: none;
+}
+
+/* The form's parts, each headed */
+#posterForm h4 {
+    grid-column: 1 / -1;
+    margin: 12px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#posterForm h4:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
+#posterForm .inline input[type="range"] {
+    flex: 1;
+    min-width: 120px;
+}
+
+#posterForm .val {
+    min-width: 52px;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+}
+
+#posterWarn {
+    color: var(--copper);
 }
 
 #renderJob {
@@ -1767,7 +1798,9 @@ dialog p {
                 </div>
                 <p id="posterError" hidden></p>
 
+                <p id="posterWarn" hidden></p>
                 <div class="grid2" id="posterForm">
+                    <h4>Words</h4>
                     <span>Layout</span>
                     <div class="seg" data-key="layout">
                         <button type="button" data-v="full" title="The picture fills the frame, the words over it">Picture</button>
@@ -1789,9 +1822,9 @@ dialog p {
                     <label for="posterLine">Line above them</label>
                     <input class="field" id="posterLine" data-key="line" maxlength="60" placeholder="none, or e.g. Lyric video">
                     <span>Colour</span>
-                    <div class="inline">
-                        <label><input type="checkbox" id="posterAuto"> From the cover</label>
-                        <input type="color" class="well" id="posterColor" aria-label="Colour of the words">
+                    <div class="inline" data-colour="color">
+                        <label><input type="checkbox" class="auto"> From the cover</label>
+                        <input type="color" class="well" aria-label="Colour of the words">
                     </div>
                     <label for="posterFont">Typeface</label>
                     <div class="inline">
@@ -1799,29 +1832,98 @@ dialog p {
                         <datalist id="posterFonts"></datalist>
                         <button class="btn browse" type="button" id="posterFontBrowse">Browse</button>
                     </div>
-                    <span>Also</span>
+                    <label for="posterArch">Bend</label>
                     <div class="inline">
-                        <label><input type="checkbox" data-key="artist"> by-line</label>
-                        <label><input type="checkbox" data-key="avatar"> Creator's picture</label>
+                        <input type="range" id="posterArch" data-key="arch" min="-1" max="1" step="0.05" title="Above 0 like a rainbow, below 0 like a smile">
                     </div>
+                    <span>Most lines</span>
+                    <div class="seg" data-key="lines" data-num="1">
+                        <button type="button" data-v="0" title="As the layout has room for">Auto</button>
+                        <button type="button" data-v="1" title="One line, as an arch usually wants">1</button>
+                        <button type="button" data-v="2">2</button>
+                        <button type="button" data-v="3">3</button>
+                        <button type="button" data-v="4">4</button>
+                    </div>
+                    <label for="posterScale">Size</label>
+                    <div class="inline">
+                        <input type="range" id="posterScale" data-key="textScale" min="0.3" max="1" step="0.05" data-unit="%" title="As part of the largest that fits">
+                    </div>
+                    <label for="posterTX">Move right</label>
+                    <div class="inline"><input type="range" id="posterTX" data-key="textX" min="-400" max="400" step="2" data-unit="px"></div>
+                    <label for="posterTY">Move down</label>
+                    <div class="inline"><input type="range" id="posterTY" data-key="textY" min="-300" max="300" step="2" data-unit="px"></div>
+
+                    <h4>By-line</h4>
+                    <span>Show</span>
+                    <label><input type="checkbox" data-key="artist"> by <span id="posterArtistName"></span></label>
+                    <label for="posterByPlace">Place</label>
+                    <select class="field" id="posterByPlace" data-key="artistPosition">
+                        <option value="below">Below the big words</option>
+                        <option value="above">Above the big words</option>
+                        <option value="avatar">Beside the creator's picture</option>
+                        <option value="top-left">Top left corner</option>
+                        <option value="top-right">Top right corner</option>
+                        <option value="bottom-left">Bottom left corner</option>
+                        <option value="bottom-right">Bottom right corner (under the length badge)</option>
+                    </select>
+                    <label for="posterBySize">Text size</label>
+                    <div class="inline"><input class="field num" type="number" id="posterBySize" data-key="artistSize" min="0" max="120" step="1" placeholder="auto"> px</div>
+                    <label class="free" for="posterBX">Move right</label>
+                    <div class="inline free"><input type="range" id="posterBX" data-key="artistX" min="-400" max="400" step="2" data-unit="px"></div>
+                    <label class="free" for="posterBY">Move down</label>
+                    <div class="inline free"><input type="range" id="posterBY" data-key="artistY" min="-300" max="300" step="2" data-unit="px"></div>
+
+                    <h4>Creator's picture</h4>
+                    <span>Show</span>
+                    <label><input type="checkbox" data-key="avatar"> The round picture</label>
+                    <label for="posterAvSize">Size</label>
+                    <div class="inline"><input type="range" id="posterAvSize" data-key="avatarSize" min="40" max="300" step="2" data-unit="px"></div>
+                    <span>Corner</span>
+                    <div class="seg" data-key="avatarPosition">
+                        <button type="button" data-v="auto" title="Bottom left, top left when the words take the bottom">Auto</button>
+                        <button type="button" data-v="bottom-left">Bottom left</button>
+                        <button type="button" data-v="top-left">Top left</button>
+                        <button type="button" data-v="top-right">Top right</button>
+                        <button type="button" data-v="bottom-right" title="Under YouTube's length badge">Bottom right</button>
+                    </div>
+                    <span>Ring</span>
+                    <div class="seg" data-key="ringStyle">
+                        <button type="button" data-v="glow" title="Its colour, glowing">Glow</button>
+                        <button type="button" data-v="solid" title="Its colour, flat">Solid</button>
+                        <button type="button" data-v="metal" title="Shaded as lit from the light's side">Metal</button>
+                        <button type="button" data-v="none" title="No ring, only a shadow">None</button>
+                    </div>
+                    <span>Ring colour</span>
+                    <div class="inline" data-colour="ringColor">
+                        <label><input type="checkbox" class="auto"> As the words</label>
+                        <input type="color" class="well" aria-label="Colour of the ring">
+                    </div>
+                    <label for="posterRing">Ring width</label>
+                    <div class="inline"><input type="range" id="posterRing" data-key="ringWidth" min="0" max="20" step="0.5" data-unit="px"></div>
+                    <label for="posterLight">Light from</label>
+                    <div class="inline">
+                        <input type="range" id="posterLight" data-key="light" min="0" max="359" step="1" data-unit="deg" title="0 top, 90 right, 180 bottom, 270 left: lights a metal ring, shadows fall the other way">
+                    </div>
+
+                    <h4>Picture</h4>
                     <label for="posterPicture">Picture</label>
                     <div class="inline">
                         <select class="field" id="posterPicture" data-key="picture"></select>
                         <span id="posterAtBox">at <input class="field num" type="number" id="posterAt" data-key="at" min="0" step="0.5"> s</span>
                     </div>
                     <label for="posterDim">Darken behind words</label>
-                    <input type="range" id="posterDim" data-key="dim" min="0" max="1" step="0.05">
+                    <div class="inline"><input type="range" id="posterDim" data-key="dim" min="0" max="1" step="0.05" data-unit="%"></div>
                     <span class="full">Words at</span>
                     <div class="seg full" data-key="textPosition">
                         <button type="button" data-v="top">Top</button>
                         <button type="button" data-v="bottom">Bottom</button>
                     </div>
                     <label class="full" for="posterX">Part across</label>
-                    <input class="full" type="range" id="posterX" data-key="x" min="0" max="1" step="0.01">
+                    <div class="inline full"><input type="range" id="posterX" data-key="x" min="0" max="1" step="0.01" data-unit="%"></div>
                     <label class="full" for="posterY">Part up and down</label>
-                    <input class="full" type="range" id="posterY" data-key="y" min="0" max="1" step="0.01">
+                    <div class="inline full"><input type="range" id="posterY" data-key="y" min="0" max="1" step="0.01" data-unit="%"></div>
                     <label class="full" for="posterZoom">Zoom</label>
-                    <input class="full" type="range" id="posterZoom" data-key="zoom" min="1" max="3" step="0.05">
+                    <div class="inline full"><input type="range" id="posterZoom" data-key="zoom" min="1" max="3" step="0.05" data-unit="x"></div>
                 </div>
                 <div class="tools">
                     <button class="btn main" id="posterSave">Save thumbnail</button>
@@ -2349,7 +2451,37 @@ $("published").addEventListener("change", function () {
 
 // The settings of the song's thumbnail, as the program keeps them
 const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false, color: "", font: "", picture: "",
-                 at: 0, x: 0.5, y: 0.5, zoom: 1, dim: 0.45, textPosition: "top", artist: true, avatar: true };
+                 at: 0, x: 0.5, y: 0.5, zoom: 1, dim: 0.45, textPosition: "top", artist: true, avatar: true,
+                 arch: 0, lines: 0, textScale: 1, textX: 0, textY: 0, artistPosition: "below", artistSize: 0,
+                 artistX: 0, artistY: 0, avatarSize: 122, avatarPosition: "auto", ringStyle: "glow", ringColor: "",
+                 ringWidth: 5, light: 315 };
+
+// A slider's value in words beside it
+function sliderText(el) {
+
+    const v = parseFloat(el.value);
+    const unit = el.dataset.unit || "";
+
+    if (el.dataset.key === "arch") {
+        return v === 0 ? "straight" : (v > 0 ? "arch " : "smile ") + Math.abs(v).toFixed(2);
+    }
+
+    if (unit === "%") {
+        return Math.round(v * 100) + " %";
+    }
+
+    if (unit === "deg") {
+        const names = ["top", "top right", "right", "bottom right", "bottom", "bottom left", "left", "top left"];
+
+        return Math.round(v) + "\u00b0 " + names[Math.round(v / 45) % 8];
+    }
+
+    if (unit === "x") {
+        return v.toFixed(2) + "x";
+    }
+
+    return (v > 0 && el.min < 0 ? "+" : "") + v + " " + unit;
+}
 let posterRun = 0;
 let posterUrl = "";
 
@@ -2380,20 +2512,58 @@ function showPoster() {
         if (el.classList.contains("seg")) {
 
             for (const b of el.children) {
-                b.setAttribute("aria-pressed", b.dataset.v === p[key] ? "true" : "false");
+                b.setAttribute("aria-pressed", b.dataset.v === String(p[key]) ? "true" : "false");
             }
         } else if (el.type === "checkbox") {
             el.checked = !!p[key];
+        } else if (el.placeholder === "auto" && !p[key]) {
+
+            // 0 is left to the program: the field says auto
+            el.value = "";
         } else {
             el.value = p[key];
         }
     }
 
     $("posterText").placeholder = S.song.title;
-    $("posterAuto").checked = !p.color;
-    $("posterColor").value = p.color || "#ffd23f";
-    $("posterColor").disabled = !p.color;
+    $("posterArtistName").textContent = S.song.artist || "the artist";
+
+    // A colour: from the cover (or the words), or the one chosen
+    for (const pair of form.querySelectorAll("[data-colour]")) {
+        const key = pair.dataset.colour;
+        pair.querySelector(".auto").checked = !p[key];
+        pair.querySelector(".well").value = p[key] || (key === "ringColor" ? p.color || "#c0c8d2" : "#ffd23f");
+        pair.querySelector(".well").disabled = !p[key];
+    }
+
+    for (const el of form.querySelectorAll('input[type="range"]')) {
+        let val = el.parentNode.querySelector(".val");
+
+        if (!val) {
+            val = h("span", { class: "val" });
+            el.after(val);
+        }
+
+        val.textContent = sliderText(el);
+    }
+
     form.classList.toggle("notFull", p.layout !== "full");
+    form.classList.toggle("inBlock", p.artistPosition === "below" || p.artistPosition === "above");
+
+    // What YouTube's length badge would cover
+    const under = [];
+
+    if (p.artist && p.artistPosition === "bottom-right") {
+        under.push("the by-line");
+    }
+
+    if (p.avatar && p.avatarPosition === "bottom-right") {
+        under.push("the creator's picture");
+    }
+
+    $("posterWarn").textContent = under.length ? "YouTube shows the video's length over the bottom right corner, " +
+        "where " + under.join(" and ") + (under.length > 1 ? " are" : " is") + " now." : "";
+    $("posterWarn").hidden = !under.length;
 
     // A moment to take the picture from only for a video
     const chosen = choices.find(function (f) {
@@ -2505,7 +2675,7 @@ async function posterSave(variants) {
 
             for (const b of el.children) {
                 b.addEventListener("click", function () {
-                    posterSet(key, b.dataset.v);
+                    posterSet(key, el.dataset.num ? Number(b.dataset.v) : b.dataset.v);
                 });
             }
         } else if (el.type === "checkbox") {
@@ -2517,6 +2687,11 @@ async function posterSave(variants) {
             // A slider shows its place at once, draws when let go
             el.addEventListener("input", function () {
                 S.poster[key] = parseFloat(el.value) || 0;
+                const val = el.parentNode.querySelector(".val");
+
+                if (val) {
+                    val.textContent = sliderText(el);
+                }
             });
             el.addEventListener("change", function () {
                 posterSet(key, parseFloat(el.value) || 0);
@@ -2528,12 +2703,16 @@ async function posterSave(variants) {
         }
     }
 
-    $("posterAuto").addEventListener("change", function () {
-        posterSet("color", this.checked ? "" : $("posterColor").value);
-    });
-    $("posterColor").addEventListener("change", function () {
-        posterSet("color", this.value);
-    });
+    for (const pair of form.querySelectorAll("[data-colour]")) {
+        const key = pair.dataset.colour;
+        const well = pair.querySelector(".well");
+        pair.querySelector(".auto").addEventListener("change", function () {
+            posterSet(key, this.checked ? "" : well.value);
+        });
+        well.addEventListener("change", function () {
+            posterSet(key, well.value);
+        });
+    }
     $("posterBadge").addEventListener("change", posterPreview);
     $("posterSave").addEventListener("click", function () {
         posterSave(false);
