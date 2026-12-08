@@ -52,6 +52,10 @@ and any browser shows it, so it runs the same on every Linux.
 - **Cover and files**: what is in the song's folder and where each file came from (Mureka, you,
   rendered here), and the cover to choose: Mureka's picture, its moving cover, or a picture or video
   of your own, added with a click or dropped onto the page.
+- **Background**, under the cover: the cover as it is, with a frame in the video's shape over it. The
+  part inside the frame becomes the blurred background: drag the frame to move it, scroll or use Zoom
+  to make it smaller. A cover video plays there; with "One still frame as the background" it stands
+  on the frame its slider chooses and follows the slider as it moves.
 - **Lyrics**: `lyrics.txt` to edit, with buttons to move the playhead to the cursor's line and to
   set that line's start or end to the playhead. Ctrl+S saves.
 - **Render**: the whole song or a part, the video's name, progress with the renderer's own output,

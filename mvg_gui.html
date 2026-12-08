@@ -635,6 +635,51 @@ table.files td:nth-child(3) {
     border-color: #6b4a2b;
 }
 
+/* The cover as it is, with the frame the background is cut from over it */
+#backdrop {
+    margin-bottom: 22px;
+}
+
+#pick {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    line-height: 0;
+    background: #000;
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+#pick.held {
+    cursor: grabbing;
+}
+
+#pick video, #pick img {
+    display: block;
+    max-width: 100%;
+    max-height: 340px;
+}
+
+#pickBox {
+    position: absolute;
+    border: 2px solid var(--copper);
+    box-shadow: 0 0 0 4000px rgba(15, 20, 27, 0.62);
+    pointer-events: none;
+}
+
+#pickTools input[type="range"] {
+    accent-color: var(--copper);
+}
+
+#pickTime {
+    flex: 1;
+    min-width: 120px;
+    max-width: 320px;
+}
+
 /* ------------------------------------------------------------ lyrics */
 
 #lyricsText {
@@ -1106,6 +1151,26 @@ table.files td:nth-child(3) {
                 looped. Choose one of the song's own, or add a picture or video of yours.</p>
                 <div id="covers"></div>
 
+                <div id="backdrop">
+                    <h3>Background</h3>
+                    <p>The blurred background is cut from the cover: the part inside the frame. Drag the frame
+                    to move it, scroll over the picture or use Zoom to make it smaller. With a video the
+                    background moves along, or stays on the one still frame the slider chooses.</p>
+                    <div id="pick">
+                        <video id="pickVideo" muted loop playsinline preload="auto"></video>
+                        <img id="pickImage" alt="The cover the background is cut from">
+                        <div id="pickBox"></div>
+                    </div>
+                    <div class="tools" id="pickTools">
+                        <label id="pickStillLabel"><input type="checkbox" id="pickStill"> One still frame as the background</label>
+                        <input type="range" id="pickTime" min="0" max="10" step="0.05" value="0" aria-label="Time of the still frame in the video">
+                        <span class="num dim" id="pickTimeText"></span>
+                        <label>Zoom <input type="range" id="pickZoom" min="1" max="4" step="0.05" value="1"></label>
+                        <button class="btn quiet" id="pickCentre">Back to the middle</button>
+                        <span class="dim" id="pickNote"></span>
+                    </div>
+                </div>
+
                 <h3>In this song's folder</h3>
                 <p id="folderPath"></p>
                 <div class="tools">
@@ -1386,6 +1451,7 @@ async function openSong(id) {
         showSongs();
         showSettings();
         showFiles();
+        showPicker();
         showVideos();
         readLyrics();
 
@@ -1450,6 +1516,7 @@ function changed() {
 
     remember();
     showCommand();
+    showPicker();
     schedulePreview();
 }
 
@@ -2152,6 +2219,126 @@ function showFiles() {
     }
 }
 
+// ---------------------------------------------------------------- background
+
+// The part of the cover the background is cut from, chosen on the cover
+// itself: a frame in the video's shape to drag, a video that plays, or
+// stands on the still frame while its slider is moved
+const pick = { name: "", video: false, x: 0.5, y: 0.5, zoom: 1 };
+
+function pickFile() {
+
+    return S.song.files.find(function (f) {
+        return S.cover ? f.name === S.cover : f.auto;
+    }) || null;
+}
+
+// The frame over the cover: as large a piece in the video's shape as fits
+// the cover, smaller by the zoom, at x and y of the room it has to move
+function placeBox() {
+
+    const el = pick.video && !$("pickVideo").hidden ? $("pickVideo") : $("pickImage");
+    const cw = el.videoWidth || el.naturalWidth;
+    const ch = el.videoHeight || el.naturalHeight;
+    const size = String(S.settings.size || "1920x1080").split("x");
+    const w = parseInt(size[0], 10) || 1920;
+    const h = parseInt(size[1], 10) || 1080;
+
+    if (!cw || !ch) {
+        return null;
+    }
+
+    const scale = Math.max(w * pick.zoom / cw, h * pick.zoom / ch);
+    const fw = Math.min(1, w / (scale * cw));
+    const fh = Math.min(1, h / (scale * ch));
+    const box = $("pickBox").style;
+    box.width = (fw * 100) + "%";
+    box.height = (fh * 100) + "%";
+    box.left = ((1 - fw) * pick.x * 100) + "%";
+    box.top = ((1 - fh) * pick.y * 100) + "%";
+
+    return { fw: fw, fh: fh };
+}
+
+function showPicker() {
+
+    const file = S.song ? pickFile() : null;
+    $("backdrop").hidden = !file;
+
+    if (!file) {
+        return;
+    }
+
+    const video = $("pickVideo");
+    const image = $("pickImage");
+    const name = S.song.id + "/" + file.name;
+
+    // Another cover: its video or picture is loaded, once
+    if (pick.name !== name) {
+        pick.name = name;
+        pick.video = file.cover === "video";
+        video.hidden = !pick.video;
+        image.hidden = pick.video;
+        $("pickNote").textContent = "";
+
+        if (pick.video) {
+            video.src = media(file.name);
+        } else {
+            video.removeAttribute("src");
+            video.load();
+            image.src = media(file.name);
+        }
+    }
+
+    const still = "still_background" in S.settings;
+    pick.x = valueOf("background_x");
+    pick.y = valueOf("background_y");
+    pick.zoom = valueOf("background_zoom");
+    $("pickStillLabel").hidden = !pick.video;
+    $("pickStill").checked = still;
+    $("pickTime").hidden = !pick.video || !still;
+    $("pickTimeText").hidden = !pick.video || !still;
+    $("pickZoom").value = pick.zoom;
+
+    if (still) {
+        $("pickTime").value = S.settings.still_background;
+        $("pickTimeText").textContent = Number(S.settings.still_background).toFixed(2) + " s into the video";
+    }
+
+    // Still: the video stands on its frame. Moving: it plays, as long as
+    // its tab is the one showing
+    if (pick.video && !video.hidden) {
+
+        if (still || $("tab-files").hidden) {
+            video.pause();
+
+            if (still && Math.abs(video.currentTime - S.settings.still_background) > 0.02) {
+                video.currentTime = S.settings.still_background;
+            }
+        } else if (video.paused) {
+            video.play().catch(function () {});
+        }
+    }
+
+    placeBox();
+}
+
+// Settings from the picker: into the settings, the panel and the preview
+function pickSet(values) {
+
+    for (const dest of Object.keys(values)) {
+
+        if (values[dest] === null || same(values[dest], S.byDest[dest].default)) {
+            delete S.settings[dest];
+        } else {
+            S.settings[dest] = values[dest];
+        }
+    }
+
+    showSettings();
+    changed();
+}
+
 function upload(file) {
 
     if (!file || !S.song) {
@@ -2397,6 +2584,110 @@ for (const what of ["pause", "ended"]) {
     });
 }
 
+$("pickVideo").addEventListener("loadedmetadata", function () {
+    $("pickTime").max = Math.max(0.05, Math.floor(this.duration * 20) / 20);
+    showPicker();
+});
+
+// A video the browser cannot play (a codec it lacks): its first frame as a
+// picture, the frame still to drag
+$("pickVideo").addEventListener("error", function () {
+
+    if (pick.video && this.getAttribute("src")) {
+        this.hidden = true;
+        $("pickImage").hidden = false;
+        $("pickImage").src = media(pick.name.split("/").pop(), "thumb");
+        $("pickNote").textContent = "This browser cannot play the video here, so its first frame is shown.";
+    }
+});
+
+$("pickImage").addEventListener("load", placeBox);
+
+// Drag the frame: it follows the pointer, the settings and the preview
+// when it is let go
+(function () {
+
+    const view = $("pick");
+    let from = null;
+
+    view.addEventListener("pointerdown", function (ev) {
+        from = { px: ev.clientX, py: ev.clientY, x: pick.x, y: pick.y };
+        view.setPointerCapture(ev.pointerId);
+        view.classList.add("held");
+    });
+    view.addEventListener("pointermove", function (ev) {
+        const room = from ? placeBox() : null;
+
+        if (!room) {
+            return;
+        }
+
+        const r = view.getBoundingClientRect();
+        const clamp = function (v) {
+            return Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000;
+        };
+
+        // Only where there is room to move
+        if (room.fw < 0.999) {
+            pick.x = clamp(from.x + (ev.clientX - from.px) / (r.width * (1 - room.fw)));
+        }
+
+        if (room.fh < 0.999) {
+            pick.y = clamp(from.y + (ev.clientY - from.py) / (r.height * (1 - room.fh)));
+        }
+
+        placeBox();
+    });
+    view.addEventListener("pointerup", function () {
+
+        if (from) {
+            from = null;
+            view.classList.remove("held");
+            pickSet({ background_x: pick.x, background_y: pick.y });
+        }
+    });
+
+    const zoomed = later(function () {
+        pickSet({ background_zoom: pick.zoom });
+    }, 350);
+
+    view.addEventListener("wheel", function (ev) {
+        ev.preventDefault();
+        const next = pick.zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1);
+        pick.zoom = Math.round(Math.max(1, Math.min(4, next)) * 20) / 20;
+        $("pickZoom").value = pick.zoom;
+        placeBox();
+        zoomed();
+    }, { passive: false });
+}());
+
+$("pickZoom").addEventListener("input", function () {
+    pick.zoom = parseFloat(this.value);
+    placeBox();
+});
+
+$("pickZoom").addEventListener("change", function () {
+    pickSet({ background_zoom: parseFloat(this.value) });
+});
+
+// The still frame's time: the video shows it while the slider moves
+$("pickTime").addEventListener("input", function () {
+    $("pickVideo").currentTime = parseFloat(this.value);
+    $("pickTimeText").textContent = parseFloat(this.value).toFixed(2) + " s into the video";
+});
+
+$("pickTime").addEventListener("change", function () {
+    pickSet({ still_background: parseFloat(this.value) });
+});
+
+$("pickStill").addEventListener("change", function () {
+    pickSet({ still_background: this.checked ? Math.round($("pickVideo").currentTime * 20) / 20 : null });
+});
+
+$("pickCentre").addEventListener("click", function () {
+    pickSet({ background_x: 0.5, background_y: 0.5 });
+});
+
 $("prevLine").addEventListener("click", function () {
     stepLine(-1);
 });
@@ -2456,6 +2747,11 @@ for (const tab of document.querySelectorAll("#tabs button")) {
         }
 
         localStorage.setItem("mvg.tab", tab.dataset.tab);
+
+        // The cover's video plays only while its tab shows
+        if (S.song) {
+            showPicker();
+        }
     });
 }
 

@@ -72,7 +72,8 @@ AUTO_ZERO = {"lyric_size", "bands", "jobs"}
 # needs to have any effect, and its options. Options named nowhere here
 # land in Advanced
 GROUPS = [
-    ("Cover", "", ["cover_aspect", "cover_size", "cover_width", "cover_loop", "cover_fade", "still_background"]),
+    ("Cover", "", ["cover_aspect", "cover_size", "cover_width", "cover_loop", "cover_fade"]),
+    ("Background", "", ["still_background", "background_x", "background_y", "background_zoom"]),
     ("Title and lyrics", "", ["title", "artist", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
                               "lyrics_offset", "bpm"]),
     ("Opening and end", "", ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
@@ -88,7 +89,8 @@ GROUPS = [
 # Sliders: lowest, highest and step
 RANGES = {
     "cover_size": (0.2, 0.95, 0.01), "cover_width": (0.15, 0.6, 0.01), "cover_fade": (0, 3, 0.1),
-    "still_background": (0, 30, 0.5), "lyric_size": (20, 120, 1), "drum": (0.6, 3.5, 0.1),
+    "still_background": (0, 30, 0.05), "background_x": (0, 1, 0.01), "background_y": (0, 1, 0.01),
+    "background_zoom": (1, 4, 0.05), "lyric_size": (20, 120, 1), "drum": (0.6, 3.5, 0.1),
     "ahead": (0, 2000, 50), "fit_min": (0.3, 1, 0.05), "lyrics_offset": (-2000, 2000, 10),
     "bpm": (0, 240, 1), "intro_length": (2, 10, 0.5), "fade_in": (0, 5, 0.1), "fade_out": (0, 10, 0.1),
     "time_size": (12, 72, 1), "fx_speed": (0.1, 3, 0.1), "fx_over_text": (0, 1, 0.05),
@@ -102,7 +104,9 @@ RANGES = {
 # Names shown where the option's own name says too little
 LABELS = {
     "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop",
-    "cover_fade": "Loop crossfade", "still_background": "Still background", "lyric_size": "Lyric size",
+    "cover_fade": "Loop crossfade", "still_background": "One still frame of the video",
+    "background_x": "Part of the cover, across", "background_y": "Part of the cover, up and down",
+    "background_zoom": "Zoom", "lyric_size": "Lyric size",
     "drum": "Drum radius", "ahead": "Lines roll in early", "fit_min": "Shrink long lines to",
     "keep_semicolons": "Keep ; in lyrics", "lyrics_offset": "Move all lyrics", "bpm": "Tempo",
     "no_intro": "No title card", "intro": "Line under the title card", "intro_length": "Title card length",
