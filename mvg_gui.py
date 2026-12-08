@@ -511,7 +511,7 @@ class Library:
                    saved="settings" in saved,
                    settings=clean_settings(saved.get("settings")), cover=str(saved.get("cover") or ""),
                    start=float(saved.get("start") or 0), duration=float(saved.get("duration") or 0),
-                   output=str(saved.get("output") or ""), tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")))
+                   output=str(saved.get("output") or ""), preset=str(saved.get("preset") or ""), tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")))
 
         # A cover chosen earlier and deleted since is forgotten
         if out["cover"] and not os.path.isfile(os.path.join(path, out["cover"])):
@@ -527,7 +527,8 @@ class Library:
         settings = clean_settings(body.get("settings"))
         saved.update(settings=settings, cover=os.path.basename(str(body.get("cover") or "")),
                      start=max(0.0, float(body.get("start") or 0)), duration=max(0.0, float(body.get("duration") or 0)),
-                     output=os.path.basename(str(body.get("output") or "")))
+                     output=os.path.basename(str(body.get("output") or "")),
+                     preset=" ".join(str(body.get("preset") or "").split())[:70])
         write_json(os.path.join(path, "mvg.json"), saved)
         write_json(os.path.join(CONFIG, "last.json"), clean_settings(settings, True))
 

@@ -869,6 +869,21 @@ dialog p {
     margin-bottom: 8px;
 }
 
+/* Which preset the settings come from */
+#presetNow {
+    margin: 0 0 8px;
+    color: var(--dim);
+}
+
+#presetNow b {
+    color: var(--text);
+    font-weight: 600;
+}
+
+#presetNow .changed {
+    color: var(--copper);
+}
+
 #presetRow {
     flex-wrap: wrap;
 }
@@ -1349,6 +1364,7 @@ dialog p {
                 <button class="btn" id="presetUpdate" hidden></button>
                 <button class="btn" id="presetNew">Save as preset</button>
             </div>
+            <p id="presetNow"></p>
             <form id="presetSave" hidden>
                 <input class="field" id="presetName" placeholder="Name of the preset" maxlength="60" list="presetNames">
                 <datalist id="presetNames"></datalist>
@@ -1620,11 +1636,15 @@ async function openSong(id) {
         S.settings = song.saved ? song.settings : Object.assign({}, S.last);
         S.cover = song.cover;
 
-        // Another song has settings of its own, not the preset used last
-        if (first) {
-            S.preset = "";
-            showPresets();
+        // The preset this song's settings came from; without one on
+        // record, one that holds exactly these settings
+        S.preset = song.preset;
+
+        if (!presetInUse()) {
+            S.preset = presetLike();
         }
+
+        showPresets();
 
         S.time = first ? 0 : Math.min(S.time, song.length || 0);
         localStorage.setItem("mvg.song", id);
@@ -1668,7 +1688,7 @@ function request() {
     const some = $("partSome").checked;
 
     return {
-        song: S.song.id, settings: S.settings, cover: S.cover, output: $("output").value.trim(),
+        song: S.song.id, settings: S.settings, cover: S.cover, output: $("output").value.trim(), preset: S.preset,
         start: some ? Math.max(0, parseFloat($("start").value) || 0) : 0,
         duration: some ? Math.max(0, parseFloat($("duration").value) || 0) : 0,
     };
@@ -1710,6 +1730,7 @@ function changed() {
     remember();
     showCommand();
     showPicker();
+    showPresetNow();
     schedulePreview();
 }
 
@@ -2287,14 +2308,78 @@ function showPresets() {
 
     sel.append(h("option", { value: "reset:", text: "Everything back to the defaults" }));
 
-    // The preset of one's own in use can be updated with one click
-    if (!(S.preset in S.presets)) {
-        S.preset = "";
+    showPresetNow();
+}
+
+// A preset's look in one text, to compare: without what belongs to one song
+// and without values at their default, in the schema's order
+function lookOf(settings) {
+
+    const out = [];
+
+    for (const item of S.schema) {
+
+        if (!item.perSong && item.dest in settings && !same(settings[item.dest], item.default)) {
+            out.push([item.dest, settings[item.dest]]);
+        }
     }
 
-    $("presetUpdate").hidden = !S.preset;
-    $("presetUpdate").textContent = "Update " + S.preset;
-    $("presetUpdate").title = "Overwrite the preset " + S.preset + " with the settings as they are now";
+    return JSON.stringify(out);
+}
+
+// The preset in use (S.preset, "mine:" or "given:" and its name): whose it
+// is, its name and its settings. Nothing for one deleted since
+function presetInUse() {
+
+    const at = S.preset.indexOf(":");
+    const kind = S.preset.slice(0, at);
+    const name = S.preset.slice(at + 1);
+    const from = kind === "mine" ? S.presets : kind === "given" ? S.builtin : {};
+
+    return Object.prototype.hasOwnProperty.call(from, name) ? { kind: kind, name: name, settings: from[name] } : null;
+}
+
+// A preset that holds exactly the settings as they are, one's own first
+function presetLike() {
+
+    const look = lookOf(S.settings);
+
+    for (const kind of [["mine:", S.presets], ["given:", S.builtin]]) {
+
+        for (const name of Object.keys(kind[1]).sort()) {
+
+            if (lookOf(kind[1][name]) === look) {
+                return kind[0] + name;
+            }
+        }
+    }
+
+    return "";
+}
+
+// Under the list: the preset in use, and whether the settings have moved
+// away from it. One's own preset in use can be updated with one click
+function showPresetNow() {
+
+    const now = S.song ? presetInUse() : null;
+    const line = $("presetNow");
+    line.textContent = "";
+
+    if (!now) {
+        S.preset = "";
+        line.append("No preset in use");
+    } else {
+        line.append("Preset in use: ", h("b", { text: now.name }));
+
+        if (lookOf(now.settings) !== lookOf(S.settings)) {
+            line.append(h("span", { class: "changed", text: ", changed since" }));
+        }
+    }
+
+    const mine = now && now.kind === "mine";
+    $("presetUpdate").hidden = !mine;
+    $("presetUpdate").textContent = mine ? "Update " + now.name : "";
+    $("presetUpdate").title = mine ? "Overwrite the preset " + now.name + " with the settings as they are now" : "";
 }
 
 // Keep the settings as they are under a name, a new one or one there is.
@@ -2311,8 +2396,9 @@ async function savePreset(name) {
 
     const data = await call("/api/preset", { name: name, settings: S.settings });
     S.presets = data.presets;
-    S.preset = name;
+    S.preset = "mine:" + name;
     showPresets();
+    remember();
     toast((there ? "Updated the preset " : "Saved the preset ") + name);
 
     return true;
@@ -2365,7 +2451,7 @@ function usePreset(value) {
 
     const look = what === "mine" ? S.presets[name] : what === "given" ? S.builtin[name] : {};
     S.settings = Object.assign({}, look, keep);
-    S.preset = what === "mine" ? name : "";
+    S.preset = what === "reset" ? "" : what + ":" + name;
     showPresets();
     showSettings();
     changed();
@@ -3233,8 +3319,10 @@ $("presetSave").addEventListener("submit", function (ev) {
 
 $("presetUpdate").addEventListener("click", function () {
 
-    if (S.preset) {
-        savePreset(S.preset).catch(fail);
+    const now = presetInUse();
+
+    if (now && now.kind === "mine") {
+        savePreset(now.name).catch(fail);
     }
 });
 
