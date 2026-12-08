@@ -2049,6 +2049,12 @@ dialog p {
                     <div class="inline full"><input type="range" id="posterY" data-key="y" min="0" max="1" step="0.01" data-unit="%"></div>
                     <label class="full" for="posterZoom">Zoom</label>
                     <div class="inline full"><input type="range" id="posterZoom" data-key="zoom" min="1" max="3" step="0.05" data-unit="x"></div>
+                    <label for="posterShadow" title="In the Cover beside layout">Cover's shadow</label>
+                    <div class="inline"><input type="range" id="posterShadow" data-key="coverShadow" min="0" max="1" step="0.05" data-unit="%" title="In the Cover beside layout: 0 none"></div>
+                    <label for="posterShadowSize" title="In the Cover beside layout">Shadow spread</label>
+                    <div class="inline"><input type="range" id="posterShadowSize" data-key="coverShadowSize" min="0" max="120" step="1" data-unit="px" title="How soft and wide the shadow is"></div>
+                    <label for="posterShadowDist" title="In the Cover beside layout">Shadow distance</label>
+                    <div class="inline"><input type="range" id="posterShadowDist" data-key="coverShadowDistance" min="0" max="80" step="1" data-unit="px" title="How far it falls, away from the light (Light from, above)"></div>
                 </div>
                 <div class="tools">
                     <button class="btn main" id="posterSave">Save thumbnail</button>
@@ -2580,7 +2586,8 @@ const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false,
                  arch: 0, lines: 0, textScale: 1, textX: 0, textY: 0, artistPosition: "below", artistSize: 0,
                  artistX: 0, artistY: 0, avatarSize: 122, avatarPosition: "auto", ringStyle: "glow", ringColor: "",
                  ringWidth: 5, light: 315, artistName: "", artistFont: "", avatarZoom: 1, avatarX: 0, avatarY: 0,
-                 avatarMirror: false, avatarBack: "", ringLight: 0.7 };
+                 avatarMirror: false, avatarBack: "", ringLight: 0.7, coverShadow: 0.6, coverShadowSize: 30,
+                 coverShadowDistance: 10 };
 
 // The settings as the thumbnail is made from: without a name of its own,
 // the by-line has the artist the video shows

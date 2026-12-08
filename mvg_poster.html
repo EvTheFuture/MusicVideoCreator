@@ -47,7 +47,6 @@ body {
 #cover {
     position: absolute;
     object-fit: cover;
-    box-shadow: 0 0.03em 0.12em rgba(0, 0, 0, 0.6);
 }
 
 #words {
@@ -646,6 +645,15 @@ function layout() {
         const cx = W - EDGE * 1.6 - size;
         place(cover, cx, (H - size) / 2 - H * 0.02, size, size);
         cover.style.borderRadius = Math.round(14 * u) + "px";
+
+        // Its shadow falls away from the light
+        const drop = CFG.coverShadow;
+
+        if (drop.darkness > 0) {
+            cover.style.boxShadow = (away[0] * drop.distance * px).toFixed(1) + "px " +
+                (away[1] * drop.distance * px).toFixed(1) + "px " + (drop.size * px).toFixed(1) + "px rgba(0, 0, 0, " +
+                drop.darkness + ")";
+        }
         box = { x: EDGE * 1.4, y: EDGE * 1.6, w: cx - EDGE * 2.8, h: H - EDGE * 3.2,
                 align: "left", valign: "center", lines: 4 };
     } else if (CFG.layout === "title") {

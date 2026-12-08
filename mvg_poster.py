@@ -161,6 +161,12 @@ def build_parser():
     p.add_argument("--light", type=float, default=315.0, metavar="DEGREES",
                    help="where the light comes from: 0 top, 90 right, 180 bottom, 270 left (default 315, top "
                         "left). Shades a metal ring; shadows fall the other way")
+    p.add_argument("--cover-shadow", type=unit, default=0.6, metavar="DARKNESS",
+                   help="split layout: darkness of the shadow under the cover, 0 (none) - 1 (default 0.6)")
+    p.add_argument("--cover-shadow-size", type=float, default=30.0, metavar="PX",
+                   help="how far that shadow spreads, its blur, px of 1280x720 (default 30)")
+    p.add_argument("--cover-shadow-distance", type=float, default=10.0, metavar="PX",
+                   help="how far it falls from the cover, away from --light, px of 1280x720 (default 10)")
     p.add_argument("--color", type=mvg_drum.colour, metavar="COLOUR",
                    help="the title's colour as #rrggbb (default: from the cover)")
     p.add_argument("--font", help="font family, as CSS names it (default the first installed of Anton, Barlow Condensed, "
@@ -286,6 +292,8 @@ def config(opts, layout, picture, avatar, info):
         "ringWidth": max(0.0, min(40.0, opts.ring_width)), "light": opts.light % 360, "ringLight": opts.ring_light,
         "artistFont": opts.artist_font, "avatarZoom": max(0.4, min(3.0, opts.avatar_zoom)),
         "avatarX": max(-100.0, min(100.0, opts.avatar_x)), "avatarY": max(-100.0, min(100.0, opts.avatar_y)),
+        "coverShadow": {"darkness": opts.cover_shadow, "size": max(0.0, min(200.0, opts.cover_shadow_size)),
+                        "distance": max(0.0, min(200.0, opts.cover_shadow_distance))},
         "avatarMirror": opts.avatar_mirror, "avatarBack": opts.avatar_back, "avatarEdge": edge_colour(avatar),
     }
 
