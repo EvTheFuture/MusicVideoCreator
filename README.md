@@ -43,6 +43,10 @@ only prints the address, `--port N` takes another port than 8765, `--songs DIR` 
 `songs`). It needs nothing more than `mvg_drum.py` does: Python's standard library serves the page
 and any browser shows it, so it runs the same on every Linux.
 
+A tab left open from an earlier run is used again: it loads itself anew when the program is started
+again, or when `mvg_gui.html` has changed, and no second tab is opened then. So the page showing is
+always the current one.
+
 - **Songs** on the left: the ones fetched so far, and a field to paste a Mureka song link into and
   fetch it, with the download's progress.
 - **Preview** in the middle: a still of the video at the playhead, drawn by `mvg_drum.py --snapshot`
@@ -52,27 +56,32 @@ and any browser shows it, so it runs the same on every Linux.
 - **Cover and files**: what is in the song's folder and where each file came from (Mureka, you,
   rendered here), and the cover to choose: Mureka's picture, its moving cover, or a picture or video
   of your own, added with a click or dropped onto the page.
-- **Background**, under the cover: the cover as it is, with a frame in the video's shape over it. The
-  part inside the frame becomes the blurred background: drag the frame to move it, scroll or use Zoom
-  to make it smaller. A cover video plays there; with "One still frame as the background" it stands
-  on the frame its slider chooses and follows the slider as it moves.
+- **Background**: "Choose on the cover" among the Background settings (or the button under the covers)
+  opens the cover as it is in the middle of the page, with a frame in the video's shape over it. The
+  part inside the frame becomes the blurred background: drag the frame to move it, pull its corner,
+  scroll or use Zoom to make it smaller. A cover video plays there; with "One still frame as the
+  background" it stands on the frame its slider chooses and follows the slider as it moves.
 - **Lyrics**: `lyrics.txt` to edit, with buttons to move the playhead to the cursor's line and to
   set that line's start or end to the playhead. Ctrl+S saves.
 - **Render**: the whole song or a part, the video's name, progress with the renderer's own output,
-  Stop, the rendered videos to watch, and the command line that does the same.
+  Stop, the rendered videos to watch, and the command line that does the same. "Render video..." at
+  the top of the song leads there.
 - **Settings** on the right: every option of `mvg_drum.py`, read from its own parser, in groups,
   with a search field. A copper dot marks a changed setting, a click on it puts the default back;
   pointing at a setting shows its option and help at the bottom. Presets keep a look under a name
   (in `~/.config/mvg/presets.json`); a few starting points come with the program. A preset of your
   own is overwritten with the settings as they are by "Update" beside it while it is in use, from the
-  presets list for any other, or by saving under its name again.
+  presets list for any other, or by saving under its name again, each time after a question. The line
+  under the list names the preset in use and says when the settings have changed since.
+- **Undo** and **Redo** above the settings (Ctrl+Z, Ctrl+Shift+Z) take back and bring again one
+  change at a time, of a setting, the cover or the preset.
 
 Settings are remembered per song (`mvg.json` in its folder), and a song opened for the first time
 starts with the look last used. A preset holds the look only: title, artist, tempo and lyric timing
 stay with the song.
 
-The server listens on 127.0.0.1 and takes requests only from its own page (a key made anew at each
-start), so other pages open in the browser cannot drive it. `--host` serves on another address, for
+The server listens on 127.0.0.1 and takes requests only from its own page (a key kept in
+`~/.config/mvg/key`, readable by its owner only), so other pages open in the browser cannot drive it. `--host` serves on another address, for
 a browser on another computer; the page then opens only with the key in the address that is printed.
 
 ## Song folders

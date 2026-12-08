@@ -56,9 +56,59 @@ CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.
 PARTS = [os.path.join(HERE, name) for name in ("mvg_gui.py", "mvg_drum.py", "mvg_song.py")]
 STARTED = {path: os.path.getmtime(path) for path in PARTS if os.path.exists(path)}
 
-# One key per run: the page gets it and sends it with every request, so no
-# other page open in the browser can drive this server
-KEY = secrets.token_urlsafe(18)
+PAGE = os.path.join(HERE, "mvg_gui.html")
+
+
+def own_key():
+    """The key the page gets and sends with every request, so no other page
+    open in the browser can drive this server. Kept between runs, readable
+    by its owner only: a tab left open then still belongs to the program
+    when that is started again, and can be told to load itself anew."""
+
+    path = os.path.join(CONFIG, "key")
+
+    try:
+
+        with open(path, encoding="ascii") as fh:
+            key = fh.read().strip()
+
+        if re.fullmatch(r"[\w-]{20,}", key):
+            return key
+    except (OSError, ValueError):
+        pass
+
+    key = secrets.token_urlsafe(18)
+
+    try:
+        os.makedirs(CONFIG, exist_ok=True)
+
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
+            fh.write(key + "\n")
+    except OSError:
+        pass
+
+    return key
+
+
+KEY = own_key()
+
+# This run of the program, for a page to tell it from the one before
+RUN = secrets.token_hex(6)
+
+
+def stale():
+    """Whether the program's files have changed since it was started."""
+
+    return any(not os.path.exists(path) or os.path.getmtime(path) != stamp for path, stamp in STARTED.items())
+
+
+def page_stamp():
+    """The page's file as it is now, to tell one version from another."""
+
+    try:
+        return str(os.path.getmtime(PAGE))
+    except OSError:
+        return ""
 
 PICTURES = (".jpg", ".jpeg", ".png", ".webp")
 VIDEOS = mvg_drum.VIDEO_TYPES
@@ -768,6 +818,42 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def events(self):
+        """A line held open to the page, on which it hears which run of the
+        program it talks to and which version of the page is on disk, at
+        once and whenever that changes. A page from an earlier run or an
+        older file loads itself anew on that, so a tab left open is never
+        an old version. The browser connects again by itself when the line
+        drops, also to a program started later: that is how the program
+        learns at its start that the page is open already."""
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        self.server.seen.set()
+        sent = None
+        quiet = 0
+
+        while True:
+            now = {"run": RUN, "page": page_stamp(), "stale": stale()}
+
+            # A line with nothing on it for long is taken for dead, and a
+            # page that left is only noticed when writing to it
+            if now != sent:
+                self.wfile.write(("retry: 1000\ndata: %s\n\n" % json.dumps(now)).encode("ascii"))
+                sent = now
+                quiet = 0
+            elif quiet >= 15:
+                self.wfile.write(b": still here\n\n")
+                quiet = 0
+
+            self.wfile.flush()
+            time.sleep(1)
+            quiet += 1
+
     def allowed(self, query):
         """The run's key, in a header from the page's scripts or in the
         address from its pictures and players. On this computer the request
@@ -820,8 +906,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.local and not self.allowed(query):
                     raise Fault("Open the address mvg_gui.py printed, with its key", 403)
 
-                with open(os.path.join(HERE, "mvg_gui.html"), encoding="utf-8") as fh:
-                    self.reply(200, fh.read().replace("/*KEY*/", KEY).encode("utf-8"), "text/html; charset=utf-8")
+                stamp = page_stamp()
+
+                with open(PAGE, encoding="utf-8") as fh:
+                    page = fh.read().replace("/*KEY*/", KEY).replace("/*RUN*/", RUN).replace("/*PAGE*/", stamp)
+
+                self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
             elif not self.allowed(query):
                 raise Fault("Not from this program's page", 403)
             elif parts == ["api", "state"]:
@@ -831,8 +921,9 @@ class Handler(BaseHTTPRequestHandler):
                                  "builtin": BUILTIN, "presets": read_json(os.path.join(CONFIG, "presets.json"), {}),
                                  "last": clean_settings(read_json(os.path.join(CONFIG, "last.json"), {}), True),
                                  "root": self.library.root,
-                                 "stale": any(not os.path.exists(path) or os.path.getmtime(path) != stamp
-                                              for path, stamp in STARTED.items())})
+                                 "stale": stale()})
+            elif parts == ["api", "events"]:
+                self.events()
             elif parts == ["api", "song"]:
                 self.reply(200, self.library.detail((query.get("id") or [""])[0]))
             elif parts == ["api", "job"]:
@@ -1126,6 +1217,18 @@ class Handler(BaseHTTPRequestHandler):
                 left -= len(chunk)
 
 
+def show_page(url, seen):
+    """Open the page in the browser, unless a tab from an earlier run has
+    it open: that one connects again within a second or two and loads
+    itself anew, and a second tab beside it would only invite working in
+    the wrong one."""
+
+    if seen.wait(2.5):
+        print("the page is open in the browser already: that tab has loaded itself anew", file=sys.stderr)
+    else:
+        webbrowser.open(url)
+
+
 def main():
     """Command line entry point."""
 
@@ -1146,7 +1249,7 @@ def main():
 
     os.makedirs(args.songs, exist_ok=True)
 
-    if not os.path.exists(os.path.join(HERE, "mvg_gui.html")):
+    if not os.path.exists(PAGE):
         sys.exit("mvg_gui.html must be next to mvg_gui.py")
 
     Handler.library = Library(args.songs)
@@ -1172,8 +1275,10 @@ def main():
 
     print("mvg is at %s\nsongs in %s\nCtrl+C here stops it" % (url, Handler.library.root), file=sys.stderr)
 
+    server.seen = threading.Event()
+
     if not args.no_browser:
-        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+        threading.Thread(target=show_page, args=(url, server.seen), daemon=True).start()
 
     try:
         server.serve_forever()

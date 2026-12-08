@@ -286,7 +286,7 @@ h1, h2, h3 {
 
 /* ------------------------------------------------------------ monitor */
 
-#stale {
+#stale, #renew {
     margin-bottom: 14px;
     padding: 9px 13px;
     border: 1px solid var(--copper);
@@ -1262,6 +1262,9 @@ dialog p {
     <main id="stage">
         <div id="stale" hidden>The program's files have changed since it was started, so this page may not
         match it. Stop mvg_gui.py (Ctrl+C where it runs) and start it again, then reload this page.</div>
+        <div id="renew" hidden>A newer version of this page is ready, or the program was started again.
+        <button class="btn" id="renewNow">Load it</button> <span class="dim">Lyrics not saved yet would be lost,
+        and a render under way goes on unseen: save or wait first.</span></div>
         <div id="noSong" class="dim">Choose a song on the left, or fetch one from Mureka.</div>
         <div id="song" hidden>
             <div id="songHead">
@@ -1440,6 +1443,11 @@ dialog p {
 "use strict";
 
 const KEY = "/*KEY*/";
+
+// The run of the program and the version of the page's file this page was
+// loaded from
+const RUN = "/*RUN*/";
+const PAGE = "/*PAGE*/";
 
 // Everything the page knows: the options' schema, the songs, the open song
 // and what is set for it
@@ -3556,6 +3564,54 @@ document.addEventListener("keydown", function (ev) {
         $("play").click();
     }
 });
+
+// ---------------------------------------------------------------- renewal
+
+// A line held open to the program. On it the page hears when the program
+// was started again or the page's file has changed, and loads itself anew:
+// a tab left open is never an old version. Lyrics being edited are not
+// thrown away for it; then a notice offers the reload
+function listen() {
+
+    const line = new EventSource("/api/events?k=" + encodeURIComponent(KEY));
+
+    line.onmessage = function (ev) {
+        const now = JSON.parse(ev.data);
+        $("stale").hidden = !now.stale;
+
+        if (now.run === RUN && now.page === PAGE) {
+            return;
+        }
+
+        const busy = [S.renderJob, S.fetchJob].some(function (job) {
+            return job && (job.state === "running" || job.state === "stopping");
+        });
+
+        // Not in the middle of something the page alone knows about: a
+        // render or fetch it follows (and the program still runs, since
+        // the page's file is what changed), or lyrics being edited
+        if ((busy && now.run === RUN) || $("lyricsState").classList.contains("unsaved")) {
+            $("renew").hidden = false;
+        } else {
+            location.reload();
+        }
+    };
+
+    // The browser connects again by itself while the program is away. It
+    // gives up only on an answer that is no such line: tried again later
+    line.onerror = function () {
+
+        if (line.readyState === EventSource.CLOSED) {
+            setTimeout(listen, 3000);
+        }
+    };
+}
+
+$("renewNow").addEventListener("click", function () {
+    location.reload();
+});
+
+listen();
 
 // ---------------------------------------------------------------- start
 
