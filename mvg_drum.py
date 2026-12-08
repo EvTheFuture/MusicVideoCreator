@@ -1007,19 +1007,21 @@ class Progress:
 
 
 def time_parts(text):
-    """--time: none, or one or several of elapsed, left and total, comma
-    separated. both, from before they could be combined, is elapsed,left."""
+    """--time: none, or one or several of elapsed, remaining and total,
+    comma separated. Earlier names are taken too: left for remaining, both
+    for elapsed,remaining."""
 
     parts = []
 
-    for part in text.replace(" ", "").replace("both", "elapsed,left").split(","):
+    for part in text.replace(" ", "").replace("both", "elapsed,remaining").split(","):
+        part = "remaining" if part == "left" else part
 
         if part in ("", "none"):
             continue
 
-        if part not in ("elapsed", "left", "total"):
-            raise argparse.ArgumentTypeError("%r: use none, or elapsed, left, total or several of them, like "
-                                             "elapsed,left,total" % part)
+        if part not in ("elapsed", "remaining", "total"):
+            raise argparse.ArgumentTypeError("%r: use none, or elapsed, remaining, total or several of them, "
+                                             "like elapsed,remaining,total" % part)
 
         if part not in parts:
             parts.append(part)
@@ -1523,9 +1525,9 @@ def build_parser():
     p.add_argument("--fade-out", type=float, default=3.0, help="seconds out to black, audio too, at the end")
     p.add_argument("--time", type=time_parts, default=[], metavar="PARTS",
                    help="show the song's time, one or several of these comma separated: elapsed (1:23, at the "
-                        "left end), left (-2:20, at the right end), total (the song's length, 3:43, after a "
-                        "slash beside elapsed, else beside left, alone at the left end); elapsed,left,total "
-                        "shows 1:23 / 3:43 and -2:20; default none")
+                        "left end), remaining (-2:20, at the right end), total (the song's length, 3:43, "
+                        "after a slash beside elapsed, else beside remaining, alone at the left end); "
+                        "elapsed,remaining,total shows 1:23 / 3:43 and -2:20; default none")
     p.add_argument("--time-position", choices=["bottom", "top", "cover"], default="bottom",
                    help="where the time is: along the frame's bottom (default) or top edge, or under the cover")
     p.add_argument("--time-size", type=float, default=28, help="size of the time's text, px at 1080p (default 28)")

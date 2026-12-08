@@ -199,9 +199,9 @@ Viewers decide in the first seconds whether to stay, and YouTube's retention rep
 - `--fade-out` (default 3 s): picture to black and the song faded out at the end
 
 `--time` shows the song's time, one or several of these comma separated: `elapsed` (1:23, at the left
-end), `left` (-2:20, at the right end) and `total`, the song's length (3:43), which goes after a slash
-beside elapsed when that shows, else beside left, and stands alone when it is the only one.
-`--time elapsed,left,total` shows 1:23 / 3:43 at the left end and -2:20 at the right. `--time-position bottom|top|cover`
+end), `remaining` (-2:20, at the right end) and `total`, the song's length (3:43), which goes after a slash
+beside elapsed when that shows, else beside remaining, and stands alone when it is the only one.
+`--time elapsed,remaining,total` shows 1:23 / 3:43 at the left end and -2:20 at the right. `--time-position bottom|top|cover`
 puts it along the frame's bottom (default) or top edge, or under the cover; `--time-size` is its text
 size in px at 1080p (default 28). From there `--time-x PX` moves it in from the sides (both ends towards
 the middle; less than 0: towards the edges) and `--time-y PX` down (less than 0: up), in px at 1080p. With `--spectrum wave --wave-progress` the two make a progress bar

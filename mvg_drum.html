@@ -1721,7 +1721,7 @@ function loadEdges() {
 // ---------------------------------------------------------------- time
 
 // --time: the song's position as text, any of elapsed "1:23" (at the left
-// end), left "-2:20" (at the right end) and total, the song's length.
+// end), remaining "-2:20" (at the right end) and total, the song's length.
 // --time-position: along the frame's bottom or top edge, or under the cover
 // (below the ring's reach and the bars when they are there), moved from
 // there by --time-x and --time-y
@@ -1729,7 +1729,7 @@ const timeEl = document.getElementById("time");
 const timeA = document.getElementById("timeA");
 const timeB = document.getElementById("timeB");
 const timeOn = CFG.time.length > 0;
-const timeParts = { elapsed: CFG.time.includes("elapsed"), left: CFG.time.includes("left"),
+const timeParts = { elapsed: CFG.time.includes("elapsed"), remaining: CFG.time.includes("remaining"),
                     total: CFG.time.includes("total") };
 
 if (timeOn) {
@@ -1757,7 +1757,7 @@ if (timeOn) {
     }
 
     // --time-x moves both ends in from the sides (less than 0: out), so
-    // elapsed and left stay a pair; --time-y moves the line down (up)
+    // elapsed and remaining stay a pair; --time-y moves the line down (up)
     const dx = CFG.timeX * H / 1080;
     const dy = CFG.timeY * H / 1080;
     place(timeEl, Math.round(at.left + dx), Math.round(at.top + dy), Math.max(0, Math.round(at.width - 2 * dx)));
@@ -1775,16 +1775,16 @@ function clock(sec) {
 
 function showTime(sec) {
 
-    // Whole seconds on both sides, so elapsed and left always add up
+    // Whole seconds on both sides, so elapsed and remaining always add up
     const at = Math.max(0, Math.min(Math.floor(CFG.total), Math.floor(sec)));
-    const left = "-" + clock(Math.floor(CFG.total) - at);
+    const remaining = "-" + clock(Math.floor(CFG.total) - at);
     const whole = " / " + clock(CFG.total);
 
-    // The total goes with elapsed when that shows, else with left, and
+    // The total goes with elapsed when that shows, else with remaining, and
     // stands alone at the left end when it is the only one
     const a = timeParts.elapsed ? clock(at) + (timeParts.total ? whole : "")
-        : timeParts.total && !timeParts.left ? clock(CFG.total) : "";
-    const b = timeParts.left ? left + (timeParts.total && !timeParts.elapsed ? whole : "") : "";
+        : timeParts.total && !timeParts.remaining ? clock(CFG.total) : "";
+    const b = timeParts.remaining ? remaining + (timeParts.total && !timeParts.elapsed ? whole : "") : "";
 
     if (timeA.textContent !== a) {
         timeA.textContent = a;

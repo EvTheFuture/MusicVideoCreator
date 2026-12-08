@@ -72,7 +72,7 @@ HIDDEN = {"help", "source", "audio", "cover", "avatar", "lyrics", "lyrics_js", "
 PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro"}
 
 # Options that take one or several of their choices, comma separated
-MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "left", "total"]}
+MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"]}
 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
@@ -148,9 +148,9 @@ SIZES = ["1280x720", "1920x1080", "2560x1440", "3840x2160"]
 BUILTIN = {
     "Plain": {},
     "Ring and glow": {"glow": True, "spectrum": ["ring"]},
-    "Wave with progress and time": {"spectrum": ["wave"], "wave_progress": 0.35, "time": ["elapsed", "left"]},
+    "Wave with progress and time": {"spectrum": ["wave"], "wave_progress": 0.35, "time": ["elapsed", "remaining"]},
     "Full show": {"glow": True, "fx": "stars", "spectrum": ["ring", "wave"], "wave_progress": 0.35,
-                  "time": ["elapsed", "left"], "ring_from": "center"},
+                  "time": ["elapsed", "remaining"], "ring_from": "center"},
 }
 
 # What Mureka's files in a song folder are
@@ -237,9 +237,13 @@ def clean_settings(settings, preset=False):
             value = bool(value)
         elif item["kind"] == "multi":
 
-            # One word, from when the option took a single choice
+            # One word, from when the option took a single choice, and
+            # remaining under the name it had then
             if isinstance(value, str):
                 value = value.replace("both", "elapsed,left").split(",")
+
+            if dest == "time" and isinstance(value, list):
+                value = ["remaining" if v == "left" else v for v in value]
 
             value = [c for c in item["choices"] if isinstance(value, list) and c in value]
         elif item["kind"] == "choice":
