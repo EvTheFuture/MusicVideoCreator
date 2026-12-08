@@ -1207,7 +1207,7 @@ dialog p {
     border-radius: var(--radius);
 }
 
-#posterForm.notFull .full, #posterForm.inBlock .free {
+#posterForm.notFull .full, #posterForm.inBlock .free, #posterForm.notMetal .metal {
     display: none;
 }
 
@@ -1855,7 +1855,14 @@ dialog p {
 
                     <h4>By-line</h4>
                     <span>Show</span>
-                    <label><input type="checkbox" data-key="artist"> by <span id="posterArtistName"></span></label>
+                    <label><input type="checkbox" data-key="artist"> The by-line</label>
+                    <label for="posterByName">Name</label>
+                    <input class="field" id="posterByName" data-key="artistName" maxlength="60">
+                    <label for="posterByFont">Typeface</label>
+                    <div class="inline">
+                        <input class="field" id="posterByFont" data-key="artistFont" list="posterFonts" placeholder="Noto Sans">
+                        <button class="btn browse" type="button" id="posterByFontBrowse">Browse</button>
+                    </div>
                     <label for="posterByPlace">Place</label>
                     <select class="field" id="posterByPlace" data-key="artistPosition">
                         <option value="below">Below the big words</option>
@@ -1878,6 +1885,21 @@ dialog p {
                     <label><input type="checkbox" data-key="avatar"> The round picture</label>
                     <label for="posterAvSize">Size</label>
                     <div class="inline"><input type="range" id="posterAvSize" data-key="avatarSize" min="40" max="300" step="2" data-unit="px"></div>
+                    <label for="posterAvZoom">Picture in the circle</label>
+                    <div class="inline">
+                        <input type="range" id="posterAvZoom" data-key="avatarZoom" min="0.4" max="3" step="0.05" data-unit="x" title="Below 1 shows more of the picture, above 1 comes closer">
+                    </div>
+                    <label for="posterAvX">Move it across</label>
+                    <div class="inline"><input type="range" id="posterAvX" data-key="avatarX" min="-50" max="50" step="1" data-unit="%"></div>
+                    <label for="posterAvY">Move it up and down</label>
+                    <div class="inline"><input type="range" id="posterAvY" data-key="avatarY" min="-50" max="50" step="1" data-unit="%"></div>
+                    <span>Also</span>
+                    <label><input type="checkbox" data-key="avatarMirror"> Mirrored, facing the other way</label>
+                    <span>Around a smaller picture</span>
+                    <div class="inline" data-colour="avatarBack">
+                        <label><input type="checkbox" class="auto"> The colour of its edges</label>
+                        <input type="color" class="well" aria-label="Colour around the picture">
+                    </div>
                     <span>Corner</span>
                     <div class="seg" data-key="avatarPosition">
                         <button type="button" data-v="auto" title="Bottom left, top left when the words take the bottom">Auto</button>
@@ -1897,6 +1919,10 @@ dialog p {
                     <div class="inline" data-colour="ringColor">
                         <label><input type="checkbox" class="auto"> As the words</label>
                         <input type="color" class="well" aria-label="Colour of the ring">
+                    </div>
+                    <label class="metal" for="posterRingLight">Light strength</label>
+                    <div class="inline metal">
+                        <input type="range" id="posterRingLight" data-key="ringLight" min="0" max="1" step="0.05" data-unit="%" title="0 flat, 100 % dark against bright">
                     </div>
                     <label for="posterRing">Ring width</label>
                     <div class="inline"><input type="range" id="posterRing" data-key="ringWidth" min="0" max="20" step="0.5" data-unit="px"></div>
@@ -2454,7 +2480,15 @@ const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false,
                  at: 0, x: 0.5, y: 0.5, zoom: 1, dim: 0.45, textPosition: "top", artist: true, avatar: true,
                  arch: 0, lines: 0, textScale: 1, textX: 0, textY: 0, artistPosition: "below", artistSize: 0,
                  artistX: 0, artistY: 0, avatarSize: 122, avatarPosition: "auto", ringStyle: "glow", ringColor: "",
-                 ringWidth: 5, light: 315 };
+                 ringWidth: 5, light: 315, artistName: "", artistFont: "", avatarZoom: 1, avatarX: 0, avatarY: 0,
+                 avatarMirror: false, avatarBack: "", ringLight: 0.7 };
+
+// The settings as the thumbnail is made from: without a name of its own,
+// the by-line has the artist the video shows
+function posterBody() {
+
+    return Object.assign({}, S.poster, { artistName: S.poster.artistName || S.settings.artist || "" });
+}
 
 // A slider's value in words beside it
 function sliderText(el) {
@@ -2466,8 +2500,9 @@ function sliderText(el) {
         return v === 0 ? "straight" : (v > 0 ? "arch " : "smile ") + Math.abs(v).toFixed(2);
     }
 
+    // A part from 0 to 1 as per cent; a slider in per cent as it is
     if (unit === "%") {
-        return Math.round(v * 100) + " %";
+        return (parseFloat(el.max) <= 1 ? Math.round(v * 100) : (v > 0 && el.min < 0 ? "+" : "") + v) + " %";
     }
 
     if (unit === "deg") {
@@ -2526,13 +2561,14 @@ function showPoster() {
     }
 
     $("posterText").placeholder = S.song.title;
-    $("posterArtistName").textContent = S.song.artist || "the artist";
+    $("posterByName").placeholder = S.settings.artist || S.song.artist || "";
 
     // A colour: from the cover (or the words), or the one chosen
     for (const pair of form.querySelectorAll("[data-colour]")) {
         const key = pair.dataset.colour;
         pair.querySelector(".auto").checked = !p[key];
-        pair.querySelector(".well").value = p[key] || (key === "ringColor" ? p.color || "#c0c8d2" : "#ffd23f");
+        pair.querySelector(".well").value = p[key] || { ringColor: p.color || "#c0c8d2", avatarBack: "#101418" }[key] ||
+            "#ffd23f";
         pair.querySelector(".well").disabled = !p[key];
     }
 
@@ -2548,6 +2584,7 @@ function showPoster() {
     }
 
     form.classList.toggle("notFull", p.layout !== "full");
+    form.classList.toggle("notMetal", p.ringStyle !== "metal");
     form.classList.toggle("inBlock", p.artistPosition === "below" || p.artistPosition === "above");
 
     // What YouTube's length badge would cover
@@ -2589,6 +2626,9 @@ async function posterPreview() {
 
     const run = ++posterRun;
     const big = $("posterBig");
+
+    // The name the by-line has when none is given, as the video has it now
+    $("posterByName").placeholder = S.settings.artist || S.song.artist || "";
     big.classList.add("busy");
     $("posterNote").textContent = "Drawing";
 
@@ -2596,7 +2636,7 @@ async function posterPreview() {
         const res = await fetch("/api/poster", {
             method: "POST",
             headers: { "X-MVG-Key": KEY, "Content-Type": "application/json" },
-            body: JSON.stringify({ song: S.song.id, poster: S.poster,
+            body: JSON.stringify({ song: S.song.id, poster: posterBody(),
                                    badge: $("posterBadge").checked && S.song.length ? clock(S.song.length, 0) : "" }),
         });
 
@@ -2646,7 +2686,7 @@ async function posterSave(variants) {
     $("posterSaved").textContent = variants ? "Saving three layouts" : "Saving";
 
     try {
-        const data = await call("/api/poster-save", { song: S.song.id, poster: S.poster, variants: variants });
+        const data = await call("/api/poster-save", { song: S.song.id, poster: posterBody(), variants: variants });
         $("posterSaved").textContent = "";
         const names = data.files.map(function (f) {
             return f.name + " (" + megabytes(f.size) + ")";
@@ -2930,6 +2970,29 @@ function fontsForPoster() {
     });
 }
 
+// For the thumbnail's by-line
+function fontsForByline() {
+
+    openFonts({
+        title: "Typeface of the thumbnail's by-line",
+        about: "Noto Sans",
+        fallback: "'Noto Sans', sans-serif",
+        value: function () {
+            return S.poster.artistFont;
+        },
+        sample: function () {
+            return "by " + (S.poster.artistName || S.settings.artist || (S.song ? S.song.artist : ""));
+        },
+        heavy: function () {
+            return $("fontDialog").open ? $("fontHeavy").checked : false;
+        },
+        use: function (css) {
+            $("fontDialog").close();
+            posterSet("artistFont", css);
+        },
+    });
+}
+
 // For the lyrics and the title in the video
 function fontsForVideo() {
 
@@ -3024,6 +3087,7 @@ function fontsForVideo() {
         });
     });
     $("posterFontBrowse").addEventListener("click", fontsForPoster);
+    $("posterByFontBrowse").addEventListener("click", fontsForByline);
 }());
 
 // ---------------------------------------------------------------- song menu

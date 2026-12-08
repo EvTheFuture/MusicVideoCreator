@@ -419,7 +419,9 @@ POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": Fal
           "picture": "", "at": 0.0, "x": 0.5, "y": 0.5, "zoom": 1.0, "dim": 0.45, "textPosition": "top",
           "artist": True, "avatar": True, "arch": 0.0, "lines": 0, "textScale": 1.0, "textX": 0.0, "textY": 0.0,
           "artistPosition": "below", "artistSize": 0.0, "artistX": 0.0, "artistY": 0.0, "avatarSize": 122.0,
-          "avatarPosition": "auto", "ringStyle": "glow", "ringColor": "", "ringWidth": 5.0, "light": 315.0}
+          "avatarPosition": "auto", "ringStyle": "glow", "ringColor": "", "ringWidth": 5.0, "light": 315.0,
+          "artistName": "", "artistFont": "", "avatarZoom": 1.0, "avatarX": 0.0, "avatarY": 0.0,
+          "avatarMirror": False, "avatarBack": "", "ringLight": 0.7}
 
 
 def clean_poster(given, folder):
@@ -442,15 +444,15 @@ def clean_poster(given, folder):
         if given.get(key) in choices:
             out[key] = given[key]
 
-    for key, most in (("text", 80), ("line", 60), ("font", 80)):
+    for key, most in (("text", 80), ("line", 60), ("font", 80), ("artistName", 60), ("artistFont", 80)):
         out[key] = " ".join(str(given.get(key) or "").split())[:most]
 
-    for key in ("caps", "artist", "avatar"):
+    for key in ("caps", "artist", "avatar", "avatarMirror"):
 
         if key in given:
             out[key] = bool(given[key])
 
-    for key in ("color", "ringColor"):
+    for key in ("color", "ringColor", "avatarBack"):
 
         if re.fullmatch(r"#[0-9a-fA-F]{6}", str(given.get(key) or "")):
             out[key] = given[key].lower()
@@ -476,6 +478,10 @@ def clean_poster(given, folder):
     number("avatarSize", 30, 400)
     number("ringWidth", 0, 40)
     number("light", 0, 359)
+    number("avatarZoom", 0.4, 3)
+    number("avatarX", -100, 100)
+    number("avatarY", -100, 100)
+    number("ringLight", 0, 1)
     out["lines"] = int(out["lines"])
 
     return out
@@ -500,6 +506,17 @@ def poster_command(folder, poster, badge="", layouts=None):
 
     if poster["ringColor"]:
         cmd.append("--ring-color=" + poster["ringColor"])
+
+    cmd += ["--avatar-zoom=%g" % poster["avatarZoom"], "--avatar-x=%g" % poster["avatarX"],
+            "--avatar-y=%g" % poster["avatarY"], "--ring-light=%g" % poster["ringLight"]]
+
+    for key, flag in (("artistName", "--artist="), ("artistFont", "--artist-font="), ("avatarBack", "--avatar-back=")):
+
+        if poster[key]:
+            cmd.append(flag + poster[key])
+
+    if poster["avatarMirror"]:
+        cmd.append("--avatar-mirror")
 
     if poster["text"]:
         cmd.append("--text=" + poster["text"])

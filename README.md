@@ -76,8 +76,9 @@ always the current one.
   set that line's start or end to the playhead. Ctrl+S saves.
 - **Thumbnail**: the YouTube picture of the video, made by `mvg_poster.py` (see Thumbnail below), in
   four parts: the words (layout, look, other words, colour, typeface, bend, lines, size and place),
-  the by-line (where it goes, size, place), the creator's picture (size, corner, ring style, colour
-  and width, where the light comes from) and the picture (any picture or video in the folder, at a
+  the by-line (name, typeface, where it goes, size, place; the name is the video's Artist setting, or
+  the song's creator at Mureka, unless given), the creator's picture (size, zoom and place in its
+  circle, mirrored, corner, ring style, colour, width and light strength, where the light comes from) and the picture (any picture or video in the folder, at a
   moment of the video, and which part shows). A warning says when something is placed under
   YouTube's length badge. Drawn anew after each change, also
   at the size of a phone's feed with YouTube's length badge over it, to see whether it still reads.
