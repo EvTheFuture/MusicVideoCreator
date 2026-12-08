@@ -58,6 +58,7 @@ body {
 }
 
 #title {
+    position: relative;
     margin: 0;
     line-height: 0.98;
     font-weight: 900;
@@ -83,11 +84,44 @@ body {
     font-weight: 800;
 }
 
-#avatar {
+/* The creator's picture in its ring: the ring is the box's own padding,
+   so a gradient in it shades the ring and not the picture */
+#ring {
     position: absolute;
+    display: none;
+    box-sizing: border-box;
+    border-radius: 50%;
+}
+
+#avatar {
+    display: block;
+    width: 100%;
+    height: 100%;
     border-radius: 50%;
     object-fit: cover;
-    box-sizing: border-box;
+}
+
+/* Bent words: each letter on its own, turned along the arc. The outline
+   and shadows are drawn in one layer and the fill in another over it, so
+   no letter's outline covers its neighbour's fill */
+#title .ch {
+    display: inline-block;
+    white-space: pre;
+    transform-origin: 50% 60%;
+}
+
+#title .front {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    -webkit-text-stroke: 0 !important;
+    text-shadow: none !important;
+}
+
+/* The by-line on a place of its own */
+#artist.free {
+    position: absolute;
 }
 
 /* YouTube's length badge, only in a preview, to see what it covers */
@@ -111,7 +145,7 @@ body {
     <h1 id="title"></h1>
     <p id="artist"></p>
 </div>
-<img id="avatar" alt="">
+<div id="ring"><img id="avatar" alt=""></div>
 <div id="badge"></div>
 <script>
 "use strict";
@@ -120,8 +154,14 @@ const CFG = /*CFG*/;
 const W = CFG.width;
 const H = CFG.height;
 
-// One unit is a thousandth of the frame's height
+// One unit is a thousandth of the frame's height; px is a pixel of
+// YouTube's own 1280x720, which the options are given in
 const u = H / 1000;
+const px = H / 720;
+
+// Where the light comes from, 0 top, 90 right: a shadow falls the other way
+const LIGHT = CFG.light * Math.PI / 180;
+const away = [-Math.sin(LIGHT), Math.cos(LIGHT)];
 
 // Margin all round, and the corner YouTube's length badge takes: about a
 // tenth of the width and of the height at the bottom right, with room
@@ -303,11 +343,12 @@ function textLook(el, colour) {
     // outwards and the letters keep their weight
     const steps = [];
 
+    // The block shadow steps away from the light
     for (let i = 1; i <= 8; i++) {
-        steps.push((i * 0.009).toFixed(3) + "em " + (i * 0.011).toFixed(3) + "em 0 " + rgb(deep));
+        steps.push((away[0] * i * 0.014).toFixed(3) + "em " + (away[1] * i * 0.014).toFixed(3) + "em 0 " + rgb(deep));
     }
 
-    steps.push("0.11em 0.14em 0.12em rgba(0,0,0,0.55)");
+    steps.push((away[0] * 0.17).toFixed(3) + "em " + (away[1] * 0.17).toFixed(3) + "em 0.12em rgba(0,0,0,0.55)");
     el.style.color = rgb(colour);
     el.style.webkitTextStroke = "0.085em " + rgb(darker(colour, 0.18));
     el.style.paintOrder = "stroke fill";
@@ -355,6 +396,110 @@ function fit(el, width, height, lines, most) {
     return lo;
 }
 
+// ---------------------------------------------------------------- bending
+
+// How far the arc reaches for a bend of 1: the widest line spans this
+// angle, in radians (about 70 degrees)
+const ARC = 1.2;
+
+// The room an arc needs beyond the straight line, for a line this wide
+function arcRoom(wide, amount) {
+
+    if (!amount) {
+        return 0;
+    }
+
+    const r = wide / (Math.abs(amount) * ARC);
+
+    return r * (1 - Math.cos(Math.abs(amount) * ARC / 2));
+}
+
+// The words along an arc: above 0 like a rainbow, the ends lower than the
+// middle; below 0 like a smile. The lines stay where the text flow put
+// them; each letter moves onto the circle through the middle of its line
+// and turns with it. All lines bend on one circle, sized by the widest
+function bend(el, amount) {
+
+    if (!amount) {
+        return;
+    }
+
+    const chars = Array.from(el.textContent);
+    el.textContent = "";
+
+    const spans = chars.map(function (ch) {
+        const s = document.createElement("span");
+        s.textContent = ch;
+        el.append(s);
+
+        return s;
+    });
+    const rects = spans.map(function (s) {
+        return s.getBoundingClientRect();
+    });
+
+    // The letters by line, as the flow broke them, without the space a
+    // line ends in
+    const lines = [];
+
+    rects.forEach(function (r, i) {
+        const last = lines[lines.length - 1];
+
+        if (!last || Math.abs(r.top - last.top) > r.height * 0.5) {
+            lines.push({ top: r.top, items: [] });
+        }
+
+        lines[lines.length - 1].items.push(i);
+    });
+
+    for (const line of lines) {
+
+        while (line.items.length > 1 && !chars[line.items[line.items.length - 1]].trim()) {
+            line.items.pop();
+        }
+
+        line.left = rects[line.items[0]].left;
+        line.right = rects[line.items[line.items.length - 1]].right;
+    }
+
+    const widest = Math.max.apply(null, lines.map(function (l) {
+        return l.right - l.left;
+    }));
+    const r = widest / (amount * ARC);
+    const back = document.createElement("span");
+
+    lines.forEach(function (line, n) {
+        const mid = (line.left + line.right) / 2;
+
+        if (n) {
+            back.append(document.createElement("br"));
+        }
+
+        for (const i of line.items) {
+            const box = rects[i];
+            const dx = box.left + box.width / 2 - mid;
+            const turn = dx / r;
+            const s = document.createElement("span");
+            s.className = "ch";
+            s.textContent = chars[i];
+            s.style.transform = "translate(" + (r * Math.sin(turn) - dx).toFixed(2) + "px," +
+                (r * (1 - Math.cos(turn))).toFixed(2) + "px) rotate(" + turn.toFixed(4) + "rad)";
+            back.append(s);
+        }
+    });
+
+    const front = back.cloneNode(true);
+    front.className = "front";
+    el.textContent = "";
+    el.style.whiteSpace = "nowrap";
+    el.append(back, front);
+
+    // The arc's room goes to the side it bends to, so the block of words
+    // measures its true height
+    const room = arcRoom(widest, amount);
+    el.style[amount > 0 ? "marginBottom" : "marginTop"] = room.toFixed(1) + "px";
+}
+
 // ---------------------------------------------------------------- build
 
 // Tall, heavy display type reads best at a thumbnail's size. The first
@@ -373,8 +518,20 @@ const title = $("title");
 const line = $("line");
 const artist = $("artist");
 const avatar = $("avatar");
+const ring = $("ring");
 const colour = textColour();
-const ringColour = CFG.color || lighter(CFG.palette.accent, 0.15);
+const ringColour = CFG.ringColor || CFG.color || lighter(CFG.palette.accent, 0.15);
+
+// The by-line in the block of words, over or under the big words, or on a
+// place of its own
+const byFree = !["below", "above"].includes(CFG.artistPosition);
+
+if (CFG.artistPosition === "above") {
+    words.insertBefore(artist, words.firstChild);
+} else if (byFree) {
+    document.body.append(artist);
+    artist.classList.add("free");
+}
 
 back.src = CFG.cover;
 cover.src = CFG.cover;
@@ -403,22 +560,55 @@ if (CFG.layout !== "full") {
 
 cover.style.display = CFG.layout === "split" ? "" : "none";
 
-// The avatar, a round badge in a ring of the cover's colour, at the bottom
-// left: the place that is the channel's on every thumbnail of the series
-const badge = 170 * u;
+// The avatar, a round badge in a ring, by default at the bottom left: the
+// place that is the channel's on every thumbnail of the series. The ring:
+// glow (its colour, glowing), solid, metal (shaded as lit from the light's
+// side) or none; a shadow falls away from the light in every style
+const badge = (CFG.avatarSize || 122) * px;
+const ringWide = CFG.ringStyle === "none" ? 0 : Math.max(1, CFG.ringWidth * px);
 
 if (CFG.avatar) {
+    const drop = (away[0] * 10 * u).toFixed(1) + "px " + (away[1] * 10 * u).toFixed(1) + "px " +
+        Math.round(30 * u) + "px rgba(0,0,0,0.6)";
     avatar.src = CFG.avatar;
-    avatar.style.border = Math.round(7 * u) + "px solid " + rgb(ringColour);
-    avatar.style.boxShadow = "0 0 " + Math.round(26 * u) + "px " + rgb(ringColour, 0.75) + ", 0 " +
-        Math.round(8 * u) + "px " + Math.round(30 * u) + "px rgba(0,0,0,0.6)";
-} else {
-    avatar.style.display = "none";
+    ring.style.display = "block";
+    ring.style.padding = ringWide.toFixed(1) + "px";
+
+    if (CFG.ringStyle === "metal") {
+        ring.style.background = "linear-gradient(" + CFG.light + "deg, " + rgb(darker(ringColour, 0.3)) + " 0%, " +
+            rgb(ringColour) + " 45%, " + rgb(lighter(ringColour, 0.8)) + " 100%)";
+        avatar.style.boxShadow = "0 0 0 " + Math.max(1, u).toFixed(1) + "px rgba(0,0,0,0.45)";
+        ring.style.boxShadow = drop;
+    } else if (CFG.ringStyle === "glow") {
+        ring.style.background = rgb(ringColour);
+        ring.style.boxShadow = "0 0 " + Math.round(26 * u) + "px " + rgb(ringColour, 0.75) + ", " + drop;
+    } else if (CFG.ringStyle === "solid") {
+        ring.style.background = rgb(ringColour);
+        ring.style.boxShadow = drop;
+    } else {
+        ring.style.boxShadow = drop;
+    }
+}
+
+// Where the avatar goes: as asked, or by default at the bottom left, and at
+// the top left when the words take the bottom
+function avatarPlace() {
+
+    let where = CFG.avatarPosition;
+
+    if (where === "auto") {
+        where = CFG.layout === "full" && CFG.textPosition === "bottom" ? "top-left" : "bottom-left";
+    }
+
+    const left = where.endsWith("left");
+    const top = where.startsWith("top");
+
+    return { x: left ? EDGE : W - EDGE - badge, y: top ? EDGE : H - EDGE - badge, size: badge, left: left, top: top };
 }
 
 function layout() {
 
-    const side = CFG.avatar ? badge : 0;
+    const spot = CFG.avatar ? avatarPlace() : null;
     let box;
 
     if (CFG.layout === "split") {
@@ -428,12 +618,12 @@ function layout() {
         const cx = W - EDGE * 1.6 - size;
         place(cover, cx, (H - size) / 2 - H * 0.02, size, size);
         cover.style.borderRadius = Math.round(14 * u) + "px";
-        box = { x: EDGE * 1.4, y: EDGE * 1.6, w: cx - EDGE * 2.8, h: H - EDGE * 3.2 - side * 0.8,
+        box = { x: EDGE * 1.4, y: EDGE * 1.6, w: cx - EDGE * 2.8, h: H - EDGE * 3.2,
                 align: "left", valign: "center", lines: 4 };
     } else if (CFG.layout === "title") {
 
         // The words alone, as large as they go, above the avatar's row
-        box = { x: EDGE * 1.4, y: EDGE * 1.4, w: W - EDGE * 2.8, h: H - EDGE * 2.4 - side,
+        box = { x: EDGE * 1.4, y: EDGE * 1.4, w: W - EDGE * 2.8, h: H - EDGE * 2.8,
                 align: "center", valign: "center", lines: 3 };
     } else if (CFG.textPosition === "bottom") {
 
@@ -455,14 +645,51 @@ function layout() {
             ") 0%, rgba(0,0,0," + (a * 0.55).toFixed(2) + ") 32%, rgba(0,0,0,0) 62%)";
     }
 
-    // Room for the lines over and under the title
-    const extra = (CFG.line ? 1 : 0) + (CFG.artist ? 1 : 0);
-    const titleH = box.h * (1 - 0.16 * extra);
-    const size = fit(title, box.w, titleH, box.lines, H * 0.42);
+    // At most the lines asked for, one for a single arched line
+    if (CFG.maxLines) {
+        box.lines = CFG.maxLines;
+    }
+
+    // The avatar keeps its room: where it would reach into the words' box,
+    // the box gives way, upwards or downwards when the words are centred,
+    // sideways when they lie along the top or the bottom
+    if (spot && spot.x < box.x + box.w && spot.x + spot.size > box.x && spot.y < box.y + box.h &&
+            spot.y + spot.size > box.y) {
+        const gap = EDGE * 0.5;
+
+        if (box.valign === "center") {
+
+            if (spot.top) {
+                const cut = spot.y + spot.size + gap - box.y;
+                box.y += cut;
+                box.h -= cut;
+            } else {
+                box.h = spot.y - gap - box.y;
+            }
+        } else if (spot.left) {
+            const cut = spot.x + spot.size + gap - box.x;
+            box.x += cut;
+            box.w -= cut;
+        } else {
+            box.w = spot.x - gap - box.x;
+        }
+    }
+
+    // Room for the lines over and under the title, and for the arc of bent
+    // words; then the title as large as fits, or the part of that asked for
+    const extra = (CFG.line ? 1 : 0) + (CFG.artist && !byFree ? 1 : 0);
+    const titleH = box.h * (1 - 0.16 * extra) - arcRoom(box.w, CFG.arch);
+    let size = fit(title, box.w, titleH, box.lines, H * 0.42);
+
+    if (CFG.textScale < 1) {
+        size = fit(title, box.w, titleH, box.lines, Math.max(11, size * CFG.textScale + 0.5));
+    }
+
     const small = Math.max(26 * u, Math.min(size * 0.3, 64 * u));
     line.style.fontSize = small * 1.05 + "px";
-    artist.style.fontSize = small + "px";
+    artist.style.fontSize = (CFG.artistSize ? CFG.artistSize * px : small) + "px";
     line.style.color = rgb(lighter(colour, 0.25));
+    bend(title, CFG.arch);
     words.style.fontSize = small + "px";
     words.style.alignItems = box.align === "center" ? "center" : "flex-start";
     words.style.textAlign = box.align;
@@ -481,14 +708,43 @@ function layout() {
         y = box.y + box.h - rect.height;
     }
 
-    place(words, x, y);
+    place(words, x + CFG.textX * px, y + CFG.textY * px);
 
-    // The avatar keeps out of the words: at the bottom left, or at the top
-    // left when the words take the bottom
-    if (CFG.avatar) {
-        const ay = CFG.layout === "full" && CFG.textPosition === "bottom" ? EDGE : H - EDGE - badge;
-        place(avatar, EDGE, ay, badge, badge);
+    if (spot) {
+        place(ring, spot.x, spot.y, spot.size, spot.size);
     }
+
+    if (CFG.artist && byFree) {
+        placeArtist(spot);
+    }
+}
+
+// The by-line on a place of its own: beside the avatar, or in a corner, and
+// beside the avatar when that is in the same corner
+function placeArtist(spot) {
+
+    const r = artist.getBoundingClientRect();
+    let where = CFG.artistPosition;
+    const gap = 18 * px;
+    let x;
+    let y;
+
+    if (where === "avatar" && !spot) {
+        where = "bottom-left";
+    }
+
+    const corner = spot && where !== "avatar" &&
+        where === (spot.top ? "top-" : "bottom-") + (spot.left ? "left" : "right");
+
+    if (where === "avatar" || corner) {
+        x = spot.left ? spot.x + spot.size + gap : spot.x - gap - r.width;
+        y = spot.y + (spot.size - r.height) / 2;
+    } else {
+        x = where.endsWith("left") ? EDGE : W - EDGE - r.width;
+        y = where.startsWith("top") ? EDGE : H - EDGE - r.height;
+    }
+
+    place(artist, x + CFG.artistX * px, y + CFG.artistY * px);
 }
 
 // Only in a preview: the length badge, to see what it would cover

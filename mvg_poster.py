@@ -36,6 +36,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "mvg_poster.html")
 LAYOUTS = ("full", "split", "title")
 STYLES = ("bold", "neon", "glow", "clean")
+BYLINE = ("below", "above", "avatar", "top-left", "top-right", "bottom-left", "bottom-right")
+CORNERS = ("auto", "bottom-left", "top-left", "top-right", "bottom-right")
+RINGS = ("glow", "solid", "metal", "none")
 
 # YouTube refuses a thumbnail of 2 MB or more
 MAX_BYTES = 2 * 1024 * 1024 - 16 * 1024
@@ -98,6 +101,17 @@ def unit(text):
     return v
 
 
+def bend_amount(text):
+    """--arch: from -1 to 1."""
+
+    v = float(text)
+
+    if not -1 <= v <= 1:
+        raise argparse.ArgumentTypeError("%s: give a bend from -1 to 1" % text)
+
+    return v
+
+
 def build_parser():
     """The command line, also read by the front end."""
 
@@ -118,12 +132,48 @@ def build_parser():
     p.add_argument("--artist", help="the name after 'by' (default the song's artist)")
     p.add_argument("--no-artist", action="store_true", help="no 'by' line")
     p.add_argument("--no-avatar", action="store_true", help="no round picture of the creator")
+    p.add_argument("--avatar-size", type=float, default=122.0, metavar="PX",
+                   help="the creator's picture across, px of 1280x720 (default 122)")
+    p.add_argument("--avatar-position", choices=CORNERS, default="auto",
+                   help="its corner: auto (bottom left, top left when the words take the bottom; default), or "
+                        "one named. bottom-right is under YouTube's length badge")
+    p.add_argument("--ring-style", choices=RINGS, default="glow",
+                   help="the ring around it: glow (its colour, glowing; default), solid, metal (shaded as lit "
+                        "from --light), none")
+    p.add_argument("--ring-color", type=mvg_drum.colour, metavar="COLOUR",
+                   help="the ring's colour as #rrggbb (default the words' colour, else from the cover)")
+    p.add_argument("--ring-width", type=float, default=5.0, metavar="PX",
+                   help="the ring's width, px of 1280x720 (default 5)")
+    p.add_argument("--light", type=float, default=315.0, metavar="DEGREES",
+                   help="where the light comes from: 0 top, 90 right, 180 bottom, 270 left (default 315, top "
+                        "left). Shades a metal ring; shadows fall the other way")
     p.add_argument("--color", type=mvg_drum.colour, metavar="COLOUR",
                    help="the title's colour as #rrggbb (default: from the cover)")
     p.add_argument("--font", help="font family, as CSS names it (default the first installed of Anton, Barlow Condensed, "
                         "Archivo Black, Barlow and Noto Sans)")
     p.add_argument("--font-file", help="a font file of your own (.ttf, .otf, .woff2) for the title")
     p.add_argument("--caps", action="store_true", help="the big text in capitals")
+    p.add_argument("--arch", type=bend_amount, default=0.0, metavar="BEND",
+                   help="bend the big words along an arc, 0 - 1 like a rainbow (the ends lower), 0 - -1 like a "
+                        "smile; 0.4 is a gentle arch (default 0, straight)")
+    p.add_argument("--lines", type=int, choices=range(1, 5), default=0, metavar="N",
+                   help="at most this many lines of big words, 1 - 4 (default: 2, or 3 and 4 where the layout "
+                        "has room); 1 keeps the title on one line, as an arch usually wants")
+    p.add_argument("--text-scale", type=float, default=1.0, metavar="PART",
+                   help="the big words' size as part of the largest that fits, 0.3 - 1 (default 1)")
+    p.add_argument("--text-x", type=float, default=0.0, metavar="PX",
+                   help="move the words right, px of 1280x720; less than 0 moves them left (default 0)")
+    p.add_argument("--text-y", type=float, default=0.0, metavar="PX",
+                   help="move the words down, px of 1280x720; less than 0 moves them up (default 0)")
+    p.add_argument("--artist-position", choices=BYLINE, default="below",
+                   help="where the 'by' line goes: below or above the big words (default below), beside the "
+                        "creator's picture, or in a corner. bottom-right is under YouTube's length badge")
+    p.add_argument("--artist-size", type=float, default=0.0, metavar="PX",
+                   help="the 'by' line's text size, px of 1280x720 (default: from the big words' size)")
+    p.add_argument("--artist-x", type=float, default=0.0, metavar="PX",
+                   help="move a 'by' line on a place of its own right, px (less than 0: left)")
+    p.add_argument("--artist-y", type=float, default=0.0, metavar="PX",
+                   help="move it down, px (less than 0: up)")
     p.add_argument("--cover", help="the picture (or video) to use, default the song's cover picture")
     p.add_argument("--at", type=float, default=0.0, metavar="SECONDS",
                    help="with a video: the moment to take the picture from (default its start)")
@@ -196,7 +246,12 @@ def config(opts, layout, picture, avatar, info):
         "avatar": "" if opts.no_avatar else url(avatar), "cover": url(picture),
         "palette": mvg_drum.palette(picture), "color": opts.color, "font": font, "caps": opts.caps,
         "x": opts.x, "y": opts.y, "zoom": max(1.0, min(3.0, opts.zoom)), "dim": opts.dim,
-        "textPosition": opts.text_position, "badge": opts.badge,
+        "textPosition": opts.text_position, "badge": opts.badge, "arch": opts.arch, "maxLines": opts.lines,
+        "textScale": max(0.3, min(1.0, opts.text_scale)), "textX": opts.text_x, "textY": opts.text_y,
+        "artistPosition": opts.artist_position, "artistSize": max(0.0, opts.artist_size),
+        "artistX": opts.artist_x, "artistY": opts.artist_y, "avatarSize": max(30.0, min(400.0, opts.avatar_size)),
+        "avatarPosition": opts.avatar_position, "ringStyle": opts.ring_style, "ringColor": opts.ring_color,
+        "ringWidth": max(0.0, min(40.0, opts.ring_width)), "light": opts.light % 360,
     }
 
 

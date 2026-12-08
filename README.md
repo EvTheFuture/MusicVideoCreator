@@ -300,12 +300,20 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 | `--style bold` | solid colour, thick outline and a block shadow (default); `neon` a glowing tube, `glow` warm white in a coloured halo, `clean` white with a soft shadow |
 | `--color #rrggbb` | the title's colour; by default the cover's most colourful patch made vivid (for neon and glow the opposite hue when that patch is the colour of the whole picture) |
 | `--text`, `--line`, `--caps` | other big words, a short line above them such as "Lyric video", capitals |
-| `--artist NAME`, `--no-artist`, `--no-avatar` | the "by" line and the round picture |
+| `--arch BEND` | the big words along an arc: 0 - 1 like a rainbow, the ends lower (0.4 is gentle), 0 - -1 like a smile. With `--lines 1` the title stays one arched line |
+| `--lines N` | at most this many lines of big words, 1 - 4 |
+| `--text-scale PART`, `--text-x PX`, `--text-y PX` | the big words' size as part of the largest that fits (0.3 - 1), and moved right and down from their place |
+| `--artist NAME`, `--no-artist` | the "by" line's name, or none |
+| `--artist-position` | where the "by" line goes: `below` or `above` the big words (default below), `avatar` beside the creator's picture, or a corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`; bottom-right is under YouTube's length badge) |
+| `--artist-size PX`, `--artist-x PX`, `--artist-y PX` | its text size, and moved from its place when it has one of its own |
+| `--no-avatar`, `--avatar-size PX`, `--avatar-position` | the creator's round picture: none, its size (122), its corner (`auto`: bottom left, top left when the words take the bottom) |
+| `--ring-style`, `--ring-color #rrggbb`, `--ring-width PX` | the ring around it: `glow` (default), `solid`, `metal` (shaded as lit), `none`; its colour (the words' colour or the cover's) and width (5) |
+| `--light DEGREES` | where the light comes from, 0 top, 90 right (315, top left): shades a metal ring, and shadows of the ring and of the bold look fall the other way |
 | `--cover FILE`, `--at SECONDS` | another picture, or a picture from a video at a moment (default the song's cover picture). A picture made for the thumbnail in 16:9 fills the full layout without being cut |
 | `--x`, `--y`, `--zoom` | full layout: which part of the picture shows, and how close |
 | `--dim` | how much the picture behind the text is darkened, 0 - 1 (0.45) |
 | `--font NAME`, `--font-file FILE` | the title's typeface: an installed one by name, or a font file of your own |
-| `--size 1920x1080` | larger, still 16:9 |
+| `--size 1920x1080` | larger, still 16:9. Sizes and moves in px are always px of 1280x720 and grow with the frame |
 | `--badge 3:43` | draws YouTube's length badge, to see what it covers; for checking, not for upload |
 
 The title is set in tall, heavy type: the first installed of Anton, Barlow Condensed, Archivo Black,
