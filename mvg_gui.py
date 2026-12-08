@@ -139,6 +139,7 @@ GROUPS = [
                         "background_y", "background_zoom"]),
     ("Title and lyrics", "", ["title", "artist", "avatar_mirror", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
                               "lyrics_offset", "bpm"]),
+    ("Instead of the lyrics", "", ["panel", "vinyl_rpm", "notes", "notes_every"]),
     ("Opening and end", "", ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
     ("Time", "", ["time", "time_position", "time_size", "time_x", "time_y"]),
     ("Elapsed time", "time:elapsed", ["elapsed_position", "elapsed_align", "elapsed_x", "elapsed_y",
@@ -170,12 +171,13 @@ RANGES = {
     "ring_depth": (0.5, 2, 0.05), "ring_shadow": (0, 1, 0.05), "wave_height": (20, 500, 2),
     "wave_opacity": (0, 1, 0.05), "wave_progress": (0, 1, 0.05), "wave_head_width": (0.5, 40, 0.5),
     "wave_head_opacity": (0, 1, 0.05), "wave_head_height": (4, 400, 2), "fps": (12, 60, 1), "jobs": (1, 32, 1),
-    "crf": (0, 63, 1), "qp": (0, 255, 1),
+    "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "notes_every": (2, 20, 0.5),
 }
 
 # Names shown where the option's own name says too little
 LABELS = {
     "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
+    "panel": "Under the title", "vinyl_rpm": "Record speed", "notes": "Notes", "notes_every": "Each note for",
     "cover_shadow": "Shadow", "cover_shadow_size": "Shadow spread", "cover_shadow_y": "Shadow drop",
     "cover_fade": "Loop crossfade", "still_background": "One still frame of the video",
     "background_x": "Part of the cover, across", "background_y": "Part of the cover, up and down",
@@ -204,7 +206,7 @@ UNITS = {
     "cover_fade": "s", "cover_shadow_size": "px", "cover_shadow_y": "px", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
-    "wave_head_height": "px",
+    "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_every": "s",
 }
 
 # Frame sizes offered, any other WxH can be typed

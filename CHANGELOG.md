@@ -2,6 +2,23 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.8 (2026-12-09)
+
+- Video: notes in the lyrics' place (`--panel notes`), lines fading in one after another
+  (`--notes`, or `notes.txt` in the song folder, else genres, moods, tempo and "Instrumental"
+  from Mureka; `--notes-every`).
+
+## 0.9.7 (2026-12-09)
+
+- Video: a large spectrum in the lyrics' place (`--panel visualizer`), bars mirrored above and
+  below a middle line in the cover's colours.
+
+## 0.9.6 (2026-12-09)
+
+- Video: a record in the lyrics' place (`--panel vinyl`), the default for an instrumental: the
+  cover as its label turning at `--vinyl-rpm`, its arm moving in from the edge as the song goes,
+  its sheen brighter with the music. In the GUI under "Instead of the lyrics".
+
 ## 0.9.5 (2026-12-09)
 
 - Instrumentals: a song without timed lyrics is drawn without the lyric drum, the title and the
