@@ -2220,9 +2220,23 @@ function control(item) {
         const ranged = item.min !== null && item.max !== null;
         const num = h("input", { class: "field num", type: "number", step: item.step, "aria-label": item.label,
                                  min: item.min, max: item.max });
-        const slide = ranged && !item.optional
-            ? h("input", { type: "range", min: item.min, max: item.max, step: item.step, "aria-label": item.label }) : null;
+
+        // A number that may be left to the program has one more place on
+        // its slider, before the smallest number: all the way left is auto
+        const auto = item.optional ? item.min - item.step : null;
+        const slide = ranged
+            ? h("input", { type: "range", min: item.optional ? auto : item.min, max: item.max, step: item.step,
+                           "aria-label": item.label }) : null;
         let on = null;
+
+        if (slide && item.optional) {
+            slide.title = "All the way to the left: " + item.blank;
+        }
+
+        // The slider's place as a number, or nothing at auto
+        const slid = function () {
+            return item.optional && parseFloat(slide.value) < item.min - item.step / 2 ? "" : slide.value;
+        };
 
         const read = function (text) {
             const v = item.whole ? parseInt(text, 10) : parseFloat(text);
@@ -2252,13 +2266,13 @@ function control(item) {
         num.value = value === null ? (item.kind === "switch" ? item.const : "") : value;
 
         if (slide) {
-            slide.value = value === null ? item.const : value;
+            slide.value = value === null ? (item.optional ? auto : item.const) : value;
             slide.disabled = item.kind === "switch" && value === null;
             slide.addEventListener("input", function () {
-                num.value = slide.value;
+                num.value = slid();
             });
             slide.addEventListener("change", function () {
-                setValue(item.dest, read(slide.value));
+                setValue(item.dest, read(slid()));
             });
             out.push(slide);
         }
@@ -2267,7 +2281,7 @@ function control(item) {
         num.addEventListener("change", function () {
 
             if (slide) {
-                slide.value = num.value;
+                slide.value = num.value === "" && item.optional ? auto : num.value;
             }
 
             // A switch that is on keeps its number even when that is the
