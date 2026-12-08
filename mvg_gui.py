@@ -1462,9 +1462,10 @@ class Preview:
         self.proc = None
         self.folder = tempfile.mkdtemp(prefix="mvg-gui-")
 
-    def make(self, cmd):
-        """Run the snapshot command, return the PNG's bytes. Raises Fault
-        when it fails or a newer preview took its place."""
+    def make(self, cmd, said=None):
+        """Run the snapshot command, return the PNG's bytes; what it wrote
+        to stderr goes into the list said, when given. Raises Fault when it
+        fails or a newer preview took its place."""
 
         with self.lock:
             self.count += 1
@@ -1479,6 +1480,9 @@ class Preview:
             self.proc = proc
 
         err = proc.communicate()[1].decode("utf-8", "replace")
+
+        if said is not None:
+            said.append(err)
 
         try:
 
@@ -1872,12 +1876,18 @@ class Handler(BaseHTTPRequestHandler):
         avatar = avatar_file(path, body.get("avatar"))
         cmd += ["--avatar=" + avatar] if avatar else []
         started = time.time()
-        png = self.poster_preview.make(cmd)
+        said = []
+        png = self.poster_preview.make(cmd, said)
+
+        # The colours it was drawn in, the worked out ones for the page to
+        # show in the colour wells left to the program
+        used = re.findall(r"^colours (\{.*\})$", "".join(said), re.M)
         self.send_response(200)
         self.send_header("Content-Type", "image/png")
         self.send_header("Content-Length", str(len(png)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-MVG-Seconds", "%.1f" % (time.time() - started))
+        self.send_header("X-MVG-Colours", used[-1] if used else "{}")
         self.end_headers()
         self.wfile.write(png)
 

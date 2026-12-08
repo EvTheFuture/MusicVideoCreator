@@ -817,6 +817,23 @@ function loaded(img) {
 
 // Ready when the fonts and pictures are in and the words are fitted: the
 // fitting measures the text, which needs the font
+// The colours the picture was drawn in, the ones worked out included, so
+// a program showing the settings can show what "auto" came to
+function usedColours() {
+
+    const hex = function (c) {
+        return c ? "#" + c.map(function (v) {
+            return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+        }).join("") : "";
+    };
+    const fill = { neon: CFG.fillColor || lighter(colour, 0.8), glow: CFG.fillColor || [255, 248, 232],
+                   clean: CFG.fillColor || [255, 255, 255], bold: colour }[CFG.style];
+    const edge = { bold: CFG.edgeColor || darker(colour, 0.18), clean: CFG.edgeColor || [0, 0, 0] }[CFG.style];
+
+    return { color: hex(colour), fillColor: hex(fill), edgeColor: hex(edge), ringColor: hex(ringColour),
+             avatarBack: hex(CFG.avatarBack || CFG.avatarEdge) };
+}
+
 window.ready = Promise.all([document.fonts.ready, loaded(back), loaded(cover), loaded(avatar)]).then(function () {
     return document.fonts.load("900 100px " + font, CFG.text);
 }).then(function () {
@@ -824,7 +841,7 @@ window.ready = Promise.all([document.fonts.ready, loaded(back), loaded(cover), l
     showBadge();
 
     return { size: parseFloat(title.style.fontSize), lines: Math.round(title.getBoundingClientRect().height /
-        (parseFloat(title.style.fontSize) * 0.98)) };
+        (parseFloat(title.style.fontSize) * 0.98)), colours: usedColours() };
 });
 </script>
 </body>

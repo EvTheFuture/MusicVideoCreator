@@ -1341,6 +1341,11 @@ dialog p {
     border-radius: var(--radius);
 }
 
+/* A colour well whose colour the program works out, for now */
+#posterForm .well.fromAuto {
+    opacity: 0.55;
+}
+
 #posterForm.notFull .full, #posterForm.inBlock .free, #posterForm.notMetal .metal {
     display: none;
 }
@@ -2688,6 +2693,24 @@ function posterOpen() {
     return !!S.song && !$("tab-poster").hidden;
 }
 
+// The colour wells: the colour chosen, or left to the program the one the
+// last drawing came to, so unticking auto starts from what is seen. A
+// colour picked in a well left to the program is chosen: auto lets go
+function posterWells() {
+
+    const p = S.poster;
+    const used = S.posterUsed || {};
+
+    for (const pair of $("posterForm").querySelectorAll("[data-colour]")) {
+        const key = pair.dataset.colour;
+        const well = pair.querySelector(".well");
+        pair.querySelector(".auto").checked = !p[key];
+        well.value = p[key] || used[key] || { ringColor: p.color || "#c0c8d2", avatarBack: "#101418",
+            fillColor: "#ffffff", edgeColor: "#000000" }[key] || "#ffd23f";
+        well.classList.toggle("fromAuto", !p[key]);
+    }
+}
+
 // The controls from the settings
 function showPoster() {
 
@@ -2734,14 +2757,7 @@ function showPoster() {
         pair.querySelector(".autoName").textContent = c[2];
     });
 
-    // A colour: from the cover (or the words), or the one chosen
-    for (const pair of form.querySelectorAll("[data-colour]")) {
-        const key = pair.dataset.colour;
-        pair.querySelector(".auto").checked = !p[key];
-        pair.querySelector(".well").value = p[key] || { ringColor: p.color || "#c0c8d2", avatarBack: "#101418",
-            fillColor: "#ffffff", edgeColor: "#000000" }[key] || "#ffd23f";
-        pair.querySelector(".well").disabled = !p[key];
-    }
+    posterWells();
 
     for (const el of form.querySelectorAll('input[type="range"]')) {
         let val = el.parentNode.querySelector(".val");
@@ -2828,6 +2844,13 @@ async function posterPreview() {
             return;
         }
 
+        try {
+            S.posterUsed = JSON.parse(res.headers.get("X-MVG-Colours") || "{}");
+        } catch (e) {
+            S.posterUsed = {};
+        }
+
+        posterWells();
         URL.revokeObjectURL(posterUrl);
         posterUrl = URL.createObjectURL(blob);
         $("posterShot").src = posterUrl;

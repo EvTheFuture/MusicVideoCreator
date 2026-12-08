@@ -21,6 +21,7 @@ the video.
 import argparse
 import atexit
 import base64
+import json
 import os
 import shutil
 import signal
@@ -408,6 +409,7 @@ def main(argv=None):
         print("wrote %s, %s layout, %s look, title %d px in %d line%s"
               % (out, layout, opts.style, round(report["size"]), report["lines"], "" if report["lines"] == 1 else "s"),
               file=sys.stderr)
+        print("colours " + json.dumps(report.get("colours") or {}), file=sys.stderr)
 
     log.close()
 
