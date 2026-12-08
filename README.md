@@ -50,8 +50,9 @@ always the current one.
 - **Songs** on the left: the ones fetched so far, and a field to paste a Mureka song link into and
   fetch it, with the download's progress. The list is sorted by title, by when a song was added or
   by when it was marked published, and can leave the published ones out.
-  A right click on a song opens its menu: copy its link to Mureka or open it there, More info, the
-  Published mark, and at a glance whether and when it was rendered, how long that took, which part
+  A right click on a song opens its menu: copy its link to Mureka or open it there, copy the link to
+  its cover (and moving cover) at Mureka, copy the cover picture itself to the clipboard to paste
+  elsewhere, More info, the Published mark, and at a glance whether and when it was rendered, how long that took, which part
   of the song the video is, and when the song was added.
 - **Published**, beside the open song's title: a tick box of your own for the songs whose video is
   out, with the day it was ticked. **More info** there shows what Mureka told of the song: the style

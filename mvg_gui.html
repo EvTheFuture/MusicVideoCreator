@@ -2064,6 +2064,44 @@ function closeSongMenu() {
     $("songMenu").hidden = true;
 }
 
+// A song's cover picture to the clipboard, as the picture itself, to paste
+// into another program. Clipboards take pictures as PNG only, so it is
+// drawn into a canvas and taken from there. The picture is handed over as
+// a promise at once: a browser allows writing to the clipboard only right
+// after a click, not after waiting for the picture to load
+async function copyCover(song) {
+
+    const url = "/media/" + encodeURIComponent(song.id) + "/" + encodeURIComponent(song.picture) + "?k=" + KEY;
+    const png = new Promise(function (resolve, reject) {
+        const img = new Image();
+        img.onload = function () {
+            const c = document.createElement("canvas");
+            c.width = img.naturalWidth;
+            c.height = img.naturalHeight;
+            c.getContext("2d").drawImage(img, 0, 0);
+            c.toBlob(function (blob) {
+
+                if (blob) {
+                    resolve(blob);
+                } else {
+                    reject(new Error("The cover could not be made into a PNG"));
+                }
+            }, "image/png");
+        };
+        img.onerror = function () {
+            reject(new Error("The cover could not be read"));
+        };
+        img.src = url;
+    });
+
+    if (!navigator.clipboard || !window.ClipboardItem) {
+        throw new Error("This browser does not let a page put a picture on the clipboard");
+    }
+
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    toast("Copied the cover " + song.picture);
+}
+
 // The menu of a song in the list, at the pointer: what can be done with
 // the song, then what there is to know of it without opening it. from: the
 // song's row, which gets the focus back
@@ -2090,6 +2128,19 @@ async function songMenu(song, x, y, from) {
     item("Open on Mureka", function () {
         window.open(brief.link, "_blank", "noopener");
     }, !brief.link);
+    item(brief.cover_link ? "Copy link to cover" : "No link to a cover known", function () {
+        copyText(brief.cover_link, "the link to the cover").catch(fail);
+    }, !brief.cover_link);
+
+    if (brief.moving_link) {
+        item("Copy link to moving cover", function () {
+            copyText(brief.moving_link, "the link to the moving cover").catch(fail);
+        });
+    }
+
+    item(brief.picture ? "Copy cover to clipboard" : "No cover picture in the folder", function () {
+        copyCover(song).catch(fail);
+    }, !brief.picture);
     item("More info", function () {
         showInfo(song.id).catch(fail);
     });

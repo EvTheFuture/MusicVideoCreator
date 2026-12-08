@@ -827,7 +827,13 @@ class Library:
         except (OSError, ValueError):
             data = {}
 
-        out.update(link=mureka_link(data, song), length=self.length(path), videos=videos, folder=path)
+        # The cover's addresses at Mureka, the picture and the moving one
+        about = data.get("song") if isinstance(data, dict) and isinstance(data.get("song"), dict) else {}
+        picture = mvg_song.full_url(str(about.get("cover") or ""))
+        moving = mvg_song.full_url(mvg_song.cover_video_path(data)) if isinstance(data, dict) else ""
+        out.update(link=mureka_link(data, song), length=self.length(path), videos=videos, folder=path,
+                   cover_link=picture if picture.startswith("http") else "",
+                   moving_link=moving if moving.startswith("http") else "")
 
         return out
 
