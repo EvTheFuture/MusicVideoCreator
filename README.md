@@ -66,8 +66,9 @@ always the current one.
   drag. Play plays the song; the preview is drawn where it is paused.
 - **Video** (the first tab): the video's cover, background and creator's picture, and what is in
   the song's folder and where each file came from (Mureka, you, rendered here). The cover to choose:
-  Mureka's picture, its moving cover, or a picture or video of your own, added with a click or
-  dropped onto the page.
+  Mureka's picture, its moving cover, or a picture or video of your own, added with a click,
+  dropped onto the page, or pasted: Ctrl+V on the Video tab, or Paste (a picture copied from a page
+  or program is named `pasted-<date>-<time>`, a file copied in a file manager keeps its name).
 - **Background**: "Choose on the cover" among the Background settings (or the button under the covers)
   opens the cover as it is in the middle of the page, with a frame in the video's shape over it. The
   part inside the frame becomes the blurred background: drag the frame to move it, pull its corner,

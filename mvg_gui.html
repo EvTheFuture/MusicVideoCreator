@@ -780,6 +780,10 @@ h1, h2, h3 {
     color: var(--text);
 }
 
+.card.add .btn {
+    margin-top: 8px;
+}
+
 /* The creator's pictures: round, as they are shown */
 .avatarPick {
     margin-bottom: 22px;
@@ -5694,7 +5698,12 @@ function showFiles() {
     const pick = h("input", { type: "file", hidden: true, accept: "image/*,video/*,.mkv", onchange: function () {
         upload(pick.files[0]);
     } });
-    const add = h("label", { class: "card add" }, pick, h("span", { id: "addText", text: "Add a picture or video of yours: click, or drop it here" }));
+    const add = h("label", { class: "card add" }, pick,
+        h("span", { id: "addText", text: "Add a picture or video of yours: click, drop it here, or paste it (Ctrl+V)" }),
+        h("button", { type: "button", class: "btn", text: "Paste", onclick: function (ev) {
+            ev.preventDefault();
+            coverPaste();
+        } }));
     add.addEventListener("dragover", function (ev) {
         ev.preventDefault();
         add.classList.add("over");
@@ -5904,6 +5913,85 @@ function pickSet(values) {
     showSettings();
     changed();
 }
+
+// A pasted picture has no name of its own: it gets one of the moment, so
+// one pasted later does not take its place
+function pastedName(type) {
+
+    const now = new Date();
+    const two = function (n) {
+        return String(n).padStart(2, "0");
+    };
+
+    return "pasted-" + now.getFullYear() + two(now.getMonth() + 1) + two(now.getDate()) + "-" + two(now.getHours()) +
+        two(now.getMinutes()) + two(now.getSeconds()) + "." + (type.split("/")[1] || "png").replace("jpeg", "jpg");
+}
+
+// The clipboard's picture or video as a cover. A file copied in a file
+// manager keeps its name; a picture copied from a page or a program is named
+// for the moment
+function coverFromClipboard(file) {
+
+    if (!file || !/^(image|video)\//.test(file.type)) {
+        return false;
+    }
+
+    upload(file.name && !/^image\.\w+$/.test(file.name) ? file
+        : new File([file], pastedName(file.type), { type: file.type }));
+
+    return true;
+}
+
+// Paste: read when the browser lets a page do that on a click (it may ask
+// first); else Ctrl+V does it
+async function coverPaste() {
+
+    try {
+
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+            throw new Error("no clipboard");
+        }
+
+        for (const item of await navigator.clipboard.read()) {
+            const type = item.types.find(function (t) {
+                return /^(image|video)\//.test(t);
+            });
+
+            if (type) {
+                coverFromClipboard(new File([await item.getType(type)], pastedName(type), { type: type }));
+
+                return;
+            }
+        }
+
+        toast("There is no picture on the clipboard", true);
+    } catch (err) {
+        toast("This browser does not let the button read the clipboard: press Ctrl+V on the Video tab", true);
+    }
+}
+
+// Ctrl+V on the Video tab, outside a text field and the creator's pictures
+// (which take a pasted picture as theirs), adds a cover
+document.addEventListener("paste", function (ev) {
+
+    const tag = ev.target.tagName;
+
+    if (!S.song || $("tab-files").hidden || tag === "INPUT" || tag === "TEXTAREA" || !ev.clipboardData ||
+        (ev.target.closest && ev.target.closest(".avatarPick"))) {
+        return;
+    }
+
+    const file = Array.from(ev.clipboardData.files || []).find(function (f) {
+        return /^(image|video)\//.test(f.type);
+    });
+
+    if (file) {
+        ev.preventDefault();
+        coverFromClipboard(file);
+    } else {
+        toast("There is no picture on the clipboard", true);
+    }
+});
 
 function upload(file) {
 
