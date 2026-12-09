@@ -24,6 +24,14 @@ frames of renders before and after, with one worker and with several).
 - Fix: beat lights with a wide random start could start outside the area beside the cover, where
   they were cut off along its edge or not seen; they are now turned back in at its edges. The GUI's
   random sliders go to 1100 px, the widest that area gets (a tall cover), instead of 900.
+- Fix: the music notes follow the lead (the voice or instrument on top) instead of any sudden
+  sound: they were found where the sound between 200 Hz and 2 kHz jumped, which a snare or hi-hat
+  does as much as a new note, and missed notes sung or played smoothly. Now the drums are taken
+  out of the spectrum first, the lead's pitch is followed with its overtones (not a bass's or a
+  chord's an octave under it), and a note is where that pitch starts. On test songs with a known
+  melody under drums, bass and chords: 93 % of the lead's notes found instead of 65 %, and 1 %
+  of the notes drawn not the lead's instead of 39 %; with a quieter lead or a voice with vibrato
+  and a low male voice similar gains. Songs are analysed anew for it (about 6 s for 4 minutes).
 - Fix: beat lights near the right side of the area beside the cover were cut off along a straight
   line short of the frame's edge; they now glow on to the frame's edge, and on the left over the gap
   to the cover.
