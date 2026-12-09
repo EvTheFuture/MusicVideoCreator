@@ -1337,7 +1337,8 @@ class Library:
                    poster=clean_poster(saved.get("poster"), path), avatar=str(saved.get("avatar") or ""),
                    creator=mvg_drum.song_info(os.path.join(path, "song.json"))[1],
                    mureka_avatar=os.path.basename(mvg_drum.first_file(path, "avatar")),
-                   tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")))
+                   tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")),
+                   analysis=analysis_state(song, path, audio))
 
         # A cover chosen earlier and deleted since is forgotten
         if out["cover"] and not os.path.isfile(os.path.join(path, out["cover"])):
@@ -1529,6 +1530,51 @@ def say(cmd):
     words = ["python3", near(cmd[1]), near(cmd[2])] + cmd[3:]
 
     return " ".join(quote(w) for w in words)
+
+
+# The music's notes and beats are found once a song (mvg_drum.py --analyse,
+# kept in analysis.json); the jobs doing it, by song
+ANALYSES = {}
+
+
+def analysis_state(song, path, audio):
+    """none (no audio), running, done, or missing."""
+
+    job = ANALYSES.get(song)
+
+    if job and job.state in ("running", "stopping"):
+        return "running"
+
+    if not audio:
+        return "none"
+
+    return "done" if mvg_drum.load_analysis(path, audio) else "missing"
+
+
+def start_analysis(song, path):
+    """Find the song's notes and beats anew, unless that runs already."""
+
+    job = ANALYSES.get(song)
+
+    if not job or job.state not in ("running", "stopping"):
+        job = Job("analyse", song, [sys.executable, os.path.join(HERE, "mvg_drum.py"), path, "--analyse"])
+        ANALYSES[song] = job
+
+    return job
+
+
+def analysis_wait(song):
+    """A preview waits for the song's analysis under way, rather than run
+    one of its own beside it."""
+
+    job = ANALYSES.get(song)
+
+    if job and job.state in ("running", "stopping"):
+
+        try:
+            job.proc.wait(timeout=600)
+        except subprocess.TimeoutExpired:
+            pass
 
 
 class Job:
@@ -1952,6 +1998,8 @@ class Handler(BaseHTTPRequestHandler):
                     cmd.append("--refresh")
 
                 self.reply(200, Job("fetch", "", cmd).report())
+            elif what == "/api/analyse":
+                self.reply(200, start_analysis(song, lib.folder(song)).report())
             elif what == "/api/remember":
                 lib.remember(song, body)
                 self.reply(200, {"ok": True})
@@ -2179,6 +2227,7 @@ class Handler(BaseHTTPRequestHandler):
         cmd, _ = self.library.command(song, body, ["--snapshot=%.3f" % at, "--size=%dx%d" % (width, height)],
                                       height / h)
         started = time.time()
+        analysis_wait(song)
         png = self.preview.make(cmd)
         self.send_response(200)
         self.send_header("Content-Type", "image/png")

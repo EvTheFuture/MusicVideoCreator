@@ -763,7 +763,8 @@ def prepare(opts, work):
 
     pcm = ""
 
-    if opts.fx != "none" or opts.glow or opts.spectrum or opts.panel in ("vinyl", "visualizer", "notes"):
+    if opts.fx != "none" or opts.glow or opts.spectrum or opts.panel in ("vinyl", "visualizer", "notes") or \
+            opts.analyse:
         # Two channels, interleaved, for the ring's left and right halves
         pcm = os.path.join(work, "audio.f32")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.audio, "-ac", str(opts.channels),
@@ -1416,6 +1417,91 @@ def open_page(cdp, opts, page):
     return cdp.eval("window.ready")
 
 
+# The music's notes and beats (--panel notes) are found once and kept in
+# the song folder, for every preview and render after: analysis.json, with
+# the audio file they are of (name, size, time) and the way they were found
+ANALYSIS = "analysis.json"
+ANALYSIS_VERSION = 1
+
+
+def audio_key(path):
+    """The audio file as the analysis is of it."""
+
+    st = os.stat(path)
+
+    return "%s:%d:%d" % (os.path.basename(path), st.st_size, int(st.st_mtime))
+
+
+def load_analysis(folder, audio):
+    """The kept analysis, if it is of this audio and made the current way."""
+
+    try:
+
+        with open(os.path.join(folder, ANALYSIS), encoding="utf-8") as fh:
+            kept = json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+    if not isinstance(kept, dict) or kept.get("version") != ANALYSIS_VERSION or kept.get("audio") != audio_key(audio):
+        return None
+
+    return {"notes": kept.get("notes") or [], "beats": kept.get("beats") or []}
+
+
+def analyse(opts, work, page, procs, folder):
+    """Find the music's notes and beats in a page of its own, telling the
+    progress as a render does, keep them in the song folder and return
+    them."""
+
+    log_path = os.path.join(work, "chrome-analysis.log")
+
+    with open(log_path, "wb") as log:
+        proc, ws = start_chrome(find_chrome(opts.chrome), 640, 360, os.path.join(work, "profile-analysis"),
+                                log, opts.no_sandbox, opts.gpu, opts.chrome_flag)
+        procs.append(proc)
+
+        try:
+            cdp = Cdp(ws)
+            open_page(cdp, opts, page)
+            cdp.eval("analyseTrack()")
+            tty = sys.stderr.isatty()
+            said = -1
+
+            # The page works a step a turn; asked here between its turns
+            while True:
+                job = cdp.eval("[analysisJob.done, analysisJob.total, analysisJob.result !== null]")
+                pct = job[0] * 100 // max(1, job[1])
+
+                if job[2] or pct // 10 != said // 10 or tty:
+                    said = pct
+                    line = "[%s] %3d%%  analysing the music" % ("#" * (pct // 4) + "-" * (25 - pct // 4), pct)
+                    sys.stderr.write(("\r" + line + "\x1b[K") if tty else line + "\n")
+                    sys.stderr.flush()
+
+                if job[2]:
+                    break
+
+                time.sleep(0.2)
+
+            if tty:
+                sys.stderr.write("\n")
+
+            track = cdp.eval("analysisJob.result")
+        finally:
+            proc.terminate()
+
+    kept = {"version": ANALYSIS_VERSION, "audio": audio_key(opts.audio)}
+    kept.update(track)
+
+    with open(os.path.join(folder, ANALYSIS), "w", encoding="utf-8") as fh:
+        json.dump(kept, fh, separators=(",", ":"))
+
+    print("found %d notes and %d beats, kept in %s" % (len(track["notes"]), len(track["beats"]), ANALYSIS),
+          file=sys.stderr)
+
+    return track
+
+
 def snapshot(opts, work, page, frame, procs):
     """--snapshot: one frame of the video as a PNG. The analyser and the
     stars are run through every earlier frame without drawing, so levels,
@@ -1713,6 +1799,9 @@ def build_parser():
                    help="how far the staff's free end bends into the screen, 0 (flat) - 1 (default 0.4)")
     p.add_argument("--notes-no-rhythm", action="store_true",
                    help="no rhythm line under the staff (kick, snare and hi-hat)")
+    p.add_argument("--analyse", action="store_true",
+                   help="only find the music's notes and beats anew and keep them in analysis.json in the song "
+                        "folder (otherwise found once, when --panel notes first needs them)")
     p.add_argument("--words", metavar="TEXT",
                    help="the words, separated by |; default words.txt in the song folder, one a line, else "
                         "genres, moods, tempo and that it is an instrumental, from Mureka")
@@ -1947,6 +2036,20 @@ def main(argv=None):
 
     with open(page, "w", encoding="utf-8") as fh:
         fh.write(page_html(template, lyrics_js, cfg))
+
+    # The music's notes: kept from before, else found now (--analyse: found
+    # anew, and nothing else done). The page is written again with them
+    if opts.analyse or opts.panel == "notes":
+        track = None if opts.analyse else load_analysis(folder, opts.audio)
+        track = track or analyse(opts, work, page, procs, folder)
+
+        if opts.analyse:
+            return
+
+        cfg["track"] = track
+
+        with open(page, "w", encoding="utf-8") as fh:
+            fh.write(page_html(template, lyrics_js, cfg))
 
     if snap:
         at = max(0, min(frames - 1, int(opts.snapshot * opts.fps + 0.5)))

@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.12, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.13, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -163,6 +163,7 @@ GUI starts, from its own `song.json`, and on a fetch:
 | `lyrics.txt` | the lyrics to edit, written once and never overwritten (see Editing the lyrics) |
 | `lyrics.lrc` | the lyrics as LRC, for other players |
 | `words.txt` | yours, if wanted: the words `--panel words` shows, one a line |
+| `analysis.json` | the music's notes and beats, found once (`--panel notes`, `--analyse`, or the GUI when the song is first opened), found anew when the audio changes |
 | `cover.jpg` / `cover.png` | the cover picture |
 | `cover-mureka.mp4` | the moving cover, a looped video, when the song was made with one on Mureka |
 | `avatar.*` | the creator's picture at Mureka |
@@ -527,6 +528,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--notes-travel`, `--notes-wave` | 6, 0.5 | seconds a note takes along the staff; how much the staff waves, 0 - 1 |
 | `--notes-opacity`, `--notes-pop`, `--notes-depth` | 0.9, 0.5, 0.4 | how much the notes and staff show; how far a note comes out of the staff when heard; how far the staff's free end bends into the screen; each 0 - 1 |
 | `--notes-no-rhythm` | | no rhythm line under the staff |
+| `--analyse` | | only find the music's notes and beats anew, into `analysis.json`; otherwise they are found once, when `--panel notes` first needs them, and kept |
 | `--words` | | the words, separated by `\|`; else `words.txt` in the song folder, else genres, moods, tempo and "Instrumental" from Mureka |
 | `--words-every` | 6 | seconds each of the words shows |
 | `--drum` | 2 | drum radius in rows, 0.6 to 3.5 |

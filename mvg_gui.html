@@ -2119,6 +2119,16 @@ dialog p {
                 looped. Choose one of the song's own, or add a picture or video of yours.</p>
                 <div id="covers"></div>
 
+                <div id="musicBox">
+                    <h3>The music</h3>
+                    <p>Its notes and beats, found once and kept in the song's folder, for the music notes in the
+                    lyrics' place (Instead of the lyrics, Under the title: notes).</p>
+                    <div class="tools">
+                        <button class="btn" id="analyse">Analyse it again</button>
+                        <span class="dim" id="analysisState"></span>
+                    </div>
+                </div>
+
                 <div id="backdrop">
                     <h3>Background</h3>
                     <p>The blurred background is cut from the cover: all of it, or a part of your choosing.</p>
@@ -4212,6 +4222,57 @@ call("/api/avatars").then(function (data) {
     showAvatars();
 }).catch(function () {});
 
+// ---------------------------------------------------------------- the music's analysis
+
+// What the analysis is: found, being found (with how far), or not yet
+function showAnalysis(job) {
+
+    const state = S.song ? S.song.analysis : "none";
+    $("musicBox").hidden = state === "none";
+    $("analyse").disabled = state === "running";
+    $("analyse").textContent = state === "missing" ? "Analyse it" : "Analyse it again";
+    $("analysisState").textContent = state === "running"
+        ? "Analysing the music " + (job ? job.percent : 0) + "%"
+        : state === "done" ? "Found" : state === "missing" ? "Not yet" : "";
+}
+
+// Found now: in the background with its progress told, and the preview,
+// which waits for it, drawn again after
+function analyse() {
+
+    if (!S.song) {
+        return;
+    }
+
+    // The song by its id: its record is read anew now and then
+    const id = S.song.id;
+    S.song.analysis = "running";
+    showAnalysis();
+    call("/api/analyse", { song: id }).then(function (job) {
+        follow(job, function (now) {
+
+            if (S.song && S.song.id === id) {
+                S.song.analysis = "running";
+                showAnalysis(now);
+            }
+        }, function (end) {
+
+            if (S.song && S.song.id === id) {
+                S.song.analysis = end.state === "done" ? "done" : "missing";
+                showAnalysis();
+
+                if (end.state === "done") {
+                    schedulePreview();
+                } else {
+                    toast("The music could not be analysed", true);
+                }
+            }
+        });
+    }).catch(fail);
+}
+
+$("analyse").addEventListener("click", analyse);
+
 // ---------------------------------------------------------------- thumbnail presets
 
 // The thumbnail's look kept under a name, to give to any song's thumbnail:
@@ -4778,6 +4839,13 @@ async function openSong(id) {
         showAvatars();
         showPicker();
         showVideos();
+        showAnalysis();
+
+        // A song opened for the first time has its music analysed at once,
+        // in the background, so previews show its own notes
+        if (song.analysis === "missing") {
+            analyse();
+        }
         readLyrics();
 
         // The song's very start is black (the fade in): open on the first

@@ -812,7 +812,11 @@ function staffStep(f) {
     return step;
 }
 
-function buildTrack() {
+// The analysis, a step at a time (yield after every 300 moments), so it can
+// run all at once or a part a turn with its progress told: job.done of
+// job.total. Its result is CFG.track's shape, without colours, which come
+// from the cover of each video made from it
+function* trackSteps(job) {
 
     const hop = 1024;
     const hopS = hop / SR;
@@ -833,7 +837,15 @@ function buildTrack() {
     const lo = bin(180);
     const hi = bin(1500);
 
+    job.total = n;
+
     for (let i = 0; i < n; i++) {
+
+        if (i % 300 === 0) {
+            job.done = i;
+            yield;
+        }
+
         spectrumOf(i * hop + hop / 2, -1, scratch);
         let all = 0;
 
@@ -892,7 +904,7 @@ function buildTrack() {
         const f = peak[Math.min(n - 1, i + 2)];
         const step = staffStep(f);
 
-        return { t: i * hopS, step: step, colour: specColor(Math.max(0, Math.min(1, (step + 3) / 14))),
+        return { t: Math.round(i * hopS * 1000) / 1000, step: step,
                  kind: next >= 0.9 ? 2 : next >= 0.42 ? 4 : next >= 0.2 ? 8 : 16 };
     });
     const beats = [];
@@ -900,7 +912,7 @@ function buildTrack() {
     for (const name of ["kick", "snare", "hat"]) {
 
         for (const i of findStarts(flux[name], name === "hat" ? 0.12 : 0.15, hopS).filter(heard)) {
-            beats.push({ t: i * hopS, kind: name });
+            beats.push({ t: Math.round(i * hopS * 1000) / 1000, kind: name });
         }
     }
 
@@ -908,8 +920,40 @@ function buildTrack() {
         return x.t - y.t;
     });
 
-    return { notes: notes, beats: beats };
+    job.done = n;
+    job.result = { notes: notes, beats: beats };
 }
+
+// All at once, for a page given no analysis
+function buildTrack() {
+
+    const job = {};
+
+    for (const _ of trackSteps(job)) {
+        // Each step runs on its own
+    }
+
+    return job.result;
+}
+
+// In steps, a turn of the page's loop each: mvg_drum.py starts it and asks
+// for analysisJob.done, .total and at last .result
+window.analysisJob = { done: 0, total: 0, result: null };
+
+window.analyseTrack = function () {
+
+    const steps = trackSteps(window.analysisJob);
+    const turn = function () {
+
+        if (!steps.next().done) {
+            setTimeout(turn, 0);
+        }
+    };
+
+    turn();
+
+    return 1;
+};
 
 // The first of a sorted list at or after t
 function firstFrom(list, t) {
@@ -981,8 +1025,9 @@ function drawNoteShape(x, y, sp, kind, colour, alpha, stem) {
 
 function drawStaff(sec) {
 
-    if (!track && pcm) {
-        track = buildTrack();
+    // The analysis given (analysis.json, see mvg_drum.py), else made here
+    if (!track) {
+        track = CFG.track || (pcm ? buildTrack() : null);
     }
 
     const w = staff.width;
@@ -1087,6 +1132,7 @@ function drawStaff(sec) {
             sg2.stroke();
         }
 
+        note.colour = note.colour || specColor(Math.max(0, Math.min(1, (note.step + 3) / 14)));
         drawNoteShape(a.x, y, sp, note.kind, note.colour, alpha);
     }
 

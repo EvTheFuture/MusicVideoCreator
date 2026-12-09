@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.13 (2026-12-09)
+
+- The music's notes and beats found once a song and kept in `analysis.json`, for every preview and
+  render after (found anew when the audio changes); `mvg_drum.py --analyse` finds them anew, with
+  its progress. The GUI analyses a song when it is first opened, in the background with its
+  progress under The music on the Video tab, has a button to analyse it again, and lets a
+  preview wait for an analysis under way.
+
 ## 0.9.12 (2026-12-09)
 
 - Video, music notes: in 3D, set by `--notes-opacity`, `--notes-pop` (a note coming out of the
