@@ -137,7 +137,7 @@ GROUPS = [
                    "cover_shadow_y", "cover_loop", "cover_fade"]),
     ("Background", "", ["background_opacity", "background_color", "still_background", "background_x",
                         "background_y", "background_zoom"]),
-    ("Title and lyrics", "", ["title", "artist", "avatar_mirror", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
+    ("Title and lyrics", "", ["title", "artist", "title_x", "title_y", "avatar_mirror", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
                               "lyrics_offset", "bpm"]),
     ("Instead of the lyrics", "", ["panel", "vinyl_rpm", "notes_travel", "notes_wave", "notes_opacity",
                                    "notes_pop", "notes_depth_start", "notes_depth_middle", "notes_depth", "notes_no_rhythm", "words", "words_every"]),
@@ -174,6 +174,7 @@ RANGES = {
     "wave_head_opacity": (0, 1, 0.05), "wave_head_height": (4, 400, 2), "fps": (12, 60, 1), "jobs": (1, 32, 1),
     "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "notes_travel": (2, 20, 0.5),
     "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5), "notes_opacity": (0, 1, 0.05), "notes_pop": (0, 1, 0.05),
+    "title_x": (-600, 600, 2), "title_y": (-500, 500, 2),
     "notes_depth": (0, 2, 0.05), "notes_depth_start": (0, 2, 0.05), "notes_depth_middle": (0, 2, 0.05),
 }
 
@@ -181,6 +182,7 @@ RANGES = {
 LABELS = {
     "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
     "panel": "Under the title", "vinyl_rpm": "Record speed", "notes_travel": "Notes take", "notes_wave": "Staff waves",
+    "title_x": "Title, to the right", "title_y": "Title, down",
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out",
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
     "notes_depth": "Staff depth, end",
@@ -214,7 +216,7 @@ UNITS = {
     "cover_fade": "s", "cover_shadow_size": "px", "cover_shadow_y": "px", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
-    "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "words_every": "s",
+    "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "words_every": "s", "title_x": "px", "title_y": "px",
 }
 
 # Frame sizes offered, any other WxH can be typed

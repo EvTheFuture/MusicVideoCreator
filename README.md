@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.17, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.18, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -226,6 +226,7 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--background-zoom` | enlarges the cover before the background is cut from it, 1 (default: it just fills the frame) to 8: a smaller part fills the background, and it can be moved both ways |
 | `--background-opacity N` | how much of the blurred background shows over the base colour, 0 - 1 (default 1): lower dims a background that is too bright. Only the background: cover, spectrum and text keep their strength |
 | `--background-color #rrggbb` | the base colour under the background, which it is dimmed towards (default black) |
+| `--title-x`, `--title-y` | move the title and the by-line under it right and down, px at 1080p (less than 0: left and up), such as to line the title up with the cover's top; what is under them keeps its place (default 0) |
 | `--avatar-mirror` | the creator's picture beside the name (and on the title card) mirrored, facing the other way; the thumbnail has its own |
 | `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's or video's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle |
 | `--cover-size` | the tallest the cover gets, as part of the frame's height (default 0.62) |

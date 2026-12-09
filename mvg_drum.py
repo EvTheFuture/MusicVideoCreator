@@ -1776,6 +1776,12 @@ def build_parser():
 
     p.add_argument("--title")
     p.add_argument("--artist")
+    p.add_argument("--title-x", type=float, default=0.0, metavar="PX",
+                   help="move the title and the by-line under it to the right, px at 1080p; less than 0 moves "
+                        "them left (default 0)")
+    p.add_argument("--title-y", type=float, default=0.0, metavar="PX",
+                   help="move the title and the by-line down, px at 1080p; less than 0 moves them up, such as "
+                        "to line the title up with the cover's top (default 0)")
     p.add_argument("--size", default="1920x1080")
     p.add_argument("--fps", type=int, default=30)
     p.add_argument("--lyric-size", type=int, default=0, help="text px, default height / 22")
@@ -2029,6 +2035,7 @@ def main(argv=None):
         "waveHeight": max(20.0, opts.wave_height),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
         "avatarMirror": opts.avatar_mirror,
+        "titleX": max(-1000.0, min(1000.0, opts.title_x)), "titleY": max(-1000.0, min(1000.0, opts.title_y)),
         "coverShadow": {"darkness": max(0.0, min(1.0, opts.cover_shadow)),
                         "size": max(0.0, opts.cover_shadow_size), "y": opts.cover_shadow_y},
         "bgOpacity": max(0.0, min(1.0, opts.background_opacity)), "bgColor": opts.background_color or [0, 0, 0],

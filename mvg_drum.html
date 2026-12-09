@@ -288,6 +288,19 @@ if (!CFG.artist && !CFG.avatar) {
     artistEl.style.display = "none";
 }
 
+// --title-x and --title-y: the title and the by-line moved together, given
+// at 1080p and grown with the frame. Moved where they are drawn only, so
+// what is under them keeps its place, and the title card's words still
+// slide to where they are now
+if (CFG.titleX || CFG.titleY) {
+
+    for (const el of [titleEl, artistEl]) {
+        el.style.position = "relative";
+        el.style.left = (CFG.titleX * H / 1080).toFixed(1) + "px";
+        el.style.top = (CFG.titleY * H / 1080).toFixed(1) + "px";
+    }
+}
+
 // ---------------------------------------------------------------- intro
 
 // A short title card over the song's first seconds (the music plays), whose

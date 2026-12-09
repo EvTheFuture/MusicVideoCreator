@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.18 (2026-12-09)
+
+- Video: `--title-x` and `--title-y` move the title and the by-line together, px at 1080p, such as
+  to line the title up with the cover's top; the lyrics or what is instead of them keep their
+  place, and the title card's words slide to where they are moved. In the GUI under Title and
+  lyrics.
+
 ## 0.9.17 (2026-12-09)
 
 - GUI: what a setting does in a popup beside it when it is pointed at for a moment, for every
