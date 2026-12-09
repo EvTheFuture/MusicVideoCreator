@@ -1785,6 +1785,12 @@ dialog p {
     opacity: 0.5;
 }
 
+/* A setting, or a group of them, of another kind of panel than the one
+   chosen */
+.row.otherPanel, .group.otherPanel {
+    display: none;
+}
+
 .row {
     display: grid;
     grid-template-columns: 10px minmax(0, 5fr) minmax(0, 7fr) 22px;
@@ -5348,6 +5354,31 @@ function readLyrics() {
         return a.t - b.t;
     });
     showTimeline();
+
+    // Timed lyrics or none decide what auto puts under the title
+    if (document.querySelector(".group")) {
+        markRows();
+    }
+}
+
+// The settings that matter only for one kind of panel under the title
+const PANEL_ONLY = {
+    vinyl_rpm: "vinyl", notes_travel: "notes", notes_wave: "notes", notes_opacity: "notes", notes_pop: "notes",
+    notes_depth_start: "notes", notes_depth_middle: "notes", notes_depth: "notes", words: "words",
+    words_every: "words",
+};
+
+// The panel under the title as the video will have it: auto is the drum
+// with timed lyrics, else the record, as mvg_drum.py chooses
+function panelNow() {
+
+    const chosen = valueOf("panel") || "auto";
+
+    if (chosen !== "auto") {
+        return chosen;
+    }
+
+    return S.lines && S.lines.length ? "drum" : "vinyl";
 }
 
 function showTimeline() {
@@ -5815,10 +5846,14 @@ function showSettings() {
 // effect because their spectrum style is off
 function markRows() {
 
+    const panelIs = panelNow();
+
     for (const group of document.querySelectorAll(".group")) {
         let count = 0;
 
         for (const row of group.querySelectorAll(".row")) {
+            const only = PANEL_ONLY[row.dataset.dest];
+            row.classList.toggle("otherPanel", !!only && only !== panelIs);
             const is = row.dataset.dest in S.settings;
             row.classList.toggle("changed", is);
             row.querySelector(".reset").disabled = !is;
@@ -5827,12 +5862,21 @@ function markRows() {
 
         // needs: the option and the choice of it that must be on
         const needs = group.dataset.needs.split(":");
+        // A group for one kind of panel is left out with the others
+        if (needs[0] === "panel") {
+            group.classList.toggle("otherPanel", panelNow() !== needs[1]);
+            group.querySelector(".count").textContent = count ? count + " changed" : "";
+            continue;
+        }
+
         const idle = needs.length === 2 && !valueOf(needs[0]).includes(needs[1]);
         group.classList.toggle("idle", idle);
         group.querySelector(".count").textContent = count ? count + " changed" : "";
         group.querySelector(".needs").textContent = idle
             ? "turn on " + needs[1] + " under " + S.byDest[needs[0]].group : "";
     }
+
+    bandGroups();
 }
 
 function filterRows() {
@@ -5856,13 +5900,18 @@ function filterRows() {
         group.classList.toggle("found", words.length > 0);
     }
 
-    // Every second of the groups showing is the lighter one, also when a
-    // search has hidden some
+    bandGroups();
+}
+
+// Every second of the groups showing is the lighter one, also when a search
+// or the panel chosen has left some out
+function bandGroups() {
+
     let n = 0;
 
     for (const group of document.querySelectorAll(".group")) {
 
-        if (!group.hidden) {
+        if (!group.hidden && !group.classList.contains("otherPanel")) {
             group.classList.toggle("band", n % 2 === 1);
             n++;
         }

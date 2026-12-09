@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.20 (2026-12-09)
+
+- GUI: only the settings of the panel chosen under the title show: the record's speed with the
+  record, the notes' settings and the Beat lights group with the notes, the words' with the words;
+  auto as the video has it (the drum with timed lyrics, the record without).
+
 ## 0.9.19 (2026-12-09)
 
 - Video, music notes: the beat lights have settings of their own: which kinds show

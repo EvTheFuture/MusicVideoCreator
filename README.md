@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.19, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.20, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -118,7 +118,9 @@ always the current one.
   Stop, the rendered videos to watch, and the command line that does the same. "Render video" at
   the top of the song starts a render as this tab has it set and shows the tab.
 - **Settings** on the right: every option of `mvg_drum.py`, read from its own parser, in groups,
-  with a search field. A copper dot marks a changed setting, and the round arrow at the end of
+  with a search field. Settings of a kind of panel under the title other than the one chosen (the
+  record's speed with the notes chosen, say, or the Beat lights group) are left out, auto counting
+  as the drum with timed lyrics and as the record without. A copper dot marks a changed setting, and the round arrow at the end of
   each setting's row puts its default back (faint while it has it);
   pointing at a setting shows its option and help at the bottom, and after a moment what it does in
   a popup beside it. Presets keep a look under a name
