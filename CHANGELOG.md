@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.21 (2026-12-09)
+
+- Video, music notes: beat lights can come from the left, the right or both sides
+  (`--beats-from`), each flaring up at a random place near that edge (`--beats-spread`, the same
+  in every render) before going into the screen towards their one destination. In the GUI under
+  Beat lights, Come from and Random spread.
+
 ## 0.9.20 (2026-12-09)
 
 - GUI: only the settings of the panel chosen under the title show: the record's speed with the

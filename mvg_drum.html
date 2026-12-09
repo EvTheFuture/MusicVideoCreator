@@ -1320,11 +1320,26 @@ function drawStaff(sec) {
             const age = Math.min(1, (sec - beat.t) / life);
             const k = kinds[beat.kind];
             const v = beat.v || 0;
+
+            // Where it flares up: its kind's own place, or (--beats-from)
+            // near the left or right edge at a place of its own, the same
+            // in every worker as it comes from its time and kind
+            let sx = w * k[0];
+            let sy = h * k[1] + down;
+
+            if (B.from !== "places") {
+                const r = rng(Math.round(beat.t * 1000) * 3 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+                const side = B.from === "sides" ? (r() < 0.5 ? "left" : "right") : B.from;
+                const across = r() * 0.3 * B.spread;
+                sx = w * (side === "left" ? 0.02 + across : 0.98 - across);
+                sy += (r() - 0.5) * tall * 1.2 * B.spread;
+            }
+
             // How near it still is, by the seconds since it flared up, so a
             // longer life lets it go further in at the same speed
             const near = 1 / (1 + Math.min(sec - beat.t, life) * B.depth * 25 / 6);
-            const x = fx + (w * k[0] - fx) * near;
-            const y = fy + (h * k[1] + down - fy) * near;
+            const x = fx + (sx - fx) * near;
+            const y = fy + (sy - fy) * near;
             const flare = Math.min(1, (sec - beat.t) / 0.06);
             const r = tall * k[2] * B.size * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare);
             const strength = (0.25 + 0.75 * v) * Math.pow(1 - age, 1.6) * B.opacity;
