@@ -143,8 +143,8 @@ GROUPS = [
     ("Instead of the lyrics", "", ["panel", "vinyl_rpm", "notes_travel", "notes_wave", "notes_opacity",
                                    "notes_pop", "notes_depth_start", "notes_depth_middle", "notes_depth", "words", "words_every"]),
     ("Beat lights", "panel:notes", ["notes_no_rhythm", "beats_leave_out", "beats_opacity", "beats_size", "beats_life",
-                                    "beats_from", "beats_spread", "beats_depth", "beats_to_x", "beats_to_y",
-                                    "beats_y"]),
+                                    "beats_from", "beats_y", "beats_random_x", "beats_random_y", "beats_depth",
+                                    "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
     ("Opening and end", "", ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
     ("Time", "", ["time", "time_position", "time_size", "time_x", "time_y"]),
     ("Elapsed time", "time:elapsed", ["elapsed_position", "elapsed_align", "elapsed_x", "elapsed_y",
@@ -181,7 +181,8 @@ RANGES = {
     "title_x": (-600, 600, 2), "title_y": (-500, 500, 2),
     "beats_opacity": (0, 2, 0.05), "beats_size": (0.2, 4, 0.05), "beats_life": (0.3, 10, 0.1),
     "beats_depth": (0, 3, 0.05), "beats_to_x": (-0.5, 1.5, 0.01), "beats_to_y": (-600, 600, 2),
-    "beats_y": (-600, 600, 2), "beats_spread": (0, 1, 0.05),
+    "beats_y": (-600, 600, 2), "beats_random_x": (0, 900, 2), "beats_random_y": (0, 600, 2),
+    "beats_random_to_x": (0, 900, 2), "beats_random_to_y": (0, 600, 2),
     "notes_depth": (0, 2, 0.05), "notes_depth_start": (0, 2, 0.05), "notes_depth_middle": (0, 2, 0.05),
 }
 
@@ -196,7 +197,9 @@ LABELS = {
     "notes_no_rhythm": "No beat lights", "beats_leave_out": "Leave out",
     "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_y": "Start, down",
-    "beats_from": "Come from", "beats_spread": "Random spread",
+    "beats_from": "Come from", "beats_random_x": "Start random, across",
+    "beats_random_y": "Start random, up and down", "beats_random_to_x": "End random, across",
+    "beats_random_to_y": "End random, up and down",
     "words": "Words", "words_every": "Each of the words for",
     "cover_shadow": "Shadow", "cover_shadow_size": "Shadow spread", "cover_shadow_y": "Shadow drop",
     "cover_fade": "Loop crossfade", "still_background": "One still frame of the video",
@@ -227,7 +230,8 @@ UNITS = {
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "words_every": "s", "title_x": "px", "title_y": "px",
-    "beats_size": "x", "beats_life": "s", "beats_to_y": "px", "beats_y": "px",
+    "beats_size": "x", "beats_life": "s", "beats_to_y": "px", "beats_y": "px", "beats_random_x": "px",
+    "beats_random_y": "px", "beats_random_to_x": "px", "beats_random_to_y": "px",
 }
 
 # Frame sizes offered, any other WxH can be typed

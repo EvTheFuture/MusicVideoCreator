@@ -1322,24 +1322,30 @@ function drawStaff(sec) {
             const v = beat.v || 0;
 
             // Where it flares up: its kind's own place, or (--beats-from)
-            // near the left or right edge at a place of its own, the same
-            // in every worker as it comes from its time and kind
-            let sx = w * k[0];
-            let sy = h * k[1] + down;
+            // near the left or right edge; then moved at random, as far as
+            // --beats-random-x and -y allow (across from the edge inwards
+            // at a side, around its place otherwise), and where it goes
+            // likewise by --beats-random-to-x and -to-y. The same in every
+            // worker and render, as it comes from its time and kind
+            const rand = rng(Math.round(beat.t * 1000) * 3 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+            const side = B.from === "sides" ? (rand() < 0.5 ? "left" : "right") : B.from;
+            const rx = rand();
+            let sx = w * k[0] + (rx - 0.5) * B.randomX * unit;
+            const sy = h * k[1] + down + (rand() - 0.5) * B.randomY * unit;
+            const tx = fx + (rand() - 0.5) * B.randomToX * unit;
+            const ty = fy + (rand() - 0.5) * B.randomToY * unit;
 
-            if (B.from !== "places") {
-                const r = rng(Math.round(beat.t * 1000) * 3 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
-                const side = B.from === "sides" ? (r() < 0.5 ? "left" : "right") : B.from;
-                const across = r() * 0.3 * B.spread;
-                sx = w * (side === "left" ? 0.02 + across : 0.98 - across);
-                sy += (r() - 0.5) * tall * 1.2 * B.spread;
+            if (side === "left") {
+                sx = w * 0.02 + rx * B.randomX * unit;
+            } else if (side === "right") {
+                sx = w * 0.98 - rx * B.randomX * unit;
             }
 
             // How near it still is, by the seconds since it flared up, so a
             // longer life lets it go further in at the same speed
             const near = 1 / (1 + Math.min(sec - beat.t, life) * B.depth * 25 / 6);
-            const x = fx + (sx - fx) * near;
-            const y = fy + (sy - fy) * near;
+            const x = tx + (sx - tx) * near;
+            const y = ty + (sy - ty) * near;
             const flare = Math.min(1, (sec - beat.t) / 0.06);
             const r = tall * k[2] * B.size * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare);
             const strength = (0.25 + 0.75 * v) * Math.pow(1 - age, 1.6) * B.opacity;

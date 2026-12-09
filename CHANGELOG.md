@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.22 (2026-12-09)
+
+- Video, music notes: the beat lights' randomness set apart for where they start and where they go,
+  across and up and down each (`--beats-random-x`, `--beats-random-y`, `--beats-random-to-x`,
+  `--beats-random-to-y`, px at 1080p), also for lights at their kinds' places. Replaces
+  `--beats-spread`. In the GUI under Beat lights.
+
 ## 0.9.21 (2026-12-09)
 
 - Video, music notes: beat lights can come from the left, the right or both sides

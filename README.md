@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.21, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.22, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -541,7 +541,8 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--beats-life`, `--beats-depth` | 2.4, 0.4 | seconds a light lasts, sinking away and fading; how fast it goes into the screen, 0 (stays where it flares up, only fading) - 3 |
 | `--beats-to-x`, `--beats-to-y` | 0.82, 0 | where the lights go: across the panel, 0 its left - 1 its right; moved down in px at 1080p (less than 0: up) |
 | `--beats-from` | places | where the lights flare up: `places` (each kind at its own place under the staff), `left` or `right` (near that edge of the panel, each at a random place, then off to where `--beats-to-x` and `--beats-to-y` send them), `sides` (each from the left or the right at random) |
-| `--beats-spread` | 0.5 | with `left`, `right` or `sides`: how far apart the random places are, 0 (all at the edge) - 1. The same in every render |
+| `--beats-random-x`, `--beats-random-y` | auto | how far the places the lights flare up at vary at random, across and up and down, px at 1080p: across from the edge inwards with `left`, `right` or `sides`, around each kind's place with `places`; up and down around each kind's height. Auto: 144 and 233 from the sides, 0 and 0 at places |
+| `--beats-random-to-x`, `--beats-random-to-y` | 0, 0 | how far the places they go to vary at random around `--beats-to-x` and `--beats-to-y`, px at 1080p: 0 sends them all to one point. All the random places are the same in every render |
 | `--beats-y` | 0 | where the lights flare up, moved down in px at 1080p (less than 0: up) |
 | `--analyse` | | only find the music's notes and beats anew, into `analysis.json`; otherwise they are found once, when `--panel notes` first needs them, and kept |
 | `--words` | | the words, separated by `\|`; else `words.txt` in the song folder, else genres, moods, tempo and "Instrumental" from Mureka |
