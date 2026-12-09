@@ -788,11 +788,20 @@ const staffBelow = (function () {
     return Math.max(0, Math.min(H, Math.ceil(low) + 2 - staffH));
 })();
 
+// Beat lights near the area's sides glow on past them: to the right as far
+// as the frame goes, to the left over the gap to the cover. The canvas
+// reaches that far, with margins taking it back, and is drawn on moved by
+// the left part, so the staff and the notes are where they were
+const staffLeft = CFG.notesRhythm ? panelX - (coverX + coverW) : 0;
+const staffRight = CFG.notesRhythm ? W - (panelX + panelW) : 0;
+
 if (CFG.panel === "notes") {
     staff.style.display = "block";
-    staff.width = panelW;
+    staff.width = staffLeft + panelW + staffRight;
     staff.height = staffH + staffBelow;
     staff.style.marginBottom = -staffBelow + "px";
+    staff.style.marginLeft = -staffLeft + "px";
+    sg2.setTransform(1, 0, 0, 1, staffLeft, 0);
 }
 
 // Where the music's notes and beats start, from how much more sound there
@@ -1130,7 +1139,7 @@ function drawStaff(sec) {
         track = CFG.track || (pcm ? buildTrack() : null);
     }
 
-    const w = staff.width;
+    const w = panelW;
     const h = staffH;
     const tall = staffTall;
     const gap = tall * 0.075;
@@ -1139,7 +1148,7 @@ function drawStaff(sec) {
     // Room above the staff for high notes coming out of it
     const middle = tall * 0.62;
     const rhythmAt = staffRhythmAt;
-    sg2.clearRect(0, 0, w, staff.height);
+    sg2.clearRect(-staffLeft, 0, staff.width, staff.height);
 
     // How far into the screen the cloth is along it: chosen at its start,
     // its middle and its free end (--notes-depth-start, -middle and

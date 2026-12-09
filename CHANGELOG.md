@@ -24,6 +24,9 @@ frames of renders before and after, with one worker and with several).
 - Fix: beat lights with a wide random start could start outside the area beside the cover, where
   they were cut off along its edge or not seen; they are now turned back in at its edges. The GUI's
   random sliders go to 1100 px, the widest that area gets (a tall cover), instead of 900.
+- Fix: beat lights near the right side of the area beside the cover were cut off along a straight
+  line short of the frame's edge; they now glow on to the frame's edge, and on the left over the gap
+  to the cover.
 
 ## 0.9.22 (2026-12-09)
 
