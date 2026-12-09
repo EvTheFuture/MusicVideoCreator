@@ -21,6 +21,9 @@ frames of renders before and after, with one worker and with several).
   third of the time in which Python's workers wait for each other.
 - `--beats-spread`, which `--beats-random-x` and `--beats-random-y` took over from in 0.9.22, is
   taken again on the command line and in kept settings, as the two it stands for.
+- Fix: beat lights with a wide random start could start outside the area beside the cover, where
+  they were cut off along its edge or not seen; they are now turned back in at its edges. The GUI's
+  random sliders go to 1100 px, the widest that area gets (a tall cover), instead of 900.
 
 ## 0.9.22 (2026-12-09)
 

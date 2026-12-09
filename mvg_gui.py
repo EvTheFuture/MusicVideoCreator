@@ -181,8 +181,8 @@ RANGES = {
     "title_x": (-600, 600, 2), "title_y": (-500, 500, 2),
     "beats_opacity": (0, 2, 0.05), "beats_size": (0.2, 4, 0.05), "beats_life": (0.3, 10, 0.1),
     "beats_depth": (0, 3, 0.05), "beats_to_x": (-0.5, 1.5, 0.01), "beats_to_y": (-600, 600, 2),
-    "beats_y": (-600, 600, 2), "beats_random_x": (0, 900, 2), "beats_random_y": (0, 600, 2),
-    "beats_random_to_x": (0, 900, 2), "beats_random_to_y": (0, 600, 2),
+    "beats_y": (-600, 600, 2), "beats_random_x": (0, 1100, 2), "beats_random_y": (0, 600, 2),
+    "beats_random_to_x": (0, 1100, 2), "beats_random_to_y": (0, 600, 2),
     "notes_depth": (0, 2, 0.05), "notes_depth_start": (0, 2, 0.05), "notes_depth_middle": (0, 2, 0.05),
 }
 

@@ -1378,6 +1378,16 @@ function drawStaff(sec) {
                 sx = w * 0.98 - rx * B.randomX * unit;
             }
 
+            // Inside the area beside the cover: a place past its edge is
+            // turned back in, as if from a mirror there, so a wide spread
+            // fills the area to its edges instead of putting lights where
+            // they are cut off along the edge, or not seen at all
+            if (sx < 0 || sx > w) {
+                const span = 2 * w;
+                const m = ((sx % span) + span) % span;
+                sx = m > w ? span - m : m;
+            }
+
             // How near it still is, by the seconds since it flared up, so a
             // longer life lets it go further in at the same speed
             const near = 1 / (1 + Math.min(sec - beat.t, life) * B.depth * 25 / 6);
