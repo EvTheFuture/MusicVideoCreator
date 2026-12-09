@@ -2196,7 +2196,7 @@ dialog p {
                 <div id="musicBox">
                     <h3>The music</h3>
                     <p>Its notes and beats, found once and kept in the song's folder, for the music notes in the
-                    lyrics' place (Instead of the lyrics, Under the title: notes).</p>
+                    lyrics' place (Under the title, Show: notes).</p>
                     <div class="tools">
                         <button class="btn" id="analyse">Analyse it again</button>
                         <span class="dim" id="analysisState"></span>
@@ -5569,6 +5569,13 @@ function hint(item) {
     $("hint").append(h("b", { text: item.flag }), item.help);
 }
 
+// A choice as it is shown: by its name where it has one of its own, the
+// open choice by what leaving it open does
+function choiceName(item, choice) {
+
+    return (item.names && item.names[choice]) || choice || item.blank;
+}
+
 // The control of one option, and how to show a value in it
 function control(item) {
 
@@ -5612,7 +5619,7 @@ function control(item) {
             const seg = h("div", { class: "seg" });
 
             for (const choice of choices) {
-                seg.append(h("button", { type: "button", text: choice || item.blank, "data-v": choice,
+                seg.append(h("button", { type: "button", text: choiceName(item, choice), "data-v": choice,
                                          "aria-pressed": String(value) === choice ? "true" : "false", onclick: function () {
                     setValue(item.dest, choice);
 
@@ -5630,7 +5637,7 @@ function control(item) {
         } });
 
         for (const choice of choices) {
-            sel.append(h("option", { value: choice, text: choice || item.blank }));
+            sel.append(h("option", { value: choice, text: choiceName(item, choice) }));
         }
 
         sel.value = String(value);
@@ -5852,7 +5859,8 @@ function showSettings() {
             }
 
             const row = h("div", { class: "row", "data-dest": item.dest,
-                                   "data-find": (item.label + " " + item.flag + " " + item.help).toLowerCase(),
+                                   "data-find": (item.label + " " + item.flag + " " + item.help + " " +
+                                                 Object.values(item.names || {}).join(" ")).toLowerCase(),
                                    "data-tip": item.help, "data-tip-head": item.label,
                                    onmouseenter: function () {
                                        hint(item);

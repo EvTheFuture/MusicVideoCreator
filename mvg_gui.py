@@ -140,7 +140,7 @@ GROUPS = [
                         "background_y", "background_zoom"]),
     ("Title and lyrics", "", ["title", "artist", "title_x", "title_y", "avatar_mirror", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
                               "lyrics_offset", "bpm"]),
-    ("Instead of the lyrics", "", ["panel", "vinyl_rpm", "notes_travel", "notes_wave", "notes_opacity",
+    ("Under the title", "", ["panel", "vinyl_rpm", "notes_travel", "notes_wave", "notes_opacity",
                                    "notes_pop", "notes_depth_start", "notes_depth_middle", "notes_depth", "words", "words_every"]),
     ("Beat lights", "panel:notes", ["notes_no_rhythm", "beats_leave_out", "beats_opacity", "beats_size", "beats_life",
                                     "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_depth",
@@ -189,7 +189,7 @@ RANGES = {
 # Names shown where the option's own name says too little
 LABELS = {
     "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
-    "panel": "Under the title", "vinyl_rpm": "Record speed", "notes_travel": "Notes take", "notes_wave": "Staff waves",
+    "panel": "Show", "vinyl_rpm": "Record speed", "notes_travel": "Notes take", "notes_wave": "Staff waves",
     "title_x": "Title, to the right", "title_y": "Title, down",
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out",
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
@@ -284,7 +284,8 @@ def make_schema():
             item.update(kind="multi", choices=MULTI[a.dest], default=[])
         elif a.choices:
             item.update(kind="choice", choices=[str(c) for c in a.choices],
-                        default="" if a.default is None else str(a.default), blank=BLANK.get(a.dest, "auto"))
+                        default="" if a.default is None else str(a.default), blank=BLANK.get(a.dest, "auto"),
+                        names=CHOICE_NAMES.get(a.dest, {}))
         elif a.type in (int, float):
             lo, hi, step = RANGES.get(a.dest, (None, None, 1 if a.type is int else 0.1))
 
@@ -311,6 +312,10 @@ def make_schema():
 
     return out
 
+
+# Choices shown by a name of their own where the option's word says too
+# little to someone who has not read its help
+CHOICE_NAMES = {"panel": {"drum": "lyrics", "vinyl": "record", "visualizer": "spectrum", "none": "nothing"}}
 
 # What the choice of leaving a choice open is called, where auto says too
 # little
