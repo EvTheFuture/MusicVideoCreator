@@ -1582,7 +1582,7 @@ dialog p {
     opacity: 0.55;
 }
 
-#posterForm.notFull .full, #posterForm.inBlock .free, #posterForm.notMetal .metal {
+#posterForm.notFull .full, #posterForm.inBlock .free, #posterForm.notMetal .metal, #posterForm.grid2 .notNow {
     display: none;
 }
 
@@ -1779,19 +1779,9 @@ dialog p {
     font-size: 12px;
 }
 
-.group .needs {
-    color: var(--dim);
-    font-weight: 400;
-    font-size: 12px;
-}
-
-.group.idle .rows {
-    opacity: 0.5;
-}
-
-/* A setting, or a group of them, of another kind of panel than the one
-   chosen */
-.row.otherPanel, .group.otherPanel {
+/* A setting, or a group of them, with no effect as the others are set: a
+   feature off, or another kind of panel under the title chosen */
+.row.notNow, .group.notNow {
     display: none;
 }
 
@@ -2196,7 +2186,7 @@ dialog p {
                 <div id="musicBox">
                     <h3>The music</h3>
                     <p>Its notes and beats, found once and kept in the song's folder, for the music notes in the
-                    lyrics' place (Under the title, Show: notes).</p>
+                    lyrics' place (Title and lyrics, Under the title: notes).</p>
                     <div class="tools">
                         <button class="btn" id="analyse">Analyse it again</button>
                         <span class="dim" id="analysisState"></span>
@@ -3347,6 +3337,53 @@ function posterWells() {
 }
 
 // The controls from the settings
+// When the thumbnail's settings have an effect, by the first key of their
+// row in the form: the cover's corners and shadow only beside the words,
+// the by-line's settings only with the by-line, the round picture's only
+// with it, a ring's only with a ring, and so on
+const BYLINE = function (p) {
+    return p.artist;
+};
+const AVATAR = function (p) {
+    return p.avatar;
+};
+const RING = function (p) {
+    return p.avatar && p.ringStyle !== "none";
+};
+const POSTER_SHOWN = {
+    coverRadius: function (p) {
+        return p.layout === "split";
+    },
+    coverShadow: function (p) {
+        return p.layout === "split";
+    },
+    coverShadowSize: function (p) {
+        return p.layout === "split" && p.coverShadow > 0;
+    },
+    coverShadowDistance: function (p) {
+        return p.layout === "split" && p.coverShadow > 0;
+    },
+    artistName: BYLINE, artistFont: BYLINE, artistPosition: BYLINE, artistSize: BYLINE, artistWeight: BYLINE,
+    artistColor: BYLINE, artistX: BYLINE, artistY: BYLINE, artistShadow: BYLINE,
+    artistShadowColor: function (p) {
+        return p.artist && p.artistShadow > 0;
+    },
+    artistShadowSize: function (p) {
+        return p.artist && p.artistShadow > 0;
+    },
+    artistShadowDistance: function (p) {
+        return p.artist && p.artistShadow > 0;
+    },
+    avatarSize: AVATAR, avatarZoom: AVATAR, avatarX: AVATAR, avatarY: AVATAR, avatarMirror: AVATAR,
+    avatarPosition: AVATAR, ringStyle: AVATAR, ringColor: RING, ringWidth: RING,
+    ringLight: function (p) {
+        return p.avatar && p.ringStyle === "metal";
+    },
+    avatarBack: function (p) {
+        return p.avatar && p.avatarZoom < 1;
+    },
+};
+
 // Each of the thumbnail's settings with a button back to its default (the
 // defaults any song starts from): its name and control come in pairs in
 // the form, between the headings. The keys of a pair are those of its
@@ -3425,7 +3462,7 @@ const posterResets = [];
         });
         name.classList.add("named");
         name.append(b);
-        posterResets.push({ button: b, keys: keys });
+        posterResets.push({ button: b, keys: keys, name: name, ctl: ctl });
     }
 })();
 
@@ -3495,7 +3532,15 @@ function showPoster() {
         r.button.disabled = r.keys.every(function (key) {
             return same(p[key], POSTER[key]);
         });
+
+        // Shown only where it has an effect, as the video's settings
+        const rule = POSTER_SHOWN[r.keys[0]];
+        const now = !rule || rule(p);
+        r.name.classList.toggle("notNow", !now);
+        r.ctl.classList.toggle("notNow", !now);
     }
+
+    form.querySelector(".avatarPick").classList.toggle("notNow", !p.avatar);
 
     // Whether the preset in use still has this look: its Update stands out
     // when not
@@ -5292,6 +5337,12 @@ function changed(replayed) {
     showCommand();
     showPicker();
     showPresetNow();
+
+    // What is shown follows the cover chosen too (a video's settings)
+    if (document.querySelector(".group")) {
+        markRows();
+    }
+
     schedulePreview();
 }
 
@@ -5431,12 +5482,65 @@ function readLyrics() {
     }
 }
 
-// The settings that matter only for one kind of panel under the title
-const PANEL_ONLY = {
-    vinyl_rpm: "vinyl", notes_travel: "notes", notes_wave: "notes", notes_opacity: "notes", notes_pop: "notes",
-    notes_depth_start: "notes", notes_depth_middle: "notes", notes_depth: "notes", words: "words",
-    words_every: "words",
-};
+// Whether the cover the video will have is a video: the one chosen, else
+// the one taken automatically
+function coverIsVideo() {
+
+    if (!S.song) {
+        return false;
+    }
+
+    const file = S.song.files.find(function (f) {
+        return S.cover ? f.name === S.cover : f.auto;
+    });
+
+    return !!file && file.cover === "video";
+}
+
+// Whether a rule of when a setting is shown holds (see SHOWN in
+// mvg_gui.py): any of its alternatives with all of its clauses
+function ruleHolds(rule) {
+
+    if (!rule || !rule.length) {
+        return true;
+    }
+
+    return rule.some(function (alt) {
+        return alt.every(function (clause) {
+            const key = clause[0];
+            const test = clause[1];
+            const want = clause[2];
+            let v = key === "@panel" ? panelNow() : key === "@coverVideo" ? coverIsVideo() : valueOf(key);
+
+            // A number left to the program counts as its default
+            if (v === null && S.byDest[key] && typeof S.byDest[key].default === "number") {
+                v = S.byDest[key].default;
+            }
+
+            const is = Array.isArray(want) ? want.includes(String(v)) : String(v) === String(want);
+
+            if (test === "is") {
+                return is;
+            } else if (test === "not") {
+                return !is;
+            } else if (test === "has") {
+                return Array.isArray(v) && v.includes(want);
+            } else if (test === "any") {
+                return Array.isArray(v) && v.length > 0;
+            } else if (test === "on") {
+                return !!v;
+            } else if (test === "off") {
+                return !v;
+            } else if (test === "gt") {
+                return Number(v) > want;
+            } else if (test === "lt") {
+                return Number(v) < want;
+            }
+
+            return true;
+        });
+    });
+}
 
 // The panel under the title as the video will have it: auto is the drum
 // with timed lyrics, else the record, as mvg_drum.py chooses
@@ -5902,7 +6006,7 @@ function showSettings() {
         }
 
         const section = h("section", { class: "group" + (shut.includes(group.name) ? " shut" : ""),
-                                       "data-name": group.name, "data-needs": group.needs },
+                                       "data-name": group.name, "data-when": JSON.stringify(group.when || []) },
             h("h3", null, h("button", { type: "button", "aria-expanded": shut.includes(group.name) ? "false" : "true",
                                         onclick: function () {
                 section.classList.toggle("shut");
@@ -5911,7 +6015,7 @@ function showSettings() {
                 });
                 localStorage.setItem("mvg.shut", JSON.stringify(now));
                 this.setAttribute("aria-expanded", section.classList.contains("shut") ? "false" : "true");
-            } }, h("span", { text: group.name }), h("span", { class: "needs" }), h("span", { class: "count" }))),
+            } }, h("span", { text: group.name }), h("span", { class: "count" }))),
             rows);
         box.append(section);
     }
@@ -5924,34 +6028,25 @@ function showSettings() {
 // effect because their spectrum style is off
 function markRows() {
 
-    const panelIs = panelNow();
-
     for (const group of document.querySelectorAll(".group")) {
         let count = 0;
+        let shown = 0;
 
         for (const row of group.querySelectorAll(".row")) {
-            const only = PANEL_ONLY[row.dataset.dest];
-            row.classList.toggle("otherPanel", !!only && only !== panelIs);
+            const item = S.byDest[row.dataset.dest];
+            const now = ruleHolds(item.when);
+            row.classList.toggle("notNow", !now);
+            shown += now ? 1 : 0;
             const is = row.dataset.dest in S.settings;
             row.classList.toggle("changed", is);
             row.querySelector(".reset").disabled = !is;
             count += is ? 1 : 0;
         }
 
-        // needs: the option and the choice of it that must be on
-        const needs = group.dataset.needs.split(":");
-        // A group for one kind of panel is left out with the others
-        if (needs[0] === "panel") {
-            group.classList.toggle("otherPanel", panelNow() !== needs[1]);
-            group.querySelector(".count").textContent = count ? count + " changed" : "";
-            continue;
-        }
-
-        const idle = needs.length === 2 && !valueOf(needs[0]).includes(needs[1]);
-        group.classList.toggle("idle", idle);
+        // A group whose feature is off is left out, as is one with none of
+        // its settings in effect
+        group.classList.toggle("notNow", !shown || !ruleHolds(JSON.parse(group.dataset.when)));
         group.querySelector(".count").textContent = count ? count + " changed" : "";
-        group.querySelector(".needs").textContent = idle
-            ? "turn on " + needs[1] + " under " + S.byDest[needs[0]].group : "";
     }
 
     bandGroups();
@@ -5989,7 +6084,7 @@ function bandGroups() {
 
     for (const group of document.querySelectorAll(".group")) {
 
-        if (!group.hidden && !group.classList.contains("otherPanel")) {
+        if (!group.hidden && !group.classList.contains("notNow")) {
             group.classList.toggle("band", n % 2 === 1);
             n++;
         }

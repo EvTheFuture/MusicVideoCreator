@@ -2,14 +2,28 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.25 (2026-12-09)
+
+- GUI: only the settings that have an effect are shown. Each setting and group has a rule of when
+  it is in effect, kept in mvg_gui.py and followed as settings change: the lyrics' settings only
+  with the lyrics, the record's, the notes', the beat lights' and the words' only with those (each
+  a group of its own), a cover video's loop, crossfade and still background only with a video as
+  the cover, the shadow's spread only with a shadow, the base colour only with a dimmed background,
+  the title card's line and length only with a title card, the time's settings only with a time
+  shown, an effect's speed only with an effect, the glow's calmness only with the glow, the ring's
+  and the wave's settings only with those styles, the progress line's only with a progress fill,
+  the encoder's own settings only for that encoder. The thumbnail's form likewise. Groups whose
+  feature is off are left out instead of dimmed.
+- GUI: what is under the title is chosen in Title and lyrics (Under the title): lyrics, record,
+  spectrum, notes, words or nothing, nothing turning the lyrics off for a song with lyrics too.
+  Searching the settings for any of these words finds it.
+- GUI: the program's --version and --analyse are no longer shown as settings.
+
 ## 0.9.24 (2026-12-09)
 
 - GUI: the preset lists (the video's and the thumbnail's) only hold the presets to use, and show
   the one in use. Update and Delete are buttons beside the list for the preset in use, instead of
   entries in the list; Update stands out once the look has changed since the preset was used.
-- GUI: the group Instead of the lyrics is called Under the title, its setting Show, and its choices
-  say what they show: lyrics, record, spectrum, notes, words or nothing (nothing: the lyrics off,
-  for a song with lyrics too). Searching the settings for any of these words finds it.
 - Video, music notes: where the beat lights flare up can be moved across too (`--beats-x`, px at
   1080p), beside down (`--beats-y`); in the GUI Start, to the right, next to Start, down.
 

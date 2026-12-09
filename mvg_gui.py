@@ -117,7 +117,7 @@ VIDEOS = mvg_drum.VIDEO_TYPES
 
 # Options the page handles in its own places (the song, its files, the
 # render's range and name) or that make no sense in it
-HIDDEN = {"beats_spread", "help", "source", "audio", "cover", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
+HIDDEN = {"analyse", "beats_spread", "help", "version", "source", "audio", "cover", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
@@ -130,35 +130,94 @@ MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
 
-# The page's groups of settings, in order: name, what must be switched on
-# for the group to have any effect (option:choice), and its options.
-# Options named nowhere here land in Advanced
+# When a setting or a group of them is shown: only where it has an effect,
+# the page hides it otherwise. A rule is a list of alternatives, any of
+# which will do; an alternative a list of clauses that must all hold: an
+# option (or @panel, what is under the title as the video will have it, or
+# @coverVideo, whether the cover is a video) and a test of its value: is
+# (one of) a value, not, has (a choice among several), any (choice at all),
+# on, off, gt or lt a number. The page evaluates them as settings change
+def when(*alternatives):
+    """A rule: each alternative a list of (option, test, value) clauses."""
+
+    return [[list(clause) for clause in alt] for alt in alternatives]
+
+
+def panel_is(*kinds):
+    """The rule that what is under the title is one of these kinds."""
+
+    return when(*[[("@panel", "is", kind)] for kind in kinds])
+
+
+LYRICS = panel_is("drum")
+NOTES = panel_is("notes")
+LIGHTS = when([("@panel", "is", "notes"), ("notes_no_rhythm", "off", None)])
+TIME = when([("time", "any", None)])
+HEAD = when([("wave_progress", "gt", 0), ("no_wave_head", "off", None)])
+
+SHOWN = {
+    "cover_shadow_size": when([("cover_shadow", "gt", 0)]), "cover_shadow_y": when([("cover_shadow", "gt", 0)]),
+    "cover_loop": when([("@coverVideo", "on", None)]),
+    "cover_fade": when([("@coverVideo", "on", None), ("cover_loop", "is", "repeat")]),
+    "still_background": when([("@coverVideo", "on", None)]),
+    "background_color": when([("background_opacity", "lt", 1)]),
+    "drum": LYRICS, "ahead": LYRICS, "fit_min": LYRICS, "keep_semicolons": LYRICS, "lyrics_offset": LYRICS,
+    "bpm": panel_is("drum", "words"),
+    "intro": when([("no_intro", "off", None)]), "intro_length": when([("no_intro", "off", None)]),
+    "time_position": TIME, "time_size": TIME, "time_x": TIME, "time_y": TIME,
+    "fx_speed": when([("fx", "not", "none")]), "fx_over_text": when([("fx", "not", "none")]),
+    "glow_smooth": when([("glow", "on", None)]), "no_pulse": when([("glow", "on", None)]),
+    "spectrum_opacity": when([("spectrum", "any", None)]),
+    "spectrum_color": when([("spectrum", "has", "bars")], [("spectrum", "has", "ring")]),
+    "bands": when([("spectrum", "any", None)], [("@panel", "is", "visualizer")]),
+    "gain": when([("spectrum", "any", None)], [("@panel", "is", "visualizer")]),
+    "smooth": when([("spectrum", "any", None)], [("@panel", "is", "visualizer")]),
+    "ring_depth": when([("ring_from", "is", "center")]),
+    "no_wave_head": when([("wave_progress", "gt", 0)]),
+    "wave_head_width": HEAD, "wave_head_opacity": HEAD, "wave_head_height": HEAD, "wave_head_color": HEAD,
+    "preset": when([("encoder", "not", "vaapi")]), "crf": when([("encoder", "not", "vaapi")]),
+    "qp": when([("encoder", "is", ["auto", "vaapi"])]), "vaapi_device": when([("encoder", "is", ["auto", "vaapi"])]),
+}
+
+# The beat lights' settings, but the switch that turns them off
+for _dest in ("beats_leave_out", "beats_opacity", "beats_size", "beats_life", "beats_from", "beats_x", "beats_y",
+              "beats_random_x", "beats_random_y", "beats_depth", "beats_to_x", "beats_to_y", "beats_random_to_x",
+              "beats_random_to_y"):
+    SHOWN[_dest] = LIGHTS
+
+# The page's groups of settings, in order: name, when the group is shown
+# (a rule as above, None: always) and its options. Options named nowhere
+# here land in Advanced
 GROUPS = [
-    ("Cover", "", ["cover_aspect", "cover_size", "cover_width", "cover_shadow", "cover_shadow_size",
-                   "cover_shadow_y", "cover_loop", "cover_fade"]),
-    ("Background", "", ["background_opacity", "background_color", "still_background", "background_x",
-                        "background_y", "background_zoom"]),
-    ("Title and lyrics", "", ["title", "artist", "title_x", "title_y", "avatar_mirror", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
-                              "lyrics_offset", "bpm"]),
-    ("Under the title", "", ["panel", "vinyl_rpm", "notes_travel", "notes_wave", "notes_opacity",
-                                   "notes_pop", "notes_depth_start", "notes_depth_middle", "notes_depth", "words", "words_every"]),
-    ("Beat lights", "panel:notes", ["notes_no_rhythm", "beats_leave_out", "beats_opacity", "beats_size", "beats_life",
-                                    "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_depth",
-                                    "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
-    ("Opening and end", "", ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
-    ("Time", "", ["time", "time_position", "time_size", "time_x", "time_y"]),
-    ("Elapsed time", "time:elapsed", ["elapsed_position", "elapsed_align", "elapsed_x", "elapsed_y",
-                                      "elapsed_size"]),
-    ("Remaining time", "time:remaining", ["remaining_position", "remaining_align", "remaining_x", "remaining_y",
-                                          "remaining_size"]),
-    ("Total time", "time:total", ["total_position", "total_align", "total_x", "total_y", "total_size"]),
-    ("Background effects", "", ["fx", "fx_speed", "fx_over_text", "glow", "glow_smooth", "no_pulse"]),
-    ("Spectrum", "", ["spectrum", "spectrum_opacity", "spectrum_color", "bands", "gain", "smooth"]),
-    ("Ring", "spectrum:ring", ["ring_from", "ring_mirror", "ring_length", "ring_rest", "ring_offset", "ring_depth",
-                      "ring_shadow"]),
-    ("Wave", "spectrum:wave", ["wave_height", "wave_opacity", "wave_progress", "no_wave_head", "wave_head_width",
-                               "wave_head_opacity", "wave_head_height", "wave_head_color"]),
-    ("Video file", "", ["size", "fps", "quality", "codec", "bits", "encoder", "jobs"]),
+    ("Cover", None, ["cover_aspect", "cover_size", "cover_width", "cover_shadow", "cover_shadow_size",
+                     "cover_shadow_y", "cover_loop", "cover_fade"]),
+    ("Background", None, ["background_opacity", "background_color", "still_background", "background_x",
+                          "background_y", "background_zoom"]),
+    ("Title and lyrics", None, ["title", "artist", "title_x", "title_y", "avatar_mirror", "lyric_size", "font", "panel",
+                                "drum", "ahead", "fit_min", "keep_semicolons", "lyrics_offset", "bpm"]),
+    ("Record", panel_is("vinyl"), ["vinyl_rpm"]),
+    ("Music notes", NOTES, ["notes_travel", "notes_wave", "notes_opacity", "notes_pop", "notes_depth_start",
+                            "notes_depth_middle", "notes_depth"]),
+    ("Beat lights", NOTES, ["notes_no_rhythm", "beats_leave_out", "beats_opacity", "beats_size", "beats_life",
+                            "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_depth",
+                            "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
+    ("Words", panel_is("words"), ["words", "words_every"]),
+    ("Opening and end", None, ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
+    ("Time", None, ["time", "time_position", "time_size", "time_x", "time_y"]),
+    ("Elapsed time", when([("time", "has", "elapsed")]), ["elapsed_position", "elapsed_align", "elapsed_x",
+                                                           "elapsed_y", "elapsed_size"]),
+    ("Remaining time", when([("time", "has", "remaining")]), ["remaining_position", "remaining_align", "remaining_x",
+                                                               "remaining_y", "remaining_size"]),
+    ("Total time", when([("time", "has", "total")]), ["total_position", "total_align", "total_x", "total_y",
+                                                       "total_size"]),
+    ("Background effects", None, ["fx", "fx_speed", "fx_over_text", "glow", "glow_smooth", "no_pulse"]),
+    ("Spectrum", None, ["spectrum", "spectrum_opacity", "spectrum_color", "bands", "gain", "smooth"]),
+    ("Ring", when([("spectrum", "has", "ring")]), ["ring_from", "ring_mirror", "ring_length", "ring_rest",
+                                                   "ring_offset", "ring_depth", "ring_shadow"]),
+    ("Wave", when([("spectrum", "has", "wave")]), ["wave_height", "wave_opacity", "wave_progress", "no_wave_head",
+                                                   "wave_head_width", "wave_head_opacity", "wave_head_height",
+                                                   "wave_head_color"]),
+    ("Video file", None, ["size", "fps", "quality", "codec", "bits", "encoder", "jobs"]),
 ]
 
 # Sliders: lowest, highest and step
@@ -189,7 +248,7 @@ RANGES = {
 # Names shown where the option's own name says too little
 LABELS = {
     "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
-    "panel": "Show", "vinyl_rpm": "Record speed", "notes_travel": "Notes take", "notes_wave": "Staff waves",
+    "panel": "Under the title", "vinyl_rpm": "Record speed", "notes_travel": "Notes take", "notes_wave": "Staff waves",
     "title_x": "Title, to the right", "title_y": "Title, down",
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out",
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
@@ -275,7 +334,7 @@ def make_schema():
 
         item = {"dest": a.dest, "flag": flags[0], "help": " ".join((a.help or "").split()),
                 "label": LABELS.get(a.dest, a.dest.replace("_", " ").capitalize()),
-                "group": grouped.get(a.dest, "Advanced"), "perSong": a.dest in PER_SONG,
+                "group": grouped.get(a.dest, "Advanced"), "perSong": a.dest in PER_SONG, "when": SHOWN.get(a.dest),
                 "unit": UNITS.get(a.dest, "")}
 
         if isinstance(a, argparse._StoreTrueAction):
@@ -1949,8 +2008,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
             elif parts == ["api", "state"]:
                 self.reply(200, {"songs": self.library.songs(), "schema": SCHEMA,
-                                 "groups": [{"name": n, "needs": needs} for n, needs, _ in GROUPS] +
-                                           [{"name": "Advanced", "needs": ""}],
+                                 "groups": [{"name": n, "when": rule} for n, rule, _ in GROUPS] +
+                                           [{"name": "Advanced", "when": None}],
                                  "builtin": BUILTIN, "presets": read_json(os.path.join(CONFIG, "presets.json"), {}),
                                  "posterPresets": poster_presets(),
                                  "last": clean_settings(read_json(os.path.join(CONFIG, "last.json"), {}), True),
