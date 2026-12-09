@@ -156,9 +156,12 @@ LYRICS = panel_is("drum")
 
 # Switches shown the other way round: on for what the option turns off,
 # where that reads more plainly (Lyrics on, rather than No lyrics off)
-INVERTED = {"no_lyrics"}
+INVERTED = {"no_lyrics", "notes_no_rhythm"}
 NOTES = panel_is("notes")
-LIGHTS = when([("@panel", "is", "notes"), ("notes_no_rhythm", "off", None)])
+# The beat lights: with the music notes unless switched off there, with
+# anything else under the title when switched on
+LIGHTS = when([("@panel", "is", "notes"), ("notes_no_rhythm", "off", None)],
+              [("@panel", "not", "notes"), ("beats", "on", None)])
 TIME = when([("time", "any", None)])
 HEAD = when([("wave_progress", "gt", 0), ("no_wave_head", "off", None)])
 
@@ -173,6 +176,7 @@ SHOWN = {
     "drum": LYRICS, "ahead": LYRICS, "fit_min": LYRICS, "keep_semicolons": LYRICS, "lyrics_offset": LYRICS,
     "bpm": panel_is("drum", "words"),
     "no_lyrics": when([("@lyrics", "on", None)]),
+    "beats": when([("@panel", "not", "notes")]), "notes_no_rhythm": NOTES,
     "panel": when([("@lyrics", "off", None)], [("no_lyrics", "on", None)]),
     "intro": when([("no_intro", "off", None)]), "intro_length": when([("no_intro", "off", None)]),
     "time_position": TIME, "time_size": TIME, "time_x": TIME, "time_y": TIME,
@@ -211,7 +215,7 @@ GROUPS = [
     ("Record", panel_is("vinyl"), ["vinyl_rpm"]),
     ("Music notes", NOTES, ["notes_travel", "notes_wave", "notes_opacity", "notes_pop", "notes_depth_start",
                             "notes_depth_middle", "notes_depth"]),
-    ("Beat lights", NOTES, ["notes_no_rhythm", "beats_leave_out", "beats_opacity", "beats_size", "beats_life",
+    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_leave_out", "beats_opacity", "beats_size", "beats_life",
                             "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_depth",
                             "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
     ("Words", panel_is("words"), ["words", "words_every"]),
@@ -268,7 +272,7 @@ LABELS = {
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out",
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
     "notes_depth": "Staff depth, end",
-    "notes_no_rhythm": "No beat lights", "beats_leave_out": "Leave out",
+    "notes_no_rhythm": "Beat lights", "beats": "Beat lights", "beats_leave_out": "Leave out",
     "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
     "beats_from": "Come from", "beats_random_x": "Start random, across",

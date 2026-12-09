@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.28, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.29, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -569,6 +569,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--notes-opacity`, `--notes-pop` | 0.9, 0.5 | how much the notes and the staff show (opacity); how far a note comes out of the staff when heard; each 0 - 1 |
 | `--notes-depth-start`, `--notes-depth-middle`, `--notes-depth` | 0, 0.1, 0.4 | how far into the screen the staff is at its start (left), its middle and its end (right), each 0 (at the screen) - 2; at 1 a fifth of its size. It bends along a smooth curve through the three, seen in perspective: 0, 0.25, 1 bends the end away strongly, 1, 0, 1 has both ends far and the middle near, 0, 1, 0 the middle sinking away. The end's depth also sets how fast the beat lights go in |
 | `--notes-no-rhythm` | | no beat lights under the staff |
+| `--beats` | | the beat lights behind the lyrics too, or whatever else is under the title (the record, the spectrum, the words, nothing): the same lights, set by the `--beats-...` options below, from where the lyrics start. In the GUI the Beat lights switch of the Beat lights settings |
 | `--beats-leave-out` | none | beat lights not to show: one or several of `kick` (the bass drum, the largest), `snare`, `hat`, comma separated |
 | `--beats-opacity`, `--beats-size` | 0.9, 1 | how bright the beat lights are, 0 - 2 (above 1 their cores burn white); how large, times their own size, 0.2 - 4 |
 | `--beats-life`, `--beats-depth` | 2.4, 0.4 | seconds a light lasts, sinking away and fading; how fast it goes into the screen, 0 (stays where it flares up, only fading) - 3 |

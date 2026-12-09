@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.29 (2026-12-09)
+
+- Video: the beat lights with the lyrics too, `--beats`: behind the lyric drum, or the record, the
+  spectrum or the words, with the same settings as under the music notes. In the GUI the Beat
+  lights settings are always there, with a Beat lights switch (off by default but with the music
+  notes).
+
 ## 0.9.28 (2026-12-09)
 
 - Video: the part of its picture or video the cover shows: `--cover-x`, `--cover-y` and

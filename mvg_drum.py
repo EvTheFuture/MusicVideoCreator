@@ -858,7 +858,7 @@ def prepare(opts, work):
     pcm = ""
 
     if opts.fx != "none" or opts.glow or opts.spectrum or opts.panel in ("vinyl", "visualizer", "notes") or \
-            opts.analyse:
+            opts.analyse or opts.beats:
         # Two channels, interleaved, for the ring's left and right halves
         pcm = os.path.join(work, "audio.f32")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.audio, "-ac", str(opts.channels),
@@ -2087,6 +2087,11 @@ def build_parser():
     p.add_argument("--notes-no-rhythm", action="store_true",
                    help="no beat lights under the staff (the kick, the snare and the hi-hat as lights going "
                         "into the screen)")
+    p.add_argument("--beats", action="store_true",
+                   help="the beat lights behind the lyrics too, or whatever else is under the title: the kick, the "
+                        "snare and the hi-hat as lights going into the screen, set by the --beats-... options. "
+                        "With the music notes (--panel notes) they are there without this, unless "
+                        "--notes-no-rhythm")
     p.add_argument("--beats-leave-out", type=beat_kinds, default=[], metavar="KINDS",
                    help="beat lights not to show, one or several of kick (the bass drum, the largest), snare "
                         "and hat (the hi-hat), comma separated; default none")
@@ -2376,7 +2381,7 @@ def main(argv=None):
         "notesPop": max(0.0, min(1.0, opts.notes_pop)), "notesDepth": max(0.0, min(2.0, opts.notes_depth)),
         "notesDepthStart": max(0.0, min(2.0, opts.notes_depth_start)),
         "notesDepthMiddle": max(0.0, min(2.0, opts.notes_depth_middle)),
-        "notesRhythm": not opts.notes_no_rhythm,
+        "notesRhythm": not opts.notes_no_rhythm, "beatsOn": opts.beats and opts.panel != "notes",
         "beats": {"leaveOut": opts.beats_leave_out, "opacity": max(0.0, min(2.0, opts.beats_opacity)),
                   "size": max(0.2, min(4.0, opts.beats_size)), "life": max(0.3, min(10.0, opts.beats_life)),
                   "depth": max(0.0, min(3.0, opts.beats_depth)), "toX": max(-0.5, min(1.5, opts.beats_to_x)),
@@ -2427,7 +2432,7 @@ def main(argv=None):
 
     # The music's notes: kept from before, else found now (--analyse: found
     # anew, and nothing else done). The page is written again with them
-    if opts.analyse or opts.panel == "notes":
+    if opts.analyse or opts.panel == "notes" or opts.beats:
         track = None if opts.analyse else load_analysis(folder, opts.audio)
         track = track or analyse(opts, work, page, procs, folder)
 
