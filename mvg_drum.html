@@ -1082,37 +1082,92 @@ function drawStaff(sec) {
     const rhythmAt = h - tall * 0.2;
     sg2.clearRect(0, 0, w, h);
 
-    // The cloth in 3D: from the pole it runs to the right and turns into
-    // the screen more and more along it, as a curve walked in small steps
-    // whose heading turns by up to 85 degrees at its free end (at full
-    // --notes-depth). Seen from a camera above it, it bends away, shrinks
-    // and climbs towards the horizon; it is made longer the more it bends,
-    // so its far end still reaches well to the right. At no bend it runs
-    // flat from 2 % to 98 % of the width. The waves move its middle and turn it (wide near,
-    // narrow far)
+    // How far into the screen the cloth is along it: chosen at its start,
+    // its middle and its free end (--notes-depth-start, -middle and
+    // --notes-depth), each 0 (at the screen) to 2. At 1 a part is four times
+    // as far as the screen, a fifth of its size. Between the three a smooth
+    // curve: the parabola through them, its slopes held back where it would
+    // swing past them (never nearer than the screen, never a bump between
+    // two equal depths), so 0, 0.1 and 0.4 (the defaults) and 0, 0.25 and
+    // 1 are the gentle and the strong bend of a flag's end turning away
     const steps = 240;
-    const run = w * 0.96 * (1 + CFG.notesDepth * 0.5) / steps;
-    const focal = w * 0.55;
-    const cx = w * 0.55;
-    const cy = middle - tall * 0.45;
+    const zs = [CFG.notesDepthStart * 4, CFG.notesDepthMiddle * 4, CFG.notesDepth * 4];
+    const slope = function (u) {
+        return zs[0] * (4 * u - 3) + zs[1] * (4 - 8 * u) + zs[2] * (4 * u - 1);
+    };
+    const ms = [slope(0), slope(0.5), slope(1)];
+    const rises = [(zs[1] - zs[0]) * 2, (zs[2] - zs[1]) * 2];
+
+    for (let n = 0; n < 2; n++) {
+
+        if (rises[n] === 0) {
+            ms[n] = 0;
+            ms[n + 1] = 0;
+        }
+
+        if (ms[n] * rises[n] < 0) {
+            ms[n] = 0;
+        }
+
+        if (ms[n + 1] * rises[n] < 0) {
+            ms[n + 1] = 0;
+        }
+    }
+
+    for (let n = 0; n < 2; n++) {
+
+        if (rises[n] === 0) {
+            continue;
+        }
+
+        const al = ms[n] / rises[n];
+        const be = ms[n + 1] / rises[n];
+        const r = al * al + be * be;
+
+        if (r > 9) {
+            ms[n] = 3 * al / Math.sqrt(r) * rises[n];
+            ms[n + 1] = 3 * be / Math.sqrt(r) * rises[n];
+        }
+    }
+
+    const depth = function (u) {
+        const n = u < 0.5 ? 0 : 1;
+        const t = (u - n * 0.5) * 2;
+        const t2 = t * t;
+        const t3 = t2 * t;
+
+        return Math.max(0, (2 * t3 - 3 * t2 + 1) * zs[n] + (t3 - 2 * t2 + t) * 0.5 * ms[n] +
+                           (3 * t2 - 2 * t3) * zs[n + 1] + (t3 - t2) * 0.5 * ms[n + 1]);
+    };
+
+    // Seen in perspective towards a point a little above the middle: past
+    // the right edge when the end is the deeper, past the left when the
+    // start is, between them as deep as they are. Then spread across, as
+    // far as its two ends would reach on their own: a start or an end far
+    // in stays at its edge, a middle far in sinks away between them. The
+    // waves move its middle and turn it (wide near, narrow far)
+    const ends = zs[0] + zs[2];
+    const vx = ends > 0 ? w * (1.02 - 1.04 * zs[0] / ends) : w * 0.5;
+    const vy = middle - tall * 0.1 * Math.min(1, Math.max(zs[0], zs[1], zs[2]) / 4);
     const cloth = [];
-    let x3 = w * 0.02;
-    let z3 = 0;
 
     for (let i = 0; i <= steps; i++) {
         const u = i / steps;
-        const turn = CFG.notesDepth * 1.48 * Math.pow(u, 1.25);
-
-        if (i > 0) {
-            x3 += Math.cos(turn) * run;
-            z3 += Math.sin(turn) * run;
-        }
-
+        const far = 1 / (1 + depth(u));
+        const flatX = w * (0.02 + u * 0.96);
         const k = u * 9 - phase;
-        const far = focal / (focal + z3);
         const dy = Math.sin(k) * tall * 0.14 * wave * (0.25 + u);
-        cloth.push({ x: cx + (x3 - cx) * far, y: cy + (middle + dy - cy) * far,
+        cloth.push({ x: vx + (flatX - vx) * far, y: vy + (middle + dy - vy) * far,
                      s: (1 + Math.cos(k) * 0.32 * wave * (0.2 + u)) * far, far: far });
+    }
+
+    const from = cloth[0].x;
+    const span = cloth[steps].x - from;
+    const left = w * (0.04 * cloth[0].far - 0.02);
+    const right = w * (1.02 - 0.04 * cloth[steps].far);
+
+    for (const p of cloth) {
+        p.x = span > 0 ? left + (p.x - from) / span * (right - left) : p.x;
     }
 
     // At u along the cloth (0 the pole, 1 the free end), on the screen:

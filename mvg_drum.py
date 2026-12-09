@@ -1795,9 +1795,16 @@ def build_parser():
                    help="how much the notes and the staff show, 0 - 1 (default 0.9)")
     p.add_argument("--notes-pop", type=float, default=0.5, metavar="STRENGTH",
                    help="how far a note comes out of the staff when it is heard, 0 - 1 (default 0.5)")
-    p.add_argument("--notes-depth", type=float, default=0.4, metavar="STRENGTH",
-                   help="how far the staff's free end bends into the screen, and how fast the beat lights go "
-                        "into it, 0 (flat) - 1 (default 0.4)")
+    p.add_argument("--notes-depth-start", type=float, default=0.0, metavar="DEPTH",
+                   help="how far into the screen the staff is where it starts, on the left: 0 at the screen "
+                        "(default) - 2 far in; 1 is a fifth of its size")
+    p.add_argument("--notes-depth-middle", type=float, default=0.1, metavar="DEPTH",
+                   help="how far into the screen the staff is in its middle, 0 - 2 (default 0.1); with the "
+                        "start and the end it bends along a smooth curve through the three")
+    p.add_argument("--notes-depth", type=float, default=0.4, metavar="DEPTH",
+                   help="how far into the screen the staff's free end, on the right, is, 0 - 2 (default 0.4), "
+                        "and how fast the beat lights go into it. 0, 0.25 and 1 for start, middle and end "
+                        "bend it strongly")
     p.add_argument("--notes-no-rhythm", action="store_true",
                    help="no beat lights under the staff (the kick, the snare and the hi-hat as lights going "
                         "into the screen)")
@@ -2002,7 +2009,9 @@ def main(argv=None):
         "rows": rows, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)), "words": words,
         "wordsEvery": max(1.0, opts.words_every), "notesTravel": max(1.0, min(30.0, opts.notes_travel)),
         "notesWave": max(0.0, min(1.0, opts.notes_wave)), "notesOpacity": max(0.0, min(1.0, opts.notes_opacity)),
-        "notesPop": max(0.0, min(1.0, opts.notes_pop)), "notesDepth": max(0.0, min(1.0, opts.notes_depth)),
+        "notesPop": max(0.0, min(1.0, opts.notes_pop)), "notesDepth": max(0.0, min(2.0, opts.notes_depth)),
+        "notesDepthStart": max(0.0, min(2.0, opts.notes_depth_start)),
+        "notesDepthMiddle": max(0.0, min(2.0, opts.notes_depth_middle)),
         "notesRhythm": not opts.notes_no_rhythm, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,

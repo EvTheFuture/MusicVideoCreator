@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.16 (2026-12-09)
+
+- Video, music notes: the staff's depth into the screen chosen at three places, its start, middle
+  and end (`--notes-depth-start`, `--notes-depth-middle`, `--notes-depth`, each 0 - 2), with a
+  smooth curve through them seen in perspective: an end far in stays at its edge, a middle far in
+  sinks away between them. 0, 0.1 and 0.4 (the defaults) and 0, 0.25 and 1 are the gentle and the
+  strong bend of the earlier single setting. Replaces the 3D curve of the staff in 0.9.14, whose
+  notes crowded together at strong bends. The GUI calls the notes' opacity Notes opacity.
+
 ## 0.9.15 (2026-12-09)
 
 - GUI: a button back to the default (a round arrow) beside every setting, in Settings at the end
