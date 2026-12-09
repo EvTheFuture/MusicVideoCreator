@@ -195,10 +195,14 @@ SHOWN = {
 }
 
 # The beat lights' settings, but the switch that turns them off
-for _dest in ("beats_leave_out", "beats_opacity", "beats_size", "beats_life", "beats_from", "beats_x", "beats_y",
+for _dest in ("beats_leave_out", "beats_color_1", "beats_color_2", "beats_opacity", "beats_size", "beats_life", "beats_from", "beats_x", "beats_y",
               "beats_random_x", "beats_random_y", "beats_depth", "beats_to_x", "beats_to_y", "beats_random_to_x",
               "beats_random_to_y"):
     SHOWN[_dest] = LIGHTS
+
+# A colour's chance only with the colour
+for _n in ("1", "2"):
+    SHOWN["beats_chance_" + _n] = [alt + [["beats_color_" + _n, "on", None]] for alt in LIGHTS]
 
 # The page's groups of settings, in order: name, when the group is shown
 # (a rule as above, None: always) and its options. Options named nowhere
@@ -215,9 +219,10 @@ GROUPS = [
     ("Record", panel_is("vinyl"), ["vinyl_rpm"]),
     ("Music notes", NOTES, ["notes_travel", "notes_wave", "notes_opacity", "notes_pop", "notes_depth_start",
                             "notes_depth_middle", "notes_depth"]),
-    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_leave_out", "beats_opacity", "beats_size", "beats_life",
-                            "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_depth",
-                            "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
+    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_leave_out", "beats_color_1", "beats_chance_1",
+                           "beats_color_2", "beats_chance_2", "beats_opacity", "beats_size", "beats_life",
+                           "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_depth",
+                           "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
     ("Words", panel_is("words"), ["words", "words_every"]),
     ("Opening and end", None, ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
     ("Time", None, ["time", "time_position", "time_size", "time_x", "time_y"]),
@@ -257,7 +262,7 @@ RANGES = {
     "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "notes_travel": (2, 20, 0.5),
     "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5), "notes_opacity": (0, 1, 0.05), "notes_pop": (0, 1, 0.05),
     "title_x": (-600, 600, 2), "title_y": (-500, 500, 2),
-    "beats_opacity": (0, 2, 0.05), "beats_size": (0.2, 4, 0.05), "beats_life": (0.3, 10, 0.1),
+    "beats_chance_1": (0, 1, 0.05), "beats_chance_2": (0, 1, 0.05), "beats_opacity": (0, 2, 0.05), "beats_size": (0.2, 4, 0.05), "beats_life": (0.3, 10, 0.1),
     "beats_depth": (0, 3, 0.05), "beats_to_x": (-0.5, 1.5, 0.01), "beats_to_y": (-600, 600, 2),
     "beats_y": (-600, 600, 2), "beats_x": (-1100, 1100, 2), "beats_random_x": (0, 1100, 2), "beats_random_y": (0, 600, 2),
     "beats_random_to_x": (0, 1100, 2), "beats_random_to_y": (0, 600, 2),
@@ -273,7 +278,8 @@ LABELS = {
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
     "notes_depth": "Staff depth, end",
     "notes_no_rhythm": "Beat lights", "beats": "Beat lights", "beats_leave_out": "Leave out",
-    "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
+    "beats_color_1": "Colour 1", "beats_chance_1": "Colour 1, chance", "beats_color_2": "Colour 2",
+    "beats_chance_2": "Colour 2, chance", "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
     "beats_from": "Come from", "beats_random_x": "Start random, across",
     "beats_random_y": "Start random, up and down", "beats_random_to_x": "End random, across",

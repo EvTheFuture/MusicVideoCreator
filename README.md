@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.29, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.30, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -571,6 +571,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--notes-no-rhythm` | | no beat lights under the staff |
 | `--beats` | | the beat lights behind the lyrics too, or whatever else is under the title (the record, the spectrum, the words, nothing): the same lights, set by the `--beats-...` options below, from where the lyrics start. In the GUI the Beat lights switch of the Beat lights settings |
 | `--beats-leave-out` | none | beat lights not to show: one or several of `kick` (the bass drum, the largest), `snare`, `hat`, comma separated |
+| `--beats-color-1`, `--beats-chance-1`, `--beats-color-2`, `--beats-chance-2` | none, 0.5, none, 0.5 | two colours of one's own for the beat lights (`#rrggbb`), and the chance of each light getting each, 0 - 1. What is left of 1 keeps the cover's colours: 0.5 and 0.5 shares the lights between the two, 0.25 for one alone leaves three quarters as they were; chances adding up to more than 1 are shared out as they are set. Which light gets which is the same in every render |
 | `--beats-opacity`, `--beats-size` | 0.9, 1 | how bright the beat lights are, 0 - 2 (above 1 their cores burn white); how large, times their own size, 0.2 - 4 |
 | `--beats-life`, `--beats-depth` | 2.4, 0.4 | seconds a light lasts, sinking away and fading; how fast it goes into the screen, 0 (stays where it flares up, only fading) - 3 |
 | `--beats-to-x`, `--beats-to-y` | 0.82, 0 | where the lights go: across the panel, 0 its left - 1 its right; moved down in px at 1080p (less than 0: up) |

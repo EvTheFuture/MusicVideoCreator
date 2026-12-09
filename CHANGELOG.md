@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.30 (2026-12-09)
+
+- Video: two colours of one's own for the beat lights, each with the chance of a light getting it
+  (`--beats-color-1`, `--beats-chance-1`, `--beats-color-2`, `--beats-chance-2`); the lights left
+  over keep the cover's colours. In the GUI under Beat lights: Colour 1 and 2, each with its chance
+  once set.
+
 ## 0.9.29 (2026-12-09)
 
 - Video: the beat lights with the lyrics too, `--beats`: behind the lyric drum, or the record, the

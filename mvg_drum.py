@@ -2095,6 +2095,18 @@ def build_parser():
     p.add_argument("--beats-leave-out", type=beat_kinds, default=[], metavar="KINDS",
                    help="beat lights not to show, one or several of kick (the bass drum, the largest), snare "
                         "and hat (the hi-hat), comma separated; default none")
+    p.add_argument("--beats-color-1", type=colour, default=None, metavar="#rrggbb",
+                   help="a colour of one's own for some of the beat lights, in place of the cover's colours "
+                        "(default: none, all from the cover): each light has the chance --beats-chance-1 of "
+                        "getting it")
+    p.add_argument("--beats-chance-1", type=float, default=0.5, metavar="PART",
+                   help="how large a part of the beat lights get --beats-color-1, 0 - 1 (default 0.5). The two "
+                        "chances together are at most all of the lights: what is left of 1 keeps the cover's "
+                        "colours")
+    p.add_argument("--beats-color-2", type=colour, default=None, metavar="#rrggbb",
+                   help="a second colour of one's own for the beat lights, as --beats-color-1")
+    p.add_argument("--beats-chance-2", type=float, default=0.5, metavar="PART",
+                   help="how large a part of the beat lights get --beats-color-2, 0 - 1 (default 0.5)")
     p.add_argument("--beats-opacity", type=float, default=0.9, metavar="STRENGTH",
                    help="how bright the beat lights are, 0 - 2 (default 0.9); above 1 their cores burn white")
     p.add_argument("--beats-size", type=float, default=1.0, metavar="TIMES",
@@ -2393,7 +2405,10 @@ def main(argv=None):
                                           else 0.0 if opts.beats_from == "places" else 466.0 * spread)),
                   "randomToX": max(0.0, min(2000.0, opts.beats_random_to_x)),
                   "randomToY": max(0.0, min(2000.0, opts.beats_random_to_y)), "y": max(-1000.0, min(1000.0, opts.beats_y)),
-                  "x": max(-2000.0, min(2000.0, opts.beats_x))}, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
+                  "x": max(-2000.0, min(2000.0, opts.beats_x)),
+                  "colours": [[c, max(0.0, min(1.0, chance))] for c, chance in
+                              ((opts.beats_color_1, opts.beats_chance_1), (opts.beats_color_2, opts.beats_chance_2))
+                              if c and chance > 0]}, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
         "glowSmooth": opts.glow_smooth,
