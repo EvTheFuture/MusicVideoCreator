@@ -2,6 +2,24 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.23 (2026-12-09)
+
+Faster renders, every frame the same as before to the last pixel (checked by comparing the captured
+frames of renders before and after, with one worker and with several).
+
+- After a render a line tells where the workers' time went: per frame the drawing, the capturing and
+  the encoding, and how long the workers took to be ready.
+- More workers by default: half the CPU threads up to 16 (8 before), no more than there is about
+  1 GB of free memory for each; and a worker for each second of video (4 s before), so a short test
+  render uses them too.
+- A worker starting in the middle of the song runs the frames before its own with the canvases not
+  shown, so Chromium does not fill them in for nobody: about a tenth of the time they took.
+- Music notes: each glowing shape cost two layers the size of the whole canvas; now only as far as
+  the note reaches. The canvas goes on under the staff only as far as a beat light can get, not half
+  a frame always. Together about a fifth off a frame's time with the notes.
+- A frame's picture is taken out of Chromium's reply without reading megabytes of it as JSON, a
+  third of the time in which Python's workers wait for each other.
+
 ## 0.9.22 (2026-12-09)
 
 - Video, music notes: the beat lights' randomness set apart for where they start and where they go,

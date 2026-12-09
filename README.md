@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.22, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.23, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -470,11 +470,17 @@ Per 1080p frame about 6 ms go to updating the page and 90 ms to Chromium's scree
 50 ms is a fixed cost even for an empty page (making the frame, reading it back, JPEG). Encoding is not
 the bottleneck. So:
 
-- `-j/--jobs N` (default: half the CPU threads, at most 8) gives each of N Chromium workers a stretch of
-  the song; the parts are joined without re-encoding. Every worker first runs the earlier frames without
-  drawing them (and the last 2 s fully), so stars, spectrum and drum rolls continue exactly across the
-  cut: the result matches a single worker. 2 workers on 2 cores: 1.4x; more cores, more gain. About
-  300 MB of memory per worker.
+- `-j/--jobs N` (default: half the CPU threads, at most 16, and no more than there is about 1 GB of
+  free memory for each at 1080p) gives each of N Chromium workers a stretch of the song, a second of
+  video or more; the parts are joined without re-encoding. Every worker first runs the earlier frames
+  without drawing them (and the last 2 s fully, but with its canvases not shown, which is most of a
+  frame's work), so stars, spectrum and drum rolls continue exactly across the cut: the result
+  matches a single worker, frame for frame. 2 workers on 2 cores: 1.4x; more cores, more gain. About
+  600 MB of memory per worker at 1080p.
+- After a render a line tells where the workers' time went, per frame: drawing (the page's scripts),
+  capturing (Chromium painting the page and handing over the picture) and encoding (waiting for
+  ffmpeg to take it, long only when the encoder is what holds the render up), and how long the
+  workers took to be ready for their first frame.
 - `--gpu` lets Chromium draw with Vulkan through ANGLE, which Chromium's docs name for headless Linux
   without X11. On AMD that is Mesa RADV. It can only cut the drawing part, so the gain differs per
   machine.
@@ -487,7 +493,8 @@ the bottleneck. So:
 Measured on a Ryzen 7 (16 threads) with a Radeon 780M, 60 s at 1080p with stars, glow and spectrum,
 VAAPI encoding: 4 workers 37 fps, 6 workers 45, 8 workers 50, 12 workers 52. `--gpu` drawing gave no
 gain over software drawing (the screenshot's fixed cost dominates). So the defaults: 8 workers there
-(half the threads), VAAPI when it works, software drawing.
+(half the threads), VAAPI when it works, software drawing. The glowing music notes (`--panel notes`)
+are the heaviest to draw: several times a frame of the lyric drum.
 
 Alpine, for `--gpu` and `--encoder vaapi`:
 
@@ -555,7 +562,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--cover`, `--audio`, `--avatar` | from the song folder | own files instead; the cover may be a video (see Cover) |
 | `-q`, `--quality` | max | low, normal, high, max (see Quality and codec) |
 | `--codec` | hevc | hevc, av1, h264 (see Quality and codec) |
-| `-j`, `--jobs` | half the CPU threads, max 8 | parallel Chromium workers |
+| `-j`, `--jobs` | half the CPU threads, max 16, within free memory | parallel Chromium workers |
 | `--gpu` | off | Chromium draws with Vulkan (RADV on AMD) |
 | `--encoder` | auto | the GPU's encoder (VAAPI) when it works, else the CPU's; or force `vaapi` / `cpu` |
 | `-o` | `<folder>/<title>.mp4` | |

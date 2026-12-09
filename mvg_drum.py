@@ -63,7 +63,8 @@ Speed: --jobs renders stretches in parallel (one Chromium each, joined
 without re-encoding, identical to a straight render), the GPU's video
 encoder (VAAPI) is used when it works. On a Ryzen 7 with Radeon 780M:
 8 workers + VAAPI about 50 fps at 1080p, faster than real time. --gpu
-(Chromium drawing with Vulkan) works but gave no gain there.
+(Chromium drawing with Vulkan) works but gave no gain there. After a
+render a line tells where the workers' time went.
 
 Needs: python3 (stdlib only), ffmpeg, ffprobe, Chromium or Chrome.
 Alpine: apk add python3 ffmpeg chromium font-noto font-noto-thai
@@ -1617,6 +1618,10 @@ def render_part(n, i0, i1, ctx):
     ctx["procs"].append(proc)
     enc = None
 
+    # Where this worker's time goes, for the summary after the render
+    spent = {"ready": 0.0, "draw": 0.0, "shot": 0.0, "encode": 0.0, "frames": 0}
+    began = time.perf_counter()
+
     try:
         cdp = Cdp(ws)
         ready = open_page(cdp, opts, ctx["page"])
@@ -1633,27 +1638,37 @@ def render_part(n, i0, i1, ctx):
         enc = subprocess.Popen(segment_cmd(opts, i1 - i0, ctx["parts"][n]), stdin=subprocess.PIPE,
                                env=dict(os.environ, SVT_LOG="1"))
         ctx["procs"].append(enc)
+        kind = {"format": "png"} if opts.frame == "png" else {"format": "jpeg", "quality": opts.frame}
+        clock = time.perf_counter
+        spent["ready"] = clock() - began
 
         for i in range(i0, i1):
 
             if ctx["stop"].is_set():
                 return
 
+            t0 = clock()
             cdp.eval("frameAt(%d)" % i)
+            t1 = clock()
+            shot = cdp.shot(optimizeForSpeed=True, **kind)
+            t2 = clock()
 
-            if opts.frame == "png":
-                shot = cdp.shot(format="png", optimizeForSpeed=True)
-            else:
-                shot = cdp.shot(format="jpeg", quality=opts.frame, optimizeForSpeed=True)
-
+            # Waits here while the encoder has not taken the frames before
             enc.stdin.write(shot)
+            spent["draw"] += t1 - t0
+            spent["shot"] += t2 - t1
+            spent["encode"] += clock() - t2
+            spent["frames"] += 1
             ctx["tick"]()
 
+        t0 = clock()
         enc.stdin.close()
 
         if enc.wait() != 0:
             raise RuntimeError("ffmpeg failed on part %d" % n)
 
+        spent["encode"] += clock() - t0
+        ctx["spent"].append(spent)
         enc = None
     except (RuntimeError, OSError) as err:
         code = proc.poll()
@@ -1675,6 +1690,44 @@ def render_part(n, i0, i1, ctx):
         proc.wait()
         log.close()
         ctx["info_ready"].set()
+
+
+def default_jobs(width, height):
+    """The workers when --jobs is not given: one for every two CPU threads
+    (a worker keeps about one core busy, its Chromium and its encoder
+    taking turns), at most 16, and no more than there is memory free for:
+    about 1 GB each at 1080p, more with a larger frame."""
+
+    jobs = min(16, (os.cpu_count() or 2) // 2)
+
+    try:
+
+        with open("/proc/meminfo", encoding="ascii") as fh:
+            free = [int(line.split()[1]) for line in fh if line.startswith("MemAvailable:")]
+
+        if free:
+            each = 1048576 * max(1.0, width * height / (1920 * 1080))
+            jobs = min(jobs, int(free[0] / each))
+    except (OSError, ValueError):
+        pass
+
+    return max(1, jobs)
+
+
+def spent_line(spent):
+    """Where the workers' time went, in a line: how long until each could
+    start on its frames, and then per frame the drawing (the page's
+    scripts), the capturing (Chromium painting the page and handing over the
+    picture) and the encoding (waiting for ffmpeg to take it: long only
+    when the encoder is what holds the render up)."""
+
+    frames = max(1, sum(s["frames"] for s in spent))
+    ready = [s["ready"] for s in spent] or [0.0]
+
+    return "a worker's time per frame: %.0f ms drawing, %.0f ms capturing, %.0f ms encoding; ready after %s" % (
+        1000 * sum(s["draw"] for s in spent) / frames, 1000 * sum(s["shot"] for s in spent) / frames,
+        1000 * sum(s["encode"] for s in spent) / frames,
+        "%.1f s" % ready[0] if len(ready) == 1 else "%.1f to %.1f s" % (min(ready), max(ready)))
 
 
 def build_parser():
@@ -1950,7 +2003,8 @@ def build_parser():
     p.add_argument("--bits", type=int, choices=[8, 10],
                    help="colour depth, default 10 for hevc and av1 (no banding), 8 for h264")
     p.add_argument("-j", "--jobs", type=int, default=0,
-                   help="Chromium workers rendering in parallel, default half the CPU threads (max 8)")
+                   help="Chromium workers rendering in parallel, default half the CPU threads (at most 16, and no "
+                        "more than there is about 1 GB of free memory for each)")
     p.add_argument("--gpu", action="store_true", help="Chromium draws on the GPU (Vulkan, Mesa RADV on AMD)")
     p.add_argument("--encoder", choices=["auto", "cpu", "vaapi", "x264"], default="auto",
                    help="auto: the GPU's encoder (VAAPI) when a test encode works, else the CPU's "
@@ -2093,11 +2147,10 @@ def main(argv=None):
 
     # Each worker is a Chromium (a few threads) plus an encoder; parts of
     # at least 4 s so the warm-up does not outweigh the work
-    jobs = opts.jobs or max(1, min(8, (os.cpu_count() or 2) // 2))
-
     # A worker is worth starting for a second of video or more: what it
     # runs before its first frame is not painted on canvases, so it costs
     # little
+    jobs = opts.jobs or default_jobs(opts.width, opts.height)
     jobs = max(1, min(jobs, frames // opts.fps or 1))
     work = tempfile.mkdtemp(prefix="mvg-drum-")
 
@@ -2219,7 +2272,7 @@ def main(argv=None):
 
     ctx = {"opts": opts, "work": work, "folder": folder, "page": page, "parts": parts,
            "chrome": find_chrome(opts.chrome), "tick": tick, "errors": [], "stop": threading.Event(),
-           "info": None, "info_ready": threading.Event(), "procs": procs}
+           "info": None, "info_ready": threading.Event(), "procs": procs, "spent": []}
     threads = [threading.Thread(target=render_part, args=(k, cuts[k], cuts[k + 1], ctx), daemon=True)
                for k in range(jobs)]
 
@@ -2277,6 +2330,7 @@ def main(argv=None):
         sys.exit(1)
 
     progress.end()
+    print(spent_line(ctx["spent"]), file=sys.stderr)
     print("joining %d part%s and adding the song" % (jobs, "s" if jobs > 1 else ""), file=sys.stderr)
     listing = os.path.join(work, "parts.txt")
 
