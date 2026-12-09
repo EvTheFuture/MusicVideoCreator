@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.32 (2026-12-10)
+
+- GUI: the left and right arrow keys move the playhead half a second back and on, and the preview
+  follows. Not while the keys mean something else: in a text, on a slider, in a list, in a
+  rendered video or an open window.
+
 ## 0.9.31 (2026-12-10)
 
 - Video: the beat lights from one box of the frame to another, `--beats-boxes` with

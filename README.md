@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.31, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.32, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -68,7 +68,9 @@ always the current one.
 - **Preview** in the middle: a still of the video at the playhead, drawn by `mvg_drum.py --snapshot`
   in a few seconds after every change (or on request, with "Preview after changes" off). Under it
   the song in time: its sections as blocks, a tick per lyric line, and the playhead to click or
-  drag. Play plays the song; the preview is drawn where it is paused. With "Start and end boxes" on
+  drag. Play plays the song; the preview is drawn where it is paused. The left and right arrow keys
+  move the playhead half a second back and on, the preview following (not while a text, a slider
+  or a list has the keys). With "Start and end boxes" on
   under Beat lights, the two boxes the beat lights go between are drawn over the preview: green
   where they start, copper where they end. Drag a box (or its name) to move it, an edge or a corner
   to size it, down to a line or a point, and past the frame's edges; the round point in each says

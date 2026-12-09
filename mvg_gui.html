@@ -2249,7 +2249,7 @@ dialog p {
                 <pre id="shotError" hidden></pre>
                 <iframe id="checkView" title="The lyric drum alone, live with the song" hidden></iframe>
             </div>
-            <div id="timeline" title="Click or drag to move the playhead">
+            <div id="timeline" title="Click or drag to move the playhead. The left and right arrow keys move it half a second">
                 <div id="playhead"></div>
             </div>
 
@@ -8491,6 +8491,19 @@ document.addEventListener("keydown", function (ev) {
 
             return;
         }
+    }
+
+    // The left and right arrows move the playhead half a second, the
+    // preview following: not where the keys have a meaning of their own (a
+    // text, a slider, a list, a rendered video) or a window is open
+    if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") && S.song && !typing && !ev.ctrlKey && !ev.metaKey
+        && !ev.altKey && !ev.shiftKey && !(tag === "INPUT" && ["range", "radio"].includes(ev.target.type))
+        && !ev.target.isContentEditable && !(ev.target.closest && ev.target.closest("video"))
+        && !document.querySelector("dialog[open]")) {
+        ev.preventDefault();
+        seek(S.time + (ev.key === "ArrowLeft" ? -0.5 : 0.5));
+
+        return;
     }
 
     if (ev.key === " " && S.song && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "BUTTON" && tag !== "SELECT") {
