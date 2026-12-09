@@ -70,13 +70,14 @@ always the current one.
   the song in time: its sections as blocks, a tick per lyric line, and the playhead to click or
   drag. Play plays the song; the preview is drawn where it is paused. The left and right arrow keys
   move the playhead half a second back and on, the preview following (not while a text, a slider
-  or a list has the keys). With "Start and end boxes" on
+  or a list has the keys). With "Use start and end boxes" on
   under Beat lights, the two boxes the beat lights go between are drawn over the preview: green
   where they start, copper where they end. Drag a box (or its name) to move it, an edge or a corner
   to size it, down to a line or a point, and past the frame's edges; the round point in each says
   where most lights are (half of them to each side of it; a double click puts it back in the
   middle). Arrows from the one to the other show the ways the lights will take, as the boxes are
-  moved. "Light boxes" under the preview takes the boxes away to see the picture alone.
+  moved. "Show the boxes" under the preview takes the drawing away to see the picture alone: the
+  lights keep to the boxes, shown or not.
 - **Video** (the first tab): the video's cover, background and creator's picture, and what is in
   the song's folder and where each file came from (Mureka, you, rendered here). The cover to choose:
   Mureka's picture, its moving cover, or a picture or video of your own, added with a click,

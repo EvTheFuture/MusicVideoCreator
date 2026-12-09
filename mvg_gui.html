@@ -2259,7 +2259,7 @@ dialog p {
                 <button class="btn quiet" id="nextLine" title="To the next lyric line">Next line</button>
                 <span class="num" id="clock"></span>
                 <span id="lineNow"></span>
-                <label id="boxesLabel" hidden title="The beat lights' start and end boxes drawn over the preview, to move and size there. Shown while Start and end boxes is on under Beat lights"><input type="checkbox" id="boxesOn" checked> Light boxes</label>
+                <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
                 <label><input type="checkbox" id="auto" checked> Preview after changes</label>
                 <select class="field" id="previewHeight" aria-label="Preview size">
                     <option value="540">Draft, 540p</option>
@@ -5544,7 +5544,7 @@ function schedulePreview() {
 
 // ---------------------------------------------------------------- light boxes
 
-// The beat lights' start and end boxes (Start and end boxes, under Beat
+// The beat lights' start and end boxes (Use start and end boxes, under Beat
 // lights) over the preview. edit: the boxes as drawn, in parts of the
 // frame, each [left, top, width, height] with its point [x, y] in parts of
 // the box; drag: what the pointer holds

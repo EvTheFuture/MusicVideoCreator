@@ -291,7 +291,7 @@ LABELS = {
     "beats_color_1": "Colour 1", "beats_chance_1": "Colour 1, chance", "beats_color_2": "Colour 2",
     "beats_chance_2": "Colour 2, chance", "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
-    "beats_boxes": "Start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
+    "beats_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
     "beats_to_box": "End box", "beats_to_point": "End box, most at",
     "beats_from": "Come from", "beats_random_x": "Start random, across",
     "beats_random_y": "Start random, up and down", "beats_random_to_x": "End random, across",
