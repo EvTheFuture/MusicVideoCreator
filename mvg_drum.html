@@ -3011,16 +3011,23 @@ function drawSpectrum() {
 // put on an exact frame, and plays codecs only as the browser's build has
 // them
 const loop = CFG.loop;
+
+// The background's pictures: those of a video of its own (--background),
+// a loop as long as that video, or the cover video's own, in step with the
+// cover; none where the background is one picture
+const backLoop = CFG.bgLoop || (loop && loop.bg ? { count: loop.count, mode: loop.mode, dir: loop.bg } : null);
 let loopEdges = null;
 let loopShown = -1;
+let backShown = -1;
 
-function loopIndex(ms) {
+// Which of a loop's pictures the frame at ms shows
+function loopIndex(of, ms) {
 
-    const n = loop.count;
+    const n = of.count;
     const i = Math.round(ms / 1000 * CFG.fps);
 
     // Forwards then backwards: no jump at the end, whatever the video
-    if (loop.mode === "pingpong" && n > 1) {
+    if (of.mode === "pingpong" && n > 1) {
         const span = 2 * n - 2;
         const k = ((i % span) + span) % span;
 
@@ -3053,27 +3060,33 @@ function loopEdge(i) {
 
 async function showLoop(ms) {
 
-    const i = loopIndex(ms);
+    const name = function (i) {
+        return "/" + String(i).padStart(6, "0") + ".jpg";
+    };
+    const i = loop ? loopIndex(loop, ms) : -1;
+    const j = backLoop ? loopIndex(backLoop, ms) : -1;
+    const turned = i !== loopShown;
+    const waits = [];
 
-    if (i === loopShown) {
-        return;
+    if (turned) {
+        loopShown = i;
+        cover.src = loop.cover + name(i);
+        waits.push(cover.decode());
     }
 
-    loopShown = i;
-    const name = "/" + String(i).padStart(6, "0") + ".jpg";
-    cover.src = loop.cover + name;
-
-    // The background moves with the cover, unless it is one still picture
-    // (--still-background). Decoded before the frame is taken, so no frame
-    // shows the last picture
-    if (loop.bg) {
-        bg.src = loop.bg + name;
-        await Promise.all([cover.decode(), bg.decode()]);
-    } else {
-        await cover.decode();
+    // The background moves too, unless it is one still picture
+    if (j !== backShown) {
+        backShown = j;
+        bg.src = backLoop.dir + name(j);
+        waits.push(bg.decode());
     }
 
-    if (loopEdges) {
+    // Decoded before the frame is taken, so no frame shows the last picture
+    if (waits.length) {
+        await Promise.all(waits);
+    }
+
+    if (turned && loopEdges) {
         edge = loopEdge(i);
         ringTint();
     }
@@ -3224,7 +3237,7 @@ window.frame = async function (ms) {
 
     const dt = step(ms);
 
-    if (loop) {
+    if (loop || backLoop) {
         await showLoop(ms);
     }
 

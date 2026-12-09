@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.27 (2026-12-09)
+
+- Video: a background of its own, `--background FILE`: a picture, or a video that plays looped
+  behind everything at its own length, whatever the cover is (`--background-loop`,
+  `--background-fade` as the cover's). `--background-blur` and `--background-darken` say how much
+  of the background's look it gets, also one made from the cover: both 0 show it sharp, as it is.
+  `--still-background` and the part shown (`--background-x`, `-y`, `--background-zoom`) work on it
+  as on the cover's.
+
 ## 0.9.26 (2026-12-09)
 
 - Lyrics on and off: `--no-lyrics` leaves the lyrics out of a song with timed lyrics, which is then

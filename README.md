@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.26, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.27, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -230,8 +230,11 @@ colours from the edge of the cover frame showing, so they follow the video.
 |---|---|
 | `--cover-loop repeat\|pingpong` | `repeat` (default) starts over at the end; `pingpong` plays forwards then backwards, so there is no jump whatever the video (odd for motion with a direction, such as rain) |
 | `--cover-fade SECONDS` | with `repeat`: crossfades the video's last seconds into its first, hiding the jump of a video that does not loop by itself; the loop gets that much shorter (default 0) |
-| `--still-background [SECONDS]` | the background is one blurred still frame of the video (the one at SECONDS, default the first) while the cover plays: calmer behind the lyrics, and faster to render |
-| `--background-x`, `--background-y` | which part of the cover the blurred background is cut from: 0 the left or top end, 0.5 the middle (default), 1 the right or bottom end. There is room to move only where the cover is larger than the frame: up and down for a square cover in a 16:9 frame, both ways with a zoom |
+| `--background FILE` | a picture or video of its own for the background, in place of the cover's: a video plays looped behind everything at its own length, whatever the cover is, and one in the frame's shape (16:9) fills it as it is. It gets the background's look, as much as the next two say |
+| `--background-blur PX`, `--background-darken N` | how much the background is blurred (px at 1080p, 0 - 100, default 40) and darkened, its colours a little deeper with it (0 - 1, default 0.28). Both 0: the picture or video as it is, sharp; the cover's too |
+| `--background-loop repeat\|pingpong`, `--background-fade SECONDS` | how a `--background` video goes on at its end, as `--cover-loop` and `--cover-fade` for the cover's |
+| `--still-background [SECONDS]` | the background is one still frame of its video, the cover's or `--background`'s (the one at SECONDS, default the first), while the cover plays: calmer behind the lyrics, and faster to render |
+| `--background-x`, `--background-y` | which part of its picture (the cover, or `--background`) the background is cut from: 0 the left or top end, 0.5 the middle (default), 1 the right or bottom end. There is room to move only where the cover is larger than the frame: up and down for a square cover in a 16:9 frame, both ways with a zoom |
 | `--background-zoom` | enlarges the cover before the background is cut from it, 1 (default: it just fills the frame) to 8: a smaller part fills the background, and it can be moved both ways |
 | `--background-opacity N` | how much of the blurred background shows over the base colour, 0 - 1 (default 1): lower dims a background that is too bright. Only the background: cover, spectrum and text keep their strength |
 | `--background-color #rrggbb` | the base colour under the background, which it is dimmed towards (default black) |
@@ -251,7 +254,12 @@ a square one.
 ```sh
 python3 mvg_drum.py songs/<id>-<title> --cover clip.mp4 --cover-fade 0.5 --glow --spectrum ring
 python3 mvg_drum.py songs/<id>-<title> --cover clip.mp4 --cover-aspect 1:1 --cover-loop pingpong
+python3 mvg_drum.py songs/<id>-<title> --background loop.mp4 --background-blur 0 --background-darken 0.1
 ```
+
+A background video of its own (`--background`) is written as pictures the same way, in the frame's
+size: sharp ones (`--background-blur 0`) take about 0.2 - 0.5 MB per frame of its loop, blurred ones
+a fifth of that, and no more of it is written than the song is long.
 
 Costs of a cover video: the pictures take about 0.2 MB per frame of the loop in the temporary folder
 (60 MB for 10 s at 30 fps; no more of the video is used than the song is long; `TMPDIR=/path` puts

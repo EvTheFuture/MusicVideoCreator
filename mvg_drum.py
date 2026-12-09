@@ -756,20 +756,44 @@ def edge_colours(cover, crop="", n=192):
     return edges_of(raw, n)
 
 
-def backdrop(height):
-    """The blurred, darkened background made from the cover, as an ffmpeg
-    filter after scaling to the frame. The blur is 40 px at 1080p and scales
-    with the frame, so every size shows the same picture."""
+def chain(*filters):
+    """ffmpeg filters one after another, those that are empty left out."""
 
-    return "boxblur=%d:2,eq=brightness=-0.28:saturation=1.15" % max(2, round(40 * height / 1080))
+    return ",".join(f for f in filters if f)
+
+
+def backdrop(opts):
+    """The look of the background, as an ffmpeg filter after scaling to the
+    frame: blurred (--background-blur, px at 1080p, scaled with the frame so
+    every size shows the same picture) and darkened, its colours a little
+    deeper with it (--background-darken). Empty where neither is asked for:
+    the picture as it is."""
+
+    blur = max(0.0, min(100.0, opts.background_blur))
+    dark = max(0.0, min(1.0, opts.background_darken))
+
+    return chain("boxblur=%d:2" % max(2, round(blur * opts.height / 1080)) if blur > 0 else "",
+                 "eq=brightness=%.4g:saturation=%.4g" % (-dark, 1 + 0.15 * dark / 0.28) if dark > 0 else "")
+
+
+def backdrop_grain(opts, moving):
+    """Grain over a blurred background, where the quality asks for it: it
+    hides the bands a soft gradient gets when encoded. It changes with each
+    frame of a moving one (still grain over a moving picture looks like
+    dirt on the glass). None over a background shown sharp."""
+
+    if not opts.grain or opts.background_blur <= 0:
+        return ""
+
+    return "noise=alls=%d:allf=%s" % (opts.grain, "t+u" if moving else "u")
 
 
 def backdrop_cut(opts, between=""):
-    """The part of the cover the background is made from, as an ffmpeg
-    filter: the cover scaled to fill the frame (--background-zoom times
-    larger than that), then a frame sized piece cut out of it, the middle
-    one or where --background-x and --background-y put it. between: a
-    filter to run after the scaling."""
+    """The part of its picture (the cover, or --background) the background
+    is made from, as an ffmpeg filter: the picture scaled to fill the frame
+    (--background-zoom times larger than that), then a frame sized piece cut
+    out of it, the middle one or where --background-x and --background-y
+    put it. between: a filter to run after the scaling."""
 
     w, h = opts.width, opts.height
     zoom = max(1.0, min(8.0, opts.background_zoom))
@@ -786,32 +810,36 @@ def backdrop_cut(opts, between=""):
 
 
 def prepare(opts, work):
-    """Blurred background picture, and the audio as raw floats for the analyser."""
+    """The background as one picture, where it is one, and the audio as raw
+    floats for the analyser."""
 
     bg = ""
-    w, h = opts.width, opts.height
 
-    # A cover video brings its own background frames, see prepare_loop,
-    # unless one still frame of it is asked for (--still-background)
-    if not opts.cover_video or opts.still_background is not None:
+    # The background is made from the cover, or from a picture or video of
+    # its own (--background). A video brings its frames, see prepare_loop
+    # and prepare_backdrop, unless one still frame of it is asked for
+    # (--still-background)
+    source = opts.background or opts.cover
+    video = opts.background_video if opts.background else opts.cover_video
+
+    if not video or opts.still_background is not None:
         bg = os.path.join(work, "bg.jpg")
-        grain = ",noise=alls=%d:allf=u" % opts.grain if opts.grain else ""
         seek = []
 
         # The frame at that time into the video, its last when past the end
-        if opts.cover_video and opts.still_background > 0:
+        if video and opts.still_background > 0:
 
             try:
-                seek = ["-ss", "%.3f" % max(0, min(opts.still_background, probe_duration(opts.cover) - 0.1))]
+                seek = ["-ss", "%.3f" % max(0, min(opts.still_background, probe_duration(source) - 0.1))]
             except (subprocess.CalledProcessError, ValueError):
                 seek = []
 
-        subprocess.run(["ffmpeg", "-v", "error", "-y"] + seek + ["-i", opts.cover, "-vf",
-                        "%s,%s%s" % (backdrop_cut(opts), backdrop(h), grain),
+        subprocess.run(["ffmpeg", "-v", "error", "-y"] + seek + ["-i", source, "-vf",
+                        chain(backdrop_cut(opts), backdrop(opts), backdrop_grain(opts, False)),
                         "-frames:v", "1", "-q:v", "1", bg], check=True)
 
         if not os.path.exists(bg):
-            sys.exit("No frame for the background in " + opts.cover)
+            sys.exit("No frame for the background in " + source)
 
     pcm = ""
 
@@ -823,6 +851,78 @@ def prepare(opts, work):
                         "-ar", str(SAMPLE_RATE), "-f", "f32le", pcm], check=True)
 
     return bg, pcm
+
+
+def prepare_backdrop(opts, work, total, snap):
+    """A background video of its own (--background) as numbered pictures at
+    the video's frame rate in bg/, with the background's look, as
+    prepare_loop writes a cover video's. Its loop is its own: as long as
+    the video, whatever the cover is. For a snapshot only the picture that
+    frame shows is written, as a loop of one (and without the crossfade of
+    --background-fade, as prepare_shot). Returns what the frame page needs
+    to show them."""
+
+    bdir = os.path.join(work, "bg")
+    os.makedirs(bdir)
+    name = os.path.basename(opts.background)
+    look = chain(backdrop_cut(opts, "format=yuv444p,"), backdrop(opts), backdrop_grain(opts, True),
+                 "scale=out_range=pc")
+
+    # A sharp picture shows what JPEG does to it sooner than a blurred one
+    quality = 2 if opts.background_blur <= 0 else 3
+
+    try:
+        length = min(probe_duration(opts.background), total)
+    except (subprocess.CalledProcessError, ValueError):
+        length = 0
+
+    fade = opts.background_fade if opts.background_loop == "repeat" else 0
+
+    if snap:
+        # The picture's place in the loop, worked out as the frame page does
+        count = max(1, round(length * opts.fps))
+        n = count - min(int(fade * opts.fps + 0.5), count // 3)
+        i = int(opts.snapshot * opts.fps + 0.5)
+
+        if opts.background_loop == "pingpong" and n > 1:
+            i = i % (2 * n - 2)
+            i = i if i < n else 2 * n - 2 - i
+        else:
+            i = i % n
+
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "%.3f" % (i / opts.fps), "-i", opts.background,
+                        "-vf", look, "-frames:v", "1", "-q:v", str(quality), os.path.join(bdir, "000000.jpg")],
+                       check=True)
+
+        if not os.path.exists(os.path.join(bdir, "000000.jpg")):
+            sys.exit("No frame at %.2f s in the background video %s" % (i / opts.fps, opts.background))
+
+        return {"count": 1, "mode": "repeat", "dir": "file://" + bdir}
+
+    # No more of the video than the song is long
+    run_counted(["ffmpeg", "-v", "error", "-y", "-t", "%.3f" % total, "-i", opts.background,
+                 "-vf", "fps=%d,%s" % (opts.fps, look), "-q:v", str(quality), "-start_number", "0",
+                 os.path.join(bdir, "%06d.jpg")],
+                "background video %s: writing" % name, round(length * opts.fps))
+    count = len(glob.glob(os.path.join(bdir, "*.jpg")))
+
+    if not count:
+        sys.exit("No frames in the background video " + opts.background)
+
+    # A crossfade from the end into the start, at most a third of the loop
+    k = min(int(fade * opts.fps + 0.5), count // 3)
+
+    if k > 0:
+        status("background video: crossfading the last %d frames into the first" % k)
+        count = fade_loop(bdir, count, k, quality)
+
+    size = sum(os.path.getsize(f) for f in glob.glob(os.path.join(bdir, "*.jpg")))
+    there = opts.background_loop == "pingpong" and count > 1
+    status("background video: %d frames, a loop of %.1f s%s, %d MB of pictures in %s"
+           % (count, (2 * count - 2 if there else count) / opts.fps, " there and back" if there else "",
+              size // 1000000, work), True)
+
+    return {"count": count, "mode": opts.background_loop, "dir": "file://" + bdir}
 
 
 def status(text, end=False):
@@ -879,19 +979,15 @@ def fade_loop(folder, count, k, quality):
 def prepare_loop(opts, work, total):
     """A cover video as numbered pictures at the video's frame rate: cover/
     in the cover's shape and size, bg/ blurred for the background (not with
-    --still-background, the background is one picture then), and edges.u8
-    with the colours along each cover picture's edges. Returns what the
-    frame page needs to show them."""
+    --still-background, the background is one picture then, nor with a
+    --background of its own), and edges.u8 with the colours along each
+    cover picture's edges. Returns what the frame page needs to show
+    them."""
 
-    w, h = opts.width, opts.height
-    moving = opts.still_background is None
+    moving = opts.still_background is None and not opts.background
     cdir = os.path.join(work, "cover")
     bdir = os.path.join(work, "bg")
     os.makedirs(cdir)
-
-    # Grain that changes with each frame: still grain over a moving picture
-    # looks like dirt on the glass
-    grain = ",noise=alls=%d:allf=t+u" % opts.grain if opts.grain else ""
 
     # Written in full range, as JPEG has it and the browser reads it. The
     # backdrop is blurred and darkened before that the way a still cover's
@@ -899,9 +995,10 @@ def prepare_loop(opts, work, total):
     # No more of the video than the song is long
     graph = ("[0:v]fps=%d,split[a][b];"
              "[a]%sscale=%d:%d:flags=lanczos:out_range=pc[c];"
-             "[b]%s,%s%s,scale=out_range=pc[g]"
-             % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h, backdrop_cut(opts, "format=yuv444p,"),
-                backdrop(h), grain))
+             "[b]%s[g]"
+             % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h,
+                chain(backdrop_cut(opts, "format=yuv444p,"), backdrop(opts), backdrop_grain(opts, True),
+                      "scale=out_range=pc")))
     outputs = ["-map", "[c]", "-q:v", "2", "-start_number", "0", os.path.join(cdir, "%06d.jpg")]
 
     if moving:
@@ -975,8 +1072,7 @@ def prepare_shot(opts, work, total):
     crossfade of the loop's end (--cover-fade) is left out here, so a frame
     inside the crossfade shows the video's own picture."""
 
-    w, h = opts.width, opts.height
-    moving = opts.still_background is None
+    moving = opts.still_background is None and not opts.background
     cdir = os.path.join(work, "cover")
     bdir = os.path.join(work, "bg")
     os.makedirs(cdir)
@@ -999,16 +1095,16 @@ def prepare_shot(opts, work, total):
     else:
         i = i % n
 
-    grain = ",noise=alls=%d:allf=t+u" % opts.grain if opts.grain else ""
     graph = "[0:v]%sscale=%d:%d:flags=lanczos:out_range=pc[c]" % (opts.cover_crop, opts.cover_w, opts.cover_h)
     outputs = ["-map", "[c]", "-frames:v", "1", "-q:v", "2", os.path.join(cdir, "000000.jpg")]
 
     if moving:
         os.makedirs(bdir)
         graph = ("[0:v]split[a][b];[a]%sscale=%d:%d:flags=lanczos:out_range=pc[c];"
-                 "[b]%s,%s%s,scale=out_range=pc[g]"
-                 % (opts.cover_crop, opts.cover_w, opts.cover_h, backdrop_cut(opts, "format=yuv444p,"),
-                    backdrop(h), grain))
+                 "[b]%s[g]"
+                 % (opts.cover_crop, opts.cover_w, opts.cover_h,
+                    chain(backdrop_cut(opts, "format=yuv444p,"), backdrop(opts), backdrop_grain(opts, True),
+                          "scale=out_range=pc")))
         outputs += ["-map", "[g]", "-frames:v", "1", "-q:v", "3", os.path.join(bdir, "000000.jpg")]
 
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "%.3f" % (i / opts.fps), "-i", opts.cover,
@@ -1759,21 +1855,42 @@ def build_parser():
     p.add_argument("--cover-fade", type=float, default=0.0, metavar="SECONDS",
                    help="with --cover-loop repeat: crossfade the video's end into its start over this long, "
                         "hiding the jump of a video that does not loop by itself (default 0: none)")
+    p.add_argument("--background", metavar="FILE",
+                   help="a picture or video of its own for the background, behind everything, in place of the "
+                        "cover's (default: made from the cover). A video plays looped at its own length, "
+                        "whatever the cover is; one in the frame's shape (16:9) fills it as it is. It gets the "
+                        "background's look: blurred and darkened unless --background-blur and "
+                        "--background-darken say otherwise")
+    p.add_argument("--background-blur", type=float, default=40.0, metavar="PX",
+                   help="how much the background is blurred, px at 1080p, 0 - 100: 0 shows it sharp, as it is "
+                        "(default 40)")
+    p.add_argument("--background-darken", type=float, default=0.28, metavar="AMOUNT",
+                   help="how much the background is darkened, its colours a little deeper with it, so the text "
+                        "stands out: 0 (not at all; with --background-blur 0 the picture as it is) - 1 "
+                        "(default 0.28)")
+    p.add_argument("--background-loop", choices=["repeat", "pingpong"], default="repeat",
+                   help="how a --background video goes on when it ends: repeat (default: from its start again, "
+                        "for a video made to loop) or pingpong (backwards and forwards, never a jump)")
+    p.add_argument("--background-fade", type=float, default=0.0, metavar="SECONDS",
+                   help="with --background-loop repeat: crossfade the background video's end into its start "
+                        "over this long, hiding the jump of a video that does not loop by itself (default 0: "
+                        "none)")
     p.add_argument("--still-background", nargs="?", type=float, const=0.0, default=None, metavar="SECONDS",
-                   help="with a cover video: the background is one blurred still frame of it, the one at "
-                        "SECONDS into the video (default 0, the first), while the cover itself plays")
+                   help="with a video for the background (the cover's, or --background): the background is one "
+                        "still frame of it, the one at SECONDS into the video (default 0, the first), while "
+                        "the cover itself plays")
     p.add_argument("--background-x", type=float, default=0.5,
-                   help="which part of the cover the blurred background is cut from, across: 0 its left end, "
-                        "0.5 the middle (default), 1 its right end; has an effect where the cover is wider "
-                        "than the frame, or with --background-zoom")
+                   help="which part of its picture (the cover, or --background) the background is cut from, "
+                        "across: 0 its left end, 0.5 the middle (default), 1 its right end; has an effect "
+                        "where the picture is wider than the frame, or with --background-zoom")
     p.add_argument("--background-y", type=float, default=0.5,
-                   help="the same up and down: 0 the cover's top, 0.5 the middle (default), 1 its bottom")
+                   help="the same up and down: 0 the picture's top, 0.5 the middle (default), 1 its bottom")
     p.add_argument("--background-zoom", type=float, default=1.0,
-                   help="enlarge the cover before the background is cut from it, 1 (default: it just fills the "
-                        "frame) to 8; a smaller part of the cover then fills the background, and there is room "
+                   help="enlarge the picture before the background is cut from it, 1 (default: it just fills "
+                        "the frame) to 8; a smaller part of it then fills the background, and there is room "
                         "to move it both ways")
     p.add_argument("--background-opacity", type=float, default=1.0,
-                   help="how much of the blurred background shows over the base colour, 0 - 1: lower dims a "
+                   help="how much of the background shows over the base colour, 0 - 1: lower dims a "
                         "background that is too bright (default 1, all of it)")
     p.add_argument("--background-color", type=colour, default="#000000", metavar="COLOUR",
                    help="the base colour under the background, as #rrggbb or #rgb: what the background is "
@@ -2109,6 +2226,14 @@ def main(argv=None):
     opts.avatar = opts.avatar or own_avatar(artist) or ensure_avatar(folder, avatar_remote)
     opts.width, opts.height = (int(x) for x in opts.size.split("x"))
     cover_layout(opts)
+    opts.background_video = False
+
+    if opts.background:
+
+        if not os.path.isfile(opts.background):
+            sys.exit("No such file for the background: " + opts.background)
+
+        opts.background_video = media_info(opts.background)[2]
     opts.lyric_size = opts.lyric_size or round(opts.height / 22)
     opts.output = opts.output or os.path.join(folder, "snapshot.png" if snap else slug(title) + ".mp4")
     effects = [x for x in (opts.fx != "none" and opts.fx, opts.glow and "glow",
@@ -2187,6 +2312,12 @@ def main(argv=None):
     if opts.cover_video:
         loop = prepare_shot(opts, work, total) if snap else prepare_loop(opts, work, total)
 
+    # A background video of its own, unless one still frame of it is shown
+    back = None
+
+    if opts.background_video and opts.still_background is None:
+        back = prepare_backdrop(opts, work, total, snap)
+
     def url(path):
         return "file://" + os.path.abspath(path) if path else ""
 
@@ -2202,8 +2333,8 @@ def main(argv=None):
         "end": opts.start + length, "total": total, "fadeIn": fade_in, "fadeOut": fade_out,
         "intro": intro, "introText": opts.intro or "",
         "title": opts.title, "artist": opts.artist,
-        "bg": loop["bg"] + first if loop and loop["bg"] else url(bg),
-        "cover": loop["cover"] + first if loop else url(opts.cover), "loop": loop,
+        "bg": back["dir"] + first if back else loop["bg"] + first if loop and loop["bg"] else url(bg),
+        "cover": loop["cover"] + first if loop else url(opts.cover), "loop": loop, "bgLoop": back,
         "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": shown, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)), "words": words,
         "wordsEvery": max(1.0, opts.words_every), "notesTravel": max(1.0, min(30.0, opts.notes_travel)),
