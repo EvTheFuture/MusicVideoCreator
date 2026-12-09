@@ -1750,6 +1750,9 @@ function drawStaff(sec) {
                 sx = w * 0.98 - rx * B.randomX * unit;
             }
 
+            // --beats-x: all of the places moved right (or left)
+            sx += B.x * unit;
+
             // Inside the area beside the cover: a place past its edge is
             // turned back in, as if from a mirror there, so a wide spread
             // fills the area to its edges instead of putting lights where

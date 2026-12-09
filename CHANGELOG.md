@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.24 (2026-12-09)
+
+- Video, music notes: where the beat lights flare up can be moved across too (`--beats-x`, px at
+  1080p), beside down (`--beats-y`); in the GUI Start, to the right, next to Start, down.
+
 ## 0.9.23 (2026-12-09)
 
 Faster renders, every frame the same as before to the last pixel (checked by comparing the captured

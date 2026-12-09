@@ -1977,6 +1977,9 @@ def build_parser():
     p.add_argument("--beats-random-to-y", type=float, default=0.0, metavar="PX",
                    help="how far up and down the places they go to vary at random, px at 1080p, around "
                         "--beats-to-y (default 0)")
+    p.add_argument("--beats-x", type=float, default=0.0, metavar="PX",
+                   help="where the beat lights flare up moved right, px at 1080p; less than 0 left (default 0). "
+                        "A place past the edge of the area beside the cover is turned back in")
     p.add_argument("--beats-y", type=float, default=0.0, metavar="PX",
                    help="where the beat lights flare up moved down, px at 1080p; less than 0 up (default 0: "
                         "under the staff)")
@@ -2203,7 +2206,8 @@ def main(argv=None):
                   "randomY": max(0.0, min(2000.0, opts.beats_random_y if opts.beats_random_y is not None
                                           else 0.0 if opts.beats_from == "places" else 466.0 * spread)),
                   "randomToX": max(0.0, min(2000.0, opts.beats_random_to_x)),
-                  "randomToY": max(0.0, min(2000.0, opts.beats_random_to_y)), "y": max(-1000.0, min(1000.0, opts.beats_y))}, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
+                  "randomToY": max(0.0, min(2000.0, opts.beats_random_to_y)), "y": max(-1000.0, min(1000.0, opts.beats_y)),
+                  "x": max(-2000.0, min(2000.0, opts.beats_x))}, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
         "glowSmooth": opts.glow_smooth,
