@@ -594,6 +594,34 @@ POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": Fal
           "artistShadow": 0.85, "artistShadowColor": "", "artistShadowSize": 0.0, "artistShadowDistance": 0.0}
 
 
+# What each of the thumbnail's settings does, for the page to show when it
+# is pointed at: the help of mvg_poster.py's option of the same name, or of
+# the option the setting is made from where the names differ
+POSTER_OPTION = {"artistName": "artist", "picture": "cover"}
+POSTER_SAYS = {"artist": "the 'by' line with the creator's name, as Place has it",
+               "avatar": "the creator's round picture, in the corner Corner has",
+               "fillColor": "the letters' own colour where the look has one: neon's tube core, glow's and clean's "
+                            "letters; bold's letters are the words' colour"}
+
+
+def poster_help():
+    """Each thumbnail setting's help, by its key."""
+
+    helps = {a.dest: " ".join((a.help or "").split()).replace("%%", "%")
+             for a in mvg_poster.build_parser()._actions}
+    out = {}
+
+    for key in POSTER:
+        dest = POSTER_OPTION.get(key) or re.sub(r"([A-Z])", lambda m: "_" + m.group(1).lower(), key)
+
+        says = POSTER_SAYS.get(key) or helps.get(dest)
+
+        if says:
+            out[key] = says[0].upper() + says[1:]
+
+    return out
+
+
 def clean_poster(given, folder):
     """A thumbnail's settings, each of the right kind and in its range; a
     picture only when it is a file in the song's folder."""
@@ -1873,6 +1901,7 @@ class Handler(BaseHTTPRequestHandler):
                 with open(PAGE, encoding="utf-8") as fh:
                     page = fh.read().replace("/*KEY*/", KEY).replace("/*RUN*/", RUN).replace("/*PAGE*/", stamp)
                     page = page.replace("/*VERSION*/", mvg_version.VERSION)
+                    page = page.replace("/*POSTER_HELP*/{}", json.dumps(poster_help()).replace("</", "<\\/"))
 
                 self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
             elif not self.allowed(query):

@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.17 (2026-12-09)
+
+- GUI: what a setting does in a popup beside it when it is pointed at for a moment, for every
+  setting in Settings (its help) and in the thumbnail's form (the help of `mvg_poster.py`'s option
+  it is made from). Gone at a click, a key or a scroll.
+
 ## 0.9.16 (2026-12-09)
 
 - Video, music notes: the staff's depth into the screen chosen at three places, its start, middle

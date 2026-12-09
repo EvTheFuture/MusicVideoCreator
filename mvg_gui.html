@@ -1998,6 +1998,29 @@ dialog p {
     color: var(--dim);
 }
 
+/* What a setting does, shown when it is pointed at for a moment */
+#tip {
+    position: fixed;
+    z-index: 60;
+    max-width: 340px;
+    padding: 8px 10px;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.45;
+    pointer-events: none;
+}
+
+#tip b {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--steel);
+    font-weight: 600;
+}
+
 #hint b {
     color: var(--steel);
     font-weight: 600;
@@ -2535,6 +2558,7 @@ dialog p {
     </aside>
 </div>
 <div id="toasts" aria-live="polite"></div>
+<div id="tip" role="tooltip" hidden></div>
 
 <!-- The cover as it is, with the frame the background is cut from over it -->
 <dialog id="pickDialog" aria-labelledby="pickTitle">
@@ -3226,6 +3250,9 @@ $("published").addEventListener("change", function () {
 // ---------------------------------------------------------------- thumbnail
 
 // The settings of the song's thumbnail, as the program keeps them
+// What each of the thumbnail's settings does, from mvg_poster.py's help
+const POSTER_HELP = /*POSTER_HELP*/{};
+
 const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false, color: "", font: "", picture: "",
                  at: 0, x: 0.5, y: 0.5, zoom: 1, dim: 0.45, textPosition: "top", align: "auto", artist: true, avatar: true,
                  arch: 0, lines: 0, textScale: 1, textX: 0, textY: 0, artistPosition: "below", artistSize: 0,
@@ -3340,6 +3367,36 @@ const posterResets = [];
 
         if (!keys.length) {
             continue;
+        }
+
+        const says = [];
+
+        for (const key of keys) {
+
+            if (POSTER_HELP[key] && !says.includes(POSTER_HELP[key])) {
+                says.push(POSTER_HELP[key]);
+            }
+        }
+
+        // A title of the name or a control says the same in fewer words:
+        // used only where there is no help, and dropped, not to show twice
+        const titles = [];
+
+        for (const el of [name, ctl].concat(Array.from(ctl.querySelectorAll("input[title], select[title]")))) {
+
+            if (el.title) {
+                titles.push(el.title);
+                el.removeAttribute("title");
+            }
+        }
+
+        if (!says.length) {
+            says.push.apply(says, titles);
+        }
+
+        for (const el of [name, ctl]) {
+            el.dataset.tip = says.join(". ").replace(/\.\./g, ".");
+            el.dataset.tipHead = name.textContent.trim();
         }
 
         const b = resetButton(name.textContent.trim(), function (e) {
@@ -5616,6 +5673,56 @@ function control(item) {
     return [text];
 }
 
+// A setting's help over the page when it has been pointed at for a moment:
+// below it, or above where there is no room. Gone when the pointer leaves
+// it, at a click, a key or a scroll
+(function () {
+
+    const tip = $("tip");
+    let shown = null;
+    let wait = 0;
+
+    const hide = function () {
+        clearTimeout(wait);
+        tip.hidden = true;
+    };
+
+    const show = function (el) {
+        tip.textContent = "";
+        const says = el.dataset.tip;
+        tip.append(h("b", { text: el.dataset.tipHead || "" }), says.charAt(0).toUpperCase() + says.slice(1));
+        tip.hidden = false;
+        const r = el.getBoundingClientRect();
+        const t = tip.getBoundingClientRect();
+        const below = r.bottom + 6 + t.height < window.innerHeight;
+        tip.style.left = Math.max(8, Math.min(window.innerWidth - t.width - 8, r.left)) + "px";
+        tip.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - 6 - t.height)) + "px";
+    };
+
+    document.addEventListener("mouseover", function (e) {
+        const el = e.target.closest ? e.target.closest("[data-tip]") : null;
+
+        if (el === shown) {
+            return;
+        }
+
+        shown = el;
+        hide();
+
+        if (el && el.dataset.tip) {
+            wait = setTimeout(function () {
+                show(el);
+            }, 550);
+        }
+    });
+
+    for (const what of ["mousedown", "keydown", "wheel"]) {
+        document.addEventListener(what, hide, true);
+    }
+
+    document.addEventListener("scroll", hide, true);
+})();
+
 // A button that puts a setting back to its default
 function resetButton(label, onclick) {
 
@@ -5645,6 +5752,7 @@ function showSettings() {
 
             const row = h("div", { class: "row", "data-dest": item.dest,
                                    "data-find": (item.label + " " + item.flag + " " + item.help).toLowerCase(),
+                                   "data-tip": item.help, "data-tip-head": item.label,
                                    onmouseenter: function () {
                                        hint(item);
                                    }, onfocusin: function () {
