@@ -1865,8 +1865,8 @@ def build_parser():
                    help="title card over the song's first seconds (on by default), whose title and artist then "
                         "slide into the layout; TEXT adds a small line under it, e.g. --intro 'Lyric video'")
     p.add_argument("--no-lyrics", action="store_true",
-                   help="no lyrics in the video, also for a song with timed lyrics: under the title what --panel "
-                        "says, auto then meaning the record as for an instrumental")
+                   help="no lyrics in the video, also for a song with timed lyrics: it is drawn as an "
+                        "instrumental, with what --panel says under the title")
     p.add_argument("--no-intro", action="store_true", help="no title card at the start")
     p.add_argument("--intro-length", type=float, default=4, help="intro card seconds (default 4)")
     p.add_argument("--fade-in", type=float, default=1.0, help="seconds in from black at the start (0: none)")
@@ -1917,10 +1917,11 @@ def build_parser():
                         "(0.85 times) and of the words under the title; default height / 22")
     p.add_argument("--panel", choices=["auto", "drum", "vinyl", "visualizer", "notes", "words", "none"],
                    default="auto",
-                   help="what is under the title and the creator: the lyric drum, a spinning record with the "
-                        "cover as its label, a large spectrum, music notes flowing along a staff that waves like a "
-                        "flag, words fading in one after another, or nothing; auto (default): the drum, for an "
-                        "instrumental (no timed lyrics) the record")
+                   help="what is under the title and the creator where no lyrics are shown (an instrumental, or "
+                        "--no-lyrics): a spinning record with the cover as its label, a large spectrum, music notes "
+                        "flowing along a staff that waves like a flag, words fading in one after another, or "
+                        "nothing; auto (default): the record. A song with timed lyrics shows them on the drum, "
+                        "whatever this says, unless --no-lyrics")
     p.add_argument("--vinyl-rpm", type=float, default=33.3, metavar="RPM",
                    help="how fast the record turns, turns a minute (default 33.3)")
     p.add_argument("--notes-travel", type=float, default=6.0, metavar="SECONDS",
@@ -2131,9 +2132,12 @@ def main(argv=None):
     # lyrics
     shown = [] if opts.no_lyrics else rows
 
-    if opts.panel == "auto":
-        opts.panel = "drum" if shown else "vinyl"
-    elif opts.panel == "drum" and not shown:
+    # Lyrics shown are on the drum; --panel is what is there without them
+    if shown:
+        opts.panel = "drum"
+    elif opts.panel == "auto":
+        opts.panel = "vinyl"
+    elif opts.panel == "drum":
         opts.panel = "none"
 
     words = song_words(opts, folder, rows) if opts.panel == "words" else []

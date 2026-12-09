@@ -2186,7 +2186,7 @@ dialog p {
                 <div id="musicBox">
                     <h3>The music</h3>
                     <p>Its notes and beats, found once and kept in the song's folder, for the music notes in the
-                    lyrics' place (Title and lyrics, Under the title: notes).</p>
+                    lyrics' place (Title and lyrics: Lyrics off, Instead of lyrics: notes).</p>
                     <div class="tools">
                         <button class="btn" id="analyse">Analyse it again</button>
                         <span class="dim" id="analysisState"></span>
@@ -5544,18 +5544,17 @@ function ruleHolds(rule) {
 }
 
 // The panel under the title as the video will have it, as mvg_drum.py
-// chooses it: auto is the drum with lyrics shown (timed, and Lyrics on),
-// else the record; the drum without them nothing
+// chooses it: the drum wherever lyrics are shown (timed, and Lyrics on),
+// else the one chosen instead of lyrics, auto being the record
 function panelNow() {
 
     const chosen = valueOf("panel") || "auto";
-    const lyrics = !!(S.lines && S.lines.length) && !valueOf("no_lyrics");
 
-    if (chosen === "auto") {
-        return lyrics ? "drum" : "vinyl";
+    if (S.lines && S.lines.length && !valueOf("no_lyrics")) {
+        return "drum";
     }
 
-    return chosen === "drum" && !lyrics ? "none" : chosen;
+    return chosen === "auto" ? "vinyl" : chosen === "drum" ? "none" : chosen;
 }
 
 function showTimeline() {
@@ -6032,13 +6031,11 @@ function showSettings() {
 // effect because their spectrum style is off
 function markRows() {
 
-    // Lyrics among the choices under the title only where there are
-    // lyrics to show
-    const lyrics = !!(S.lines && S.lines.length) && !valueOf("no_lyrics");
-
+    // Lyrics are never a choice instead of lyrics: the Lyrics switch shows
+    // them
     for (const option of document.querySelectorAll('.row[data-dest="panel"] option[value="drum"]')) {
-        option.hidden = !lyrics;
-        option.disabled = !lyrics;
+        option.hidden = true;
+        option.disabled = true;
     }
 
     for (const group of document.querySelectorAll(".group")) {

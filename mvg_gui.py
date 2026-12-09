@@ -169,6 +169,7 @@ SHOWN = {
     "drum": LYRICS, "ahead": LYRICS, "fit_min": LYRICS, "keep_semicolons": LYRICS, "lyrics_offset": LYRICS,
     "bpm": panel_is("drum", "words"),
     "no_lyrics": when([("@lyrics", "on", None)]),
+    "panel": when([("@lyrics", "off", None)], [("no_lyrics", "on", None)]),
     "intro": when([("no_intro", "off", None)]), "intro_length": when([("no_intro", "off", None)]),
     "time_position": TIME, "time_size": TIME, "time_x": TIME, "time_y": TIME,
     "fx_speed": when([("fx", "not", "none")]), "fx_over_text": when([("fx", "not", "none")]),
@@ -255,7 +256,7 @@ RANGES = {
 # Names shown where the option's own name says too little
 LABELS = {
     "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
-    "panel": "Under the title", "vinyl_rpm": "Record speed", "notes_travel": "Notes take", "notes_wave": "Staff waves",
+    "panel": "Instead of lyrics", "vinyl_rpm": "Record speed", "notes_travel": "Notes take", "notes_wave": "Staff waves",
     "title_x": "Title, to the right", "title_y": "Title, down", "no_lyrics": "Lyrics",
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out",
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
@@ -381,7 +382,8 @@ def make_schema():
 
 # Choices shown by a name of their own where the option's word says too
 # little to someone who has not read its help
-CHOICE_NAMES = {"panel": {"drum": "lyrics", "vinyl": "record", "visualizer": "spectrum", "none": "nothing"}}
+CHOICE_NAMES = {"panel": {"auto": "auto (record)", "drum": "lyrics", "vinyl": "record", "visualizer": "spectrum",
+                          "none": "nothing"}}
 
 # What the choice of leaving a choice open is called, where auto says too
 # little

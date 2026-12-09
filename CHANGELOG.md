@@ -8,6 +8,10 @@ Versions: the third number goes up by one with each new feature.
   drawn as an instrumental (under the title the record unless another is chosen, the title card at
   its full length). In the GUI a Lyrics switch in Title and lyrics, above Lyric size, for songs with
   timed lyrics; off, the lyrics' settings are hidden. Kept with each song, not in presets.
+- The Lyrics switch decides: a song with timed lyrics shows them on the drum unless `--no-lyrics`,
+  whatever `--panel` says; `--panel` (in the GUI Instead of lyrics, shown only without lyrics) is
+  what is under the title where no lyrics are shown. Before, a panel chosen there hid the lyrics
+  with the switch on.
 - GUI: Lyric size is called Text size, as it sizes the title, the creator's name and the words
   under the title too, with or without lyrics; lyrics is no longer among the choices under the title
   where there are none to show.

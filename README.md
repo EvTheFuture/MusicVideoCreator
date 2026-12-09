@@ -120,13 +120,13 @@ always the current one.
   the top of the song starts a render as this tab has it set and shows the tab.
 - **Settings** on the right: every option of `mvg_drum.py`, read from its own parser, in groups,
   with a search field. Only settings that have an effect as the others are set are shown: the
-  lyrics' settings only with the lyrics under the title (Title and lyrics, Under the title), the
-  record's, the notes' and the beat lights' or the words' only with those, a cover video's only with
+  lyrics' settings only with the lyrics shown (the Lyrics switch in Title and lyrics, for a song
+  with timed lyrics), Instead of lyrics only without them, the record's, the notes' and the beat
+  lights' or the words' only with those chosen there, a cover video's only with
   a video as the cover, the ring's and the wave's only with those spectrum styles, a time stamp's
   only when it is shown, an effect's speed only with an effect, and so on; the thumbnail's form
   likewise (the by-line's settings only with the by-line, the cover's corners and shadow only in
-  the Cover beside layout). Under the title, auto counts as the lyrics for a song with timed
-  lyrics and as the record without. A copper dot marks a changed setting, and the round arrow at the end of
+  the Cover beside layout). A copper dot marks a changed setting, and the round arrow at the end of
   each setting's row puts its default back (faint while it has it);
   pointing at a setting shows its option and help at the bottom, and after a moment what it does in
   a popup beside it. Presets keep a look under a name
@@ -545,7 +545,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--fps` | 30 | |
 | `--lyric-size` | height / 22 | the text size in px: the lyrics, the title (1.6 times), the creator's name and the words under the title; Text size in the GUI |
 | `--no-lyrics` | | no lyrics in the video, also for a song with timed lyrics: drawn as an instrumental, under the title what `--panel` says (auto: the record). In the GUI the Lyrics switch in Title and lyrics, shown for a song with timed lyrics |
-| `--panel` | auto | under the title and the creator: `drum` (the lyrics), `vinyl` (a record turning with the cover as its label, its arm moving in as the song goes, its sheen brighter with the music), `visualizer` (a large spectrum, mirrored, in the cover's colours), `notes` (the music's own notes flowing along a five line staff that waves like a flag: the lead's notes (the voice or instrument on top, found by pitch with the drums taken out, so neither drum hits nor the chords under it make notes), at most 1.6 a second, as high as their pitch, their kind from how long until the next; under it the beats as lights going into the screen, the kick, snare and hi-hat each from a place of its own, as large and bright as the beat is strong), `words` (lines fading in one after another) or `none`; auto: the drum, for an instrumental (no timed lyrics) the record |
+| `--panel` | auto | what is under the title and the creator where no lyrics are shown (an instrumental, or `--no-lyrics`): `vinyl` (a record turning with the cover as its label, its arm moving in as the song goes, its sheen brighter with the music), `visualizer` (a large spectrum, mirrored, in the cover's colours), `notes` (the lead's notes flowing along a five line staff that waves like a flag, found by pitch with the drums taken out; under it the beats as lights going into the screen, as large and bright as the beat is strong), `words` (lines fading in one after another) or `none`; auto: the record. A song with timed lyrics shows them on the drum whatever this says, unless `--no-lyrics` |
 | `--vinyl-rpm` | 33.3 | how fast the record turns |
 | `--notes-travel`, `--notes-wave` | 6, 0.5 | seconds a note takes along the staff; how much the staff waves, 0 - 1 |
 | `--notes-opacity`, `--notes-pop` | 0.9, 0.5 | how much the notes and the staff show (opacity); how far a note comes out of the staff when heard; each 0 - 1 |
