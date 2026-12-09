@@ -1854,7 +1854,7 @@ def build_parser():
                         "where they start)")
     p.add_argument("--beats-y", type=float, default=0.0, metavar="PX",
                    help="where the beat lights flare up moved down, px at 1080p; less than 0 up (default 0: "
-                        "under the staff). The panel's room for them ends a little under them")
+                        "under the staff)")
     p.add_argument("--analyse", action="store_true",
                    help="only find the music's notes and beats anew and keep them in analysis.json in the song "
                         "folder (otherwise found once, when --panel notes first needs them)")

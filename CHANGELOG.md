@@ -7,6 +7,8 @@ Versions: the third number goes up by one with each new feature.
 - GUI: only the settings of the panel chosen under the title show: the record's speed with the
   record, the notes' settings and the Beat lights group with the notes, the words' with the words;
   auto as the video has it (the drum with timed lyrics, the record without).
+- Fix: large or low beat lights were cut off along a line under them, the panel's edge; they are
+  now drawn whole, over the wave along the bottom.
 
 ## 0.9.19 (2026-12-09)
 

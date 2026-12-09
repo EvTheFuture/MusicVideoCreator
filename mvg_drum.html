@@ -759,10 +759,19 @@ const staff = document.getElementById("staff");
 const sg2 = staff.getContext("2d");
 let track = null;
 
+// The staff and the beat lights take staffH of the panel; the canvas goes
+// on below that, to the frame's bottom and past it, with a margin taking
+// that back, so the panel is laid out as before while large or low beat
+// lights are drawn whole over what is under them (the wave along the
+// bottom) instead of cut off at the panel's edge
+const staffH = Math.round(H * (CFG.notesRhythm ? 0.52 : 0.42));
+const staffBelow = CFG.notesRhythm ? Math.round(H * 0.5) : 0;
+
 if (CFG.panel === "notes") {
     staff.style.display = "block";
     staff.width = panelW;
-    staff.height = Math.round(H * (CFG.notesRhythm ? 0.52 : 0.42));
+    staff.height = staffH + staffBelow;
+    staff.style.marginBottom = -staffBelow + "px";
 }
 
 // Where the music's notes and beats start, from how much more sound there
@@ -1085,7 +1094,7 @@ function drawStaff(sec) {
     }
 
     const w = staff.width;
-    const h = staff.height;
+    const h = staffH;
     const tall = Math.round(H * 0.36);
     const gap = tall * 0.075;
     const wave = CFG.notesWave;
@@ -1093,7 +1102,7 @@ function drawStaff(sec) {
     // Room above the staff for high notes coming out of it
     const middle = tall * 0.62;
     const rhythmAt = h - tall * 0.2;
-    sg2.clearRect(0, 0, w, h);
+    sg2.clearRect(0, 0, w, staff.height);
 
     // How far into the screen the cloth is along it: chosen at its start,
     // its middle and its free end (--notes-depth-start, -middle and
