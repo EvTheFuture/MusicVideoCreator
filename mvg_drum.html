@@ -782,12 +782,45 @@ function findStarts(flux, gapS, hopS) {
 
         if (v > around / count * 1.45 + mean * 0.35 && v >= flux[i - 1] && v >= flux[i + 1] &&
             v >= flux[i - 2] && v >= flux[i + 2] && (i - last) * hopS >= gapS) {
-            out.push(i);
+            out.push({ i: i, v: v });
             last = i;
         }
     }
 
+    // Each start's strength, 0 - 1 of the strong ones' (the 90th percentile)
+    const sorted = out.map(function (o) {
+        return o.v;
+    }).sort(function (a, b) {
+        return a - b;
+    });
+    const strong = sorted.length ? sorted[Math.floor(sorted.length * 0.9)] || sorted[sorted.length - 1] : 1;
+
+    for (const o of out) {
+        o.v = Math.min(1, o.v / Math.max(1e-9, strong));
+    }
+
     return out;
+}
+
+// Only the strongest starts, so there are no more than perS a second on
+// average over the song (secs long): the rest are let go
+function strongest(starts, perS, secs) {
+
+    const keep = Math.floor(perS * secs);
+
+    if (starts.length <= keep) {
+        return starts;
+    }
+
+    const bar = starts.map(function (o) {
+        return o.v;
+    }).sort(function (a, b) {
+        return b - a;
+    })[keep];
+
+    return starts.filter(function (o) {
+        return o.v > bar;
+    });
 }
 
 // A pitch as a step on a treble staff: 0 the bottom line (E4), 8 the top
@@ -895,24 +928,32 @@ function* trackSteps(job) {
         loudest = Math.max(loudest, level[i]);
     }
 
-    const heard = function (i) {
-        return level[Math.min(n - 1, i + 1)] > loudest * 0.05;
+    const heard = function (o) {
+        return level[Math.min(n - 1, o.i + 1)] > loudest * 0.05;
     };
-    const tune = findStarts(flux.tune, 0.12, hopS).filter(heard);
-    const notes = tune.map(function (i, k) {
-        const next = k + 1 < tune.length ? (tune[k + 1] - i) * hopS : 1;
-        const f = peak[Math.min(n - 1, i + 2)];
-        const step = staffStep(f);
+    const secs = n * hopS;
+    const ms = function (i) {
+        return Math.round(i * hopS * 1000) / 1000;
+    };
 
-        return { t: Math.round(i * hopS * 1000) / 1000, step: step,
-                 kind: next >= 0.9 ? 2 : next >= 0.42 ? 4 : next >= 0.2 ? 8 : 16 };
+    // The tune: no closer than a quarter second, and the strongest only, at
+    // most 1.6 a second, so the staff reads as a melody and not a crowd
+    const tune = strongest(findStarts(flux.tune, 0.25, hopS).filter(heard), 1.6, secs);
+    const notes = tune.map(function (o, k) {
+        const next = k + 1 < tune.length ? (tune[k + 1].i - o.i) * hopS : 1;
+        const step = staffStep(peak[Math.min(n - 1, o.i + 2)]);
+
+        return { t: ms(o.i), step: step, v: Math.round(o.v * 100) / 100,
+                 kind: next >= 0.9 ? 2 : next >= 0.5 ? 4 : 8 };
     });
     const beats = [];
 
-    for (const name of ["kick", "snare", "hat"]) {
+    // The beats, each with its strength: the kick, the snare and the
+    // hi-hat, the hi-hat thinned the most
+    for (const [name, gapS, perS] of [["kick", 0.2, 3], ["snare", 0.2, 2.5], ["hat", 0.15, 2]]) {
 
-        for (const i of findStarts(flux[name], name === "hat" ? 0.12 : 0.15, hopS).filter(heard)) {
-            beats.push({ t: Math.round(i * hopS * 1000) / 1000, kind: name });
+        for (const o of strongest(findStarts(flux[name], gapS, hopS).filter(heard), perS, secs)) {
+            beats.push({ t: ms(o.i), kind: name, v: Math.round(o.v * 100) / 100 });
         }
     }
 
@@ -1084,10 +1125,6 @@ function drawStaff(sec) {
 
     lines(middle, -2, 2);
 
-    if (CFG.notesRhythm) {
-        lines(rhythmAt, 0, 0);
-    }
-
     if (!track) {
         return;
     }
@@ -1136,25 +1173,43 @@ function drawStaff(sec) {
         drawNoteShape(a.x, y, sp, note.kind, note.colour, alpha);
     }
 
-    // The rhythm: the kick under its line, the snare on it, the hi-hat a
-    // cross above it
+    // The beats as lights going into the screen under the staff: each
+    // flares up where it is heard, as large and bright as it is strong,
+    // then sinks away towards a point far off on the right, smaller and
+    // dimmer, as far in as --notes-depth sends it. The kick the largest,
+    // in the cover's deep colour, the snare and the hi-hat smaller and
+    // lighter, each from a place of its own
     if (CFG.notesRhythm) {
+        const life = 2.4;
+        const fx = w * 0.82;
+        const fy = rhythmAt - tall * 0.16;
+        const kinds = { kick: [0.3, 0.8, 0.22, 0.08], snare: [0.14, 0.74, 0.14, 0.5],
+                        hat: [0.46, 0.7, 0.08, 0.92] };
 
-        for (let i = firstFrom(track.beats, sec - CFG.notesTravel); i < track.beats.length; i++) {
+        for (let i = firstFrom(track.beats, sec - life); i < track.beats.length; i++) {
             const beat = track.beats[i];
 
             if (beat.t > sec) {
                 break;
             }
 
-            const a = along(beat.t);
-            const p = at(a.x);
-            const sp = gap * p.s * 0.7 * (1 + a.pop * 0.4);
-            const off = { kick: 1.1, snare: 0, hat: -1.4 }[beat.kind];
-            const y = rhythmAt + p.dy * 0.6 + off * sp - a.pop * gap * 0.8;
-            const alpha = Math.min(1, a.u * 12, (1 - a.u) * 6) * (0.55 + 0.45 * p.far) * CFG.notesOpacity;
-            const colour = specColor({ kick: 0.05, snare: 0.5, hat: 0.95 }[beat.kind]);
-            drawNoteShape(a.x, y, sp, beat.kind === "hat" ? "hat" : 4, colour, alpha * 0.75, 1.8);
+            const age = (sec - beat.t) / life;
+            const k = kinds[beat.kind];
+            const near = 1 / (1 + age * 5 * (0.4 + CFG.notesDepth));
+            const x = fx + (w * k[0] - fx) * near;
+            const y = fy + (h * k[1] - fy) * near;
+            const flare = Math.min(1, (sec - beat.t) / 0.06);
+            const r = tall * k[2] * (0.45 + 0.75 * beat.v) * near * (0.6 + 0.4 * flare);
+            const alpha = (0.25 + 0.75 * beat.v) * Math.pow(1 - age, 1.6) * CFG.notesOpacity;
+            const c = specColor(k[3]);
+            const glow = sg2.createRadialGradient(x, y, 0, x, y, r);
+            glow.addColorStop(0, rgba(lighter(c, 0.7), alpha));
+            glow.addColorStop(0.35, rgba(lighter(c, 0.2), alpha * 0.7));
+            glow.addColorStop(1, rgba(c, 0));
+            sg2.fillStyle = glow;
+            sg2.beginPath();
+            sg2.arc(x, y, r, 0, Math.PI * 2);
+            sg2.fill();
         }
     }
 

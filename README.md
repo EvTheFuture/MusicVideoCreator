@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.13, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.14, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -523,11 +523,11 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--size` | 1920x1080 | |
 | `--fps` | 30 | |
 | `--lyric-size` | height / 22 | text size in px |
-| `--panel` | auto | under the title and the creator: `drum` (the lyrics), `vinyl` (a record turning with the cover as its label, its arm moving in as the song goes, its sheen brighter with the music), `visualizer` (a large spectrum, mirrored, in the cover's colours), `notes` (the music's own notes flowing along a five line staff that waves like a flag: one for each note that starts in the song, as high as its pitch, its kind from how long until the next; a rhythm line under it with the kick, snare and hi-hat), `words` (lines fading in one after another) or `none`; auto: the drum, for an instrumental (no timed lyrics) the record |
+| `--panel` | auto | under the title and the creator: `drum` (the lyrics), `vinyl` (a record turning with the cover as its label, its arm moving in as the song goes, its sheen brighter with the music), `visualizer` (a large spectrum, mirrored, in the cover's colours), `notes` (the music's own notes flowing along a five line staff that waves like a flag: the strongest notes starting in the song, at most 1.6 a second, as high as their pitch, their kind from how long until the next; under it the beats as lights going into the screen, the kick, snare and hi-hat each from a place of its own, as large and bright as the beat is strong), `words` (lines fading in one after another) or `none`; auto: the drum, for an instrumental (no timed lyrics) the record |
 | `--vinyl-rpm` | 33.3 | how fast the record turns |
 | `--notes-travel`, `--notes-wave` | 6, 0.5 | seconds a note takes along the staff; how much the staff waves, 0 - 1 |
-| `--notes-opacity`, `--notes-pop`, `--notes-depth` | 0.9, 0.5, 0.4 | how much the notes and staff show; how far a note comes out of the staff when heard; how far the staff's free end bends into the screen; each 0 - 1 |
-| `--notes-no-rhythm` | | no rhythm line under the staff |
+| `--notes-opacity`, `--notes-pop`, `--notes-depth` | 0.9, 0.5, 0.4 | how much the notes, staff and lights show; how far a note comes out of the staff when heard; how far the staff's free end bends into the screen and how fast the beat lights go in; each 0 - 1 |
+| `--notes-no-rhythm` | | no beat lights under the staff |
 | `--analyse` | | only find the music's notes and beats anew, into `analysis.json`; otherwise they are found once, when `--panel notes` first needs them, and kept |
 | `--words` | | the words, separated by `\|`; else `words.txt` in the song folder, else genres, moods, tempo and "Instrumental" from Mureka |
 | `--words-every` | 6 | seconds each of the words shows |

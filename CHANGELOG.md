@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.14 (2026-12-09)
+
+- Video, music notes: the beats as lights going into the screen instead of a rhythm line. Each
+  flares up when heard, as large and bright as the beat is strong, and sinks away towards a point
+  far off on the right (as fast as `--notes-depth` sends it): the kick the largest, the snare and
+  the hi-hat smaller and lighter. Fewer notes on the staff: the strongest only, a quarter second
+  apart at least and 1.6 a second at most on average. Songs are analysed anew for this.
+
 ## 0.9.13 (2026-12-09)
 
 - The music's notes and beats found once a song and kept in `analysis.json`, for every preview and

@@ -182,7 +182,7 @@ LABELS = {
     "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
     "panel": "Under the title", "vinyl_rpm": "Record speed", "notes_travel": "Notes take", "notes_wave": "Staff waves",
     "notes_opacity": "Notes show", "notes_pop": "Notes come out", "notes_depth": "Staff bends in",
-    "notes_no_rhythm": "No rhythm line",
+    "notes_no_rhythm": "No beat lights",
     "words": "Words", "words_every": "Each of the words for",
     "cover_shadow": "Shadow", "cover_shadow_size": "Shadow spread", "cover_shadow_y": "Shadow drop",
     "cover_fade": "Loop crossfade", "still_background": "One still frame of the video",

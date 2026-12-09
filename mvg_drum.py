@@ -1421,7 +1421,7 @@ def open_page(cdp, opts, page):
 # the song folder, for every preview and render after: analysis.json, with
 # the audio file they are of (name, size, time) and the way they were found
 ANALYSIS = "analysis.json"
-ANALYSIS_VERSION = 1
+ANALYSIS_VERSION = 2
 
 
 def audio_key(path):
@@ -1796,9 +1796,11 @@ def build_parser():
     p.add_argument("--notes-pop", type=float, default=0.5, metavar="STRENGTH",
                    help="how far a note comes out of the staff when it is heard, 0 - 1 (default 0.5)")
     p.add_argument("--notes-depth", type=float, default=0.4, metavar="STRENGTH",
-                   help="how far the staff's free end bends into the screen, 0 (flat) - 1 (default 0.4)")
+                   help="how far the staff's free end bends into the screen, and how fast the beat lights go "
+                        "into it, 0 (flat) - 1 (default 0.4)")
     p.add_argument("--notes-no-rhythm", action="store_true",
-                   help="no rhythm line under the staff (kick, snare and hi-hat)")
+                   help="no beat lights under the staff (the kick, the snare and the hi-hat as lights going "
+                        "into the screen)")
     p.add_argument("--analyse", action="store_true",
                    help="only find the music's notes and beats anew and keep them in analysis.json in the song "
                         "folder (otherwise found once, when --panel notes first needs them)")
