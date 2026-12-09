@@ -85,6 +85,7 @@ lyrics.js from a MurekaPlayer checkout, else from GitHub once into
 import argparse
 import atexit
 import base64
+import binascii
 import glob
 import json
 import os
@@ -212,9 +213,11 @@ class Cdp:
         self.sock.sendall(bytes(head) + mask + body)
 
     def _recv(self):
-        """Receive one whole message, joining fragments."""
+        """Receive one whole message, joining fragments: its bytes as they
+        came, in a buffer filled straight from the socket (a frame's picture
+        is megabytes, read without a copy more than needed)."""
 
-        out = bytearray()
+        out = None
 
         while True:
             b0, b1 = self._recv_exact(2)
@@ -225,10 +228,25 @@ class Cdp:
             elif n == 127:
                 n = struct.unpack(">Q", self._recv_exact(8))[0]
 
-            out += self._recv_exact(n)
+            part = bytearray(n)
+            view = memoryview(part)
+            got = 0
+
+            while got < n:
+                more = self.sock.recv_into(view[got:])
+
+                if not more:
+                    raise RuntimeError("devtools connection closed")
+
+                got += more
+
+            if out is None:
+                out = part
+            else:
+                out += part
 
             if b0 & 0x80:
-                return out.decode()
+                return out
 
     def call(self, method, **params):
         """Send a command and wait for its result, skipping events."""
@@ -251,6 +269,39 @@ class Cdp:
                 raise RuntimeError("%s: %s" % (method, msg["error"]))
 
             return msg.get("result", {})
+
+    def shot(self, **params):
+        """Page.captureScreenshot, returning the picture's bytes.
+
+        The reply is megabytes of base64 in one line of JSON. Where it has
+        its usual form the picture is cut out of it as it stands, several
+        times quicker than reading it as JSON first: time in which Python
+        runs one worker's thread only, so with many workers it is what
+        they would end up waiting for each other on."""
+
+        self.next_id += 1
+        my = self.next_id
+        self._send(json.dumps({"id": my, "method": "Page.captureScreenshot", "params": params}))
+        head = b'{"id":%d,"result":{"data":"' % my
+
+        while True:
+            raw = self._recv()
+
+            if raw.startswith(head) and raw.endswith(b'"}}'):
+                return binascii.a2b_base64(memoryview(raw)[len(head):-3])
+
+            msg = json.loads(raw)
+
+            if msg.get("method") == "Inspector.targetCrashed":
+                raise RuntimeError("the page's renderer crashed (during Page.captureScreenshot)")
+
+            if msg.get("id") != my:
+                continue
+
+            if "error" in msg:
+                raise RuntimeError("Page.captureScreenshot: %s" % msg["error"])
+
+            return base64.b64decode(msg["result"]["data"])
 
     def eval(self, expr):
         """Evaluate an expression in the page, awaiting promises."""
@@ -1591,11 +1642,11 @@ def render_part(n, i0, i1, ctx):
             cdp.eval("frameAt(%d)" % i)
 
             if opts.frame == "png":
-                shot = cdp.call("Page.captureScreenshot", format="png", optimizeForSpeed=True)
+                shot = cdp.shot(format="png", optimizeForSpeed=True)
             else:
-                shot = cdp.call("Page.captureScreenshot", format="jpeg", quality=opts.frame, optimizeForSpeed=True)
+                shot = cdp.shot(format="jpeg", quality=opts.frame, optimizeForSpeed=True)
 
-            enc.stdin.write(base64.b64decode(shot["data"]))
+            enc.stdin.write(shot)
             ctx["tick"]()
 
         enc.stdin.close()
