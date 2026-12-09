@@ -82,9 +82,11 @@ always the current one.
   the frame becomes the background: drag the frame to move it, pull its corner, scroll or use Zoom
   to make it smaller. A video plays there; with "One still frame as the background" it stands on
   the frame its slider chooses and follows the slider as it moves.
-- **The cover's part**: "Choose the part shown" under the covers, or among the Cover settings, opens
-  the cover's picture or video the same way with a frame in the cover's shape (Shape among the
-  Cover settings): a 16:9 video becomes a 1:1 cover of the part the frame is dragged to.
+- **The cover's shape and part**: Aspect ratio among the Cover settings is the cover's shape, from a
+  list (the picture's own, 1:1, 4:5, 16:9 and others) or typed as width:height. "Choose the part
+  shown" under the covers, or among the Cover settings, opens the cover's picture or video with a
+  frame in that shape, and the same list to change it there: a 16:9 video becomes a 1:1 cover of
+  the part the frame is dragged to.
 - **Lyrics**: `lyrics.txt` to edit, with buttons to move the playhead to the cursor's line and to
   set that line's start or end to the playhead. Ctrl+S saves. With "Check on the drum" (on by
   default) the video above becomes the lyric drum alone while this tab is open, turned live by the

@@ -1889,6 +1889,12 @@ dialog p {
     min-width: 0;
 }
 
+/* The typed aspect ratio beside the list of them */
+.row .ctl .field.shape {
+    flex: 0 0 76px;
+    min-width: 0;
+}
+
 .row input[type="range"] {
     flex: 1;
     min-width: 0;
@@ -2184,8 +2190,8 @@ dialog p {
                 <div id="covers"></div>
                 <div class="tools">
                     <button class="btn" id="coverPickOpen" title="Drag a frame over the cover's picture or video: the part of it the cover shows">Choose the part shown</button>
-                    <span class="dim">A cover of another shape than its picture (Cover settings, Shape: a 16:9
-                    video as a 1:1 cover, say) shows the part of it you choose.</span>
+                    <span class="dim">A cover of another shape than its picture (Aspect ratio, here in the window that opens or among
+                    the Cover settings: a 16:9 video as a 1:1 cover, say) shows the part of it you choose.</span>
                 </div>
 
                 <div id="musicBox">
@@ -2587,6 +2593,7 @@ dialog p {
         <label id="pickStillLabel"><input type="checkbox" id="pickStill"> One still frame as the background</label>
         <input type="range" id="pickTime" min="0" max="10" step="0.05" value="0" aria-label="Time of the still frame in the video">
         <span class="num dim" id="pickTimeText"></span>
+        <label id="pickShapeLabel" hidden>Aspect ratio <select class="field" id="pickShape"></select></label>
         <label>Zoom <input type="range" id="pickZoom" min="1" max="4" step="0.05" value="1">
             <span class="num" id="pickZoomText"></span></label>
         <button class="btn quiet" id="pickCentre">Back to the middle</button>
@@ -5888,6 +5895,37 @@ function control(item) {
         return [text, h("button", { class: "btn browse", type: "button", text: "Browse", onclick: fontsForVideo })];
     }
 
+    // The cover's aspect ratio: the usual ones in a list, any other typed
+    // into the field, which shows only for that
+    if (item.shapes) {
+        const known = item.shapes.map(function (shape) {
+            return shape[0];
+        });
+        const sel = h("select", { class: "field", "aria-label": item.label, onchange: function () {
+
+            if (sel.value === "other") {
+                text.hidden = false;
+                text.focus();
+            } else {
+                text.hidden = true;
+                text.value = sel.value;
+                setValue(item.dest, sel.value);
+            }
+        } });
+
+        for (const shape of item.shapes) {
+            sel.append(h("option", { value: shape[0], text: shape[1] }));
+        }
+
+        sel.append(h("option", { value: "other", text: "other: type width:height" }));
+        sel.value = known.includes(String(value)) ? value : "other";
+        text.hidden = sel.value !== "other";
+        text.placeholder = "like 5:4";
+        text.classList.add("shape");
+
+        return [sel, text];
+    }
+
     if (item.options) {
         const list = h("datalist", { id: "list-" + item.dest });
 
@@ -6476,7 +6514,7 @@ const PICK_TEXT = {
             "chooses."],
     cover: ["The cover's part of its picture", "Cover",
             "The cover is cut from its picture or video: the part inside the frame, which has the cover's " +
-            "shape (Cover settings, Shape). Pull the frame's corner (or scroll, or use Zoom) to make it " +
+            "shape: choose its Aspect ratio below. Pull the frame's corner (or scroll, or use Zoom) to make it " +
             "smaller, drag it to where it should be."],
     poster: ["The thumbnail's part of the picture", "Thumbnail",
              "The thumbnail is cut from its picture: the part inside the frame, sharp in the Picture layout and " +
@@ -6675,6 +6713,28 @@ function showPicker() {
     pick.max = poster ? 3 : 4;
     $("pickZoom").max = pick.max;
     $("pickStillLabel").hidden = !pick.video || poster || ofCover;
+
+    // The cover's aspect ratio can be changed right here: the frame takes
+    // the shape. One typed among the settings is in the list as it is
+    $("pickShapeLabel").hidden = !ofCover;
+
+    if (ofCover && S.byDest.cover_aspect) {
+        const shape = String(valueOf("cover_aspect") || "auto");
+        const sel = $("pickShape");
+        sel.textContent = "";
+
+        for (const known of S.byDest.cover_aspect.shapes) {
+            sel.append(h("option", { value: known[0], text: known[1] }));
+        }
+
+        if (!Array.from(sel.options).some(function (o) {
+            return o.value === shape;
+        })) {
+            sel.append(h("option", { value: shape, text: shape }));
+        }
+
+        sel.value = shape;
+    }
     $("pickStill").checked = still;
     $("pickTime").hidden = !pick.video || !still;
     $("pickTimeText").hidden = !pick.video || !still;
@@ -7618,6 +7678,10 @@ $("pickOpen").addEventListener("click", function () {
 
 $("coverPickOpen").addEventListener("click", function () {
     openPicker("cover");
+});
+
+$("pickShape").addEventListener("change", function () {
+    pickSet({ cover_aspect: this.value });
 });
 
 // From beside the thumbnail, always in sight, and from the Picture settings

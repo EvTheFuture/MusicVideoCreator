@@ -262,7 +262,7 @@ RANGES = {
 
 # Names shown where the option's own name says too little
 LABELS = {
-    "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
+    "cover_aspect": "Aspect ratio", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
     "panel": "Instead of lyrics", "vinyl_rpm": "Record speed", "notes_travel": "Notes take", "notes_wave": "Staff waves",
     "title_x": "Title, to the right", "title_y": "Title, down", "no_lyrics": "Lyrics",
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out",
@@ -313,6 +313,11 @@ UNITS = {
 
 # Frame sizes offered, any other WxH can be typed
 SIZES = ["1280x720", "1920x1080", "2560x1440", "3840x2160"]
+
+# The cover's shapes to choose from in a list, each with what it is called
+# there; any other width:height can be typed
+SHAPES = [["auto", "auto: the picture's own"], ["1:1", "1:1 square"], ["4:5", "4:5 upright"], ["3:4", "3:4 upright"],
+          ["9:16", "9:16 upright"], ["4:3", "4:3"], ["3:2", "3:2"], ["16:9", "16:9 wide"]]
 
 # Starting points that come with the program
 BUILTIN = {
@@ -382,6 +387,8 @@ def make_schema():
 
             if a.dest == "size":
                 item["options"] = SIZES
+            elif a.dest == "cover_aspect":
+                item["shapes"] = SHAPES
 
         out.append(item)
 

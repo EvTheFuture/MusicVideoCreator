@@ -10,6 +10,10 @@ Versions: the third number goes up by one with each new feature.
 - GUI: "Choose the part shown" under the covers on the Video tab and among the Cover settings: a
   frame in the cover's shape to drag and resize over the cover's picture or video.
 
+- GUI: the cover's shape is called Aspect ratio and chosen from a list (the picture's own, 1:1, 4:5,
+  3:4, 9:16, 4:3, 3:2, 16:9, or another typed as width:height), among the Cover settings and in the
+  window where the part shown is chosen. It was a text field called Shape.
+
 ## 0.9.27 (2026-12-09)
 
 - Video: a background of its own, `--background FILE`: a picture, or a video that plays looped
