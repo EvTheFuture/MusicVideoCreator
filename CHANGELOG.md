@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.31 (2026-12-10)
+
+- Video: the beat lights from one box of the frame to another, `--beats-boxes` with
+  `--beats-from-box`, `--beats-to-box` (left, top, width and height in parts of the frame; any size,
+  down to a line or a point, and any place) and `--beats-from-point`, `--beats-to-point` (where in
+  its box most lights are: half of them to each side of the point). A light goes all the way from
+  its place in the start box to its place in the end box in its life, anywhere in the frame and
+  under the cover. In the GUI ("Start and end boxes" under Beat lights) the two boxes are drawn
+  over the preview, to move, to size by their edges and corners and with their points to drag,
+  with arrows showing the ways the lights will take; "Light boxes" under the preview hides them.
+
 ## 0.9.30 (2026-12-09)
 
 - Video: two colours of one's own for the beat lights, each with the chance of a light getting it

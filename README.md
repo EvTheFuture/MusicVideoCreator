@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.30, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.31, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -68,7 +68,13 @@ always the current one.
 - **Preview** in the middle: a still of the video at the playhead, drawn by `mvg_drum.py --snapshot`
   in a few seconds after every change (or on request, with "Preview after changes" off). Under it
   the song in time: its sections as blocks, a tick per lyric line, and the playhead to click or
-  drag. Play plays the song; the preview is drawn where it is paused.
+  drag. Play plays the song; the preview is drawn where it is paused. With "Start and end boxes" on
+  under Beat lights, the two boxes the beat lights go between are drawn over the preview: green
+  where they start, copper where they end. Drag a box (or its name) to move it, an edge or a corner
+  to size it, down to a line or a point, and past the frame's edges; the round point in each says
+  where most lights are (half of them to each side of it; a double click puts it back in the
+  middle). Arrows from the one to the other show the ways the lights will take, as the boxes are
+  moved. "Light boxes" under the preview takes the boxes away to see the picture alone.
 - **Video** (the first tab): the video's cover, background and creator's picture, and what is in
   the song's folder and where each file came from (Mureka, you, rendered here). The cover to choose:
   Mureka's picture, its moving cover, or a picture or video of your own, added with a click,
@@ -583,6 +589,9 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--beats-random-x`, `--beats-random-y` | auto | how far the places the lights flare up at vary at random, across and up and down, px at 1080p: across from the edge inwards with `left`, `right` or `sides`, around each kind's place with `places`; up and down around each kind's height. Auto: 144 and 233 from the sides, 0 and 0 at places |
 | `--beats-random-to-x`, `--beats-random-to-y` | 0, 0 | how far the places they go to vary at random around `--beats-to-x` and `--beats-to-y`, px at 1080p: 0 sends them all to one point. All the random places are the same in every render |
 | `--beats-x`, `--beats-y` | 0, 0 | where the lights flare up, moved right and down in px at 1080p (less than 0: left and up); a place past the edge of the area beside the cover is turned back in |
+| `--beats-boxes` | | the beat lights from one box of the frame to another, in place of `--beats-from`, `--beats-x`, `-y`, `--beats-to-x`, `-to-y` and the four `--beats-random-...`: each light flares up at a random place in the start box and goes, over its life, all the way to a random place in the end box, anywhere in the frame and under the cover where its way crosses it. `--beats-depth` then sets how much it shrinks on the way and how early it moves most (0: at an even pace and its full size). In the GUI the boxes are drawn on the preview, to move and size there |
+| `--beats-from-box`, `--beats-to-box` | 0.42,0.6,0.54,0.3 and 0.78,0.36,0.12,0.12 | with `--beats-boxes`, the box the lights start in and the one they go to: `LEFT,TOP,WIDTH,HEIGHT` in parts of the frame. Any size and place: `0,0.95,1,0` is a line along the frame's bottom, `0.5,0.5,0,0` a single point, `-0.2,0,0.1,1` a strip to the left of the frame |
+| `--beats-from-point`, `--beats-to-point` | 0.5,0.5 | where in its box most lights start, and end: `X,Y` in parts of the box. Half of the lights are to each side of the point, and half above and below it: in the middle they are spread evenly over the box, at `0.2,0.5` half of them are in its left fifth |
 | `--analyse` | | only find the music's notes and beats anew, into `analysis.json`; otherwise they are found once, when `--panel notes` first needs them, and kept |
 | `--words` | | the words, separated by `\|`; else `words.txt` in the song folder, else genres, moods, tempo and "Instrumental" from Mureka |
 | `--words-every` | 6 | seconds each of the words shows |

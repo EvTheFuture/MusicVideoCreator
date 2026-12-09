@@ -1234,6 +1234,13 @@ STAMPS = (("elapsed", "left", "the time played (1:23)"), ("remaining", "right", 
           ("total", "center", "the song's length (3:43)"))
 
 
+# The beat lights' boxes when none are given (--beats-boxes): from the lower
+# part of the area beside the cover to a small one further up and right,
+# near where the lights go without boxes
+BEATS_FROM_BOX = (0.42, 0.6, 0.54, 0.3)
+BEATS_TO_BOX = (0.78, 0.36, 0.12, 0.12)
+
+
 def beat_kinds(text):
     """--beats-leave-out: none, or one or several of kick, snare and hat,
     comma separated."""
@@ -1253,6 +1260,35 @@ def beat_kinds(text):
             kinds.append(kind)
 
     return kinds
+
+
+def frame_box(text):
+    """--beats-from-box and --beats-to-box: LEFT,TOP,WIDTH,HEIGHT in parts of
+    the frame. Any size, none at all too (a line or a point), and any place,
+    past the frame's edges as well."""
+
+    try:
+        left, top, width, height = [float(v) for v in text.replace(" ", "").split(",")]
+    except ValueError:
+        raise argparse.ArgumentTypeError("%r: use LEFT,TOP,WIDTH,HEIGHT in parts of the frame, like "
+                                         "0.4,0.6,0.55,0.3" % text)
+
+    if width < 0 or height < 0:
+        raise argparse.ArgumentTypeError("%r: the width and the height cannot be less than 0" % text)
+
+    return [max(-2.0, min(3.0, left)), max(-2.0, min(3.0, top)), min(5.0, width), min(5.0, height)]
+
+
+def box_point(text):
+    """--beats-from-point and --beats-to-point: X,Y in parts of the box,
+    0,0 its top left corner and 1,1 its bottom right one."""
+
+    try:
+        x, y = [float(v) for v in text.replace(" ", "").split(",")]
+    except ValueError:
+        raise argparse.ArgumentTypeError("%r: use X,Y in parts of the box, like 0.5,0.5 for its middle" % text)
+
+    return [max(0.0, min(1.0, x)), max(0.0, min(1.0, y))]
 
 
 def time_parts(text):
@@ -2222,6 +2258,28 @@ def build_parser():
     p.add_argument("--beats-y", type=float, default=0.0, metavar="PX",
                    help="where the beat lights flare up moved down, px at 1080p; less than 0 up (default 0: "
                         "under the staff)")
+    p.add_argument("--beats-boxes", action="store_true",
+                   help="the beat lights from one box of the frame to another, in place of --beats-from, "
+                        "--beats-x, -y, --beats-to-x, -to-y and the four --beats-random-... options: each "
+                        "light flares up at a random place in --beats-from-box and goes, over its life, to "
+                        "a random place in --beats-to-box, under the cover where its way crosses it. "
+                        "--beats-depth then sets how much it shrinks on the way and how early it moves "
+                        "most (0: evenly, at its full size)")
+    p.add_argument("--beats-from-box", type=frame_box, default=list(BEATS_FROM_BOX), metavar="L,T,W,H",
+                   help="with --beats-boxes, the box the lights flare up in: left, top, width and height in "
+                        "parts of the frame (default %s). Any size and place: wide and flat, tall and "
+                        "narrow, without width or height (a line, a point), past the frame's edges"
+                        % ",".join("%g" % v for v in BEATS_FROM_BOX))
+    p.add_argument("--beats-from-point", type=box_point, default=[0.5, 0.5], metavar="X,Y",
+                   help="where in --beats-from-box most lights flare up, in parts of the box (default "
+                        "0.5,0.5: its middle, the lights spread evenly over the box). Half of them start "
+                        "to each side of the point, and half above and below it: at 0.2,0.5 half start in "
+                        "the left fifth of the box")
+    p.add_argument("--beats-to-box", type=frame_box, default=list(BEATS_TO_BOX), metavar="L,T,W,H",
+                   help="with --beats-boxes, the box the lights go to, as --beats-from-box (default %s)"
+                        % ",".join("%g" % v for v in BEATS_TO_BOX))
+    p.add_argument("--beats-to-point", type=box_point, default=[0.5, 0.5], metavar="X,Y",
+                   help="where in --beats-to-box most lights go, as --beats-from-point (default 0.5,0.5)")
     p.add_argument("--analyse", action="store_true",
                    help="only find the music's notes and beats anew and keep them in analysis.json in the song "
                         "folder (otherwise found once, when --panel notes first needs them)")
@@ -2480,6 +2538,8 @@ def main(argv=None):
                   "randomToX": max(0.0, min(2000.0, opts.beats_random_to_x)),
                   "randomToY": max(0.0, min(2000.0, opts.beats_random_to_y)), "y": max(-1000.0, min(1000.0, opts.beats_y)),
                   "x": max(-2000.0, min(2000.0, opts.beats_x)),
+                  "boxes": {"from": opts.beats_from_box, "fromAt": opts.beats_from_point,
+                            "to": opts.beats_to_box, "toAt": opts.beats_to_point} if opts.beats_boxes else None,
                   "colours": [[c, max(0.0, min(1.0, chance))] for c, chance in
                               ((opts.beats_color_1, opts.beats_chance_1), (opts.beats_color_2, opts.beats_chance_2))
                               if c and chance > 0]}, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,

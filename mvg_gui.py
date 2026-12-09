@@ -195,10 +195,18 @@ SHOWN = {
 }
 
 # The beat lights' settings, but the switch that turns them off
-for _dest in ("beats_leave_out", "beats_color_1", "beats_color_2", "beats_opacity", "beats_size", "beats_life", "beats_from", "beats_x", "beats_y",
-              "beats_random_x", "beats_random_y", "beats_depth", "beats_to_x", "beats_to_y", "beats_random_to_x",
-              "beats_random_to_y"):
+for _dest in ("beats_leave_out", "beats_color_1", "beats_color_2", "beats_opacity", "beats_size", "beats_life",
+              "beats_depth", "beats_boxes"):
     SHOWN[_dest] = LIGHTS
+
+# Where they start and go: by the two boxes drawn on the preview, or by the
+# places and distances of before
+for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point"):
+    SHOWN[_dest] = [alt + [["beats_boxes", "on", None]] for alt in LIGHTS]
+
+for _dest in ("beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
+              "beats_random_to_x", "beats_random_to_y"):
+    SHOWN[_dest] = [alt + [["beats_boxes", "off", None]] for alt in LIGHTS]
 
 # A colour's chance only with the colour
 for _n in ("1", "2"):
@@ -221,8 +229,10 @@ GROUPS = [
                             "notes_depth_middle", "notes_depth"]),
     ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_leave_out", "beats_color_1", "beats_chance_1",
                            "beats_color_2", "beats_chance_2", "beats_opacity", "beats_size", "beats_life",
-                           "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_depth",
-                           "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
+                           "beats_depth", "beats_boxes", "beats_from_box", "beats_from_point", "beats_to_box",
+                           "beats_to_point", "beats_from", "beats_x", "beats_y", "beats_random_x",
+                           "beats_random_y", "beats_to_x", "beats_to_y", "beats_random_to_x",
+                           "beats_random_to_y"]),
     ("Words", panel_is("words"), ["words", "words_every"]),
     ("Opening and end", None, ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
     ("Time", None, ["time", "time_position", "time_size", "time_x", "time_y"]),
@@ -281,6 +291,8 @@ LABELS = {
     "beats_color_1": "Colour 1", "beats_chance_1": "Colour 1, chance", "beats_color_2": "Colour 2",
     "beats_chance_2": "Colour 2, chance", "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
+    "beats_boxes": "Start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
+    "beats_to_box": "End box", "beats_to_point": "End box, most at",
     "beats_from": "Come from", "beats_random_x": "Start random, across",
     "beats_random_y": "Start random, up and down", "beats_random_to_x": "End random, across",
     "beats_random_to_y": "End random, up and down",
@@ -392,8 +404,13 @@ def make_schema():
 
             item.update(min=lo, max=hi, step=step, whole=a.type is int)
         else:
-            item.update(kind="text", default="auto" if a.dest == "cover_aspect" else (a.default or ""),
-                        colour=a.type is mvg_drum.colour)
+            default = "auto" if a.dest == "cover_aspect" else (a.default or "")
+
+            # Several numbers (a box, a point): as they are written
+            if isinstance(default, list):
+                default = ",".join("%g" % v for v in default)
+
+            item.update(kind="text", default=default, colour=a.type is mvg_drum.colour)
 
             if a.dest == "size":
                 item["options"] = SIZES

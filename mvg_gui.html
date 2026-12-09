@@ -541,6 +541,94 @@ h1, h2, h3 {
     opacity: 0.55;
 }
 
+/* The beat lights' two boxes, laid over the preview: where the lights
+   start and where they go, each to move, to size by its edges and corners,
+   and with a point for where most of the lights are */
+#boxes {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    touch-action: none;
+}
+
+#boxFlow {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.lightBox {
+    --tone: var(--good);
+    position: absolute;
+    box-sizing: border-box;
+    border: 1.5px solid var(--tone);
+    background: rgba(134, 211, 166, 0.09);
+    pointer-events: auto;
+    cursor: move;
+    user-select: none;
+}
+
+.lightBox[data-box="to"] {
+    --tone: var(--copper);
+    background: rgba(229, 164, 106, 0.09);
+}
+
+.lightBox .boxName {
+    position: absolute;
+    left: -1.5px;
+    bottom: 100%;
+    padding: 1px 7px 2px;
+    border-radius: 4px 4px 0 0;
+    background: var(--tone);
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+/* No room above a box at the frame's top: its name under it */
+.lightBox.low .boxName {
+    bottom: auto;
+    top: 100%;
+    border-radius: 0 0 4px 4px;
+}
+
+.lightBox .grip {
+    position: absolute;
+    width: 11px;
+    height: 11px;
+    margin: -6px 0 0 -6px;
+    box-sizing: border-box;
+    border: 1.5px solid var(--tone);
+    border-radius: 2px;
+    background: #fff;
+}
+
+.lightBox.flat .grip:not([data-grip^="s"]), .lightBox.thin .grip:not([data-grip$="e"]) {
+    display: none;
+}
+
+.lightBox.flat .grip {
+    margin-top: 5px;
+}
+
+.lightBox.thin .grip {
+    margin-left: 5px;
+}
+
+.lightBox .boxPoint {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border-radius: 50%;
+    background: var(--tone);
+    box-shadow: 0 0 0 2px rgba(15, 20, 27, 0.85);
+    cursor: grab;
+}
+
 #monitor pre {
     position: absolute;
     inset: 0;
@@ -1438,7 +1526,7 @@ dialog p {
     border: 0;
 }
 
-#monitor.checking #shot, #monitor.checking #shotNote, #monitor.checking #shotError {
+#monitor.checking #shot, #monitor.checking #shotNote, #monitor.checking #shotError, #monitor.checking #boxes {
     display: none;
 }
 
@@ -2153,6 +2241,11 @@ dialog p {
             <div id="monitor">
                 <img id="shot" alt="Preview of the video at the playhead">
                 <span class="note" id="shotNote">No preview yet</span>
+                <div id="boxes" hidden>
+                    <canvas id="boxFlow"></canvas>
+                    <div class="lightBox" data-box="from"><span class="boxName">Lights start</span></div>
+                    <div class="lightBox" data-box="to"><span class="boxName">Lights end</span></div>
+                </div>
                 <pre id="shotError" hidden></pre>
                 <iframe id="checkView" title="The lyric drum alone, live with the song" hidden></iframe>
             </div>
@@ -2166,6 +2259,7 @@ dialog p {
                 <button class="btn quiet" id="nextLine" title="To the next lyric line">Next line</button>
                 <span class="num" id="clock"></span>
                 <span id="lineNow"></span>
+                <label id="boxesLabel" hidden title="The beat lights' start and end boxes drawn over the preview, to move and size there. Shown while Start and end boxes is on under Beat lights"><input type="checkbox" id="boxesOn" checked> Light boxes</label>
                 <label><input type="checkbox" id="auto" checked> Preview after changes</label>
                 <select class="field" id="previewHeight" aria-label="Preview size">
                     <option value="540">Draft, 540p</option>
@@ -5149,6 +5243,7 @@ async function openSong(id) {
 
         showTime();
         showCommand();
+        showBoxes();
         preview();
         posterPreview();
     } catch (err) {
@@ -5360,6 +5455,7 @@ function changed(replayed) {
     // What is shown follows the cover chosen too (a video's settings)
     if (document.querySelector(".group")) {
         markRows();
+        showBoxes();
     }
 
     schedulePreview();
@@ -5445,6 +5541,300 @@ function schedulePreview() {
         $("shotNote").textContent = "Changed since this preview";
     }
 }
+
+// ---------------------------------------------------------------- light boxes
+
+// The beat lights' start and end boxes (Start and end boxes, under Beat
+// lights) over the preview. edit: the boxes as drawn, in parts of the
+// frame, each [left, top, width, height] with its point [x, y] in parts of
+// the box; drag: what the pointer holds
+const LB = { edit: null, drag: null };
+const GRIPS = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5] };
+
+for (const el of document.querySelectorAll(".lightBox")) {
+
+    for (const grip of Object.keys(GRIPS)) {
+        el.append(h("i", { class: "grip", "data-grip": grip,
+                           style: "left:" + GRIPS[grip][0] * 100 + "%;top:" + GRIPS[grip][1] * 100 + "%;cursor:"
+                                  + (grip === "n" || grip === "s" ? "ns" : grip === "e" || grip === "w" ? "ew"
+                                     : grip === "nw" || grip === "se" ? "nwse" : "nesw") + "-resize" }));
+    }
+
+    el.append(h("i", { class: "boxPoint",
+                       title: "Most lights here: half of them to each side of this point. Double click: back to the middle" }));
+}
+
+// Whether the boxes decide where the lights go, as the settings are
+function boxesInEffect() {
+
+    return !!S.song && !!S.byDest.beats_from_box && ruleHolds(S.byDest.beats_from_box.when);
+}
+
+// A setting of several numbers, its default when it does not read as them
+function numbersOf(dest, count) {
+
+    for (const text of [valueOf(dest), S.byDest[dest].default]) {
+        const nums = String(text).split(",").map(Number);
+
+        if (nums.length === count && nums.every(isFinite)) {
+            return nums;
+        }
+    }
+
+    return new Array(count).fill(0.5);
+}
+
+function showBoxes() {
+
+    const on = boxesInEffect();
+    $("boxesLabel").hidden = !on;
+    $("boxes").hidden = !(on && $("boxesOn").checked);
+
+    if ($("boxes").hidden) {
+        return;
+    }
+
+    if (!LB.drag) {
+        LB.edit = { from: numbersOf("beats_from_box", 4), fromAt: numbersOf("beats_from_point", 2),
+                    to: numbersOf("beats_to_box", 4), toAt: numbersOf("beats_to_point", 2) };
+    }
+
+    placeBoxes();
+}
+
+function placeBoxes() {
+
+    const high = $("monitor").clientHeight;
+
+    for (const el of document.querySelectorAll(".lightBox")) {
+        const b = LB.edit[el.dataset.box];
+        const at = LB.edit[el.dataset.box + "At"];
+        el.style.left = b[0] * 100 + "%";
+        el.style.top = b[1] * 100 + "%";
+        el.style.width = b[2] * 100 + "%";
+        el.style.height = b[3] * 100 + "%";
+        el.classList.toggle("low", b[1] * high < 22);
+
+        // A box without height or width to speak of: only the handles that
+        // give it some, moved off its line so they are not under its point
+        el.classList.toggle("flat", b[3] * high < 16);
+        el.classList.toggle("thin", b[2] * $("monitor").clientWidth < 16);
+        const point = el.querySelector(".boxPoint");
+        point.style.left = at[0] * 100 + "%";
+        point.style.top = at[1] * 100 + "%";
+    }
+
+    drawFlow();
+}
+
+// A place along a box's side from an even number 0 - 1: half of them to
+// each side of the box's point. As mvg_drum.html places the lights
+function aroundPoint(u, at) {
+
+    return u < 0.5 ? 2 * u * at : at + (2 * u - 1) * (1 - at);
+}
+
+// The n:th number of an even spread over 0 - 1 (Halton's, in a base)
+function spreadNumber(n, base) {
+
+    let out = 0;
+    let part = 1 / base;
+
+    for (let i = n; i > 0; i = Math.floor(i / base)) {
+        out += (i % base) * part;
+        part /= base;
+    }
+
+    return out;
+}
+
+// Ways the lights take, as the boxes and their points are: a sample of
+// starts and ends, spread as the video's lights are (not the very ones of
+// the song), each a line from its start to an arrow at its end
+function drawFlow() {
+
+    const canvas = $("boxFlow");
+    const wide = $("monitor").clientWidth;
+    const high = $("monitor").clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+
+    if (canvas.width !== Math.round(wide * dpr) || canvas.height !== Math.round(high * dpr)) {
+        canvas.width = Math.round(wide * dpr);
+        canvas.height = Math.round(high * dpr);
+    }
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, wide, high);
+    const E = LB.edit;
+    const start = "134, 211, 166";
+    const end = "229, 164, 106";
+    ctx.lineWidth = 1.25;
+
+    for (let n = 1; n <= 40; n++) {
+        const sx = (E.from[0] + E.from[2] * aroundPoint(spreadNumber(n, 2), E.fromAt[0])) * wide;
+        const sy = (E.from[1] + E.from[3] * aroundPoint(spreadNumber(n, 3), E.fromAt[1])) * high;
+        const tx = (E.to[0] + E.to[2] * aroundPoint(spreadNumber(n, 5), E.toAt[0])) * wide;
+        const ty = (E.to[1] + E.to[3] * aroundPoint(spreadNumber(n, 7), E.toAt[1])) * high;
+        const far = Math.hypot(tx - sx, ty - sy);
+        ctx.fillStyle = "rgba(" + start + ", 0.9)";
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (far < 4) {
+            continue;
+        }
+
+        const line = ctx.createLinearGradient(sx, sy, tx, ty);
+        line.addColorStop(0, "rgba(" + start + ", 0.75)");
+        line.addColorStop(1, "rgba(" + end + ", 0.75)");
+        ctx.strokeStyle = line;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        // The arrow's head, pointing the way the light goes
+        const ux = (tx - sx) / far;
+        const uy = (ty - sy) / far;
+        ctx.fillStyle = "rgba(" + end + ", 0.95)";
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(tx - ux * 7 - uy * 3, ty - uy * 7 + ux * 3);
+        ctx.lineTo(tx - ux * 7 + uy * 3, ty - uy * 7 - ux * 3);
+        ctx.fill();
+    }
+}
+
+// The boxes as their settings, three decimals of the frame
+function boxesCommit() {
+
+    const text = function (nums) {
+        return nums.map(function (n) {
+            return String(Number(n.toFixed(3)));
+        }).join(",");
+    };
+
+    pickSet({ beats_from_box: text(LB.edit.from), beats_from_point: text(LB.edit.fromAt),
+              beats_to_box: text(LB.edit.to), beats_to_point: text(LB.edit.toAt) });
+}
+
+// Drag a box (or its name) to move it, an edge or a corner to size it, its
+// point to say where most lights are. Any size, down to none: a line or a
+// point. It follows the pointer; the settings and the preview when it is
+// let go. A box can go past the frame's edges, with a strip of it kept
+// inside to take hold of
+(function () {
+
+    const view = $("boxes");
+
+    view.addEventListener("pointerdown", function (ev) {
+        const el = ev.target.closest(".lightBox");
+
+        if (!el || ev.button !== 0) {
+            return;
+        }
+
+        ev.preventDefault();
+        const which = el.dataset.box;
+        LB.drag = { which: which, x: ev.clientX, y: ev.clientY, box: LB.edit[which].slice(),
+                    was: JSON.stringify(LB.edit),
+                    grip: ev.target.dataset.grip || "",
+                    kind: ev.target.classList.contains("boxPoint") ? "point"
+                        : ev.target.dataset.grip ? "size" : "move" };
+
+        // Held by what was pressed, not by the box, so a double click on
+        // the point is still the point's
+        ev.target.setPointerCapture(ev.pointerId);
+    });
+
+    view.addEventListener("pointermove", function (ev) {
+        const d = LB.drag;
+
+        if (!d) {
+            return;
+        }
+
+        const r = $("monitor").getBoundingClientRect();
+        const dx = (ev.clientX - d.x) / r.width;
+        const dy = (ev.clientY - d.y) / r.height;
+        const b = LB.edit[d.which];
+        const keep = 0.03;
+
+        if (d.kind === "point") {
+            const at = LB.edit[d.which + "At"];
+
+            if (b[2] > 0) {
+                at[0] = Math.max(0, Math.min(1, ((ev.clientX - r.left) / r.width - b[0]) / b[2]));
+            }
+
+            if (b[3] > 0) {
+                at[1] = Math.max(0, Math.min(1, ((ev.clientY - r.top) / r.height - b[1]) / b[3]));
+            }
+        } else if (d.kind === "move") {
+            b[0] = Math.max(keep - b[2], Math.min(1 - keep, d.box[0] + dx));
+            b[1] = Math.max(keep - b[3], Math.min(1 - keep, d.box[1] + dy));
+        } else {
+
+            // An edge goes no further than the one across from it
+            if (d.grip.includes("w")) {
+                b[0] = Math.min(d.box[0] + d.box[2], d.box[0] + dx);
+                b[2] = d.box[0] + d.box[2] - b[0];
+            } else if (d.grip.includes("e")) {
+                b[2] = Math.max(0, d.box[2] + dx);
+            }
+
+            if (d.grip.includes("n")) {
+                b[1] = Math.min(d.box[1] + d.box[3], d.box[1] + dy);
+                b[3] = d.box[1] + d.box[3] - b[1];
+            } else if (d.grip.includes("s")) {
+                b[3] = Math.max(0, d.box[3] + dy);
+            }
+        }
+
+        placeBoxes();
+    });
+
+    for (const what of ["pointerup", "pointercancel"]) {
+        view.addEventListener(what, function () {
+
+            if (LB.drag) {
+                const moved = LB.drag.was !== JSON.stringify(LB.edit);
+                LB.drag = null;
+
+                // A click alone changes nothing
+                if (moved) {
+                    boxesCommit();
+                }
+            }
+        });
+    }
+
+    // A point back to its box's middle
+    view.addEventListener("dblclick", function (ev) {
+
+        if (ev.target.classList.contains("boxPoint")) {
+            const at = LB.edit[ev.target.closest(".lightBox").dataset.box + "At"];
+            at[0] = 0.5;
+            at[1] = 0.5;
+            boxesCommit();
+        }
+    });
+
+    $("boxesOn").addEventListener("change", function () {
+        localStorage.setItem("mvg.boxes", this.checked ? "1" : "0");
+        showBoxes();
+    });
+
+    // The preview changes size with the window: the ways are drawn anew
+    new ResizeObserver(function () {
+
+        if (!$("boxes").hidden && LB.edit) {
+            placeBoxes();
+        }
+    }).observe($("monitor"));
+}());
 
 // ---------------------------------------------------------------- time
 
@@ -8184,6 +8574,7 @@ listen();
     try {
         $("auto").checked = localStorage.getItem("mvg.auto") !== "0";
         $("previewHeight").value = localStorage.getItem("mvg.height") || "720";
+        $("boxesOn").checked = localStorage.getItem("mvg.boxes") !== "0";
         $("sortSongs").value = localStorage.getItem("mvg.sort") || "title";
         $("hidePublished").checked = localStorage.getItem("mvg.hidePublished") === "1";
         const tab = document.querySelector('#tabs button[data-tab="' + (localStorage.getItem("mvg.tab") || "files") + '"]');

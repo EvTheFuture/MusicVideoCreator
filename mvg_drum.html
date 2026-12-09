@@ -23,8 +23,15 @@ body {
     color: #fff;
 }
 
-#bg, #wave, #fx, #bars, #cover, #panel, #time, #intro, #fade {
+#bg, #wave, #fx, #bars, #lightsBox, #cover, #panel, #time, #intro, #fade {
     position: absolute;
+}
+
+/* The beat lights going from one box of the frame to another
+   (--beats-boxes): over the background and what moves on it, under the
+   cover and all that is written */
+#lightsBox {
+    display: none;
 }
 
 #intro {
@@ -169,6 +176,7 @@ body {
 <canvas id="wave"></canvas>
 <canvas id="fx"></canvas>
 <canvas id="bars"></canvas>
+<canvas id="lightsBox"></canvas>
 <img id="cover">
 <div id="panel">
     <div id="title"></div>
@@ -782,6 +790,10 @@ let track = null;
 // reach: every pixel of a canvas is cleared, kept and laid over the page
 // for each frame, also the empty ones
 const lit = CFG.panel === "notes" ? CFG.notesRhythm : !!CFG.beatsOn;
+
+// The lights from one box of the frame to another (--beats-boxes) are
+// drawn on a canvas of their own under the cover, not in the panel
+const boxed = lit ? CFG.beats.boxes : null;
 const staffH = Math.round(H * (lit ? 0.52 : 0.42));
 const staffTall = Math.round(H * 0.36);
 const staffRhythmAt = staffH - staffTall * 0.2;
@@ -791,7 +803,7 @@ const staffRhythmAt = staffH - staffTall * 0.2;
 // where they go, and from there the largest one's radius (as in drawStaff)
 const staffBelow = (function () {
 
-    if (!lit) {
+    if (!lit || boxed) {
         return 0;
     }
 
@@ -808,20 +820,49 @@ const staffBelow = (function () {
 // as the frame goes, to the left over the gap to the cover. The canvas
 // reaches that far, with margins taking it back, and is drawn on moved by
 // the left part, so the staff and the notes are where they were
-const staffLeft = lit ? panelX - (coverX + coverW) : 0;
-const staffRight = lit ? W - (panelX + panelW) : 0;
+const staffLeft = lit && !boxed ? panelX - (coverX + coverW) : 0;
+const staffRight = lit && !boxed ? W - (panelX + panelW) : 0;
 
 // The beat lights without the notes (--beats): a canvas of their own, as
 // large and placed as the notes' would be, from where the lyrics start
 const lights = document.getElementById("lights");
 const lg = lights.getContext("2d");
 
-if (CFG.beatsOn) {
+if (CFG.beatsOn && !boxed) {
     document.getElementById("lightsAt").style.display = "block";
     lights.width = staffLeft + panelW + staffRight;
     lights.height = staffH + staffBelow;
     lights.style.left = -staffLeft + "px";
     lg.setTransform(1, 0, 0, 1, staffLeft, 0);
+}
+
+// The lights between two boxes: a canvas over the part of the frame they
+// can be seen in, the two boxes and what is between them with the largest
+// light's radius around it. No larger, as every pixel of a canvas costs
+// in each frame; drawn on in the frame's own px
+const lightsBox = document.getElementById("lightsBox");
+const lb = lightsBox.getContext("2d");
+let boxArea = null;
+
+if (boxed) {
+    const reach = staffTall * 0.22 * CFG.beats.size * 1.2 + 2;
+    const x0 = Math.max(0, Math.floor(Math.min(boxed.from[0], boxed.to[0]) * W - reach));
+    const y0 = Math.max(0, Math.floor(Math.min(boxed.from[1], boxed.to[1]) * H - reach));
+    const right = Math.max(boxed.from[0] + boxed.from[2], boxed.to[0] + boxed.to[2]);
+    const bottom = Math.max(boxed.from[1] + boxed.from[3], boxed.to[1] + boxed.to[3]);
+    const x1 = Math.min(W, Math.ceil(right * W + reach));
+    const y1 = Math.min(H, Math.ceil(bottom * H + reach));
+
+    // Both boxes off the frame: nothing of the lights is seen
+    if (x1 > x0 && y1 > y0) {
+        boxArea = [x0, y0, x1 - x0, y1 - y0];
+        lightsBox.style.display = "block";
+        lightsBox.style.left = x0 + "px";
+        lightsBox.style.top = y0 + "px";
+        lightsBox.width = x1 - x0;
+        lightsBox.height = y1 - y0;
+        lb.setTransform(1, 0, 0, 1, -x0, -y0);
+    }
 }
 
 if (CFG.panel === "notes") {
@@ -1723,7 +1764,7 @@ function drawStaff(sec) {
         drawNoteShape(p.x, y, sp, note.kind, note.colour, alpha);
     }
 
-    if (CFG.notesRhythm) {
+    if (CFG.notesRhythm && !boxed) {
         drawLights(sg2, sec, w, h, tall, rhythmAt);
     }
 
@@ -1776,37 +1817,60 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         // likewise by --beats-random-to-x and -to-y. The same in every
         // worker and render, as it comes from its time and kind
         const rand = rng(Math.round(beat.t * 1000) * 3 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
-        const side = B.from === "sides" ? (rand() < 0.5 ? "left" : "right") : B.from;
-        const rx = rand();
-        let sx = w * k[0] + (rx - 0.5) * B.randomX * unit;
-        const sy = h * k[1] + down + (rand() - 0.5) * B.randomY * unit;
-        const tx = fx + (rand() - 0.5) * B.randomToX * unit;
-        const ty = fy + (rand() - 0.5) * B.randomToY * unit;
-
-        if (side === "left") {
-            sx = w * 0.02 + rx * B.randomX * unit;
-        } else if (side === "right") {
-            sx = w * 0.98 - rx * B.randomX * unit;
-        }
-
-        // --beats-x: all of the places moved right (or left)
-        sx += B.x * unit;
-
-        // Inside the area beside the cover: a place past its edge is
-        // turned back in, as if from a mirror there, so a wide spread
-        // fills the area to its edges instead of putting lights where
-        // they are cut off along the edge, or not seen at all
-        if (sx < 0 || sx > w) {
-            const span = 2 * w;
-            const m = ((sx % span) + span) % span;
-            sx = m > w ? span - m : m;
-        }
 
         // How near it still is, by the seconds since it flared up, so a
         // longer life lets it go further in at the same speed
-        const near = 1 / (1 + Math.min(sec - beat.t, life) * B.depth * 25 / 6);
-        const x = tx + (sx - tx) * near;
-        const y = ty + (sy - ty) * near;
+        const since = Math.min(sec - beat.t, life);
+        const near = 1 / (1 + since * B.depth * 25 / 6);
+        let x;
+        let y;
+
+        if (boxed) {
+
+            // From a place in one box to a place in the other, each drawn
+            // at random around its box's point. All of the way in its
+            // life: as the depth has it nearing, with what is left of
+            // that way at the end of its life taken out, which without
+            // depth is an even pace
+            const sx = (boxed.from[0] + boxed.from[2] * aroundPoint(rand(), boxed.fromAt[0])) * W;
+            const sy = (boxed.from[1] + boxed.from[3] * aroundPoint(rand(), boxed.fromAt[1])) * H;
+            const tx = (boxed.to[0] + boxed.to[2] * aroundPoint(rand(), boxed.toAt[0])) * W;
+            const ty = (boxed.to[1] + boxed.to[3] * aroundPoint(rand(), boxed.toAt[1])) * H;
+            const far = 1 - 1 / (1 + life * B.depth * 25 / 6);
+            const gone = far > 1e-6 ? (1 - near) / far : since / life;
+            x = sx + (tx - sx) * gone;
+            y = sy + (ty - sy) * gone;
+        } else {
+            const side = B.from === "sides" ? (rand() < 0.5 ? "left" : "right") : B.from;
+            const rx = rand();
+            let sx = w * k[0] + (rx - 0.5) * B.randomX * unit;
+            const sy = h * k[1] + down + (rand() - 0.5) * B.randomY * unit;
+            const tx = fx + (rand() - 0.5) * B.randomToX * unit;
+            const ty = fy + (rand() - 0.5) * B.randomToY * unit;
+
+            if (side === "left") {
+                sx = w * 0.02 + rx * B.randomX * unit;
+            } else if (side === "right") {
+                sx = w * 0.98 - rx * B.randomX * unit;
+            }
+
+            // --beats-x: all of the places moved right (or left)
+            sx += B.x * unit;
+
+            // Inside the area beside the cover: a place past its edge is
+            // turned back in, as if from a mirror there, so a wide spread
+            // fills the area to its edges instead of putting lights where
+            // they are cut off along the edge, or not seen at all
+            if (sx < 0 || sx > w) {
+                const span = 2 * w;
+                const m = ((sx % span) + span) % span;
+                sx = m > w ? span - m : m;
+            }
+
+            x = tx + (sx - tx) * near;
+            y = ty + (sy - ty) * near;
+        }
+
         const flare = Math.min(1, (sec - beat.t) / 0.06);
         const r = tall * k[2] * B.size * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare);
         const strength = (0.25 + 0.75 * v) * Math.pow(1 - age, 1.6) * B.opacity;
@@ -1844,6 +1908,39 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
     }
+}
+
+// A place along a box's side, 0 - 1, from an even random number: half of
+// them to each side of the box's point (--beats-from-point, -to-point),
+// evenly over that part. The point in the middle leaves them as even as
+// they come; near a side, half of the lights are in the narrow part there
+function aroundPoint(u, at) {
+
+    return u < 0.5 ? 2 * u * at : at + (2 * u - 1) * (1 - at);
+}
+
+// The beat lights from box to box (--beats-boxes), on their own canvas
+// under the cover
+function drawBoxBeats(sec) {
+
+    if (!boxArea) {
+        return;
+    }
+
+    if (!track) {
+        track = CFG.track || (pcm ? buildTrack() : null);
+    }
+
+    lb.clearRect(boxArea[0], boxArea[1], boxArea[2], boxArea[3]);
+
+    if (!track) {
+        return;
+    }
+
+    lb.save();
+    lb.globalCompositeOperation = "lighter";
+    drawLights(lb, sec, W, H, staffTall, 0);
+    lb.restore();
 }
 
 // The beat lights alone, behind the lyrics or what is in their place
@@ -3412,7 +3509,9 @@ window.frame = async function (ms) {
         drawPanel(sec);
     }
 
-    if (CFG.beatsOn) {
+    if (boxed) {
+        drawBoxBeats(sec);
+    } else if (CFG.beatsOn) {
         drawBeats(sec);
     }
 
