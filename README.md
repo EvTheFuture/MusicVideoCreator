@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.18, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.19, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -531,9 +531,14 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--panel` | auto | under the title and the creator: `drum` (the lyrics), `vinyl` (a record turning with the cover as its label, its arm moving in as the song goes, its sheen brighter with the music), `visualizer` (a large spectrum, mirrored, in the cover's colours), `notes` (the music's own notes flowing along a five line staff that waves like a flag: the strongest notes starting in the song, at most 1.6 a second, as high as their pitch, their kind from how long until the next; under it the beats as lights going into the screen, the kick, snare and hi-hat each from a place of its own, as large and bright as the beat is strong), `words` (lines fading in one after another) or `none`; auto: the drum, for an instrumental (no timed lyrics) the record |
 | `--vinyl-rpm` | 33.3 | how fast the record turns |
 | `--notes-travel`, `--notes-wave` | 6, 0.5 | seconds a note takes along the staff; how much the staff waves, 0 - 1 |
-| `--notes-opacity`, `--notes-pop` | 0.9, 0.5 | how much the notes, staff and lights show (opacity); how far a note comes out of the staff when heard; each 0 - 1 |
+| `--notes-opacity`, `--notes-pop` | 0.9, 0.5 | how much the notes and the staff show (opacity); how far a note comes out of the staff when heard; each 0 - 1 |
 | `--notes-depth-start`, `--notes-depth-middle`, `--notes-depth` | 0, 0.1, 0.4 | how far into the screen the staff is at its start (left), its middle and its end (right), each 0 (at the screen) - 2; at 1 a fifth of its size. It bends along a smooth curve through the three, seen in perspective: 0, 0.25, 1 bends the end away strongly, 1, 0, 1 has both ends far and the middle near, 0, 1, 0 the middle sinking away. The end's depth also sets how fast the beat lights go in |
 | `--notes-no-rhythm` | | no beat lights under the staff |
+| `--beats-leave-out` | none | beat lights not to show: one or several of `kick` (the bass drum, the largest), `snare`, `hat`, comma separated |
+| `--beats-opacity`, `--beats-size` | 0.9, 1 | how bright the beat lights are, 0 - 2 (above 1 their cores burn white); how large, times their own size, 0.2 - 4 |
+| `--beats-life`, `--beats-depth` | 2.4, 0.4 | seconds a light lasts, sinking away and fading; how fast it goes into the screen, 0 (stays where it flares up, only fading) - 3 |
+| `--beats-to-x`, `--beats-to-y` | 0.82, 0 | where the lights go: across the panel, 0 its left - 1 its right; moved down in px at 1080p (less than 0: up) |
+| `--beats-y` | 0 | where the lights flare up, moved down in px at 1080p (less than 0: up) |
 | `--analyse` | | only find the music's notes and beats anew, into `analysis.json`; otherwise they are found once, when `--panel notes` first needs them, and kept |
 | `--words` | | the words, separated by `\|`; else `words.txt` in the song folder, else genres, moods, tempo and "Instrumental" from Mureka |
 | `--words-every` | 6 | seconds each of the words shows |

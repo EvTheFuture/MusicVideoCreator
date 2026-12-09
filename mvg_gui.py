@@ -124,7 +124,8 @@ HIDDEN = {"help", "source", "audio", "cover", "avatar", "lyrics", "lyrics_js", "
 PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro"}
 
 # Options that take one or several of their choices, comma separated
-MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"]}
+MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
+         "beats_leave_out": ["kick", "snare", "hat"]}
 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
@@ -140,7 +141,9 @@ GROUPS = [
     ("Title and lyrics", "", ["title", "artist", "title_x", "title_y", "avatar_mirror", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
                               "lyrics_offset", "bpm"]),
     ("Instead of the lyrics", "", ["panel", "vinyl_rpm", "notes_travel", "notes_wave", "notes_opacity",
-                                   "notes_pop", "notes_depth_start", "notes_depth_middle", "notes_depth", "notes_no_rhythm", "words", "words_every"]),
+                                   "notes_pop", "notes_depth_start", "notes_depth_middle", "notes_depth", "words", "words_every"]),
+    ("Beat lights", "panel:notes", ["notes_no_rhythm", "beats_leave_out", "beats_opacity", "beats_size", "beats_life",
+                                    "beats_depth", "beats_to_x", "beats_to_y", "beats_y"]),
     ("Opening and end", "", ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
     ("Time", "", ["time", "time_position", "time_size", "time_x", "time_y"]),
     ("Elapsed time", "time:elapsed", ["elapsed_position", "elapsed_align", "elapsed_x", "elapsed_y",
@@ -175,6 +178,9 @@ RANGES = {
     "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "notes_travel": (2, 20, 0.5),
     "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5), "notes_opacity": (0, 1, 0.05), "notes_pop": (0, 1, 0.05),
     "title_x": (-600, 600, 2), "title_y": (-500, 500, 2),
+    "beats_opacity": (0, 2, 0.05), "beats_size": (0.2, 4, 0.05), "beats_life": (0.3, 10, 0.1),
+    "beats_depth": (0, 3, 0.05), "beats_to_x": (-0.5, 1.5, 0.01), "beats_to_y": (-600, 600, 2),
+    "beats_y": (-600, 600, 2),
     "notes_depth": (0, 2, 0.05), "notes_depth_start": (0, 2, 0.05), "notes_depth_middle": (0, 2, 0.05),
 }
 
@@ -186,7 +192,9 @@ LABELS = {
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out",
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
     "notes_depth": "Staff depth, end",
-    "notes_no_rhythm": "No beat lights",
+    "notes_no_rhythm": "No beat lights", "beats_leave_out": "Leave out",
+    "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
+    "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_y": "Start, down",
     "words": "Words", "words_every": "Each of the words for",
     "cover_shadow": "Shadow", "cover_shadow_size": "Shadow spread", "cover_shadow_y": "Shadow drop",
     "cover_fade": "Loop crossfade", "still_background": "One still frame of the video",
@@ -217,6 +225,7 @@ UNITS = {
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "words_every": "s", "title_x": "px", "title_y": "px",
+    "beats_size": "x", "beats_life": "s", "beats_to_y": "px", "beats_y": "px",
 }
 
 # Frame sizes offered, any other WxH can be typed

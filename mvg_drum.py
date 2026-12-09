@@ -1072,6 +1072,27 @@ STAMPS = (("elapsed", "left", "the time played (1:23)"), ("remaining", "right", 
           ("total", "center", "the song's length (3:43)"))
 
 
+def beat_kinds(text):
+    """--beats-leave-out: none, or one or several of kick, snare and hat,
+    comma separated."""
+
+    kinds = []
+
+    for kind in text.replace(" ", "").split(","):
+
+        if kind in ("", "none"):
+            continue
+
+        if kind not in ("kick", "snare", "hat"):
+            raise argparse.ArgumentTypeError("%r: use none, or kick, snare, hat or several of them, like "
+                                             "snare,hat" % kind)
+
+        if kind not in kinds:
+            kinds.append(kind)
+
+    return kinds
+
+
 def time_parts(text):
     """--time: none, or one or several of elapsed, remaining and total,
     comma separated. Earlier names are taken too: left for remaining, both
@@ -1814,6 +1835,26 @@ def build_parser():
     p.add_argument("--notes-no-rhythm", action="store_true",
                    help="no beat lights under the staff (the kick, the snare and the hi-hat as lights going "
                         "into the screen)")
+    p.add_argument("--beats-leave-out", type=beat_kinds, default=[], metavar="KINDS",
+                   help="beat lights not to show, one or several of kick (the bass drum, the largest), snare "
+                        "and hat (the hi-hat), comma separated; default none")
+    p.add_argument("--beats-opacity", type=float, default=0.9, metavar="STRENGTH",
+                   help="how bright the beat lights are, 0 - 2 (default 0.9); above 1 their cores burn white")
+    p.add_argument("--beats-size", type=float, default=1.0, metavar="TIMES",
+                   help="how large the beat lights are, times their own size, 0.2 - 4 (default 1)")
+    p.add_argument("--beats-life", type=float, default=2.4, metavar="SECONDS",
+                   help="how long a beat light lasts, sinking away and fading, 0.3 - 10 s (default 2.4)")
+    p.add_argument("--beats-depth", type=float, default=0.4, metavar="SPEED",
+                   help="how fast the beat lights go into the screen towards where they go, 0 (they stay "
+                        "where they flare up, only fading) - 3 (default 0.4)")
+    p.add_argument("--beats-to-x", type=float, default=0.82, metavar="PART",
+                   help="where the beat lights go, across the panel: 0 its left, 1 its right (default 0.82)")
+    p.add_argument("--beats-to-y", type=float, default=0.0, metavar="PX",
+                   help="where they go moved down, px at 1080p; less than 0 up (default 0: a little above "
+                        "where they start)")
+    p.add_argument("--beats-y", type=float, default=0.0, metavar="PX",
+                   help="where the beat lights flare up moved down, px at 1080p; less than 0 up (default 0: "
+                        "under the staff). The panel's room for them ends a little under them")
     p.add_argument("--analyse", action="store_true",
                    help="only find the music's notes and beats anew and keep them in analysis.json in the song "
                         "folder (otherwise found once, when --panel notes first needs them)")
@@ -2018,7 +2059,11 @@ def main(argv=None):
         "notesPop": max(0.0, min(1.0, opts.notes_pop)), "notesDepth": max(0.0, min(2.0, opts.notes_depth)),
         "notesDepthStart": max(0.0, min(2.0, opts.notes_depth_start)),
         "notesDepthMiddle": max(0.0, min(2.0, opts.notes_depth_middle)),
-        "notesRhythm": not opts.notes_no_rhythm, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
+        "notesRhythm": not opts.notes_no_rhythm,
+        "beats": {"leaveOut": opts.beats_leave_out, "opacity": max(0.0, min(2.0, opts.beats_opacity)),
+                  "size": max(0.2, min(4.0, opts.beats_size)), "life": max(0.3, min(10.0, opts.beats_life)),
+                  "depth": max(0.0, min(3.0, opts.beats_depth)), "toX": max(-0.5, min(1.5, opts.beats_to_x)),
+                  "toY": max(-1000.0, min(1000.0, opts.beats_to_y)), "y": max(-1000.0, min(1000.0, opts.beats_y))}, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
         "glowSmooth": opts.glow_smooth,

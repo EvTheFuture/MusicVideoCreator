@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.19 (2026-12-09)
+
+- Video, music notes: the beat lights have settings of their own: which kinds show
+  (`--beats-leave-out`), brightness (`--beats-opacity`, now apart from the notes' opacity), size
+  (`--beats-size`), how long each lasts (`--beats-life`), how fast they go into the screen
+  (`--beats-depth`, now apart from the staff's depth), where they go (`--beats-to-x`,
+  `--beats-to-y`) and where they flare up (`--beats-y`). The defaults draw them as before. In the
+  GUI under Beat lights.
+
 ## 0.9.18 (2026-12-09)
 
 - Video: `--title-x` and `--title-y` move the title and the by-line together, px at 1080p, such as
