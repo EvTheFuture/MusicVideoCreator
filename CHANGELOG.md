@@ -8,6 +8,11 @@ Versions: the third number goes up by one with each new feature.
   (`--beats-color-1`, `--beats-chance-1`, `--beats-color-2`, `--beats-chance-2`); the lights left
   over keep the cover's colours. In the GUI under Beat lights: Colour 1 and 2, each with its chance
   once set.
+- Fixed: an encoder that stopped in the middle of a part (a GPU whose driver reset the card under
+  the VAAPI encoders: "Broken pipe") ended the whole render. The part is rendered again, up to
+  three times, and the video comes out the same; if it keeps stopping the error says to use
+  `--encoder cpu` or fewer workers. An unforeseen error in a worker is reported too, where it
+  could leave the render waiting.
 
 ## 0.9.29 (2026-12-09)
 

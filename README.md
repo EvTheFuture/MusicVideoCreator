@@ -514,6 +514,10 @@ the bottleneck. So:
 - The encoder is `auto` by default: the codec's GPU encoder through VAAPI when a one-frame test encode
   works (`--vaapi-device`, default `/dev/dri/renderD128`), else its CPU encoder. VAAPI frees the CPU
   for the workers; `--encoder cpu` gives a bit better quality per size.
+- A part whose encoder stops before its end (a GPU driver that reset the card with many VAAPI
+  encoders at once, seen as "context is lost" from the driver) is rendered again by its worker, up
+  to three times, the other parts going on meanwhile. If it keeps happening: `--encoder cpu`, or
+  fewer workers (`-j`).
 
 Measured on a Ryzen 7 (16 threads) with a Radeon 780M, 60 s at 1080p with stars, glow and spectrum,
 VAAPI encoding: 4 workers 37 fps, 6 workers 45, 8 workers 50, 12 workers 52. `--gpu` drawing gave no

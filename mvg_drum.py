@@ -1716,15 +1716,81 @@ def snapshot(opts, work, page, frame, procs):
         fh.write(base64.b64decode(shot["data"]))
 
 
+class EncoderStopped(Exception):
+    """A part's encoder (ffmpeg) ended before the part did; frames: how many
+    of the part's frames had been counted as done."""
+
+    def __init__(self, text, frames):
+        super().__init__(text)
+        self.frames = frames
+
+
 def render_part(n, i0, i1, ctx):
-    """One worker: its own Chromium renders frames i0 up to i1 into a part file."""
+    """One worker: its own Chromium renders frames i0 up to i1 into a part
+    file. A part whose encoder stops is rendered again from its start, twice
+    at most: a hardware encoder can lose the GPU under it (the driver
+    resetting the card, which ends every session on it) and work again a
+    moment later, and one lost part is no reason to lose a whole render."""
+
+    tries = 3
+
+    for attempt in range(1, tries + 1):
+
+        try:
+            render_try(n, i0, i1, ctx, attempt)
+
+            return
+        except EncoderStopped as err:
+            ctx["untick"](err.frames)
+
+            if attempt == tries or ctx["stop"].is_set():
+                hint = ""
+
+                if ctx["opts"].encoder == "vaapi":
+                    hint = ("\nThe GPU's encoder keeps stopping: render with --encoder cpu, or with fewer "
+                            "workers (--jobs), which asks less of the card")
+
+                ctx["errors"].append("part %d: %s, %d times over%s" % (n, err, attempt, hint))
+                ctx["stop"].set()
+
+                return
+
+            ctx["say"]("part %d: %s after %d of its %d frames; rendering the part again (try %d of %d)"
+                       % (n, err, err.frames, i1 - i0, attempt + 1, tries))
+
+            # A card that was reset needs a moment
+            time.sleep(5)
+
+            # Another part gave the render up meanwhile
+            if ctx["stop"].is_set():
+                return
+        except (Exception, SystemExit) as err:
+            # Chromium did not start, or something unforeseen: said as the
+            # render's error. Ending this thread alone would leave its part
+            # missing unseen, and the render waiting for a worker that is
+            # gone
+            ctx["errors"].append("part %d: %s" % (n, err if isinstance(err, SystemExit) else repr(err)))
+            ctx["stop"].set()
+            ctx["info_ready"].set()
+
+            return
+
+
+def render_try(n, i0, i1, ctx, attempt=1):
+    """render_part's work, once through. Raises EncoderStopped where the
+    encoder ends early; other failures are noted in ctx and stop the
+    render."""
 
     opts = ctx["opts"]
     work = ctx["work"]
     log_path = os.path.join(work, "chrome-%d.log" % n)
     log = open(log_path, "wb")
-    proc, ws = start_chrome(ctx["chrome"], opts.width, opts.height, os.path.join(work, "profile-%d" % n),
-                            log, opts.no_sandbox, opts.gpu, opts.chrome_flag)
+
+    # A Chromium of its own for each try, in a folder of its own: one left
+    # by an earlier try still names that try's debugging port
+    profile = os.path.join(work, "profile-%d" % n if attempt == 1 else "profile-%d-%d" % (n, attempt))
+    proc, ws = start_chrome(ctx["chrome"], opts.width, opts.height, profile, log, opts.no_sandbox, opts.gpu,
+                            opts.chrome_flag)
     ctx["procs"].append(proc)
     enc = None
 
@@ -1764,7 +1830,11 @@ def render_part(n, i0, i1, ctx):
             t2 = clock()
 
             # Waits here while the encoder has not taken the frames before
-            enc.stdin.write(shot)
+            try:
+                enc.stdin.write(shot)
+            except OSError as err:
+                raise EncoderStopped("the encoder (ffmpeg) stopped", spent["frames"]) from err
+
             spent["draw"] += t1 - t0
             spent["shot"] += t2 - t1
             spent["encode"] += clock() - t2
@@ -1772,10 +1842,14 @@ def render_part(n, i0, i1, ctx):
             ctx["tick"]()
 
         t0 = clock()
-        enc.stdin.close()
+
+        try:
+            enc.stdin.close()
+        except OSError as err:
+            raise EncoderStopped("the encoder (ffmpeg) stopped", spent["frames"]) from err
 
         if enc.wait() != 0:
-            raise RuntimeError("ffmpeg failed on part %d" % n)
+            raise EncoderStopped("the encoder (ffmpeg) failed", spent["frames"])
 
         spent["encode"] += clock() - t0
         ctx["spent"].append(spent)
@@ -2482,8 +2556,20 @@ def main(argv=None):
             done[0] += 1
             progress.update(done[0])
 
+    # Frames of a part that is rendered again are not done after all
+    def untick(count):
+        with lock:
+            done[0] -= count
+
+    # A line of its own while the progress line is being rewritten
+    def say(text):
+        with lock:
+            sys.stderr.write(("\n" if progress.tty else "") + text + "\n")
+            sys.stderr.flush()
+
     ctx = {"opts": opts, "work": work, "folder": folder, "page": page, "parts": parts,
-           "chrome": find_chrome(opts.chrome), "tick": tick, "errors": [], "stop": threading.Event(),
+           "chrome": find_chrome(opts.chrome), "tick": tick, "untick": untick, "say": say, "errors": [],
+           "stop": threading.Event(),
            "info": None, "info_ready": threading.Event(), "procs": procs, "spent": []}
     threads = [threading.Thread(target=render_part, args=(k, cuts[k], cuts[k + 1], ctx), daemon=True)
                for k in range(jobs)]
