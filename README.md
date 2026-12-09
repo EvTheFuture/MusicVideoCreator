@@ -543,7 +543,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--bpm` | from the song ("112 BPM" in the style), else none | breaks, line ends, dot pulse |
 | `--size` | 1920x1080 | |
 | `--fps` | 30 | |
-| `--lyric-size` | height / 22 | text size in px |
+| `--lyric-size` | height / 22 | the text size in px: the lyrics, the title (1.6 times), the creator's name and the words under the title; Text size in the GUI |
 | `--no-lyrics` | | no lyrics in the video, also for a song with timed lyrics: drawn as an instrumental, under the title what `--panel` says (auto: the record). In the GUI the Lyrics switch in Title and lyrics, shown for a song with timed lyrics |
 | `--panel` | auto | under the title and the creator: `drum` (the lyrics), `vinyl` (a record turning with the cover as its label, its arm moving in as the song goes, its sheen brighter with the music), `visualizer` (a large spectrum, mirrored, in the cover's colours), `notes` (the music's own notes flowing along a five line staff that waves like a flag: the lead's notes (the voice or instrument on top, found by pitch with the drums taken out, so neither drum hits nor the chords under it make notes), at most 1.6 a second, as high as their pitch, their kind from how long until the next; under it the beats as lights going into the screen, the kick, snare and hi-hat each from a place of its own, as large and bright as the beat is strong), `words` (lines fading in one after another) or `none`; auto: the drum, for an instrumental (no timed lyrics) the record |
 | `--vinyl-rpm` | 33.3 | how fast the record turns |

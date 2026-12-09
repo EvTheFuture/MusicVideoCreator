@@ -1912,7 +1912,9 @@ def build_parser():
                         "to line the title up with the cover's top (default 0)")
     p.add_argument("--size", default="1920x1080")
     p.add_argument("--fps", type=int, default=30)
-    p.add_argument("--lyric-size", type=int, default=0, help="text px, default height / 22")
+    p.add_argument("--lyric-size", type=int, default=0,
+                   help="the size of the text, px: the lyrics', the title's (1.6 times) and the creator's name's "
+                        "(0.85 times) and of the words under the title; default height / 22")
     p.add_argument("--panel", choices=["auto", "drum", "vinyl", "visualizer", "notes", "words", "none"],
                    default="auto",
                    help="what is under the title and the creator: the lyric drum, a spinning record with the "

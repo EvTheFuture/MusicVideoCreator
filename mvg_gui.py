@@ -270,7 +270,7 @@ LABELS = {
     "cover_shadow": "Shadow", "cover_shadow_size": "Shadow spread", "cover_shadow_y": "Shadow drop",
     "cover_fade": "Loop crossfade", "still_background": "One still frame of the video",
     "background_x": "Part of the cover, across", "background_y": "Part of the cover, up and down",
-    "background_zoom": "Zoom", "background_opacity": "Brightness", "background_color": "Base colour", "lyric_size": "Lyric size",
+    "background_zoom": "Zoom", "background_opacity": "Brightness", "background_color": "Base colour", "lyric_size": "Text size",
     "drum": "Drum radius", "ahead": "Lines roll in early", "fit_min": "Shrink long lines to",
     "keep_semicolons": "Keep ; in lyrics", "lyrics_offset": "Move all lyrics", "bpm": "Tempo",
     "no_intro": "No title card", "intro": "Line under the title card", "intro_length": "Title card length",

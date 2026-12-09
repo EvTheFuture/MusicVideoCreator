@@ -6032,6 +6032,15 @@ function showSettings() {
 // effect because their spectrum style is off
 function markRows() {
 
+    // Lyrics among the choices under the title only where there are
+    // lyrics to show
+    const lyrics = !!(S.lines && S.lines.length) && !valueOf("no_lyrics");
+
+    for (const option of document.querySelectorAll('.row[data-dest="panel"] option[value="drum"]')) {
+        option.hidden = !lyrics;
+        option.disabled = !lyrics;
+    }
+
     for (const group of document.querySelectorAll(".group")) {
         let count = 0;
         let shown = 0;
