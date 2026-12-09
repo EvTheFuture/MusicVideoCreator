@@ -760,12 +760,33 @@ const sg2 = staff.getContext("2d");
 let track = null;
 
 // The staff and the beat lights take staffH of the panel; the canvas goes
-// on below that, to the frame's bottom and past it, with a margin taking
+// on below that as far as a beat light can reach, with a margin taking
 // that back, so the panel is laid out as before while large or low beat
 // lights are drawn whole over what is under them (the wave along the
-// bottom) instead of cut off at the panel's edge
+// bottom) instead of cut off at the panel's edge. No further than they
+// reach: every pixel of a canvas is cleared, kept and laid over the page
+// for each frame, also the empty ones
 const staffH = Math.round(H * (CFG.notesRhythm ? 0.52 : 0.42));
-const staffBelow = CFG.notesRhythm ? Math.round(H * 0.5) : 0;
+const staffTall = Math.round(H * 0.36);
+const staffRhythmAt = staffH - staffTall * 0.2;
+
+// The lowest a beat light gets: the lower of where the lowest one flares
+// up (the kick, at 0.8 of the height, moved and at random as set) and of
+// where they go, and from there the largest one's radius (as in drawStaff)
+const staffBelow = (function () {
+
+    if (!CFG.notesRhythm) {
+        return 0;
+    }
+
+    const B = CFG.beats;
+    const unit = H / 1080;
+    const from = staffH * 0.8 + (B.y + B.randomY / 2) * unit;
+    const to = staffRhythmAt - staffTall * 0.16 + (B.y + B.toY + B.randomToY / 2) * unit;
+    const low = Math.max(from, to) + staffTall * 0.22 * B.size * 1.2;
+
+    return Math.max(0, Math.min(H, Math.ceil(low) + 2 - staffH));
+})();
 
 if (CFG.panel === "notes") {
     staff.style.display = "block";
@@ -1043,11 +1064,27 @@ function firstFrom(list, t) {
 function drawNoteShape(x, y, sp, kind, colour, alpha, stem) {
 
     const c = rgba(lighter(colour, 0.35), alpha);
+    const blur = sp * 0.9;
+    const wide = Math.max(1.2, sp * 0.12);
+
+    // A glowing shape drawn with "lighter" costs two layers the size of
+    // what it may touch: without a clip the whole canvas, for each of a
+    // note's strokes. So no more than the note needs may be touched: from
+    // the canvas's top left corner to past the note and as far as its glow
+    // reaches (twice the blur is past where it ends). From that corner, not
+    // only around the note: a layer starting elsewhere has the shapes at
+    // other numbers, rounded a hair differently, and a few pixels of their
+    // edges would change
+    const reach = wide + blur * 2 + 2;
+    sg2.save();
+    sg2.beginPath();
+    sg2.rect(0, 0, Math.ceil(x + sp * 1.75 + reach), Math.ceil(y + sp * 0.65 + reach));
+    sg2.clip();
     sg2.shadowColor = rgba(colour, 0.9 * alpha);
-    sg2.shadowBlur = sp * 0.9;
+    sg2.shadowBlur = blur;
     sg2.fillStyle = c;
     sg2.strokeStyle = c;
-    sg2.lineWidth = Math.max(1.2, sp * 0.12);
+    sg2.lineWidth = wide;
 
     if (kind === "hat") {
         sg2.beginPath();
@@ -1083,7 +1120,7 @@ function drawNoteShape(x, y, sp, kind, colour, alpha, stem) {
         sg2.stroke();
     }
 
-    sg2.shadowBlur = 0;
+    sg2.restore();
 }
 
 function drawStaff(sec) {
@@ -1095,13 +1132,13 @@ function drawStaff(sec) {
 
     const w = staff.width;
     const h = staffH;
-    const tall = Math.round(H * 0.36);
+    const tall = staffTall;
     const gap = tall * 0.075;
     const wave = CFG.notesWave;
     const phase = sec * 2.2;
     // Room above the staff for high notes coming out of it
     const middle = tall * 0.62;
-    const rhythmAt = h - tall * 0.2;
+    const rhythmAt = staffRhythmAt;
     sg2.clearRect(0, 0, w, staff.height);
 
     // How far into the screen the cloth is along it: chosen at its start,
