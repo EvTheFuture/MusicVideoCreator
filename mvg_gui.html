@@ -329,6 +329,10 @@ h1, h2, h3 {
     width: 220px;
 }
 
+#posterPreset {
+    min-width: 200px;
+}
+
 /* Templates: a song's look kept under a name, given to other songs */
 #templateDialog {
     width: min(720px, 94vw);
@@ -2286,6 +2290,8 @@ dialog p {
                 <p id="posterWarn" hidden></p>
                 <div class="tools" id="posterPresetRow">
                     <select class="field" id="posterPreset" aria-label="Thumbnail presets"></select>
+                    <button class="btn" type="button" id="posterPresetUpdate" hidden>Update</button>
+                    <button class="btn" type="button" id="posterPresetDelete" hidden>Delete</button>
                     <input class="field" id="posterPresetName" placeholder="Name of a new preset" maxlength="60">
                     <button class="btn" type="button" id="posterPresetSave" title="Keep the thumbnail's look under this name: everything but its words, its picture and the part of it shown">Save as preset</button>
                 </div>
@@ -2547,6 +2553,7 @@ dialog p {
             <div id="presetRow">
                 <select class="field" id="preset" aria-label="Preset"></select>
                 <button class="btn" id="presetUpdate" hidden></button>
+                <button class="btn" id="presetDelete" hidden></button>
                 <button class="btn" id="presetNew">Save as preset</button>
             </div>
             <p id="presetNow"></p>
@@ -3488,6 +3495,12 @@ function showPoster() {
         r.button.disabled = r.keys.every(function (key) {
             return same(p[key], POSTER[key]);
         });
+    }
+
+    // Whether the preset in use still has this look: its Update stands out
+    // when not
+    if (S.posterPresets) {
+        showPosterPresets();
     }
 
     form.classList.toggle("notFull", p.layout !== "full");
@@ -4442,70 +4455,126 @@ $("analyse").addEventListener("click", analyse);
 // shown, its own creator's picture) stays the song's
 const POSTER_OWN = ["text", "line", "picture", "at", "x", "y", "zoom", "avatarPick"];
 
+// A thumbnail's look, to compare: its settings but those of its song
+function posterLookOf(poster) {
+
+    const look = Object.assign({}, POSTER, poster);
+
+    for (const key of POSTER_OWN) {
+        delete look[key];
+    }
+
+    return JSON.stringify(Object.keys(look).sort().map(function (key) {
+        return [key, look[key]];
+    }));
+}
+
+// The thumbnail preset in use: the one last chosen or kept, while it is
+// there; for a song just opened the one with exactly its look
+function posterPresetFor(poster) {
+
+    const look = posterLookOf(poster);
+
+    return Object.keys(S.posterPresets || {}).sort().find(function (name) {
+        return posterLookOf(S.posterPresets[name]) === look;
+    }) || "";
+}
+
+// The list holds the presets to use; the one in use is chosen in it, and
+// the buttons beside it update or delete that one
 function showPosterPresets() {
 
     const sel = $("posterPreset");
     const names = Object.keys(S.posterPresets || {}).sort(function (a, b) {
         return a.localeCompare(b);
     });
+
+    if (!(S.posterPreset in (S.posterPresets || {}))) {
+        S.posterPreset = "";
+    }
+
     sel.textContent = "";
     sel.append(h("option", { value: "", text: names.length ? "Thumbnail presets" : "No thumbnail presets yet" }));
 
-    if (names.length) {
-        const use = h("optgroup", { label: "Yours" });
-        const update = h("optgroup", { label: "Overwrite with the thumbnail as it is" });
-        const remove = h("optgroup", { label: "Delete" });
-
-        for (const name of names) {
-            use.append(h("option", { value: "use:" + name, text: name }));
-            update.append(h("option", { value: "update:" + name, text: "Update " + name }));
-            remove.append(h("option", { value: "delete:" + name, text: "Delete " + name }));
-        }
-
-        sel.append(use, update, remove);
+    for (const name of names) {
+        sel.append(h("option", { value: name, text: name }));
     }
+
+    sel.value = S.posterPreset;
+    const now = S.posterPreset;
+    const changed = now && posterLookOf(S.posterPresets[now]) !== posterLookOf(S.poster);
+    $("posterPresetUpdate").hidden = !now;
+    $("posterPresetUpdate").title = now ? "Overwrite the preset " + now + " with the thumbnail's look as it is now" +
+        (changed ? " (changed since it was chosen)" : "") : "";
+    $("posterPresetUpdate").classList.toggle("main", !!changed);
+    $("posterPresetDelete").hidden = !now;
+    $("posterPresetDelete").title = now ? "Delete the preset " + now + "; the thumbnail keeps its look" : "";
 }
 
 async function keepPosterPreset(name) {
 
     const data = await call("/api/poster-preset", { name: name, poster: S.poster });
     S.posterPresets = data.posterPresets;
+    S.posterPreset = name;
     showPosterPresets();
     toast("Kept the thumbnail preset " + name);
 }
 
 $("posterPreset").addEventListener("change", function () {
 
-    const value = this.value;
-    const name = value.slice(value.indexOf(":") + 1);
-    this.value = "";
+    const name = this.value;
 
-    if (value.startsWith("use:") && S.posterPresets[name]) {
-        const own = {};
+    if (!name || !S.posterPresets[name]) {
+        S.posterPreset = "";
+        showPosterPresets();
 
-        for (const key of POSTER_OWN) {
-            own[key] = S.poster[key];
-        }
+        return;
+    }
 
-        S.poster = Object.assign({}, POSTER, S.posterPresets[name], own);
-        showPoster();
-        showAvatars();
-        remember();
-        posterSoon();
-        toast("The thumbnail has the look of " + name);
-    } else if (value.startsWith("update:")) {
-        keepPosterPreset(name).catch(fail);
-    } else if (value.startsWith("delete:")) {
-        ask("Delete the thumbnail preset " + name + "?", "Thumbnails made with it keep their look.", "Delete")
-            .then(function (yes) {
+    const own = {};
 
-                if (yes) {
-                    return call("/api/poster-preset", { name: name, delete: true }).then(function (data) {
-                        S.posterPresets = data.posterPresets;
-                        showPosterPresets();
-                    });
-                }
-            }).catch(fail);
+    for (const key of POSTER_OWN) {
+        own[key] = S.poster[key];
+    }
+
+    S.poster = Object.assign({}, POSTER, S.posterPresets[name], own);
+    S.posterPreset = name;
+    showPoster();
+    showAvatars();
+    remember();
+    posterSoon();
+    toast("The thumbnail has the look of " + name);
+});
+
+$("posterPresetUpdate").addEventListener("click", async function () {
+
+    const name = S.posterPreset;
+
+    if (!name || !await ask("Update the thumbnail preset " + name + "?",
+                            "It gets the thumbnail's look as it is now.", "Update")) {
+        return;
+    }
+
+    keepPosterPreset(name).catch(fail);
+});
+
+$("posterPresetDelete").addEventListener("click", async function () {
+
+    const name = S.posterPreset;
+
+    if (!name || !await ask("Delete the thumbnail preset " + name + "?", "Thumbnails made with it keep their look.",
+                            "Delete")) {
+        return;
+    }
+
+    try {
+        const data = await call("/api/poster-preset", { name: name, delete: true });
+        S.posterPresets = data.posterPresets;
+        S.posterPreset = "";
+        showPosterPresets();
+        toast("Deleted the thumbnail preset " + name);
+    } catch (err) {
+        fail(err);
     }
 });
 
@@ -4961,6 +5030,7 @@ async function openSong(id) {
         S.settings = song.saved ? song.settings : Object.assign({}, S.last);
         S.cover = song.cover;
         S.poster = Object.assign({}, POSTER, song.poster);
+        S.posterPreset = posterPresetFor(S.poster);
         S.avatar = song.avatar || "";
 
         // The preset this song's settings came from; without one on
@@ -5928,14 +5998,10 @@ function showPresets() {
     sel.append(h("option", { value: "", text: "Presets" }));
     const mine = h("optgroup", { label: "Yours" });
     const given = h("optgroup", { label: "Starting points" });
-    const update = h("optgroup", { label: "Overwrite a preset of yours with the settings as they are" });
-    const remove = h("optgroup", { label: "Delete a preset of yours" });
     $("presetNames").textContent = "";
 
     for (const name of names) {
         mine.append(h("option", { value: "mine:" + name, text: name }));
-        update.append(h("option", { value: "update:" + name, text: "Update " + name }));
-        remove.append(h("option", { value: "delete:" + name, text: "Delete " + name }));
         $("presetNames").append(h("option", { value: name }));
     }
 
@@ -5944,7 +6010,7 @@ function showPresets() {
     }
 
     if (names.length) {
-        sel.append(mine, given, update, remove);
+        sel.append(mine, given);
     } else {
         sel.append(given);
     }
@@ -6019,10 +6085,17 @@ function showPresetNow() {
         }
     }
 
+    // Updating and deleting are for the preset in use, one of your own:
+    // choose it in the list to use it, then update or delete it here
     const mine = now && now.kind === "mine";
+    $("preset").value = now ? S.preset : "";
     $("presetUpdate").hidden = !mine;
-    $("presetUpdate").textContent = mine ? "Update " + now.name : "";
+    $("presetUpdate").classList.toggle("main", !!mine && lookOf(now.settings) !== lookOf(S.settings));
+    $("presetUpdate").textContent = mine ? "Update" : "";
     $("presetUpdate").title = mine ? "Overwrite the preset " + now.name + " with the settings as they are now" : "";
+    $("presetDelete").hidden = !mine;
+    $("presetDelete").textContent = mine ? "Delete" : "";
+    $("presetDelete").title = mine ? "Delete the preset " + now.name + "; the settings stay as they are" : "";
 }
 
 // Keep the settings as they are under a name, a new one or one there is.
@@ -6067,18 +6140,6 @@ function usePreset(value) {
     $("preset").value = "";
 
     if (!S.song || !what) {
-        return;
-    }
-
-    if (what === "update") {
-        savePreset(name).catch(fail);
-
-        return;
-    }
-
-    if (what === "delete") {
-        deletePreset(name).catch(fail);
-
         return;
     }
 
@@ -7639,6 +7700,15 @@ $("presetUpdate").addEventListener("click", function () {
 
     if (now && now.kind === "mine") {
         savePreset(now.name).catch(fail);
+    }
+});
+
+$("presetDelete").addEventListener("click", function () {
+
+    const now = presetInUse();
+
+    if (now && now.kind === "mine") {
+        deletePreset(now.name).catch(fail);
     }
 });
 

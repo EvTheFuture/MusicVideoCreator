@@ -4,6 +4,9 @@ Versions: the third number goes up by one with each new feature.
 
 ## 0.9.24 (2026-12-09)
 
+- GUI: the preset lists (the video's and the thumbnail's) only hold the presets to use, and show
+  the one in use. Update and Delete are buttons beside the list for the preset in use, instead of
+  entries in the list; Update stands out once the look has changed since the preset was used.
 - Video, music notes: where the beat lights flare up can be moved across too (`--beats-x`, px at
   1080p), beside down (`--beats-y`); in the GUI Start, to the right, next to Start, down.
 

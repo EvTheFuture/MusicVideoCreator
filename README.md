@@ -100,7 +100,8 @@ always the current one.
   moment of the video, and which part shows, chosen with a frame on the picture as for the video's
   background). Its look can be kept as a thumbnail preset (above its settings) and given to other
   songs' thumbnails, their words and pictures kept; presets are in `~/.config/mvg/poster-presets.json`.
-  The round arrow at the end of a setting's name puts that setting back to its default; pointing at
+  The thumbnail presets work as the video's: the list to use one, Update and Delete beside it for
+  the one in use. The round arrow at the end of a setting's name puts that setting back to its default; pointing at
   a setting for a moment shows what it does in a popup.
   A warning says when something is placed under
   YouTube's length badge. Drawn anew after each change, also
@@ -124,10 +125,11 @@ always the current one.
   each setting's row puts its default back (faint while it has it);
   pointing at a setting shows its option and help at the bottom, and after a moment what it does in
   a popup beside it. Presets keep a look under a name
-  (in `~/.config/mvg/presets.json`); a few starting points come with the program. A preset of your
-  own is overwritten with the settings as they are by "Update" beside it while it is in use, from the
-  presets list for any other, or by saving under its name again, each time after a question. The line
-  under the list names the preset in use and says when the settings have changed since.
+  (in `~/.config/mvg/presets.json`); a few starting points come with the program. The list only holds
+  the presets to use; while one of your own is in use, "Update" under it overwrites it with the
+  settings as they are (it stands out once they have changed) and "Delete" deletes it, each after a
+  question. Saving under a preset's name again overwrites it too. The line under the list names the
+  preset in use and says when the settings have changed since.
 - **Creator's picture**, in Video and in Thumbnail: the round picture beside the name, in
   the video and on the thumbnail. Automatic (your own picture for this creator, else Mureka's),
   Mureka's, or one of your own: added by Upload, by dropping a file, or from the clipboard (click
