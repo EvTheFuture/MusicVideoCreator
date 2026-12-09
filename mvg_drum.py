@@ -2043,7 +2043,11 @@ def main(argv=None):
     # Each worker is a Chromium (a few threads) plus an encoder; parts of
     # at least 4 s so the warm-up does not outweigh the work
     jobs = opts.jobs or max(1, min(8, (os.cpu_count() or 2) // 2))
-    jobs = max(1, min(jobs, frames // (opts.fps * 4) or 1))
+
+    # A worker is worth starting for a second of video or more: what it
+    # runs before its first frame is not painted on canvases, so it costs
+    # little
+    jobs = max(1, min(jobs, frames // opts.fps or 1))
     work = tempfile.mkdtemp(prefix="mvg-drum-")
 
     # Cleaned up however the program ends, Ctrl+C included: a cover video's

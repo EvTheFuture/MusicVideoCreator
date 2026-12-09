@@ -2976,6 +2976,24 @@ window.warm = async function (i0, drawn) {
 
     const full = Math.max(0, i0 - (drawn === undefined ? Math.ceil(2 * CFG.fps) : drawn));
 
+    // Nothing of these frames is seen, so the canvases are not shown while
+    // they run. Every script runs as for a frame that is seen, so all of
+    // the state is where it would be, but Chromium does not fill in each
+    // canvas (what is drawn on one is only kept as a list until it is
+    // shown) and lay it over the page for nobody: most of a frame's work.
+    // Only the canvases, which are bitmaps and nothing more: what else is
+    // on the page stays shown, as how Chromium has painted an element
+    // before can decide how it paints it later (the cover, kept at the
+    // size it was first painted at and scaled from there when it pulses)
+    const canvases = Array.from(document.querySelectorAll("canvas"));
+    const shown = canvases.map(function (c) {
+        return c.style.visibility;
+    });
+
+    for (const c of canvases) {
+        c.style.visibility = "hidden";
+    }
+
     for (let i = 0; i < i0; i++) {
         const ms = frameMs(i);
 
@@ -2989,6 +3007,10 @@ window.warm = async function (i0, drawn) {
             await frame(ms);
         }
     }
+
+    canvases.forEach(function (c, n) {
+        c.style.visibility = shown[n];
+    });
 
     return i0;
 };
