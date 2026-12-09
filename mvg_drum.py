@@ -1705,6 +1705,14 @@ def build_parser():
                    help="how long a music note takes along the staff (default 6)")
     p.add_argument("--notes-wave", type=float, default=0.5, metavar="STRENGTH",
                    help="how much the staff waves, 0 (flat) - 1 (default 0.5)")
+    p.add_argument("--notes-opacity", type=float, default=0.9, metavar="OPACITY",
+                   help="how much the notes and the staff show, 0 - 1 (default 0.9)")
+    p.add_argument("--notes-pop", type=float, default=0.5, metavar="STRENGTH",
+                   help="how far a note comes out of the staff when it is heard, 0 - 1 (default 0.5)")
+    p.add_argument("--notes-depth", type=float, default=0.4, metavar="STRENGTH",
+                   help="how far the staff's free end bends into the screen, 0 (flat) - 1 (default 0.4)")
+    p.add_argument("--notes-no-rhythm", action="store_true",
+                   help="no rhythm line under the staff (kick, snare and hi-hat)")
     p.add_argument("--words", metavar="TEXT",
                    help="the words, separated by |; default words.txt in the song folder, one a line, else "
                         "genres, moods, tempo and that it is an instrumental, from Mureka")
@@ -1902,7 +1910,9 @@ def main(argv=None):
         "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": rows, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)), "words": words,
         "wordsEvery": max(1.0, opts.words_every), "notesTravel": max(1.0, min(30.0, opts.notes_travel)),
-        "notesWave": max(0.0, min(1.0, opts.notes_wave)), "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
+        "notesWave": max(0.0, min(1.0, opts.notes_wave)), "notesOpacity": max(0.0, min(1.0, opts.notes_opacity)),
+        "notesPop": max(0.0, min(1.0, opts.notes_pop)), "notesDepth": max(0.0, min(1.0, opts.notes_depth)),
+        "notesRhythm": not opts.notes_no_rhythm, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
         "glowSmooth": opts.glow_smooth,

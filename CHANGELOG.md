@@ -2,6 +2,25 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.12 (2026-12-09)
+
+- Video, music notes: in 3D, set by `--notes-opacity`, `--notes-pop` (a note coming out of the
+  staff when it is heard, then settling back) and `--notes-depth` (the staff's free end bending
+  into the screen).
+
+## 0.9.11 (2026-12-09)
+
+- Video, music notes: the rhythm on a line of its own under the staff, the kick under it, the
+  snare on it and the hi-hat a cross above it, each where it starts in the song
+  (`--notes-no-rhythm` leaves it out).
+
+## 0.9.10 (2026-12-09)
+
+- Video, music notes: the music's own notes. Each is born when a note starts in the song (where
+  the sound between 200 Hz and 2 kHz rises clearly), as high on the treble staff as the strongest
+  pitch it starts with, a half, quarter, eighth or sixteenth by the time until the next. Found
+  once from the whole song, so every worker draws the same notes.
+
 ## 0.9.9 (2026-12-09)
 
 - Video: music notes in the lyrics' place (`--panel notes`): a semi-transparent five line staff

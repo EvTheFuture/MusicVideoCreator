@@ -733,126 +733,346 @@ function drawWords(sec) {
 
 // Music notes flowing along a staff that waves like a flag: fastened on
 // the left, its waves running out to the right, the far side of each wave
-// narrower and dimmer, so it seems to turn in the air. The notes come on
-// the beat (the tempo, else every 0.4 s) while the music is loud enough,
-// each as high on the staff as the strongest band of the music at its
-// moment, and ride the waves out. A note's every detail comes from its
-// moment alone, so a render split over workers draws the same notes
+// narrower and dimmer, so it seems to turn in the air, and its free end
+// bending into the screen (--notes-depth). The notes are the music's own:
+// one for each note that starts in it (an onset in the middle of the
+// sound), as high on the staff as the strongest pitch it starts with, its
+// kind from how long until the next one. Each comes out of the staff a
+// little when it is heard (--notes-pop), then rides the waves out. Under
+// it, the rhythm on a line of its own: the kick under the line, the snare
+// on it, the hi-hat above it. All of it is found once, from the whole
+// song, so a render split over workers draws the same notes
 const staff = document.getElementById("staff");
 const sg2 = staff.getContext("2d");
-const noteEvery = CFG.bpm > 0 ? 60 / CFG.bpm / (CFG.bpm < 100 ? 2 : 1) : 0.4;
-const noteCache = new Map();
-let noteBand = null;
+let track = null;
 
 if (CFG.panel === "notes") {
     staff.style.display = "block";
     staff.width = panelW;
-    staff.height = Math.round(H * 0.36);
+    staff.height = Math.round(H * (CFG.notesRhythm ? 0.52 : 0.42));
 }
 
-// The note born on beat i: null in a quiet moment, else its step on the
-// staff (0 the bottom line, 8 the top one, below and above for ledger
-// notes), its kind and its colour
-function noteAt(i) {
+// Where the music's notes and beats start, from how much more sound there
+// is from one moment to the next in a range of pitches (its flux): a
+// moment rising clearly above its surroundings is a start. hop 1024
+// samples, about 23 ms
+function findStarts(flux, gapS, hopS) {
 
-    if (noteCache.has(i)) {
-        return noteCache.get(i);
+    const out = [];
+    const n = flux.length;
+    let mean = 0;
+
+    for (let i = 0; i < n; i++) {
+        mean += flux[i];
     }
 
-    let note = null;
+    mean /= Math.max(1, n);
+    let last = -1e9;
 
-    if (pcm) {
-        noteBand = noteBand || new Float32Array(BANDS);
-        const loud = spectrumOf(Math.round(i * noteEvery * SR), -1, noteBand);
-        let sum = 0;
-        let weight = 0;
+    for (let i = 2; i < n - 2; i++) {
+        let around = 0;
+        let count = 0;
 
-        // Where the music's weight is, above the deepest bass: its middle,
-        // the louder bands counting more, as a part of the way up
-        for (let b = 3; b < BANDS; b++) {
-            const v = noteBand[b] * noteBand[b];
-            sum += v * (b - 3);
-            weight += v;
+        for (let j = Math.max(0, i - 10); j <= Math.min(n - 1, i + 10); j++) {
+            around += flux[j];
+            count += 1;
         }
 
-        const r = rng(i * 7919 + 17);
+        const v = flux[i];
 
-        if (loud > 0.45 && weight > 0 && r() < 0.85) {
-            const f = Math.max(0, Math.min(1, sum / weight / Math.max(1, BANDS - 4) * 1.6 - 0.2));
-            note = { step: Math.max(-3, Math.min(11, Math.round(-2 + f * 12 + (r() - 0.5) * 4))),
-                     kind: r() < 0.35 ? 8 : 4, colour: specColor(f) };
+        if (v > around / count * 1.45 + mean * 0.35 && v >= flux[i - 1] && v >= flux[i + 1] &&
+            v >= flux[i - 2] && v >= flux[i + 2] && (i - last) * hopS >= gapS) {
+            out.push(i);
+            last = i;
         }
     }
 
-    noteCache.set(i, note);
+    return out;
+}
 
-    return note;
+// A pitch as a step on a treble staff: 0 the bottom line (E4), 8 the top
+// one (F5); sharps written on the note under them; folded by octaves into
+// what the staff and a few ledger lines hold
+const DIATONIC = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
+
+function staffStep(f) {
+
+    const midi = 69 + 12 * Math.log2(f / 440);
+    const m = Math.round(midi);
+    let step = Math.floor(m / 12) * 7 + DIATONIC[((m % 12) + 12) % 12] - (4 * 7 + 2);
+
+    while (step > 10) {
+        step -= 7;
+    }
+
+    while (step < -3) {
+        step += 7;
+    }
+
+    return step;
+}
+
+function buildTrack() {
+
+    const hop = 1024;
+    const hopS = hop / SR;
+    const count = Math.floor(pcm.length / CFG.channels);
+    const n = Math.max(1, Math.floor(count / hop));
+    const bin = function (f) {
+        return Math.max(1, Math.min(N / 2 - 1, Math.round(f * N / SR)));
+    };
+    const ranges = { tune: [bin(200), bin(2000)], kick: [bin(40), bin(130)], snare: [bin(1500), bin(6000)],
+                     hat: [bin(7000), bin(11000)] };
+    const flux = { tune: new Float32Array(n), kick: new Float32Array(n), snare: new Float32Array(n),
+                   hat: new Float32Array(n) };
+    const level = new Float32Array(n);
+    const peak = new Float32Array(n);
+    const prev = new Float32Array(N / 2);
+    const now = new Float32Array(N / 2);
+    const scratch = new Float32Array(BANDS);
+    const lo = bin(180);
+    const hi = bin(1500);
+
+    for (let i = 0; i < n; i++) {
+        spectrumOf(i * hop + hop / 2, -1, scratch);
+        let all = 0;
+
+        for (let k = 1; k < N / 2; k++) {
+            now[k] = Math.log(1 + 100 * mag[k]);
+
+            if (k >= bin(100) && k <= bin(5000)) {
+                all += mag[k];
+            }
+        }
+
+        level[i] = all;
+
+        for (const name in ranges) {
+            const r = ranges[name];
+            let f = 0;
+
+            for (let k = r[0]; k <= r[1]; k++) {
+                f += Math.max(0, now[k] - prev[k]);
+            }
+
+            flux[name][i] = f / (r[1] - r[0] + 1);
+        }
+
+        // The strongest pitch, between its bins, where a tune most often is
+        let best = lo;
+
+        for (let k = lo; k <= hi; k++) {
+
+            if (mag[k] > mag[best]) {
+                best = k;
+            }
+        }
+
+        const a = mag[best - 1];
+        const b = mag[best];
+        const c = mag[best + 1];
+        const shift = a - 2 * b + c !== 0 ? 0.5 * (a - c) / (a - 2 * b + c) : 0;
+        peak[i] = (best + Math.max(-0.5, Math.min(0.5, shift))) * SR / N;
+        prev.set(now);
+    }
+
+    // Quiet moments have no notes: under a twentieth of the song's loudest
+    let loudest = 0;
+
+    for (let i = 0; i < n; i++) {
+        loudest = Math.max(loudest, level[i]);
+    }
+
+    const heard = function (i) {
+        return level[Math.min(n - 1, i + 1)] > loudest * 0.05;
+    };
+    const tune = findStarts(flux.tune, 0.12, hopS).filter(heard);
+    const notes = tune.map(function (i, k) {
+        const next = k + 1 < tune.length ? (tune[k + 1] - i) * hopS : 1;
+        const f = peak[Math.min(n - 1, i + 2)];
+        const step = staffStep(f);
+
+        return { t: i * hopS, step: step, colour: specColor(Math.max(0, Math.min(1, (step + 3) / 14))),
+                 kind: next >= 0.9 ? 2 : next >= 0.42 ? 4 : next >= 0.2 ? 8 : 16 };
+    });
+    const beats = [];
+
+    for (const name of ["kick", "snare", "hat"]) {
+
+        for (const i of findStarts(flux[name], name === "hat" ? 0.12 : 0.15, hopS).filter(heard)) {
+            beats.push({ t: i * hopS, kind: name });
+        }
+    }
+
+    beats.sort(function (x, y) {
+        return x.t - y.t;
+    });
+
+    return { notes: notes, beats: beats };
+}
+
+// The first of a sorted list at or after t
+function firstFrom(list, t) {
+
+    let lo = 0;
+    let hi = list.length;
+
+    while (lo < hi) {
+        const m = (lo + hi) >> 1;
+
+        if (list[m].t < t) {
+            lo = m + 1;
+        } else {
+            hi = m;
+        }
+    }
+
+    return lo;
+}
+
+// A note's head, stem and flags at x, y, sp its staff's space, the stem up
+// on the right, stem its length in spaces; hollow for a half note; a cross
+// for a hi-hat
+function drawNoteShape(x, y, sp, kind, colour, alpha, stem) {
+
+    const c = rgba(lighter(colour, 0.35), alpha);
+    sg2.shadowColor = rgba(colour, 0.9 * alpha);
+    sg2.shadowBlur = sp * 0.9;
+    sg2.fillStyle = c;
+    sg2.strokeStyle = c;
+    sg2.lineWidth = Math.max(1.2, sp * 0.12);
+
+    if (kind === "hat") {
+        sg2.beginPath();
+        sg2.moveTo(x - sp * 0.45, y - sp * 0.45);
+        sg2.lineTo(x + sp * 0.45, y + sp * 0.45);
+        sg2.moveTo(x + sp * 0.45, y - sp * 0.45);
+        sg2.lineTo(x - sp * 0.45, y + sp * 0.45);
+        sg2.stroke();
+    } else {
+        sg2.beginPath();
+        sg2.ellipse(x, y, sp * 0.62, sp * 0.44, -0.35, 0, Math.PI * 2);
+
+        if (kind === 2) {
+            sg2.stroke();
+        } else {
+            sg2.fill();
+        }
+    }
+
+    const sx = x + (kind === "hat" ? sp * 0.45 : sp * 0.56);
+    const top = y - sp * (stem || 3.2);
+    sg2.beginPath();
+    sg2.moveTo(sx, y - sp * 0.1);
+    sg2.lineTo(sx, top);
+    sg2.stroke();
+
+    // One flag for an eighth, two for a sixteenth
+    for (let f = 0; f < (kind === 16 ? 2 : kind === 8 ? 1 : 0); f++) {
+        const fy = top + f * sp * 0.8;
+        sg2.beginPath();
+        sg2.moveTo(sx, fy);
+        sg2.bezierCurveTo(sx + sp * 0.95, fy + sp * 0.8, sx + sp * 1.15, fy + sp * 1.5, sx + sp * 0.65, fy + sp * 2.1);
+        sg2.stroke();
+    }
+
+    sg2.shadowBlur = 0;
 }
 
 function drawStaff(sec) {
 
+    if (!track && pcm) {
+        track = buildTrack();
+    }
+
     const w = staff.width;
     const h = staff.height;
-    const gap = h * 0.075;
+    const tall = Math.round(H * 0.36);
+    const gap = tall * 0.075;
     const wave = CFG.notesWave;
     const phase = sec * 2.2;
+    // Room above the staff for high notes coming out of it
+    const middle = tall * 0.62;
+    const rhythmAt = h - tall * 0.2;
     sg2.clearRect(0, 0, w, h);
 
-    // At x along the staff: its middle line's height and its scale (the
-    // turn of the cloth: wide near, narrow far)
+    // At x along the cloth: how far its middle is moved by the waves, and
+    // its scale: the turn of the cloth (wide near, narrow far) times the
+    // perspective of its end bending into the screen
     const at = function (x) {
         const u = x / w;
         const k = u * 9 - phase;
+        const far = 1 / (1 + CFG.notesDepth * 1.4 * Math.pow(u, 1.6));
 
-        return { y: h / 2 + Math.sin(k) * h * 0.14 * wave * (0.25 + u),
-                 s: 1 + Math.cos(k) * 0.32 * wave * (0.2 + u) };
+        return { dy: Math.sin(k) * tall * 0.14 * wave * (0.25 + u) * far,
+                 s: (1 + Math.cos(k) * 0.32 * wave * (0.2 + u)) * far, far: far };
     };
 
-    // The five lines, fading in from the pole and out at the free end
-    for (let line = -2; line <= 2; line++) {
-        sg2.beginPath();
+    // A staff of lines through base: five for the tune, one for the rhythm
+    const lines = function (base, from, to) {
 
-        for (let x = 0; x <= w; x += 6) {
-            const p = at(x);
-            const y = p.y + line * gap * p.s;
+        for (let line = from; line <= to; line++) {
+            sg2.beginPath();
 
-            if (x === 0) {
-                sg2.moveTo(x, y);
-            } else {
-                sg2.lineTo(x, y);
+            for (let x = 0; x <= w; x += 6) {
+                const p = at(x);
+                const y = base + (base === middle ? p.dy + line * gap * p.s : p.dy * 0.6);
+
+                if (x === 0) {
+                    sg2.moveTo(x, y);
+                } else {
+                    sg2.lineTo(x, y);
+                }
             }
-        }
 
-        const fadeLines = sg2.createLinearGradient(0, 0, w, 0);
-        fadeLines.addColorStop(0, "rgba(255, 255, 255, 0)");
-        fadeLines.addColorStop(0.08, "rgba(255, 255, 255, 0.38)");
-        fadeLines.addColorStop(0.85, "rgba(255, 255, 255, 0.3)");
-        fadeLines.addColorStop(1, "rgba(255, 255, 255, 0)");
-        sg2.strokeStyle = fadeLines;
-        sg2.lineWidth = Math.max(1, gap * 0.07);
-        sg2.stroke();
+            const fade = sg2.createLinearGradient(0, 0, w, 0);
+            const a = 0.38 * CFG.notesOpacity;
+            fade.addColorStop(0, "rgba(255, 255, 255, 0)");
+            fade.addColorStop(0.08, "rgba(255, 255, 255, " + a.toFixed(3) + ")");
+            fade.addColorStop(0.85, "rgba(255, 255, 255, " + (a * 0.6).toFixed(3) + ")");
+            fade.addColorStop(1, "rgba(255, 255, 255, 0)");
+            sg2.strokeStyle = fade;
+            sg2.lineWidth = Math.max(1, gap * 0.07);
+            sg2.stroke();
+        }
+    };
+
+    lines(middle, -2, 2);
+
+    if (CFG.notesRhythm) {
+        lines(rhythmAt, 0, 0);
     }
 
-    // The notes on it now: born within the last stretch of travel
-    const last = Math.floor(sec / noteEvery);
-    const first = Math.max(0, Math.ceil((sec - CFG.notesTravel) / noteEvery));
+    if (!track) {
+        return;
+    }
+
+    // Its place along the way: born at the left a moment after it is
+    // heard, out to the right; how far it is out of the cloth (pop): up
+    // fast when heard, settled back a third of the way along
+    const along = function (t) {
+        const u = (sec - t) / CFG.notesTravel;
+        const pop = CFG.notesPop * Math.sin(Math.PI * Math.min(1, u / 0.3)) * (u < 0.3 ? 1 : 0);
+
+        return { u: u, x: w * (0.04 + u * 0.94), pop: pop };
+    };
+
     sg2.save();
     sg2.globalCompositeOperation = "lighter";
 
-    for (let i = first; i <= last; i++) {
-        const note = noteAt(i);
+    // The tune
+    for (let i = firstFrom(track.notes, sec - CFG.notesTravel); i < track.notes.length; i++) {
+        const note = track.notes[i];
 
-        if (!note) {
-            continue;
+        if (note.t > sec) {
+            break;
         }
 
-        const u = (sec - i * noteEvery) / CFG.notesTravel;
-        const x = w * (0.04 + u * 0.94);
-        const p = at(x);
-        const sp = gap * p.s;
-        const y = p.y + (4 - note.step) * sp / 2;
-        const alpha = Math.min(1, u * 8, (1 - u) * 6) * (0.55 + 0.35 * (p.s - 0.7));
-        const c = note.colour;
+        const a = along(note.t);
+        const p = at(a.x);
+        const sp = gap * p.s * (1 + a.pop * 0.6);
+        const y = middle + p.dy + (4 - note.step) * gap * p.s / 2 - a.pop * gap * 1.6;
+        const alpha = Math.min(1, a.u * 12, (1 - a.u) * 6) * (0.55 + 0.45 * p.far) * CFG.notesOpacity;
 
         // Short ledger lines above or below the staff
         sg2.strokeStyle = "rgba(255, 255, 255, " + (0.35 * alpha).toFixed(3) + ")";
@@ -860,35 +1080,36 @@ function drawStaff(sec) {
 
         for (let st = note.step < 0 ? -2 : 10; note.step < 0 ? st >= note.step : st <= note.step;
              st += note.step < 0 ? -2 : 2) {
-            const ly = p.y + (4 - st) * sp / 2;
+            const ly = middle + p.dy + (4 - st) * gap * p.s / 2 - a.pop * gap * 1.6;
             sg2.beginPath();
-            sg2.moveTo(x - sp * 0.95, ly);
-            sg2.lineTo(x + sp * 0.95, ly);
+            sg2.moveTo(a.x - sp * 0.95, ly);
+            sg2.lineTo(a.x + sp * 0.95, ly);
             sg2.stroke();
         }
 
-        // The head, its stem up on the right, and an eighth's flag
-        sg2.shadowColor = rgba(c, 0.9 * alpha);
-        sg2.shadowBlur = sp * 0.9;
-        sg2.fillStyle = rgba(lighter(c, 0.35), 0.9 * alpha);
-        sg2.strokeStyle = rgba(lighter(c, 0.35), 0.9 * alpha);
-        sg2.beginPath();
-        sg2.ellipse(x, y, sp * 0.62, sp * 0.44, -0.35, 0, Math.PI * 2);
-        sg2.fill();
-        sg2.lineWidth = Math.max(1.2, sp * 0.12);
-        sg2.beginPath();
-        sg2.moveTo(x + sp * 0.56, y - sp * 0.1);
-        sg2.lineTo(x + sp * 0.56, y - sp * 3.2);
-        sg2.stroke();
+        drawNoteShape(a.x, y, sp, note.kind, note.colour, alpha);
+    }
 
-        if (note.kind === 8) {
-            sg2.beginPath();
-            sg2.moveTo(x + sp * 0.56, y - sp * 3.2);
-            sg2.bezierCurveTo(x + sp * 1.5, y - sp * 2.4, x + sp * 1.7, y - sp * 1.7, x + sp * 1.2, y - sp * 1.1);
-            sg2.stroke();
+    // The rhythm: the kick under its line, the snare on it, the hi-hat a
+    // cross above it
+    if (CFG.notesRhythm) {
+
+        for (let i = firstFrom(track.beats, sec - CFG.notesTravel); i < track.beats.length; i++) {
+            const beat = track.beats[i];
+
+            if (beat.t > sec) {
+                break;
+            }
+
+            const a = along(beat.t);
+            const p = at(a.x);
+            const sp = gap * p.s * 0.7 * (1 + a.pop * 0.4);
+            const off = { kick: 1.1, snare: 0, hat: -1.4 }[beat.kind];
+            const y = rhythmAt + p.dy * 0.6 + off * sp - a.pop * gap * 0.8;
+            const alpha = Math.min(1, a.u * 12, (1 - a.u) * 6) * (0.55 + 0.45 * p.far) * CFG.notesOpacity;
+            const colour = specColor({ kick: 0.05, snare: 0.5, hat: 0.95 }[beat.kind]);
+            drawNoteShape(a.x, y, sp, beat.kind === "hat" ? "hat" : 4, colour, alpha * 0.75, 1.8);
         }
-
-        sg2.shadowBlur = 0;
     }
 
     sg2.restore();

@@ -139,7 +139,8 @@ GROUPS = [
                         "background_y", "background_zoom"]),
     ("Title and lyrics", "", ["title", "artist", "avatar_mirror", "lyric_size", "font", "drum", "ahead", "fit_min", "keep_semicolons",
                               "lyrics_offset", "bpm"]),
-    ("Instead of the lyrics", "", ["panel", "vinyl_rpm", "notes_travel", "notes_wave", "words", "words_every"]),
+    ("Instead of the lyrics", "", ["panel", "vinyl_rpm", "notes_travel", "notes_wave", "notes_opacity",
+                                   "notes_pop", "notes_depth", "notes_no_rhythm", "words", "words_every"]),
     ("Opening and end", "", ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
     ("Time", "", ["time", "time_position", "time_size", "time_x", "time_y"]),
     ("Elapsed time", "time:elapsed", ["elapsed_position", "elapsed_align", "elapsed_x", "elapsed_y",
@@ -172,13 +173,16 @@ RANGES = {
     "wave_opacity": (0, 1, 0.05), "wave_progress": (0, 1, 0.05), "wave_head_width": (0.5, 40, 0.5),
     "wave_head_opacity": (0, 1, 0.05), "wave_head_height": (4, 400, 2), "fps": (12, 60, 1), "jobs": (1, 32, 1),
     "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "notes_travel": (2, 20, 0.5),
-    "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5),
+    "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5), "notes_opacity": (0, 1, 0.05), "notes_pop": (0, 1, 0.05),
+    "notes_depth": (0, 1, 0.05),
 }
 
 # Names shown where the option's own name says too little
 LABELS = {
     "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
     "panel": "Under the title", "vinyl_rpm": "Record speed", "notes_travel": "Notes take", "notes_wave": "Staff waves",
+    "notes_opacity": "Notes show", "notes_pop": "Notes come out", "notes_depth": "Staff bends in",
+    "notes_no_rhythm": "No rhythm line",
     "words": "Words", "words_every": "Each of the words for",
     "cover_shadow": "Shadow", "cover_shadow_size": "Shadow spread", "cover_shadow_y": "Shadow drop",
     "cover_fade": "Loop crossfade", "still_background": "One still frame of the video",
