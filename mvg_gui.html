@@ -703,7 +703,7 @@ h1, h2, h3 {
 
 /* ------------------------------------------------------------ files */
 
-#covers {
+#covers, #backs {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 10px;
@@ -2182,6 +2182,11 @@ dialog p {
                 <p>The cover shows on the left of the video and, blurred, behind everything. A video plays
                 looped. Choose one of the song's own, or add a picture or video of yours.</p>
                 <div id="covers"></div>
+                <div class="tools">
+                    <button class="btn" id="coverPickOpen" title="Drag a frame over the cover's picture or video: the part of it the cover shows">Choose the part shown</button>
+                    <span class="dim">A cover of another shape than its picture (Cover settings, Shape: a 16:9
+                    video as a 1:1 cover, say) shows the part of it you choose.</span>
+                </div>
 
                 <div id="musicBox">
                     <h3>The music</h3>
@@ -2195,9 +2200,12 @@ dialog p {
 
                 <div id="backdrop">
                     <h3>Background</h3>
-                    <p>The blurred background is cut from the cover: all of it, or a part of your choosing.</p>
+                    <p>Behind everything: made from the cover, or from a picture or video of its own, which
+                    plays looped at its own length. It is blurred and darkened as much as Blur and Darken in
+                    the Background settings say; with both at 0 it shows as it is.</p>
+                    <div id="backs"></div>
                     <div class="tools">
-                        <button class="btn" id="pickOpen">Choose the background's part of the cover</button>
+                        <button class="btn" id="pickOpen">Choose the part shown</button>
                         <span class="dim" id="pickState"></span>
                     </div>
                 </div>
@@ -5074,6 +5082,7 @@ async function openSong(id) {
         // A song opened for the first time starts from the last settings used
         S.settings = song.saved ? song.settings : Object.assign({}, S.last);
         S.cover = song.cover;
+        S.background = song.background || "";
         S.poster = Object.assign({}, POSTER, song.poster);
         S.posterPreset = posterPresetFor(S.poster);
         S.avatar = song.avatar || "";
@@ -5146,7 +5155,7 @@ function request() {
     const some = $("partSome").checked;
 
     return {
-        song: S.song.id, settings: S.settings, cover: S.cover, output: $("output").value.trim(), preset: S.preset,
+        song: S.song.id, settings: S.settings, cover: S.cover, background: S.background, output: $("output").value.trim(), preset: S.preset,
         poster: S.poster, avatar: S.avatar,
         start: some ? Math.max(0, parseFloat($("start").value) || 0) : 0,
         duration: some ? Math.max(0, parseFloat($("duration").value) || 0) : 0,
@@ -5193,7 +5202,7 @@ const U = { past: [], future: [], now: "", at: 0, what: "", said: null };
 
 function undoState() {
 
-    return JSON.stringify({ settings: S.settings, cover: S.cover, preset: S.preset });
+    return JSON.stringify({ settings: S.settings, cover: S.cover, background: S.background, preset: S.preset });
 }
 
 // What differs between two states, in the page's words
@@ -5307,10 +5316,13 @@ function undoStep(way) {
     S.settings = state.settings;
     S.preset = state.preset;
 
-    // A cover deleted since cannot come back
+    // A cover or background deleted since cannot come back
     S.cover = S.song.files.some(function (f) {
         return f.name === state.cover;
     }) ? state.cover : "";
+    S.background = S.song.files.some(function (f) {
+        return f.name === state.background;
+    }) ? state.background : "";
     undoKeep();
     showUndo();
     showSettings();
@@ -5497,6 +5509,22 @@ function coverIsVideo() {
     return !!file && file.cover === "video";
 }
 
+// Whether the background has a video of its own, and whether what it is
+// made from is a video: its own, else the cover
+function ownBackgroundVideo() {
+
+    const file = S.song && S.background ? S.song.files.find(function (f) {
+        return f.name === S.background;
+    }) : null;
+
+    return !!file && file.cover === "video";
+}
+
+function backgroundIsVideo() {
+
+    return S.background ? ownBackgroundVideo() : coverIsVideo();
+}
+
 // Whether a rule of when a setting is shown holds (see SHOWN in
 // mvg_gui.py): any of its alternatives with all of its clauses
 function ruleHolds(rule) {
@@ -5511,6 +5539,8 @@ function ruleHolds(rule) {
             const test = clause[1];
             const want = clause[2];
             let v = key === "@panel" ? panelNow() : key === "@coverVideo" ? coverIsVideo()
+                : key === "@backgroundVideo" ? backgroundIsVideo()
+                : key === "@ownBackgroundVideo" ? ownBackgroundVideo()
                 : key === "@lyrics" ? !!(S.lines && S.lines.length) : valueOf(key);
 
             // A number left to the program counts as its default
@@ -5997,15 +6027,17 @@ function showSettings() {
             continue;
         }
 
-        // The background's place is chosen on the cover itself, in a
-        // window of its own: the way there, above the numbers it sets
-        if (group.name === "Background") {
+        // The part of its picture the background shows, and the cover, is
+        // chosen on the picture itself, in a window of its own: the way
+        // there, above the numbers it sets
+        if (group.name === "Background" || group.name === "Cover") {
+            const mode = group.name === "Cover" ? "cover" : "video";
             rows.prepend(h("div", { class: "act" },
-                h("button", { class: "btn pickOpen", type: "button", text: "Choose on the cover",
+                h("button", { class: "btn pickOpen", type: "button", text: "Choose the part shown",
                               onclick: function () {
-                    openPicker("video");
+                    openPicker(mode);
                 } }),
-                h("span", { class: "dim", text: "drag a frame over the cover" })));
+                h("span", { class: "dim", text: "drag a frame over the picture" })));
         }
 
         const section = h("section", { class: "group" + (shut.includes(group.name) ? " shut" : ""),
@@ -6277,12 +6309,21 @@ function usePreset(value) {
 
 // ---------------------------------------------------------------- files
 
-function coverCard(file, auto) {
+// A picture or video to choose as the cover, or (back) as the background;
+// auto: the one taken when none is chosen
+function coverCard(file, auto, back) {
 
     const name = auto ? "" : file.name;
-    const card = h("button", { class: "card", type: "button", "aria-pressed": S.cover === name ? "true" : "false",
+    const now = back ? S.background : S.cover;
+    const card = h("button", { class: "card", type: "button", "aria-pressed": now === name ? "true" : "false",
                                onclick: function () {
-        S.cover = name;
+
+        if (back) {
+            S.background = name;
+        } else {
+            S.cover = name;
+        }
+
         showFiles();
         changed();
     } });
@@ -6299,11 +6340,12 @@ function coverCard(file, auto) {
     }
 
     const what = auto
-        ? (file ? "Now " + file.name : "No cover in the folder")
+        ? (back ? "Made from the cover" : file ? "Now " + file.name : "No cover in the folder")
         : (file.origin === "mureka" ? "From Mureka" : "Yours") + ", " + megabytes(file.size);
-    card.append(h("div", { class: "txt" }, h("b", { text: auto ? "Automatic" : file.name }), h("span", { text: what })));
+    card.append(h("div", { class: "txt" }, h("b", { text: auto ? (back ? "The cover" : "Automatic") : file.name }),
+                  h("span", { text: what })));
 
-    if (!auto && file.origin === "yours") {
+    if (!auto && !back && file.origin === "yours") {
         card.append(h("span", { class: "bin", role: "button", title: "Delete " + file.name, text: "\u00d7", onclick: function (ev) {
             ev.stopPropagation();
             ask("Delete " + file.name + "?", "The file is removed from the song's folder.", "Delete").then(function (yes) {
@@ -6318,6 +6360,10 @@ function coverCard(file, auto) {
                         S.cover = "";
                     }
 
+                    if (S.background === file.name) {
+                        S.background = "";
+                    }
+
                     return reloadSong();
                 }).then(changed);
             }).catch(fail);
@@ -6325,6 +6371,41 @@ function coverCard(file, auto) {
     }
 
     return card;
+}
+
+// A picture or video of one's own, for the cover or (back) the background:
+// chosen in the file dialog or dropped; for the cover pasted too
+function addCard(back) {
+
+    const pick = h("input", { type: "file", hidden: true, accept: "image/*,video/*,.mkv", onchange: function () {
+        upload(pick.files[0], back);
+    } });
+    const add = h("label", { class: "card add" }, pick,
+        h("span", { class: "addText", text: back
+            ? "Add a picture or video of yours for the background: click, or drop it here"
+            : "Add a picture or video of yours: click, drop it here, or paste it (Ctrl+V)" }));
+
+    if (!back) {
+        add.append(h("button", { type: "button", class: "btn", text: "Paste", onclick: function (ev) {
+            ev.preventDefault();
+            coverPaste();
+        } }));
+    }
+
+    add.addEventListener("dragover", function (ev) {
+        ev.preventDefault();
+        add.classList.add("over");
+    });
+    add.addEventListener("dragleave", function () {
+        add.classList.remove("over");
+    });
+    add.addEventListener("drop", function (ev) {
+        ev.preventDefault();
+        add.classList.remove("over");
+        upload(ev.dataTransfer.files[0], back);
+    });
+
+    return add;
 }
 
 function showFiles() {
@@ -6343,29 +6424,24 @@ function showFiles() {
         }
     }
 
-    // A picture or video of one's own: chosen in the file dialog or dropped
-    const pick = h("input", { type: "file", hidden: true, accept: "image/*,video/*,.mkv", onchange: function () {
-        upload(pick.files[0]);
-    } });
-    const add = h("label", { class: "card add" }, pick,
-        h("span", { id: "addText", text: "Add a picture or video of yours: click, drop it here, or paste it (Ctrl+V)" }),
-        h("button", { type: "button", class: "btn", text: "Paste", onclick: function (ev) {
-            ev.preventDefault();
-            coverPaste();
-        } }));
-    add.addEventListener("dragover", function (ev) {
-        ev.preventDefault();
-        add.classList.add("over");
+    covers.append(addCard(false));
+
+    // The background's: the cover's own picture, or any of the same files
+    const backs = $("backs");
+    const cover = files.find(function (f) {
+        return S.cover ? f.name === S.cover : f.auto;
     });
-    add.addEventListener("dragleave", function () {
-        add.classList.remove("over");
-    });
-    add.addEventListener("drop", function (ev) {
-        ev.preventDefault();
-        add.classList.remove("over");
-        upload(ev.dataTransfer.files[0]);
-    });
-    covers.append(add);
+    backs.textContent = "";
+    backs.append(coverCard(cover, true, true));
+
+    for (const file of files) {
+
+        if (file.cover) {
+            backs.append(coverCard(file, false, true));
+        }
+    }
+
+    backs.append(addCard(true));
 
     $("folderPath").textContent = S.song.folder;
     const body = $("files");
@@ -6393,18 +6469,24 @@ function showFiles() {
 const pick = { mode: "video", name: "", video: false, x: 0.5, y: 0.5, zoom: 1, max: 4, note: "" };
 
 const PICK_TEXT = {
-    video: ["The background's part of the cover", "Background",
-            "The blurred background is cut from the cover: the part inside the frame. Pull the frame's corner " +
-            "(or scroll, or use Zoom) to make it smaller, drag it to where it should be. With a video the " +
-            "background moves along, or stays on the one still frame the slider chooses."],
+    video: ["The background's part of its picture", "Background",
+            "The background is cut from its picture or video (the cover's, or its own): the part inside the " +
+            "frame. Pull the frame's corner (or scroll, or use Zoom) to make it smaller, drag it to where it " +
+            "should be. With a video the background moves along, or stays on the one still frame the slider " +
+            "chooses."],
+    cover: ["The cover's part of its picture", "Cover",
+            "The cover is cut from its picture or video: the part inside the frame, which has the cover's " +
+            "shape (Cover settings, Shape). Pull the frame's corner (or scroll, or use Zoom) to make it " +
+            "smaller, drag it to where it should be."],
     poster: ["The thumbnail's part of the picture", "Thumbnail",
              "The thumbnail is cut from its picture: the part inside the frame, sharp in the Picture layout and " +
              "blurred behind the words in the others. Pull the frame's corner (or scroll, or use Zoom) to make " +
              "it smaller, drag it to where it should be. From a video, the slider chooses the moment."],
 };
 
-// The picture each one is cut from: the video's cover; the thumbnail's own
-// picture, else the cover picture as mvg_poster.py takes it, else the cover
+// The picture each one is cut from: the cover; the background's own picture
+// or video, else the cover; the thumbnail's own picture, else the cover
+// picture as mvg_poster.py takes it, else the cover
 function pickFile(mode) {
 
     const files = S.song.files;
@@ -6412,8 +6494,14 @@ function pickFile(mode) {
         return S.cover ? f.name === S.cover : f.auto;
     }) || null;
 
-    if ((mode || pick.mode) !== "poster") {
+    if ((mode || pick.mode) === "cover") {
         return cover;
+    }
+
+    if ((mode || pick.mode) !== "poster") {
+        return (S.background && files.find(function (f) {
+            return f.name === S.background;
+        })) || cover;
     }
 
     return files.find(function (f) {
@@ -6431,6 +6519,8 @@ function pickCommit() {
         showPoster();
         remember();
         posterSoon();
+    } else if (pick.mode === "cover") {
+        pickSet({ cover_x: pick.x, cover_y: pick.y, cover_zoom: pick.zoom });
     } else {
         pickSet({ background_x: pick.x, background_y: pick.y, background_zoom: pick.zoom });
     }
@@ -6445,11 +6535,20 @@ function pickFrame(zoom) {
     const cw = el.videoWidth || el.naturalWidth;
     const ch = el.videoHeight || el.naturalHeight;
     const size = String(pick.mode === "poster" ? "1280x720" : S.settings.size || "1920x1080").split("x");
-    const w = parseInt(size[0], 10) || 1920;
-    const h = parseInt(size[1], 10) || 1080;
+    let w = parseInt(size[0], 10) || 1920;
+    let h = parseInt(size[1], 10) || 1080;
 
     if (!cw || !ch) {
         return null;
+    }
+
+    // The cover's frame has the cover's shape: the one set (W:H), else the
+    // picture's own
+    if (pick.mode === "cover") {
+        const m = /^(\d+(?:\.\d+)?)(?:[:x\/](\d+(?:\.\d+)?))?$/.exec(String(valueOf("cover_aspect") || "").trim());
+        const shape = m && parseFloat(m[1]) > 0 ? parseFloat(m[1]) / (parseFloat(m[2]) || 1) : cw / ch;
+        w = 1000 * shape;
+        h = 1000;
     }
 
     const scale = Math.max(w * zoom / cw, h * zoom / ch);
@@ -6511,7 +6610,7 @@ function showPicker() {
     const cover = S.song ? pickFile("video") : null;
     $("backdrop").hidden = !cover;
 
-    for (const button of document.querySelectorAll(".pickOpen, #pickOpen")) {
+    for (const button of document.querySelectorAll(".pickOpen, #pickOpen, #coverPickOpen")) {
         button.disabled = !cover;
     }
 
@@ -6549,15 +6648,21 @@ function showPicker() {
         }
     }
 
-    // The thumbnail is always one still moment of a video
+    // The thumbnail is always one still moment of a video; the cover's
+    // video always plays
     const poster = pick.mode === "poster";
-    const still = poster || "still_background" in S.settings;
+    const ofCover = pick.mode === "cover";
+    const still = poster || (!ofCover && "still_background" in S.settings);
     const at = poster ? Number(S.poster.at) || 0 : S.settings.still_background;
 
     if (poster) {
         pick.x = S.poster.x;
         pick.y = S.poster.y;
         pick.zoom = S.poster.zoom;
+    } else if (ofCover) {
+        pick.x = S.byDest.cover_x ? valueOf("cover_x") : 0.5;
+        pick.y = S.byDest.cover_y ? valueOf("cover_y") : 0.5;
+        pick.zoom = S.byDest.cover_zoom ? valueOf("cover_zoom") : 1;
     } else {
 
         // A program started before these settings came (see the note at
@@ -6569,7 +6674,7 @@ function showPicker() {
 
     pick.max = poster ? 3 : 4;
     $("pickZoom").max = pick.max;
-    $("pickStillLabel").hidden = !pick.video || poster;
+    $("pickStillLabel").hidden = !pick.video || poster || ofCover;
     $("pickStill").checked = still;
     $("pickTime").hidden = !pick.video || !still;
     $("pickTimeText").hidden = !pick.video || !still;
@@ -6583,7 +6688,10 @@ function showPicker() {
     // In words beside the button, what is chosen now
     const part = pick.zoom > 1 || pick.x !== 0.5 || pick.y !== 0.5;
     const state = (part ? "Now a part of it, zoomed " + pick.zoom.toFixed(2) + "x" : "Now all that fits");
-    $(poster ? "posterPickState" : "pickState").textContent = state + (still && !poster ? ", one still frame" : "");
+
+    if (!ofCover) {
+        $(poster ? "posterPickState" : "pickState").textContent = state + (still && !poster ? ", one still frame" : "");
+    }
 
     // Still: the video stands on its frame. Moving: it plays, as long as
     // the window with it is open
@@ -6702,13 +6810,13 @@ document.addEventListener("paste", function (ev) {
     }
 });
 
-function upload(file) {
+function upload(file, back) {
 
     if (!file || !S.song) {
         return;
     }
 
-    const note = $("addText");
+    const note = document.querySelector((back ? "#backs" : "#covers") + " .addText");
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/upload?song=" + encodeURIComponent(S.song.id) + "&name=" + encodeURIComponent(file.name));
     xhr.setRequestHeader("X-MVG-Key", KEY);
@@ -6735,8 +6843,14 @@ function upload(file) {
             return;
         }
 
-        // The file just added becomes the cover
-        S.cover = data.name;
+        // The file just added becomes the cover, or the background where
+        // it was added for that
+        if (back) {
+            S.background = data.name;
+        } else {
+            S.cover = data.name;
+        }
+
         reloadSong().then(changed).catch(fail);
     };
     xhr.send(file);
@@ -7488,7 +7602,7 @@ $("pickStill").addEventListener("change", function () {
 // the Background settings. Esc and a click beside it close it too
 function openPicker(mode) {
 
-    pick.mode = mode === "poster" ? "poster" : "video";
+    pick.mode = mode === "poster" || mode === "cover" ? mode : "video";
 
     if (!S.song || !pickFile()) {
         return;
@@ -7500,6 +7614,10 @@ function openPicker(mode) {
 
 $("pickOpen").addEventListener("click", function () {
     openPicker("video");
+});
+
+$("coverPickOpen").addEventListener("click", function () {
+    openPicker("cover");
 });
 
 // From beside the thumbnail, always in sight, and from the Picture settings
@@ -7520,8 +7638,15 @@ $("pickDialog").addEventListener("click", function (ev) {
     }
 });
 
+// Closed, the picker is the background's again: what it says beside its
+// button on the Video tab follows the settings
 $("pickDialog").addEventListener("close", function () {
     $("pickVideo").pause();
+
+    if (pick.mode === "cover") {
+        pick.mode = "video";
+        showPicker();
+    }
 });
 
 $("pickCentre").addEventListener("click", function () {
@@ -7532,6 +7657,8 @@ $("pickCentre").addEventListener("click", function () {
         pick.zoom = S.poster.zoom;
         pickCommit();
         showPicker();
+    } else if (pick.mode === "cover") {
+        pickSet({ cover_x: 0.5, cover_y: 0.5 });
     } else {
         pickSet({ background_x: 0.5, background_y: 0.5 });
     }

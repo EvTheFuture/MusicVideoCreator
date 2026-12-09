@@ -117,7 +117,7 @@ VIDEOS = mvg_drum.VIDEO_TYPES
 
 # Options the page handles in its own places (the song, its files, the
 # render's range and name) or that make no sense in it
-HIDDEN = {"analyse", "beats_spread", "help", "version", "source", "audio", "cover", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
+HIDDEN = {"analyse", "beats_spread", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
@@ -134,8 +134,10 @@ AUTO_ZERO = {"lyric_size", "bands", "jobs"}
 # the page hides it otherwise. A rule is a list of alternatives, any of
 # which will do; an alternative a list of clauses that must all hold: an
 # option (or @panel, what is under the title as the video will have it,
-# @coverVideo, whether the cover is a video, or @lyrics, whether the song
-# has timed lyrics) and a test of its value: is
+# @coverVideo, whether the cover is a video, @backgroundVideo, whether what
+# the background is made from is one, @ownBackgroundVideo, whether that is
+# a video of the background's own, or @lyrics, whether the song has timed
+# lyrics) and a test of its value: is
 # (one of) a value, not, has (a choice among several), any (choice at all),
 # on, off, gt or lt a number. The page evaluates them as settings change
 def when(*alternatives):
@@ -164,7 +166,9 @@ SHOWN = {
     "cover_shadow_size": when([("cover_shadow", "gt", 0)]), "cover_shadow_y": when([("cover_shadow", "gt", 0)]),
     "cover_loop": when([("@coverVideo", "on", None)]),
     "cover_fade": when([("@coverVideo", "on", None), ("cover_loop", "is", "repeat")]),
-    "still_background": when([("@coverVideo", "on", None)]),
+    "still_background": when([("@backgroundVideo", "on", None)]),
+    "background_loop": when([("@ownBackgroundVideo", "on", None)]),
+    "background_fade": when([("@ownBackgroundVideo", "on", None), ("background_loop", "is", "repeat")]),
     "background_color": when([("background_opacity", "lt", 1)]),
     "drum": LYRICS, "ahead": LYRICS, "fit_min": LYRICS, "keep_semicolons": LYRICS, "lyrics_offset": LYRICS,
     "bpm": panel_is("drum", "words"),
@@ -196,10 +200,11 @@ for _dest in ("beats_leave_out", "beats_opacity", "beats_size", "beats_life", "b
 # (a rule as above, None: always) and its options. Options named nowhere
 # here land in Advanced
 GROUPS = [
-    ("Cover", None, ["cover_aspect", "cover_size", "cover_width", "cover_shadow", "cover_shadow_size",
-                     "cover_shadow_y", "cover_loop", "cover_fade"]),
-    ("Background", None, ["background_opacity", "background_color", "still_background", "background_x",
-                          "background_y", "background_zoom"]),
+    ("Cover", None, ["cover_aspect", "cover_x", "cover_y", "cover_zoom", "cover_size", "cover_width", "cover_shadow",
+                     "cover_shadow_size", "cover_shadow_y", "cover_loop", "cover_fade"]),
+    ("Background", None, ["background_blur", "background_darken", "background_opacity", "background_color",
+                          "background_loop", "background_fade", "still_background", "background_x", "background_y",
+                          "background_zoom"]),
     ("Title and lyrics", None, ["title", "artist", "title_x", "title_y", "avatar_mirror", "no_lyrics", "lyric_size",
                                 "font", "panel",
                                 "drum", "ahead", "fit_min", "keep_semicolons", "lyrics_offset", "bpm"]),
@@ -233,6 +238,8 @@ RANGES = {
     "cover_size": (0.2, 0.95, 0.01), "cover_width": (0.15, 0.6, 0.01), "cover_fade": (0, 3, 0.1),
     "cover_shadow": (0, 1, 0.05), "cover_shadow_size": (0, 200, 2), "cover_shadow_y": (-100, 100, 1),
     "still_background": (0, 30, 0.05), "background_x": (0, 1, 0.01), "background_y": (0, 1, 0.01),
+    "background_blur": (0, 100, 1), "background_darken": (0, 1, 0.01), "background_fade": (0, 3, 0.1),
+    "cover_x": (0, 1, 0.01), "cover_y": (0, 1, 0.01), "cover_zoom": (1, 4, 0.05),
     "background_zoom": (1, 4, 0.05), "background_opacity": (0, 1, 0.05), "lyric_size": (20, 120, 1), "drum": (0.6, 3.5, 0.1),
     "ahead": (0, 2000, 50), "fit_min": (0.3, 1, 0.05), "lyrics_offset": (-2000, 2000, 10),
     "bpm": (0, 240, 1), "intro_length": (2, 10, 0.5), "fade_in": (0, 5, 0.1), "fade_out": (0, 10, 0.1),
@@ -270,8 +277,11 @@ LABELS = {
     "words": "Words", "words_every": "Each of the words for",
     "cover_shadow": "Shadow", "cover_shadow_size": "Shadow spread", "cover_shadow_y": "Shadow drop",
     "cover_fade": "Loop crossfade", "still_background": "One still frame of the video",
-    "background_x": "Part of the cover, across", "background_y": "Part of the cover, up and down",
-    "background_zoom": "Zoom", "background_opacity": "Brightness", "background_color": "Base colour", "lyric_size": "Text size",
+    "background_x": "Part shown, across", "background_y": "Part shown, up and down",
+    "background_blur": "Blur", "background_darken": "Darken", "background_loop": "Video loop",
+    "background_fade": "Loop crossfade", "cover_x": "Part shown, across", "cover_y": "Part shown, up and down",
+    "cover_zoom": "Part shown, zoom",
+    "background_zoom": "Part shown, zoom", "background_opacity": "Brightness", "background_color": "Base colour", "lyric_size": "Text size",
     "drum": "Drum radius", "ahead": "Lines roll in early", "fit_min": "Shrink long lines to",
     "keep_semicolons": "Keep ; in lyrics", "lyrics_offset": "Move all lyrics", "bpm": "Tempo",
     "no_intro": "No title card", "intro": "Line under the title card", "intro_length": "Title card length",
@@ -293,7 +303,7 @@ LABELS = {
 
 # Units after a number
 UNITS = {
-    "cover_fade": "s", "cover_shadow_size": "px", "cover_shadow_y": "px", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
+    "cover_fade": "s", "background_fade": "s", "background_blur": "px", "cover_shadow_size": "px", "cover_shadow_y": "px", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "words_every": "s", "title_x": "px", "title_y": "px",
@@ -1460,6 +1470,7 @@ class Library:
                    files=self.files(path, out["title"], renders), lyrics=lyrics, renders=renders,
                    saved="settings" in saved,
                    settings=clean_settings(saved.get("settings")), cover=str(saved.get("cover") or ""),
+                   background=str(saved.get("background") or ""),
                    start=float(saved.get("start") or 0), duration=float(saved.get("duration") or 0),
                    output=str(saved.get("output") or ""), preset=str(saved.get("preset") or ""),
                    poster=clean_poster(saved.get("poster"), path), avatar=str(saved.get("avatar") or ""),
@@ -1468,9 +1479,11 @@ class Library:
                    tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")),
                    analysis=analysis_state(song, path, audio))
 
-        # A cover chosen earlier and deleted since is forgotten
-        if out["cover"] and not os.path.isfile(os.path.join(path, out["cover"])):
-            out["cover"] = ""
+        # A cover or background chosen earlier and deleted since is forgotten
+        for key in ("cover", "background"):
+
+            if out[key] and not os.path.isfile(os.path.join(path, out[key])):
+                out[key] = ""
 
         return out
 
@@ -1494,6 +1507,7 @@ class Library:
         # can make its song.json look younger
         saved.setdefault("added", self.added(path, saved))
         saved.update(settings=settings, cover=os.path.basename(str(body.get("cover") or "")),
+                     background=os.path.basename(str(body.get("background") or "")),
                      start=max(0.0, float(body.get("start") or 0)), duration=max(0.0, float(body.get("duration") or 0)),
                      output=os.path.basename(str(body.get("output") or "")),
                      preset=" ".join(str(body.get("preset") or "").split())[:70])
@@ -1632,10 +1646,15 @@ class Library:
         settings = clean_settings(body.get("settings"))
         cmd = [sys.executable, os.path.join(HERE, "mvg_drum.py"), path] + setting_args(settings, scale)
         cover = os.path.basename(str(body.get("cover") or ""))
+        background = os.path.basename(str(body.get("background") or ""))
         avatar = avatar_file(path, body.get("avatar"))
 
         if cover:
             cmd.append("--cover=" + self.file(song, cover))
+
+        # A picture or video of the background's own, from the song's folder
+        if background:
+            cmd.append("--background=" + self.file(song, background))
 
         if avatar:
             cmd.append("--avatar=" + avatar)

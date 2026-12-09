@@ -7,6 +7,8 @@ Versions: the third number goes up by one with each new feature.
 - Video: the part of its picture or video the cover shows: `--cover-x`, `--cover-y` and
   `--cover-zoom`, where before a cover of another shape than its picture (`--cover-aspect`) was
   always cut from the middle. A 16:9 video as a 1:1 cover of any part of it.
+- GUI: "Choose the part shown" under the covers on the Video tab and among the Cover settings: a
+  frame in the cover's shape to drag and resize over the cover's picture or video.
 
 ## 0.9.27 (2026-12-09)
 
@@ -16,6 +18,9 @@ Versions: the third number goes up by one with each new feature.
   of the background's look it gets, also one made from the cover: both 0 show it sharp, as it is.
   `--still-background` and the part shown (`--background-x`, `-y`, `--background-zoom`) work on it
   as on the cover's.
+- GUI: the background is chosen on the Video tab, the cover's picture or any picture or video of
+  the song's folder, kept with the song; Blur, Darken, Video loop and Loop crossfade among the
+  Background settings.
 
 ## 0.9.26 (2026-12-09)
 

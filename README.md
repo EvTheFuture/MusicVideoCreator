@@ -74,11 +74,17 @@ always the current one.
   Mureka's picture, its moving cover, or a picture or video of your own, added with a click,
   dropped onto the page, or pasted: Ctrl+V on the Video tab, or Paste (a picture copied from a page
   or program is named `pasted-<date>-<time>`, a file copied in a file manager keeps its name).
-- **Background**: "Choose on the cover" among the Background settings (or the button under the covers)
-  opens the cover as it is in the middle of the page, with a frame in the video's shape over it. The
-  part inside the frame becomes the blurred background: drag the frame to move it, pull its corner,
-  scroll or use Zoom to make it smaller. A cover video plays there; with "One still frame as the
-  background" it stands on the frame its slider chooses and follows the slider as it moves.
+- **Background**: on the Video tab the background is the cover's picture (the default) or any picture
+  or video in the song's folder, chosen or added there; a video plays looped at its own length.
+  Blur and Darken among the Background settings say how much of the usual look it gets: both at 0
+  show it as it is. "Choose the part shown" there (or under the backgrounds on the Video tab) opens
+  its picture in the middle of the page, with a frame in the video's shape over it. The part inside
+  the frame becomes the background: drag the frame to move it, pull its corner, scroll or use Zoom
+  to make it smaller. A video plays there; with "One still frame as the background" it stands on
+  the frame its slider chooses and follows the slider as it moves.
+- **The cover's part**: "Choose the part shown" under the covers, or among the Cover settings, opens
+  the cover's picture or video the same way with a frame in the cover's shape (Shape among the
+  Cover settings): a 16:9 video becomes a 1:1 cover of the part the frame is dragged to.
 - **Lyrics**: `lyrics.txt` to edit, with buttons to move the playhead to the cursor's line and to
   set that line's start or end to the playhead. Ctrl+S saves. With "Check on the drum" (on by
   default) the video above becomes the lyric drum alone while this tab is open, turned live by the
