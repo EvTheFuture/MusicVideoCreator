@@ -1082,22 +1082,50 @@ function drawStaff(sec) {
     const rhythmAt = h - tall * 0.2;
     sg2.clearRect(0, 0, w, h);
 
-    // At u along the cloth (0 the pole, 1 the free end), on the screen:
-    // where its middle is and its scale. The waves move the middle and
-    // turn the cloth (wide near, narrow far); the bend takes it away from
-    // the viewer more and more along it, so in perspective it shrinks and
-    // draws together towards a point just past the right edge, a little
-    // above its middle: at full bend its end is a fifth of its size
-    const vx = w * 1.02;
-    const vy = middle - tall * 0.1 * CFG.notesDepth;
-    const at = function (u) {
-        const k = u * 9 - phase;
-        const far = 1 / (1 + CFG.notesDepth * 4 * u * u);
-        const flatX = w * (0.02 + u * 0.96);
-        const dy = Math.sin(k) * tall * 0.14 * wave * (0.25 + u);
+    // The cloth in 3D: from the pole it runs to the right and turns into
+    // the screen more and more along it, as a curve walked in small steps
+    // whose heading turns by up to 85 degrees at its free end (at full
+    // --notes-depth). Seen from a camera above it, it bends away, shrinks
+    // and climbs towards the horizon; it is made longer the more it bends,
+    // so its far end still reaches well to the right. At no bend it runs
+    // flat from 2 % to 98 % of the width. The waves move its middle and turn it (wide near,
+    // narrow far)
+    const steps = 240;
+    const run = w * 0.96 * (1 + CFG.notesDepth * 0.5) / steps;
+    const focal = w * 0.55;
+    const cx = w * 0.55;
+    const cy = middle - tall * 0.45;
+    const cloth = [];
+    let x3 = w * 0.02;
+    let z3 = 0;
 
-        return { x: vx + (flatX - vx) * far, y: vy + (middle + dy - vy) * far,
-                 s: (1 + Math.cos(k) * 0.32 * wave * (0.2 + u)) * far, far: far };
+    for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const turn = CFG.notesDepth * 1.48 * Math.pow(u, 1.25);
+
+        if (i > 0) {
+            x3 += Math.cos(turn) * run;
+            z3 += Math.sin(turn) * run;
+        }
+
+        const k = u * 9 - phase;
+        const far = focal / (focal + z3);
+        const dy = Math.sin(k) * tall * 0.14 * wave * (0.25 + u);
+        cloth.push({ x: cx + (x3 - cx) * far, y: cy + (middle + dy - cy) * far,
+                     s: (1 + Math.cos(k) * 0.32 * wave * (0.2 + u)) * far, far: far });
+    }
+
+    // At u along the cloth (0 the pole, 1 the free end), on the screen:
+    // where its middle is, its scale and how far it has gone in
+    const at = function (u) {
+        const f = Math.max(0, Math.min(1, u)) * steps;
+        const i = Math.min(steps - 1, Math.floor(f));
+        const a = cloth[i];
+        const b = cloth[i + 1];
+        const t = f - i;
+
+        return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t,
+                 s: a.s + (b.s - a.s) * t, far: a.far + (b.far - a.far) * t };
     };
 
     // The staff's five lines
@@ -1106,18 +1134,18 @@ function drawStaff(sec) {
         for (let line = from; line <= to; line++) {
             sg2.beginPath();
 
-            for (let u = 0; u <= 1.0001; u += 0.005) {
-                const p = at(u);
+            for (let i = 0; i <= steps; i++) {
+                const p = cloth[i];
                 const y = p.y + line * gap * p.s;
 
-                if (u === 0) {
+                if (i === 0) {
                     sg2.moveTo(p.x, y);
                 } else {
                     sg2.lineTo(p.x, y);
                 }
             }
 
-            const fade = sg2.createLinearGradient(0, 0, w, 0);
+            const fade = sg2.createLinearGradient(cloth[0].x, 0, cloth[steps].x, 0);
             const a = 0.38 * CFG.notesOpacity;
             fade.addColorStop(0, "rgba(255, 255, 255, 0)");
             fade.addColorStop(0.08, "rgba(255, 255, 255, " + a.toFixed(3) + ")");
