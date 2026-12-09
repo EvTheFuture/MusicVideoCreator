@@ -1787,11 +1787,53 @@ dialog p {
 
 .row {
     display: grid;
-    grid-template-columns: 10px minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-columns: 10px minmax(0, 5fr) minmax(0, 7fr) 22px;
     gap: 8px;
     align-items: center;
-    padding: 4px 16px 4px 10px;
+    padding: 4px 12px 4px 10px;
     min-height: 34px;
+}
+
+/* Back to the default: one beside each setting, faint and idle while the
+   setting has its default, lit when it has been changed */
+.reset {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    color: var(--copper);
+    background: none;
+    border: 0;
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.reset svg {
+    width: 15px;
+    height: 15px;
+}
+
+.reset:hover:not(:disabled), .reset:focus-visible {
+    background: var(--raised);
+    color: var(--text);
+}
+
+.reset:disabled {
+    color: var(--dim);
+    opacity: 0.3;
+    cursor: default;
+}
+
+/* In the thumbnail's form the button is at the right end of the name, so
+   the buttons line up in a column */
+#posterForm .named {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
 }
 
 /* The chooser beside a colour's field */
@@ -1830,7 +1872,6 @@ dialog p {
 
 .row.changed .dot {
     background: var(--copper);
-    cursor: pointer;
 }
 
 .row.changed .name {
@@ -2411,7 +2452,7 @@ dialog p {
                         <button type="button" data-v="bottom">Bottom</button>
                     </div>
                     <span>Part of it</span>
-                    <div class="inline">
+                    <div class="inline" data-reset="x y zoom">
                         <button class="btn" type="button" id="posterPick">Choose on the picture</button>
                         <span class="dim" id="posterPickState"></span>
                     </div>
@@ -2489,8 +2530,8 @@ dialog p {
             <input class="field" id="find" type="search" placeholder="Find a setting" aria-label="Find a setting">
         </div>
         <div id="groups"></div>
-        <div id="hint">Point at a setting to see what it does. A copper dot marks a changed setting: click the
-        dot to put it back.</div>
+        <div id="hint">Point at a setting to see what it does. A copper dot marks a changed setting: the round
+        arrow at the end of its row puts it back.</div>
     </aside>
 </div>
 <div id="toasts" aria-live="polite"></div>
@@ -3266,6 +3307,58 @@ function posterWells() {
 }
 
 // The controls from the settings
+// Each of the thumbnail's settings with a button back to its default (the
+// defaults any song starts from): its name and control come in pairs in
+// the form, between the headings. The keys of a pair are those of its
+// control and the controls within it
+const posterResets = [];
+
+(function () {
+
+    const kids = Array.from($("posterForm").children).filter(function (el) {
+        return el.tagName !== "H4" && !el.classList.contains("wide");
+    });
+
+    for (let n = 0; n + 1 < kids.length; n += 2) {
+        const name = kids[n];
+        const ctl = kids[n + 1];
+        const keys = [];
+
+        for (const el of [ctl].concat(Array.from(ctl.querySelectorAll("[data-key], [data-colour]")))) {
+
+            if (el.dataset.reset) {
+                keys.push.apply(keys, el.dataset.reset.split(" "));
+            }
+
+            for (const key of [el.dataset.key, el.dataset.colour]) {
+
+                if (key && key in POSTER && !keys.includes(key)) {
+                    keys.push(key);
+                }
+            }
+        }
+
+        if (!keys.length) {
+            continue;
+        }
+
+        const b = resetButton(name.textContent.trim(), function (e) {
+            e.preventDefault();
+
+            for (const key of keys) {
+                S.poster[key] = POSTER[key];
+            }
+
+            showPoster();
+            remember();
+            posterSoon();
+        });
+        name.classList.add("named");
+        name.append(b);
+        posterResets.push({ button: b, keys: keys });
+    }
+})();
+
 function showPoster() {
 
     const p = S.poster;
@@ -3311,7 +3404,7 @@ function showPoster() {
     LOOK_COLOURS[p.style].forEach(function (c, n) {
         const pair = $("posterCol" + (n + 1));
         pair.dataset.colour = c[0];
-        $("posterColName" + (n + 1)).textContent = c[1];
+        $("posterColName" + (n + 1)).firstChild.textContent = c[1];
         pair.querySelector(".autoName").textContent = c[2];
     });
 
@@ -3326,6 +3419,12 @@ function showPoster() {
         }
 
         val.textContent = sliderText(el);
+    }
+
+    for (const r of posterResets) {
+        r.button.disabled = r.keys.every(function (key) {
+            return same(p[key], POSTER[key]);
+        });
     }
 
     form.classList.toggle("notFull", p.layout !== "full");
@@ -5517,6 +5616,18 @@ function control(item) {
     return [text];
 }
 
+// A button that puts a setting back to its default
+function resetButton(label, onclick) {
+
+    const b = h("button", { class: "reset", type: "button", title: "Back to the default",
+                            "aria-label": label + ": back to the default", onclick: onclick });
+    b.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" ' +
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M3.2 6.2A5 5 0 1 1 3 9.6"/><path d="M2.6 2.8v3.6h3.6"/></svg>';
+
+    return b;
+}
+
 function showSettings() {
 
     const box = $("groups");
@@ -5539,14 +5650,7 @@ function showSettings() {
                                    }, onfocusin: function () {
                                        hint(item);
                                    } },
-                h("button", { class: "dot", type: "button", title: "Back to the default", tabindex: "-1", onclick: function () {
-
-                    if (item.dest in S.settings) {
-                        delete S.settings[item.dest];
-                        showSettings();
-                        changed();
-                    }
-                } }),
+                h("span", { class: "dot" }),
                 h("span", { class: "name", text: item.label }));
             const ctl = h("div", { class: "ctl" });
 
@@ -5554,7 +5658,14 @@ function showSettings() {
                 ctl.append(part);
             }
 
-            row.append(ctl);
+            row.append(ctl, resetButton(item.label, function () {
+
+                if (item.dest in S.settings) {
+                    delete S.settings[item.dest];
+                    showSettings();
+                    changed();
+                }
+            }));
             rows.append(row);
         }
 
@@ -5602,6 +5713,7 @@ function markRows() {
         for (const row of group.querySelectorAll(".row")) {
             const is = row.dataset.dest in S.settings;
             row.classList.toggle("changed", is);
+            row.querySelector(".reset").disabled = !is;
             count += is ? 1 : 0;
         }
 

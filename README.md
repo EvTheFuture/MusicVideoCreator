@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.14, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.15, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -100,6 +100,7 @@ always the current one.
   moment of the video, and which part shows, chosen with a frame on the picture as for the video's
   background). Its look can be kept as a thumbnail preset (above its settings) and given to other
   songs' thumbnails, their words and pictures kept; presets are in `~/.config/mvg/poster-presets.json`.
+  The round arrow at the end of a setting's name puts that setting back to its default.
   A warning says when something is placed under
   YouTube's length badge. Drawn anew after each change, also
   at the size of a phone's feed with YouTube's length badge over it, to see whether it still reads.
@@ -116,7 +117,8 @@ always the current one.
   Stop, the rendered videos to watch, and the command line that does the same. "Render video" at
   the top of the song starts a render as this tab has it set and shows the tab.
 - **Settings** on the right: every option of `mvg_drum.py`, read from its own parser, in groups,
-  with a search field. A copper dot marks a changed setting, a click on it puts the default back;
+  with a search field. A copper dot marks a changed setting, and the round arrow at the end of
+  each setting's row puts its default back (faint while it has it);
   pointing at a setting shows its option and help at the bottom. Presets keep a look under a name
   (in `~/.config/mvg/presets.json`); a few starting points come with the program. A preset of your
   own is overwritten with the settings as they are by "Update" beside it while it is in use, from the

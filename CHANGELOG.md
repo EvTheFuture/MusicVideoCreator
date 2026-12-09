@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.15 (2026-12-09)
+
+- GUI: a button back to the default (a round arrow) beside every setting, in Settings at the end
+  of each row and in the thumbnail's form at the end of each name, faint while the setting has its
+  default. In the thumbnail a row resets all it holds (the words and their Capitals, a colour and
+  its automatic choice, the part of the picture as its across, up and down and zoom).
+
 ## 0.9.14 (2026-12-09)
 
 - Video, music notes: the beats as lights going into the screen instead of a rhythm line. Each
