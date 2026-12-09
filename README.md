@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.27, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.28, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -240,7 +240,8 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--background-color #rrggbb` | the base colour under the background, which it is dimmed towards (default black) |
 | `--title-x`, `--title-y` | move the title and the by-line under it right and down, px at 1080p (less than 0: left and up), such as to line the title up with the cover's top; what is under them keeps its place (default 0) |
 | `--avatar-mirror` | the creator's picture beside the name (and on the title card) mirrored, facing the other way; the thumbnail has its own |
-| `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's or video's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle |
+| `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's or video's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle or where the next say |
+| `--cover-x`, `--cover-y`, `--cover-zoom` | which part of its picture or video the cover is cut from: 0 the left or top end, 0.5 the middle (default), 1 the right or bottom end, and how much it is enlarged first (1, the default: as much as the shape takes, to 8). A 16:9 video as a 1:1 cover of its right end: `--cover-aspect 1:1 --cover-x 1`. Ring colours, the record's label and the edge colours follow the part shown; the background is made from the whole picture |
 | `--cover-size` | the tallest the cover gets, as part of the frame's height (default 0.62) |
 | `--cover-width` | the widest it gets, as part of the frame's width (default 0.44), so a wide cover leaves room for the lyrics |
 | `--cover-shadow N` | darkness of the shadow under the cover, 0 (none) - 1 (default 0.55) |
@@ -254,6 +255,7 @@ a square one.
 ```sh
 python3 mvg_drum.py songs/<id>-<title> --cover clip.mp4 --cover-fade 0.5 --glow --spectrum ring
 python3 mvg_drum.py songs/<id>-<title> --cover clip.mp4 --cover-aspect 1:1 --cover-loop pingpong
+python3 mvg_drum.py songs/<id>-<title> --cover clip.mp4 --cover-aspect 1:1 --cover-x 0.8 --cover-zoom 1.3
 python3 mvg_drum.py songs/<id>-<title> --background loop.mp4 --background-blur 0 --background-darken 0.1
 ```
 

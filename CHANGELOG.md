@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.28 (2026-12-09)
+
+- Video: the part of its picture or video the cover shows: `--cover-x`, `--cover-y` and
+  `--cover-zoom`, where before a cover of another shape than its picture (`--cover-aspect`) was
+  always cut from the middle. A 16:9 video as a 1:1 cover of any part of it.
+
 ## 0.9.27 (2026-12-09)
 
 - Video: a background of its own, `--background FILE`: a picture, or a video that plays looped

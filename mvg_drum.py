@@ -685,9 +685,10 @@ def cover_aspect(text):
 
 def cover_layout(opts):
     """The cover's shape and place in the frame: sets opts.cover_video,
-    opts.cover_crop (an ffmpeg filter cutting the cover to its shape from
-    the middle, with a trailing comma, or empty) and opts.cover_w and
-    opts.cover_h, the box it is shown in."""
+    opts.cover_crop (an ffmpeg filter cutting the cover to its shape, with
+    a trailing comma, or empty), opts.cover_part (whether that cut is one
+    chosen with --cover-x, --cover-y and --cover-zoom, not the middle) and
+    opts.cover_w and opts.cover_h, the box it is shown in."""
 
     w, h, opts.cover_video = media_info(opts.cover)
     aspect = opts.cover_aspect or w / h
@@ -696,6 +697,19 @@ def cover_layout(opts):
     cw = min(w, round(h * aspect))
     ch = min(h, round(w / aspect))
     opts.cover_crop = "crop=%d:%d," % (cw, ch) if (cw, ch) != (w, h) else ""
+
+    # A part of one's choosing: smaller by the zoom, and where x and y put
+    # it in the room that leaves (0 the left or top end, 1 the right or
+    # bottom)
+    zoom = max(1.0, min(8.0, opts.cover_zoom))
+    x = max(0.0, min(1.0, opts.cover_x))
+    y = max(0.0, min(1.0, opts.cover_y))
+    cw = max(2, round(cw / zoom))
+    ch = max(2, round(ch / zoom))
+    opts.cover_part = (x, y, zoom) != (0.5, 0.5, 1.0) and (cw, ch) != (w, h)
+
+    if opts.cover_part:
+        opts.cover_crop = "crop=%d:%d:%d:%d," % (cw, ch, round((w - cw) * x), round((h - ch) * y))
 
     # As large as fits both the height and the width it may take; the width
     # keeps a wide cover from pushing the lyrics off the frame
@@ -1838,7 +1852,18 @@ def build_parser():
                                    "looped as the cover and, blurred, as the background")
     p.add_argument("--cover-aspect", type=cover_aspect, default=0.0, metavar="W:H",
                    help="the cover's shape: auto (default) the picture's or video's own, or e.g. 1:1, 16:9, "
-                        "4:5, cut from its middle; ring, bars and glow follow the shape")
+                        "4:5, cut from its middle or where --cover-x and --cover-y say; ring, bars and glow "
+                        "follow the shape")
+    p.add_argument("--cover-x", type=float, default=0.5,
+                   help="which part of its picture or video the cover is cut from, across: 0 its left end, 0.5 "
+                        "the middle (default), 1 its right end; has an effect where the picture is wider than "
+                        "the cover's shape (a 16:9 video with --cover-aspect 1:1), or with --cover-zoom")
+    p.add_argument("--cover-y", type=float, default=0.5,
+                   help="the same up and down: 0 the picture's top, 0.5 the middle (default), 1 its bottom")
+    p.add_argument("--cover-zoom", type=float, default=1.0,
+                   help="enlarge the picture before the cover is cut from it, 1 (default: as much of it as the "
+                        "shape takes) to 8; a smaller part of it then is the cover, and there is room to move "
+                        "it both ways")
     p.add_argument("--cover-width", type=float, default=0.44,
                    help="the widest the cover gets, as part of the frame's width (default 0.44); a wide cover "
                         "is as large as fits this and --cover-size")
@@ -2312,6 +2337,15 @@ def main(argv=None):
     if opts.cover_video:
         loop = prepare_shot(opts, work, total) if snap else prepare_loop(opts, work, total)
 
+    # A still cover is cut to its shape by the page, from the middle; a part
+    # of one's choosing is cut here
+    still = opts.cover
+
+    if opts.cover_part and not opts.cover_video:
+        still = os.path.join(work, "cover.png")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.cover, "-vf", opts.cover_crop.rstrip(","),
+                        "-frames:v", "1", still], check=True)
+
     # A background video of its own, unless one still frame of it is shown
     back = None
 
@@ -2334,7 +2368,7 @@ def main(argv=None):
         "intro": intro, "introText": opts.intro or "",
         "title": opts.title, "artist": opts.artist,
         "bg": back["dir"] + first if back else loop["bg"] + first if loop and loop["bg"] else url(bg),
-        "cover": loop["cover"] + first if loop else url(opts.cover), "loop": loop, "bgLoop": back,
+        "cover": loop["cover"] + first if loop else url(still), "loop": loop, "bgLoop": back,
         "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": shown, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)), "words": words,
         "wordsEvery": max(1.0, opts.words_every), "notesTravel": max(1.0, min(30.0, opts.notes_travel)),
