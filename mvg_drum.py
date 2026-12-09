@@ -1864,6 +1864,9 @@ def build_parser():
     p.add_argument("--intro", nargs="?", const="", default="", metavar="TEXT",
                    help="title card over the song's first seconds (on by default), whose title and artist then "
                         "slide into the layout; TEXT adds a small line under it, e.g. --intro 'Lyric video'")
+    p.add_argument("--no-lyrics", action="store_true",
+                   help="no lyrics in the video, also for a song with timed lyrics: under the title what --panel "
+                        "says, auto then meaning the record as for an instrumental")
     p.add_argument("--no-intro", action="store_true", help="no title card at the start")
     p.add_argument("--intro-length", type=float, default=4, help="intro card seconds (default 4)")
     p.add_argument("--fade-in", type=float, default=1.0, help="seconds in from black at the start (0: none)")
@@ -2114,14 +2117,21 @@ def main(argv=None):
 
     # No timed line at all: an instrumental, drawn without the lyric drum,
     # by default with the record in its place
-    if rows:
+    if rows and opts.no_lyrics:
+        print("lyrics from %s, %d lines, not shown (--no-lyrics)" % (source, len(rows)), file=sys.stderr)
+    elif rows:
         print("lyrics from %s, %d lines" % (source, len(rows)), file=sys.stderr)
     else:
         print("no timed lyrics in %s: an instrumental, without the lyric drum" % source, file=sys.stderr)
 
+    # The lines the drum shows: none with --no-lyrics, the song then drawn
+    # as an instrumental is. The words under the title still know it has
+    # lyrics
+    shown = [] if opts.no_lyrics else rows
+
     if opts.panel == "auto":
-        opts.panel = "drum" if rows else "vinyl"
-    elif opts.panel == "drum" and not rows:
+        opts.panel = "drum" if shown else "vinyl"
+    elif opts.panel == "drum" and not shown:
         opts.panel = "none"
 
     words = song_words(opts, folder, rows) if opts.panel == "words" else []
@@ -2140,15 +2150,15 @@ def main(argv=None):
     fade_in = opts.fade_in if opts.start <= 0 else 0
     fade_out = opts.fade_out if opts.start + length >= total - 0.05 else 0
 
-    # The intro card ends 1.5 s before the first sung line, none if that
+    # The intro card ends 1.5 s before the first line shown, none if that
     # leaves less than 2 s
     intro = 0.0
 
     if not opts.no_intro and opts.start <= 0:
-        intro = min(opts.intro_length, rows[0]["t"] / 1000 - 1.5) if rows else opts.intro_length
+        intro = min(opts.intro_length, shown[0]["t"] / 1000 - 1.5) if shown else opts.intro_length
 
         if intro < 2:
-            print("no intro: the first line is sung at %.1f s" % (rows[0]["t"] / 1000), file=sys.stderr)
+            print("no intro: the first line is sung at %.1f s" % (shown[0]["t"] / 1000), file=sys.stderr)
             intro = 0.0
 
     # Each worker is a Chromium (a few threads) plus an encoder; parts of
@@ -2189,7 +2199,7 @@ def main(argv=None):
         "bg": loop["bg"] + first if loop and loop["bg"] else url(bg),
         "cover": loop["cover"] + first if loop else url(opts.cover), "loop": loop,
         "avatar": url(opts.avatar), "pcm": url(pcm),
-        "rows": rows, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)), "words": words,
+        "rows": shown, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)), "words": words,
         "wordsEvery": max(1.0, opts.words_every), "notesTravel": max(1.0, min(30.0, opts.notes_travel)),
         "notesWave": max(0.0, min(1.0, opts.notes_wave)), "notesOpacity": max(0.0, min(1.0, opts.notes_opacity)),
         "notesPop": max(0.0, min(1.0, opts.notes_pop)), "notesDepth": max(0.0, min(2.0, opts.notes_depth)),
@@ -2306,7 +2316,7 @@ def main(argv=None):
                                      ("%s crf %d preset %s" % (CODECS[opts.codec]["cpu"], opts.crf, opts.preset)))
             print("%d lyric rows, %d drum steps, %d frames (%s of video), %d worker%s, drawing: %s, "
                   "quality %s (frames %s, %s)" % (
-                      len(rows), info["steps"], frames, Progress.clock(length), jobs, "s" if jobs > 1 else "",
+                      len(shown), info["steps"], frames, Progress.clock(length), jobs, "s" if jobs > 1 else "",
                       info["renderer"], opts.quality, "png" if opts.frame == "png" else "jpeg %d" % opts.frame, enc),
                   file=sys.stderr)
 

@@ -5510,7 +5510,8 @@ function ruleHolds(rule) {
             const key = clause[0];
             const test = clause[1];
             const want = clause[2];
-            let v = key === "@panel" ? panelNow() : key === "@coverVideo" ? coverIsVideo() : valueOf(key);
+            let v = key === "@panel" ? panelNow() : key === "@coverVideo" ? coverIsVideo()
+                : key === "@lyrics" ? !!(S.lines && S.lines.length) : valueOf(key);
 
             // A number left to the program counts as its default
             if (v === null && S.byDest[key] && typeof S.byDest[key].default === "number") {
@@ -5542,17 +5543,19 @@ function ruleHolds(rule) {
     });
 }
 
-// The panel under the title as the video will have it: auto is the drum
-// with timed lyrics, else the record, as mvg_drum.py chooses
+// The panel under the title as the video will have it, as mvg_drum.py
+// chooses it: auto is the drum with lyrics shown (timed, and Lyrics on),
+// else the record; the drum without them nothing
 function panelNow() {
 
     const chosen = valueOf("panel") || "auto";
+    const lyrics = !!(S.lines && S.lines.length) && !valueOf("no_lyrics");
 
-    if (chosen !== "auto") {
-        return chosen;
+    if (chosen === "auto") {
+        return lyrics ? "drum" : "vinyl";
     }
 
-    return S.lines && S.lines.length ? "drum" : "vinyl";
+    return chosen === "drum" && !lyrics ? "none" : chosen;
 }
 
 function showTimeline() {
@@ -5685,11 +5688,12 @@ function control(item) {
 
     const value = valueOf(item.dest);
 
+    // A switch shown the other way round is on while its option is off
     if (item.kind === "bool") {
         const box = h("input", { type: "checkbox", "aria-label": item.label, onchange: function () {
-            setValue(item.dest, box.checked);
+            setValue(item.dest, item.invert ? !box.checked : box.checked);
         } });
-        box.checked = !!value;
+        box.checked = item.invert ? !value : !!value;
 
         return [h("label", { class: "switch" }, box, h("i"))];
     }

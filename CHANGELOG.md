@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.26 (2026-12-09)
+
+- Lyrics on and off: `--no-lyrics` leaves the lyrics out of a song with timed lyrics, which is then
+  drawn as an instrumental (under the title the record unless another is chosen, the title card at
+  its full length). In the GUI a Lyrics switch in Title and lyrics, above Lyric size, for songs with
+  timed lyrics; off, the lyrics' settings are hidden. Kept with each song, not in presets.
+
 ## 0.9.25 (2026-12-09)
 
 - GUI: only the settings that have an effect are shown. Each setting and group has a rule of when

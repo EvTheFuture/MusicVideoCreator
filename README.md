@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.25, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.26, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -544,6 +544,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--size` | 1920x1080 | |
 | `--fps` | 30 | |
 | `--lyric-size` | height / 22 | text size in px |
+| `--no-lyrics` | | no lyrics in the video, also for a song with timed lyrics: drawn as an instrumental, under the title what `--panel` says (auto: the record). In the GUI the Lyrics switch in Title and lyrics, shown for a song with timed lyrics |
 | `--panel` | auto | under the title and the creator: `drum` (the lyrics), `vinyl` (a record turning with the cover as its label, its arm moving in as the song goes, its sheen brighter with the music), `visualizer` (a large spectrum, mirrored, in the cover's colours), `notes` (the music's own notes flowing along a five line staff that waves like a flag: the lead's notes (the voice or instrument on top, found by pitch with the drums taken out, so neither drum hits nor the chords under it make notes), at most 1.6 a second, as high as their pitch, their kind from how long until the next; under it the beats as lights going into the screen, the kick, snare and hi-hat each from a place of its own, as large and bright as the beat is strong), `words` (lines fading in one after another) or `none`; auto: the drum, for an instrumental (no timed lyrics) the record |
 | `--vinyl-rpm` | 33.3 | how fast the record turns |
 | `--notes-travel`, `--notes-wave` | 6, 0.5 | seconds a note takes along the staff; how much the staff waves, 0 - 1 |

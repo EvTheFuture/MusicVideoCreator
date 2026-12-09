@@ -121,7 +121,7 @@ HIDDEN = {"analyse", "beats_spread", "help", "version", "source", "audio", "cove
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
-PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro"}
+PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics"}
 
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
@@ -133,8 +133,9 @@ AUTO_ZERO = {"lyric_size", "bands", "jobs"}
 # When a setting or a group of them is shown: only where it has an effect,
 # the page hides it otherwise. A rule is a list of alternatives, any of
 # which will do; an alternative a list of clauses that must all hold: an
-# option (or @panel, what is under the title as the video will have it, or
-# @coverVideo, whether the cover is a video) and a test of its value: is
+# option (or @panel, what is under the title as the video will have it,
+# @coverVideo, whether the cover is a video, or @lyrics, whether the song
+# has timed lyrics) and a test of its value: is
 # (one of) a value, not, has (a choice among several), any (choice at all),
 # on, off, gt or lt a number. The page evaluates them as settings change
 def when(*alternatives):
@@ -150,6 +151,10 @@ def panel_is(*kinds):
 
 
 LYRICS = panel_is("drum")
+
+# Switches shown the other way round: on for what the option turns off,
+# where that reads more plainly (Lyrics on, rather than No lyrics off)
+INVERTED = {"no_lyrics"}
 NOTES = panel_is("notes")
 LIGHTS = when([("@panel", "is", "notes"), ("notes_no_rhythm", "off", None)])
 TIME = when([("time", "any", None)])
@@ -163,6 +168,7 @@ SHOWN = {
     "background_color": when([("background_opacity", "lt", 1)]),
     "drum": LYRICS, "ahead": LYRICS, "fit_min": LYRICS, "keep_semicolons": LYRICS, "lyrics_offset": LYRICS,
     "bpm": panel_is("drum", "words"),
+    "no_lyrics": when([("@lyrics", "on", None)]),
     "intro": when([("no_intro", "off", None)]), "intro_length": when([("no_intro", "off", None)]),
     "time_position": TIME, "time_size": TIME, "time_x": TIME, "time_y": TIME,
     "fx_speed": when([("fx", "not", "none")]), "fx_over_text": when([("fx", "not", "none")]),
@@ -193,7 +199,8 @@ GROUPS = [
                      "cover_shadow_y", "cover_loop", "cover_fade"]),
     ("Background", None, ["background_opacity", "background_color", "still_background", "background_x",
                           "background_y", "background_zoom"]),
-    ("Title and lyrics", None, ["title", "artist", "title_x", "title_y", "avatar_mirror", "lyric_size", "font", "panel",
+    ("Title and lyrics", None, ["title", "artist", "title_x", "title_y", "avatar_mirror", "no_lyrics", "lyric_size",
+                                "font", "panel",
                                 "drum", "ahead", "fit_min", "keep_semicolons", "lyrics_offset", "bpm"]),
     ("Record", panel_is("vinyl"), ["vinyl_rpm"]),
     ("Music notes", NOTES, ["notes_travel", "notes_wave", "notes_opacity", "notes_pop", "notes_depth_start",
@@ -249,7 +256,7 @@ RANGES = {
 LABELS = {
     "cover_aspect": "Shape", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
     "panel": "Under the title", "vinyl_rpm": "Record speed", "notes_travel": "Notes take", "notes_wave": "Staff waves",
-    "title_x": "Title, to the right", "title_y": "Title, down",
+    "title_x": "Title, to the right", "title_y": "Title, down", "no_lyrics": "Lyrics",
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out",
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
     "notes_depth": "Staff depth, end",
@@ -338,7 +345,7 @@ def make_schema():
                 "unit": UNITS.get(a.dest, "")}
 
         if isinstance(a, argparse._StoreTrueAction):
-            item.update(kind="bool", default=False)
+            item.update(kind="bool", default=False, invert=a.dest in INVERTED)
         elif a.dest in MULTI:
             item.update(kind="multi", choices=MULTI[a.dest], default=[])
         elif a.choices:
