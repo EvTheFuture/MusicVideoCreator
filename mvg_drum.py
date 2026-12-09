@@ -1961,6 +1961,9 @@ def build_parser():
                         "default), left or right (near that edge of the panel, each at a random place, then off "
                         "to where --beats-to-x and --beats-to-y send them), sides (each from the left or the "
                         "right at random)")
+    # The one setting --beats-random-x and --beats-random-y took over from:
+    # still taken, as the part of 288 and 466 px they then are
+    p.add_argument("--beats-spread", type=float, default=None, help=argparse.SUPPRESS)
     p.add_argument("--beats-random-x", type=float, default=None, metavar="PX",
                    help="how far across the beat lights' places to flare up vary at random, px at 1080p: from "
                         "the edge inwards with --beats-from left, right or sides, around each kind's place with "
@@ -2171,6 +2174,10 @@ def main(argv=None):
     # A cover video starts on its first pictures
     first = "/000000.jpg"
 
+    # How far apart beat lights from the sides flare up, as the earlier
+    # --beats-spread gave it; 0.5 is what they have when nothing is said
+    spread = 0.5 if opts.beats_spread is None else max(0.0, min(1.0, opts.beats_spread))
+
     cfg = {
         "width": opts.width, "height": opts.height, "fps": opts.fps, "start": opts.start,
         "end": opts.start + length, "total": total, "fadeIn": fade_in, "fadeOut": fade_out,
@@ -2192,9 +2199,9 @@ def main(argv=None):
                   "toY": max(-1000.0, min(1000.0, opts.beats_to_y)),
                   "from": opts.beats_from,
                   "randomX": max(0.0, min(2000.0, opts.beats_random_x if opts.beats_random_x is not None
-                                          else 0.0 if opts.beats_from == "places" else 144.0)),
+                                          else 0.0 if opts.beats_from == "places" else 288.0 * spread)),
                   "randomY": max(0.0, min(2000.0, opts.beats_random_y if opts.beats_random_y is not None
-                                          else 0.0 if opts.beats_from == "places" else 233.0)),
+                                          else 0.0 if opts.beats_from == "places" else 466.0 * spread)),
                   "randomToX": max(0.0, min(2000.0, opts.beats_random_to_x)),
                   "randomToY": max(0.0, min(2000.0, opts.beats_random_to_y)), "y": max(-1000.0, min(1000.0, opts.beats_y))}, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,

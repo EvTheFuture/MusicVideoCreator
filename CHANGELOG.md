@@ -19,6 +19,8 @@ frames of renders before and after, with one worker and with several).
   a frame always. Together about a fifth off a frame's time with the notes.
 - A frame's picture is taken out of Chromium's reply without reading megabytes of it as JSON, a
   third of the time in which Python's workers wait for each other.
+- `--beats-spread`, which `--beats-random-x` and `--beats-random-y` took over from in 0.9.22, is
+  taken again on the command line and in kept settings, as the two it stands for.
 
 ## 0.9.22 (2026-12-09)
 

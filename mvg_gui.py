@@ -117,7 +117,7 @@ VIDEOS = mvg_drum.VIDEO_TYPES
 
 # Options the page handles in its own places (the song, its files, the
 # render's range and name) or that make no sense in it
-HIDDEN = {"help", "source", "audio", "cover", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
+HIDDEN = {"beats_spread", "help", "source", "audio", "cover", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
@@ -349,10 +349,18 @@ def clean_settings(settings, preset=False):
     default; for a preset also none that belong to one song."""
 
     out = {}
+    settings = dict(settings or {})
+
+    # Random spread, the one setting the beat lights' two random starts
+    # took over from: kept settings with it become those two
+    if isinstance(settings.get("beats_spread"), (int, float)):
+        spread = max(0.0, min(1.0, settings["beats_spread"]))
+        settings.setdefault("beats_random_x", round(288 * spread))
+        settings.setdefault("beats_random_y", round(466 * spread))
 
     for item in SCHEMA:
         dest = item["dest"]
-        value = (settings or {}).get(dest)
+        value = settings.get(dest)
 
         if value is None or (preset and item["perSong"]):
             continue
