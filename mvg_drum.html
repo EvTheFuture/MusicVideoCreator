@@ -1082,32 +1082,38 @@ function drawStaff(sec) {
     const rhythmAt = h - tall * 0.2;
     sg2.clearRect(0, 0, w, h);
 
-    // At x along the cloth: how far its middle is moved by the waves, and
-    // its scale: the turn of the cloth (wide near, narrow far) times the
-    // perspective of its end bending into the screen
-    const at = function (x) {
-        const u = x / w;
+    // At u along the cloth (0 the pole, 1 the free end), on the screen:
+    // where its middle is and its scale. The waves move the middle and
+    // turn the cloth (wide near, narrow far); the bend takes it away from
+    // the viewer more and more along it, so in perspective it shrinks and
+    // draws together towards a point just past the right edge, a little
+    // above its middle: at full bend its end is a fifth of its size
+    const vx = w * 1.02;
+    const vy = middle - tall * 0.1 * CFG.notesDepth;
+    const at = function (u) {
         const k = u * 9 - phase;
-        const far = 1 / (1 + CFG.notesDepth * 1.4 * Math.pow(u, 1.6));
+        const far = 1 / (1 + CFG.notesDepth * 4 * u * u);
+        const flatX = w * (0.02 + u * 0.96);
+        const dy = Math.sin(k) * tall * 0.14 * wave * (0.25 + u);
 
-        return { dy: Math.sin(k) * tall * 0.14 * wave * (0.25 + u) * far,
+        return { x: vx + (flatX - vx) * far, y: vy + (middle + dy - vy) * far,
                  s: (1 + Math.cos(k) * 0.32 * wave * (0.2 + u)) * far, far: far };
     };
 
-    // A staff of lines through base: five for the tune, one for the rhythm
-    const lines = function (base, from, to) {
+    // The staff's five lines
+    const lines = function (from, to) {
 
         for (let line = from; line <= to; line++) {
             sg2.beginPath();
 
-            for (let x = 0; x <= w; x += 6) {
-                const p = at(x);
-                const y = base + (base === middle ? p.dy + line * gap * p.s : p.dy * 0.6);
+            for (let u = 0; u <= 1.0001; u += 0.005) {
+                const p = at(u);
+                const y = p.y + line * gap * p.s;
 
-                if (x === 0) {
-                    sg2.moveTo(x, y);
+                if (u === 0) {
+                    sg2.moveTo(p.x, y);
                 } else {
-                    sg2.lineTo(x, y);
+                    sg2.lineTo(p.x, y);
                 }
             }
 
@@ -1123,7 +1129,7 @@ function drawStaff(sec) {
         }
     };
 
-    lines(middle, -2, 2);
+    lines(-2, 2);
 
     if (!track) {
         return;
@@ -1136,7 +1142,7 @@ function drawStaff(sec) {
         const u = (sec - t) / CFG.notesTravel;
         const pop = CFG.notesPop * Math.sin(Math.PI * Math.min(1, u / 0.3)) * (u < 0.3 ? 1 : 0);
 
-        return { u: u, x: w * (0.04 + u * 0.94), pop: pop };
+        return { u: u, pop: pop };
     };
 
     sg2.save();
@@ -1151,9 +1157,10 @@ function drawStaff(sec) {
         }
 
         const a = along(note.t);
-        const p = at(a.x);
+        const p = at(0.02 + a.u * 0.96);
         const sp = gap * p.s * (1 + a.pop * 0.6);
-        const y = middle + p.dy + (4 - note.step) * gap * p.s / 2 - a.pop * gap * 1.6;
+        const lift = a.pop * gap * 1.6 * p.far;
+        const y = p.y + (4 - note.step) * gap * p.s / 2 - lift;
         const alpha = Math.min(1, a.u * 12, (1 - a.u) * 6) * (0.55 + 0.45 * p.far) * CFG.notesOpacity;
 
         // Short ledger lines above or below the staff
@@ -1162,15 +1169,15 @@ function drawStaff(sec) {
 
         for (let st = note.step < 0 ? -2 : 10; note.step < 0 ? st >= note.step : st <= note.step;
              st += note.step < 0 ? -2 : 2) {
-            const ly = middle + p.dy + (4 - st) * gap * p.s / 2 - a.pop * gap * 1.6;
+            const ly = p.y + (4 - st) * gap * p.s / 2 - lift;
             sg2.beginPath();
-            sg2.moveTo(a.x - sp * 0.95, ly);
-            sg2.lineTo(a.x + sp * 0.95, ly);
+            sg2.moveTo(p.x - sp * 0.95, ly);
+            sg2.lineTo(p.x + sp * 0.95, ly);
             sg2.stroke();
         }
 
         note.colour = note.colour || specColor(Math.max(0, Math.min(1, (note.step + 3) / 14)));
-        drawNoteShape(a.x, y, sp, note.kind, note.colour, alpha);
+        drawNoteShape(p.x, y, sp, note.kind, note.colour, alpha);
     }
 
     // The beats as lights going into the screen under the staff: each

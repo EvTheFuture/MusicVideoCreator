@@ -9,6 +9,9 @@ Versions: the third number goes up by one with each new feature.
   far off on the right (as fast as `--notes-depth` sends it): the kick the largest, the snare and
   the hi-hat smaller and lighter. Fewer notes on the staff: the strongest only, a quarter second
   apart at least and 1.6 a second at most on average. Songs are analysed anew for this.
+- Video, music notes: `--notes-depth` bends the staff into the screen in true perspective, its
+  lines drawing together towards a point past the right edge; at 1 its free end is a fifth of its
+  size, with the notes on it.
 
 ## 0.9.13 (2026-12-09)
 
