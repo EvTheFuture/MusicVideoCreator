@@ -1296,7 +1296,9 @@ function drawStaff(sec) {
                 break;
             }
 
-            const age = (sec - beat.t) / life;
+            // Its age, 0 - 1. A beat just a life ago is still in the list
+            // when rounding puts it there, and must not be older than 1
+            const age = Math.min(1, (sec - beat.t) / life);
             const k = kinds[beat.kind];
             const near = 1 / (1 + age * 5 * (0.4 + CFG.notesDepth));
             const x = fx + (w * k[0] - fx) * near;

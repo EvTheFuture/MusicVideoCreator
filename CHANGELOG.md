@@ -8,6 +8,9 @@ Versions: the third number goes up by one with each new feature.
   to line the title up with the cover's top; the lyrics or what is instead of them keep their
   place, and the title card's words slide to where they are moved. In the GUI under Title and
   lyrics.
+- Fix: a render with music notes could stop with a page error (a colour with NaN) when a frame
+  fell exactly a beat light's life after a beat, as rounding made the light a hair older than its
+  life.
 
 ## 0.9.17 (2026-12-09)
 
