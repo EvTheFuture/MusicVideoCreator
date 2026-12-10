@@ -2986,7 +2986,9 @@ function colourSend(done) {
         well.dispatchEvent(new Event("input", { bubbles: true }));
     }
 
-    if (done && hex !== colourPick.sent) {
+    // Taken once something was chosen here, and it is not what the setting
+    // has already
+    if (done && colourPick.touched && hex !== colourPick.sent) {
         colourPick.sent = hex;
         well.dispatchEvent(new Event("change", { bubbles: true }));
     }
@@ -2996,7 +2998,13 @@ function colourOpen(well) {
 
     const pop = document.getElementById("colourPop");
     colourPick.well = well;
-    colourPick.sent = well.value;
+
+    // What the setting has: the well's colour, or none where the well
+    // only shows what it would open with (its field on auto or empty).
+    // Choosing that very colour is then a choice as any other, where it
+    // was taken for no change and the field went on saying auto
+    colourPick.sent = well.classList.contains("none") || well.classList.contains("fromAuto") ? "" : well.value;
+    colourPick.touched = false;
     [colourPick.h, colourPick.s, colourPick.v] = hexToHsv(/^#[0-9a-f]{6}$/i.test(well.value) ? well.value : "#ffffff");
     colourShow(false);
     pop.hidden = false;
@@ -3066,6 +3074,7 @@ for (const [id, set] of [["colourSV", function (x, y) {
         const r = el.getBoundingClientRect();
         set(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)),
             Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height)));
+        colourPick.touched = true;
         colourShow(false);
         colourSend(false);
     };
@@ -3090,6 +3099,7 @@ document.getElementById("colourHex").addEventListener("input", function () {
 
     if (/^#?[0-9a-f]{6}$/i.test(v)) {
         [colourPick.h, colourPick.s, colourPick.v] = hexToHsv("#" + v.replace("#", ""));
+        colourPick.touched = true;
         colourShow(true);
         colourSend(true);
     }
@@ -6739,6 +6749,12 @@ function control(item) {
         const well = h("input", { type: "color", class: "well", "aria-label": item.label + ", chooser", oninput: function () {
             text.value = well.value;
         }, onchange: function () {
+
+            // The field says what was chosen, also when it is the colour
+            // the chooser opened with
+            text.value = well.value;
+            well.classList.remove("none");
+            well.title = "";
             setValue(item.dest, well.value);
         } });
         // The chooser shows the colour in use: the field's, or the one the

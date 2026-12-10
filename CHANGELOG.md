@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.52 (2026-12-10)
+
+- GUI: choosing in the colour chooser the very colour it opened with is taken, where the field held
+  no colour (`auto`, or nothing set). It was taken for no change: the field then read `#ff0000`
+  while the setting stayed `auto`, and a kick's lights kept the colours for all kinds. The same
+  for the thumbnail's colours left to the cover. Opening the chooser and closing it without
+  choosing still changes nothing.
+
 ## 0.9.51 (2026-12-10)
 
 - GUI: the chooser beside a colour's field is faint and dashed where the field holds no colour
