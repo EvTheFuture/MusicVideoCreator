@@ -541,6 +541,17 @@ h1, h2, h3 {
     opacity: 0.55;
 }
 
+/* The beat lights alone, live with the song, in the preview's place
+   (Lights live): under the boxes, which are moved through it */
+#lightsView {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    pointer-events: none;
+}
+
 /* The beat lights' two boxes, laid over the preview: where the lights
    start and where they go, each to move, to size by its edges and corners,
    and with a point for where most of the lights are */
@@ -2240,6 +2251,7 @@ dialog p {
 
             <div id="monitor">
                 <img id="shot" alt="Preview of the video at the playhead">
+                <iframe id="lightsView" title="The beat lights alone, live with the song" hidden></iframe>
                 <span class="note" id="shotNote">No preview yet</span>
                 <div id="boxes" hidden>
                     <canvas id="boxFlow"></canvas>
@@ -2259,6 +2271,7 @@ dialog p {
                 <button class="btn quiet" id="nextLine" title="To the next lyric line">Next line</button>
                 <span class="num" id="clock"></span>
                 <span id="lineNow"></span>
+                <label id="liveLabel" hidden title="The beat lights alone in the preview's place, moving with the song as it plays: how they go with the music, seen and heard without rendering. Drawn as in the video, at the places of the last preview; settings and the boxes change them at once"><input type="checkbox" id="liveOn"> Lights live</label>
                 <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
                 <label><input type="checkbox" id="auto" checked> Preview after changes</label>
                 <select class="field" id="previewHeight" aria-label="Preview size">
@@ -5456,6 +5469,7 @@ function changed(replayed) {
     if (document.querySelector(".group")) {
         markRows();
         showBoxes();
+        liveSoon();
     }
 
     schedulePreview();
@@ -5511,6 +5525,18 @@ async function preview() {
         $("shot").src = shotUrl;
         $("shotError").hidden = true;
         $("shotNote").textContent = clock(S.time, 1) + ", drawn in " + res.headers.get("X-MVG-Seconds") + " s";
+
+        // Where this frame has the beat lights, for the live view of
+        // them; the beats may have been found for it only now
+        try {
+            live.layout = JSON.parse(res.headers.get("X-MVG-Lights") || "null");
+        } catch (err) {
+            live.layout = null;
+        }
+
+        if (live.data && !live.data.track) {
+            liveAsk();
+        }
     } catch (err) {
 
         if (run === previewRun) {
@@ -5852,6 +5878,98 @@ function boxesCommit() {
         }
     }).observe($("monitor"));
 }());
+
+// ---------------------------------------------------------------- lights live
+
+// The beat lights alone, live with the song (Lights live): a page of its
+// own in the preview's place (mvg_lights.html, at /lights), given the
+// lights' settings and the song's beats by the program, the places of the
+// last preview, and the song's place on every screen frame. ready: its
+// page is loaded; data: what the program last gave; layout: where the last
+// preview had the lights; sent: what the page has been given
+const live = { ready: false, data: null, layout: null, sent: "", run: 0 };
+
+// Whether the video has beat lights at all, as the settings are
+function lightsInEffect() {
+
+    return !!S.song && !!S.byDest.beats_kinds && ruleHolds(S.byDest.beats_kinds.when);
+}
+
+function liveOn() {
+
+    return lightsInEffect() && $("liveOn").checked && !checking();
+}
+
+// The lights' settings and the song's beats, asked anew after a change
+async function liveAsk() {
+
+    if (!liveOn()) {
+        return;
+    }
+
+    const run = ++live.run;
+
+    try {
+        const data = await call("/api/lights", request());
+
+        if (run === live.run) {
+            live.data = data;
+        }
+    } catch (err) {
+
+        // The preview says what is wrong with the settings
+    }
+}
+
+const liveSoon = later(liveAsk, 150);
+
+// Every screen frame: the view shown or not, given what is new, and drawn
+// at the song's place
+function liveTick() {
+
+    requestAnimationFrame(liveTick);
+    const view = $("lightsView");
+    const on = liveOn();
+    $("liveLabel").hidden = !lightsInEffect();
+    view.hidden = !on;
+
+    if (!on) {
+        return;
+    }
+
+    if (!view.getAttribute("src")) {
+        view.addEventListener("load", function () {
+            live.ready = true;
+            live.sent = "";
+        });
+        view.src = "/lights?k=" + KEY;
+    }
+
+    if (!live.ready || !view.contentWindow || !view.contentWindow.setup || !live.data) {
+        return;
+    }
+
+    const key = JSON.stringify([live.data.beats, live.data.track ? live.data.track.length : -1, live.layout]);
+
+    if (key !== live.sent) {
+        live.sent = key;
+        view.contentWindow.setup({ beats: JSON.parse(JSON.stringify(live.data.beats)), track: live.data.track,
+                                   layout: live.layout });
+    }
+
+    // Boxes being moved are followed before they are settings
+    if (LB.drag) {
+        view.contentWindow.boxes(LB.edit);
+    }
+
+    view.contentWindow.show(S.playing ? $("player").currentTime : S.time);
+}
+
+$("liveOn").addEventListener("change", function () {
+    localStorage.setItem("mvg.live", this.checked ? "1" : "0");
+    live.data = null;
+    liveAsk();
+});
 
 // ---------------------------------------------------------------- time
 
@@ -7793,6 +7911,7 @@ function checkTick() {
 }
 
 requestAnimationFrame(checkTick);
+requestAnimationFrame(liveTick);
 
 // ---------------------------------------------------------------- render
 
@@ -8605,6 +8724,7 @@ listen();
         $("auto").checked = localStorage.getItem("mvg.auto") !== "0";
         $("previewHeight").value = localStorage.getItem("mvg.height") || "720";
         $("boxesOn").checked = localStorage.getItem("mvg.boxes") !== "0";
+        $("liveOn").checked = localStorage.getItem("mvg.live") === "1";
         $("sortSongs").value = localStorage.getItem("mvg.sort") || "title";
         $("hidePublished").checked = localStorage.getItem("mvg.hidePublished") === "1";
         const tab = document.querySelector('#tabs button[data-tab="' + (localStorage.getItem("mvg.tab") || "files") + '"]');

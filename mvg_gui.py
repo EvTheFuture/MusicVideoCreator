@@ -117,7 +117,7 @@ VIDEOS = mvg_drum.VIDEO_TYPES
 
 # Options the page handles in its own places (the song, its files, the
 # render's range and name) or that make no sense in it
-HIDDEN = {"analyse", "beats_spread", "beats_leave_out", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
+HIDDEN = {"analyse", "beats_spread", "beats_leave_out", "layout", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
@@ -2117,6 +2117,14 @@ class Handler(BaseHTTPRequestHandler):
                     page = page.replace("/*LYRICS_JS*/", fh.read())
 
                 self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            elif parts == ["lights"]:
+
+                # The beat lights alone, live with the song: the page with
+                # what draws the lights in the video in it
+                with open(os.path.join(HERE, "mvg_lights.html"), encoding="utf-8") as fh:
+                    page = fh.read().replace("/*LIGHTS_JS*/", mvg_drum.lights_js())
+
+                self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
             elif parts == ["api", "state"]:
                 self.reply(200, {"songs": self.library.songs(), "schema": SCHEMA,
                                  "groups": [{"name": n, "when": rule} for n, rule, _ in GROUPS] +
@@ -2252,6 +2260,8 @@ class Handler(BaseHTTPRequestHandler):
                 done = self.save_poster(song, body)
                 lib.pin_avatar(song, body["avatar"])
                 self.reply(200, dict(done, avatar=body["avatar"]))
+            elif what == "/api/lights":
+                self.reply(200, self.lights(song, body))
             elif what == "/api/preview":
                 self.make_preview(song, body)
             elif what == "/api/render":
@@ -2455,18 +2465,48 @@ class Handler(BaseHTTPRequestHandler):
         height = max(180, min(h, int(body.get("height") or 720)))
         width = max(2, round(w * height / h / 2) * 2)
         at = max(0.0, float(body.get("time") or 0))
-        cmd, _ = self.library.command(song, body, ["--snapshot=%.3f" % at, "--size=%dx%d" % (width, height)],
-                                      height / h)
+
+        # Where the beat lights are in this frame, for the live view of
+        # the lights alone: written beside the picture and sent with it
+        places = tempfile.NamedTemporaryFile(prefix="lights-", suffix=".json", dir=self.preview.folder, delete=False)
+        places.close()
+        cmd, _ = self.library.command(song, body, ["--snapshot=%.3f" % at, "--size=%dx%d" % (width, height),
+                                                   "--layout=" + places.name], height / h)
         started = time.time()
         analysis_wait(song)
-        png = self.preview.make(cmd)
+
+        try:
+            png = self.preview.make(cmd)
+            layout = read_json(places.name, None)
+        finally:
+            os.unlink(places.name)
+
         self.send_response(200)
         self.send_header("Content-Type", "image/png")
         self.send_header("Content-Length", str(len(png)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-MVG-Seconds", "%.1f" % (time.time() - started))
+        self.send_header("X-MVG-Lights", json.dumps(layout))
         self.end_headers()
         self.wfile.write(png)
+
+    def lights(self, song, body):
+        """For the live view of the beat lights alone: their settings as
+        the video's page gets them, and the song's kept beats (None while
+        they are not found: the next preview finds them)."""
+
+        path = self.library.folder(song)
+        cmd, _ = self.library.command(song, body, [], 1.0)
+
+        try:
+            opts = mvg_drum.build_parser().parse_args(cmd[2:])
+        except SystemExit:
+            raise Fault("The settings are not understood", 400)
+
+        audio = mvg_drum.first_file(path, "audio")
+        kept = mvg_drum.load_analysis(path, audio) if audio else None
+
+        return {"beats": mvg_drum.beats_cfg(opts), "track": kept["beats"] if kept else None}
 
     def upload(self, query):
         """A picture or video of one's own into the song's folder. The body

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<!--
+    The beat lights alone, live with the song: the GUI plays the audio and
+    calls show(seconds) on every screen frame, and setup() whenever the
+    lights' settings change, so how the lights go with the music is seen
+    and heard at once, without rendering. Nothing else of the video is
+    drawn but the cover's place, as the lights pass under it.
+
+    The lights are drawn by the code that draws them in the video
+    (mvg_lights.js, which mvg_gui.py fills in), from the song's kept beats,
+    the settings as mvg_drum.py makes them of the options, and the places
+    the last preview of the video had them at (its page's lightsLayout).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #07090c;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+</style>
+</head>
+<body>
+<canvas id="view" width="1280" height="720"></canvas>
+<script>
+"use strict";
+
+// What mvg_lights.js draws from, as in the video's page
+const CFG = { beats: null };
+let track = null;
+let boxed = null;
+let W = 1280;
+let H = 720;
+
+// The cover's colours the lights take theirs from, and where the lights
+// and the cover are in the frame: as the last preview had them
+let stops = null;
+let layout = null;
+const view = document.getElementById("view");
+const g = view.getContext("2d");
+
+// A colour of the cover's for 0 - 1, as the video's page has it
+function specColor(u) {
+
+    const x = Math.max(0, Math.min(1, u)) * (stops.length - 1);
+    const i = Math.min(stops.length - 2, Math.floor(x));
+    const f = x - i;
+
+    return stops[i].map(function (v, n) {
+        return Math.round(v + (stops[i + 1][n] - v) * f);
+    });
+}
+
+/*LIGHTS_JS*/
+
+// The lights' settings (beats, CFG.beats of the video's page), the song's
+// beats (track, null while they are not found yet) and the places of the
+// last preview (layout, null before the first)
+window.setup = function (data) {
+
+    CFG.beats = data.beats || null;
+    track = data.track ? { beats: data.track } : null;
+    layout = data.layout || null;
+    stops = layout ? layout.stops : null;
+    boxed = CFG.beats ? CFG.beats.boxes : null;
+
+    if (layout && (layout.width !== W || layout.height !== H)) {
+        W = layout.width;
+        H = layout.height;
+        view.width = W;
+        view.height = H;
+    }
+};
+
+// The two boxes while they are being moved in the GUI, before they are
+// settings: {from, fromAt, to, toAt}
+window.boxes = function (now) {
+
+    if (boxed) {
+        Object.assign(boxed, now);
+    }
+};
+
+// The lights as they are at this place of the song
+window.show = function (sec) {
+
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = "#07090c";
+    g.fillRect(0, 0, W, H);
+
+    if (!CFG.beats || !track || !layout || !stops) {
+        return;
+    }
+
+    g.save();
+    g.globalCompositeOperation = "lighter";
+
+    if (boxed) {
+        drawLights(g, sec, W, H, Math.round(H * 0.36), 0);
+    } else if (layout.area) {
+        const a = layout.area;
+        g.beginPath();
+        g.rect(a.clip[0], a.clip[1], a.clip[2], a.clip[3]);
+        g.clip();
+        g.translate(a.x, a.y);
+        drawLights(g, sec, a.w, a.h, a.tall, a.rhythmAt);
+    }
+
+    g.restore();
+
+    // The cover's place: what the lights go under
+    if (layout.cover) {
+        const c = layout.cover;
+        g.fillStyle = "#12171e";
+        g.strokeStyle = "rgba(255, 255, 255, 0.14)";
+        g.lineWidth = Math.max(1, H / 540);
+        g.beginPath();
+        g.roundRect(c[0], c[1], c[2], c[3], Math.min(c[2], c[3]) * 0.03);
+        g.fill();
+        g.stroke();
+    }
+};
+</script>
+</body>
+</html>

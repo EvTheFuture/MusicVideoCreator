@@ -1,0 +1,227 @@
+// The beat lights: what draws them, shared by the video's page
+// (mvg_drum.html, which mvg_drum.py fills this into) and the GUI's live
+// view of the lights alone (mvg_lights.html, filled in by mvg_gui.py), so
+// the two cannot come apart.
+//
+// The page it is in gives: CFG.beats (the lights' settings, as mvg_drum.py
+// makes them), track (the music's beats), boxed (the two boxes, or null),
+// W and H (the frame's size in px) and specColor(u), a colour of the
+// cover's, [r, g, b], for 0 - 1.
+
+// The beats as lights going into the screen, under the staff or behind the
+// lyrics, on the canvas given (w wide and h tall where they are, tall the
+// staff's measure they are sized by, rhythmAt the height they keep to): each
+// flares up where it is heard, as large and bright as it is strong,
+// then sinks away towards a point far off (--beats-to-x, --beats-to-y),
+// smaller and dimmer, as fast as --beats-depth sends it, over its life
+// (--beats-life). The kick the largest, in the cover's deep colour, the
+// snare and the hi-hat smaller and lighter, each from a place of its
+// own (all moved by --beats-y); any of them can be left out
+// (--beats-kinds). Sizes and brightness by --beats-size and
+// --beats-opacity
+function drawLights(ctx, sec, w, h, tall, rhythmAt) {
+
+    const B = CFG.beats;
+    const life = B.life;
+    const unit = H / 1080;
+    const fx = w * B.toX;
+    const fy = rhythmAt - tall * 0.16 + (B.y + B.toY) * unit;
+    const down = B.y * unit;
+    const kinds = { kick: [0.3, 0.8, 0.22, 0.08], snare: [0.14, 0.74, 0.14, 0.5],
+                    hat: [0.46, 0.7, 0.08, 0.92] };
+
+    for (let i = firstFrom(track.beats, sec - life); i < track.beats.length; i++) {
+        const beat = track.beats[i];
+
+        if (beat.t > sec) {
+            break;
+        }
+
+        // Not a kind with lights, or not a beat at its kind's sensitivity
+        if (B.leaveOut.includes(beat.kind) || (beat.s !== undefined && !((beat.s >> B.sense[beat.kind]) & 1))) {
+            continue;
+        }
+
+        // Its age, 0 - 1. A beat just a life ago is still in the list
+        // when rounding puts it there, and must not be older than 1
+        const age = Math.min(1, (sec - beat.t) / life);
+        const k = kinds[beat.kind];
+        const v = beat.v || 0;
+
+        // Where it flares up: its kind's own place, or (--beats-from)
+        // near the left or right edge; then moved at random, as far as
+        // --beats-random-x and -y allow (across from the edge inwards
+        // at a side, around its place otherwise), and where it goes
+        // likewise by --beats-random-to-x and -to-y. The same in every
+        // worker and render, as it comes from its time and kind
+        const rand = rng(Math.round(beat.t * 1000) * 3 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+
+        // How near it still is, by the seconds since it flared up, so a
+        // longer life lets it go further in at the same speed
+        const since = Math.min(sec - beat.t, life);
+        const near = 1 / (1 + since * B.depth * 25 / 6);
+        let x;
+        let y;
+
+        if (boxed) {
+
+            // From a place in one box to a place in the other, each drawn
+            // at random around its box's point. All of the way in its
+            // life: as the depth has it nearing, with what is left of
+            // that way at the end of its life taken out, which without
+            // depth is an even pace
+            const ux = rand();
+            const uy = rand();
+            const sx = (boxed.from[0] + boxed.from[2] * aroundPoint(ux, boxed.fromAt[0])) * W;
+            const sy = (boxed.from[1] + boxed.from[3] * aroundPoint(uy, boxed.fromAt[1])) * H;
+            const tx = (boxed.to[0] + boxed.to[2] * aroundPoint(followed(ux, rand(), boxed.follow), boxed.toAt[0])) * W;
+            const ty = (boxed.to[1] + boxed.to[3] * aroundPoint(followed(uy, rand(), boxed.follow), boxed.toAt[1])) * H;
+            const far = 1 - 1 / (1 + life * B.depth * 25 / 6);
+            const gone = far > 1e-6 ? (1 - near) / far : since / life;
+            x = sx + (tx - sx) * gone;
+            y = sy + (ty - sy) * gone;
+        } else {
+            const side = B.from === "sides" ? (rand() < 0.5 ? "left" : "right") : B.from;
+            const rx = rand();
+            let sx = w * k[0] + (rx - 0.5) * B.randomX * unit;
+            const sy = h * k[1] + down + (rand() - 0.5) * B.randomY * unit;
+            const tx = fx + (rand() - 0.5) * B.randomToX * unit;
+            const ty = fy + (rand() - 0.5) * B.randomToY * unit;
+
+            if (side === "left") {
+                sx = w * 0.02 + rx * B.randomX * unit;
+            } else if (side === "right") {
+                sx = w * 0.98 - rx * B.randomX * unit;
+            }
+
+            // --beats-x: all of the places moved right (or left)
+            sx += B.x * unit;
+
+            // Inside the area beside the cover: a place past its edge is
+            // turned back in, as if from a mirror there, so a wide spread
+            // fills the area to its edges instead of putting lights where
+            // they are cut off along the edge, or not seen at all
+            if (sx < 0 || sx > w) {
+                const span = 2 * w;
+                const m = ((sx % span) + span) % span;
+                sx = m > w ? span - m : m;
+            }
+
+            x = tx + (sx - tx) * near;
+            y = ty + (sy - ty) * near;
+        }
+
+        const flare = Math.min(1, (sec - beat.t) / 0.06);
+        const r = tall * k[2] * B.size * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare);
+        const strength = (0.25 + 0.75 * v) * Math.pow(1 - age, 1.6) * B.opacity;
+        const alpha = Math.min(1, strength);
+        // Its colour: its kind's among the cover's, or one of the colours
+        // of one's own, each with its chance: its kind's two where the
+        // kind has any (--beats-kick-color-1 and the like), else the two
+        // for all kinds (--beats-color-1 and -2). The two together at most
+        // every light, shared out as they are set when they add up to
+        // more. Drawn last of its random numbers, so the places are the
+        // same with and without colours of one's own
+        let c = specColor(k[3]);
+        const own = B.kindColours[beat.kind].length ? B.kindColours[beat.kind] : B.colours;
+
+        if (own.length) {
+            const all = Math.max(1, own.reduce(function (sum, one) {
+                return sum + one[1];
+            }, 0));
+            let pick = rand() * all;
+
+            for (const one of own) {
+
+                if (pick < one[1]) {
+                    c = one[0];
+                    break;
+                }
+
+                pick -= one[1];
+            }
+        }
+
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+        glow.addColorStop(0, rgba(lighter(c, Math.min(1, 0.7 + Math.max(0, strength - 1) * 0.3)), alpha));
+        glow.addColorStop(0.35, rgba(lighter(c, 0.2), Math.min(1, strength * 0.7)));
+        glow.addColorStop(1, rgba(c, 0));
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+// A place along a box's side, 0 - 1, from an even random number: half of
+// them to each side of the box's point (--beats-from-point, -to-point),
+// evenly over that part. The point in the middle leaves them as even as
+// they come; near a side, half of the lights are in the narrow part there
+function aroundPoint(u, at) {
+
+    return u < 0.5 ? 2 * u * at : at + (2 * u - 1) * (1 - at);
+}
+
+// Where along the end box a light goes, 0 - 1, from where along the start
+// box it started (from) and a random number of its own (u), by how much
+// the end follows the start (--beats-follow): not at all, its own number
+// as it is; else the start's place moved by up to what is left of 1 either
+// way, turned back in at the box's ends. That is always even over the
+// box, however much it follows, so the end box is filled the same
+function followed(from, u, follow) {
+
+    if (!(follow > 0)) {
+        return u;
+    }
+
+    const at = from + (2 * u - 1) * (1 - follow);
+
+    return at < 0 ? -at : at > 1 ? 2 - at : at;
+}
+
+// The first of a sorted list at or after t
+function firstFrom(list, t) {
+
+    let lo = 0;
+    let hi = list.length;
+
+    while (lo < hi) {
+        const m = (lo + hi) >> 1;
+
+        if (list[m].t < t) {
+            lo = m + 1;
+        } else {
+            hi = m;
+        }
+    }
+
+    return lo;
+}
+
+// Seeded, so a render looks the same every time
+function rng(seed) {
+
+    let a = seed >>> 0;
+
+    return function () {
+
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function rgba(c, a) {
+
+    return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a.toFixed(3) + ")";
+}
+
+function lighter(c, f) {
+
+    return c.map(function (v) {
+        return Math.round(v + (255 - v) * f);
+    });
+}

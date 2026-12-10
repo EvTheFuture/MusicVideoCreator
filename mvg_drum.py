@@ -1148,7 +1148,19 @@ def page_html(template, lyrics_js, cfg):
     # A </script> inside the data would end the script early
     data = json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/")
 
-    return template.replace("/*LYRICS_JS*/", lyrics_js).replace("/*CFG*/", data)
+    return template.replace("/*LYRICS_JS*/", lyrics_js).replace("/*LIGHTS_JS*/", lights_js()).replace("/*CFG*/", data)
+
+
+def lights_js():
+    """What draws the beat lights (mvg_lights.js, beside this file): a part
+    of the video's page, and of the GUI's live view of the lights."""
+
+    try:
+
+        with open(os.path.join(HERE, "mvg_lights.js"), encoding="utf-8") as fh:
+            return fh.read()
+    except OSError as err:
+        sys.exit("error: mvg_lights.js is to be beside mvg_drum.py (%s)" % err)
 
 
 class Progress:
@@ -1278,6 +1290,38 @@ def light_colours(opts, kind):
             out.append([value, chance])
 
     return out
+
+
+def beats_cfg(opts):
+    """The beat lights' settings as the page takes them (CFG.beats), each
+    within what it may be. For the video's page and for the GUI's live view
+    of the lights alone."""
+
+    # How far apart beat lights from the sides flare up, as the earlier
+    # --beats-spread gave it; 0.5 is what they have when nothing is said
+    spread = 0.5 if opts.beats_spread is None else max(0.0, min(1.0, opts.beats_spread))
+
+    return {"leaveOut": [k for k in ("kick", "snare", "hat")
+                         if k not in opts.beats_kinds or k in opts.beats_leave_out],
+            "opacity": max(0.0, min(2.0, opts.beats_opacity)),
+            "size": max(0.2, min(4.0, opts.beats_size)), "life": max(0.3, min(10.0, opts.beats_life)),
+            "depth": max(0.0, min(3.0, opts.beats_depth)), "toX": max(-0.5, min(1.5, opts.beats_to_x)),
+            "toY": max(-1000.0, min(1000.0, opts.beats_to_y)),
+            "from": opts.beats_from,
+            "randomX": max(0.0, min(2000.0, opts.beats_random_x if opts.beats_random_x is not None
+                                    else 0.0 if opts.beats_from == "places" else 288.0 * spread)),
+            "randomY": max(0.0, min(2000.0, opts.beats_random_y if opts.beats_random_y is not None
+                                    else 0.0 if opts.beats_from == "places" else 466.0 * spread)),
+            "randomToX": max(0.0, min(2000.0, opts.beats_random_to_x)),
+            "randomToY": max(0.0, min(2000.0, opts.beats_random_to_y)), "y": max(-1000.0, min(1000.0, opts.beats_y)),
+            "x": max(-2000.0, min(2000.0, opts.beats_x)),
+            "boxes": {"from": opts.beats_from_box, "fromAt": opts.beats_from_point,
+                      "to": opts.beats_to_box, "toAt": opts.beats_to_point,
+                      "follow": max(0.0, min(1.0, opts.beats_follow))} if opts.beats_boxes else None,
+            "colours": light_colours(opts, ""),
+            "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
+            "sense": {kind: round(max(0.0, min(1.0, getattr(opts, "beats_%s_sensitivity" % kind))) * 20)
+                      for kind in ("kick", "snare", "hat")}}
 
 
 def frame_box(text):
@@ -1758,6 +1802,7 @@ def snapshot(opts, work, page, frame, procs):
             cdp.eval("warm(%d, 0)" % frame)
             cdp.eval("frameAt(%d)" % frame)
             shot = cdp.call("Page.captureScreenshot", format="png")
+            layout = cdp.eval("lightsLayout()") if opts.layout else None
         except (RuntimeError, OSError) as err:
             code = proc.poll()
             log.flush()
@@ -1768,6 +1813,11 @@ def snapshot(opts, work, page, frame, procs):
 
     with open(opts.output, "wb") as fh:
         fh.write(base64.b64decode(shot["data"]))
+
+    if opts.layout:
+
+        with open(opts.layout, "w", encoding="utf-8") as fh:
+            json.dump(layout, fh)
 
 
 class EncoderStopped(Exception):
@@ -2352,6 +2402,10 @@ def build_parser():
     p.add_argument("--snapshot", type=float, default=None, metavar="SECONDS",
                    help="write one frame of the video, the one at SECONDS into the song, as a PNG (-o, default "
                         "<folder>/snapshot.png) and stop: a quick look at settings without rendering")
+
+    # With --snapshot, for the GUI: where the beat lights are in the frame,
+    # as JSON into this file, for its live view of the lights to follow
+    p.add_argument("--layout", default=None, metavar="FILE", help=argparse.SUPPRESS)
     p.add_argument("--start", type=float, default=0, help="seconds, for quick tests")
     p.add_argument("--duration", type=float, default=0, help="seconds, for quick tests")
     p.add_argument("-q", "--quality", choices=list(QUALITY), default="max",
@@ -2563,10 +2617,6 @@ def main(argv=None):
     # A cover video starts on its first pictures
     first = "/000000.jpg"
 
-    # How far apart beat lights from the sides flare up, as the earlier
-    # --beats-spread gave it; 0.5 is what they have when nothing is said
-    spread = 0.5 if opts.beats_spread is None else max(0.0, min(1.0, opts.beats_spread))
-
     cfg = {
         "width": opts.width, "height": opts.height, "fps": opts.fps, "start": opts.start,
         "end": opts.start + length, "total": total, "fadeIn": fade_in, "fadeOut": fade_out,
@@ -2582,27 +2632,7 @@ def main(argv=None):
         "notesDepthStart": max(0.0, min(2.0, opts.notes_depth_start)),
         "notesDepthMiddle": max(0.0, min(2.0, opts.notes_depth_middle)),
         "notesRhythm": not opts.notes_no_rhythm, "beatsOn": opts.beats and opts.panel != "notes",
-        "beats": {"leaveOut": [k for k in ("kick", "snare", "hat")
-                               if k not in opts.beats_kinds or k in opts.beats_leave_out],
-                  "opacity": max(0.0, min(2.0, opts.beats_opacity)),
-                  "size": max(0.2, min(4.0, opts.beats_size)), "life": max(0.3, min(10.0, opts.beats_life)),
-                  "depth": max(0.0, min(3.0, opts.beats_depth)), "toX": max(-0.5, min(1.5, opts.beats_to_x)),
-                  "toY": max(-1000.0, min(1000.0, opts.beats_to_y)),
-                  "from": opts.beats_from,
-                  "randomX": max(0.0, min(2000.0, opts.beats_random_x if opts.beats_random_x is not None
-                                          else 0.0 if opts.beats_from == "places" else 288.0 * spread)),
-                  "randomY": max(0.0, min(2000.0, opts.beats_random_y if opts.beats_random_y is not None
-                                          else 0.0 if opts.beats_from == "places" else 466.0 * spread)),
-                  "randomToX": max(0.0, min(2000.0, opts.beats_random_to_x)),
-                  "randomToY": max(0.0, min(2000.0, opts.beats_random_to_y)), "y": max(-1000.0, min(1000.0, opts.beats_y)),
-                  "x": max(-2000.0, min(2000.0, opts.beats_x)),
-                  "boxes": {"from": opts.beats_from_box, "fromAt": opts.beats_from_point,
-                            "to": opts.beats_to_box, "toAt": opts.beats_to_point,
-                            "follow": max(0.0, min(1.0, opts.beats_follow))} if opts.beats_boxes else None,
-                  "colours": light_colours(opts, ""),
-                  "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
-                  "sense": {kind: round(max(0.0, min(1.0, getattr(opts, "beats_%s_sensitivity" % kind))) * 20)
-                            for kind in ("kick", "snare", "hat")}},
+        "beats": beats_cfg(opts),
         "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,

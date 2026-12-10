@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.37 (2026-12-10)
+
+- GUI: "Lights live" under the preview: the beat lights alone in the preview's place, moving with
+  the song as it plays, to see and hear how they go with the music without rendering. Drawn by
+  the code that draws them in the video (now a file of its own, `mvg_lights.js`, which is to be
+  beside the others, with the view's page `mvg_lights.html`), at the places of the last preview;
+  settings, sensitivities and the boxes change them at once.
+
 ## 0.9.36 (2026-12-10)
 
 - Video: how easily a sound counts as a beat, for each kind: `--beats-kick-sensitivity`,
