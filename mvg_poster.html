@@ -841,9 +841,12 @@ function layout() {
         }
     }
 
-    // Room for the lines over and under the title, and for the arc of bent
-    // words; then the title as large as fits, or the part of that asked for
-    const extra = (CFG.line ? 1 : 0) + (CFG.artist && !byFree ? 1 : 0);
+    // Room for the line over the title, and for the arc of bent words;
+    // then the title as large as fits, or the part of that asked for. The
+    // 'by' line under or over the title takes none of its room: the title
+    // is as large with it there as with it anywhere else, and the line is
+    // moved by its own offsets where it would be in the way of something
+    const extra = CFG.line ? 1 : 0;
     const titleH = box.h * (1 - 0.16 * extra) - arcRoom(box.w, CFG.arch);
     let size = fit(title, box.w, titleH, box.lines, H * 0.42);
 

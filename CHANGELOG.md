@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.44 (2026-12-10)
+
+- Thumbnail: the creator's line under or over the big words no longer takes room from them. The
+  words were made smaller to leave it room, much smaller when they are bent and on one line, as
+  the arc takes room too; they are now as large with the line there as with it beside the
+  picture or in a corner, and the line is moved by its own offsets (`--artist-x`, `--artist-y`)
+  where it would be in the way. Thumbnails with the line under or over words that were held back
+  by their height come out with larger words.
+
 ## 0.9.43 (2026-12-10)
 
 - Video: a brightness for each kind of beat's lights, `--beats-kick-brightness`,

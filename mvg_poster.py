@@ -202,7 +202,9 @@ def build_parser():
                    help="move the words down, px of 1280x720; less than 0 moves them up (default 0)")
     p.add_argument("--artist-position", choices=BYLINE, default="below",
                    help="where the 'by' line goes: below or above the big words (default below), beside the "
-                        "creator's picture, or in a corner. bottom-right is under YouTube's length badge")
+                        "creator's picture, or in a corner. bottom-right is under YouTube's length badge. It "
+                        "takes no room from the big words: --artist-x and --artist-y move it where it is in "
+                        "the way of something")
     p.add_argument("--artist-size", type=float, default=0.0, metavar="PX",
                    help="the 'by' line's text size, px of 1280x720 (default: from the big words' size)")
     p.add_argument("--artist-font", help="the 'by' line's font family, as CSS names it (default Noto Sans)")
