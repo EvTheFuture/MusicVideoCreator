@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.47 (2026-12-10)
+
+- GUI: a lyrics line with a time that cannot be meant is marked red and said above the text, where
+  it was read without a word and then never showed: a start or an end after the song's end (a :
+  where the . goes makes minutes of seconds, 0:28:00 for 0:28.00, and the note says so), an end
+  before the start. `mvg_drum.py` says the same of lines with a time after the song's end.
+
 ## 0.9.46 (2026-12-10)
 
 - GUI: "Lights live" shows the lyric drum too, where the video has lyrics: over the lights, at

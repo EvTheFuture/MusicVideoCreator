@@ -1569,6 +1569,16 @@ dialog p {
     color: var(--copper);
 }
 
+/* What is wrong with a line of the lyrics, over the text */
+#lyricsWarn {
+    margin: 0 0 6px;
+    color: var(--bad);
+}
+
+#lyricsWarn:empty {
+    display: none;
+}
+
 /* ------------------------------------------------------------ render */
 
 .grid2 {
@@ -2430,14 +2440,15 @@ dialog p {
                     </span>
                     <label title="Move the lines after it the same, for lyrics that drift (Alt+Shift+Left or Right)"><input type="checkbox" id="nudgeAll"> and all after it</label>
                 </div>
+                <p id="lyricsWarn" role="status"></p>
                 <div id="lyricsWrap">
                     <pre id="lyricsBack" aria-hidden="true"></pre>
                     <textarea id="lyricsText" spellcheck="false" aria-label="Lyrics"></textarea>
                 </div>
                 <p style="margin-top:8px">One line per lyric line: start, optionally " - " and the end, then the
                 words. Times as m:ss.cc. A name in [brackets] on its own line starts a section. Lines starting
-                with # are notes. The line being sung is lit while the song plays, a line not understood is
-                marked red; changes show on the drum at once, saved or not.</p>
+                with # are notes. The line being sung is lit while the song plays, a line not understood, or
+                with a time past the song's end, is marked red and said above the text; changes show on the drum at once, saved or not.</p>
                 <p class="dim" id="checkKeys">In the text: <kbd>Ctrl+Space</kbd> play or pause,
                 <kbd>Shift+Space</kbd> play on from the cursor's line,
                 <kbd>Ctrl+Enter</kbd> the line starts now and the cursor goes on (tap along as the song
@@ -6207,11 +6218,76 @@ function readLyrics() {
         return a.t - b.t;
     });
     showTimeline();
+    showLyricsTrouble();
 
     // Timed lyrics or none decide what auto puts under the title
     if (document.querySelector(".group")) {
         markRows();
     }
+}
+
+// What is wrong with a line of the lyrics text, "" when nothing: not
+// understood, or times that cannot be meant, which are read without a
+// word of complaint and then never show: a start after the song's end (a
+// : where the . goes makes minutes of seconds, 0:28:00 for 0:28.00), an
+// end before the start
+function lineTrouble(raw) {
+
+    const t = raw.trim();
+
+    if (!t || t.startsWith("#") || SECTION.test(raw)) {
+        return "";
+    }
+
+    const m = LINE.exec(raw);
+
+    if (!m) {
+        return "is not understood: start, optionally \" - \" and the end, then the words";
+    }
+
+    const total = S.song ? S.song.length : 0;
+    const start = seconds(m[1]);
+    const end = m[2] ? seconds(m[2]) : 0;
+
+    // h:mm:ss where m:ss.cc was meant: the same digits with a point
+    const meant = function (text) {
+        const parts = text.split(":");
+
+        return parts.length === 3 && !text.includes(".") ? ". " + text + " is read as hours, minutes and seconds: "
+            + "for " + parts[0] + ":" + parts[1] + "." + parts[2] + " write it with a point" : "";
+    };
+
+    if (total && start > total + 1) {
+        return "starts at " + clock(start, 0) + ", after the song's end (" + clock(total, 0) + ")" + meant(m[1]);
+    }
+
+    if (end && end <= start) {
+        return "ends before it starts";
+    }
+
+    if (end && total && end > total + 1) {
+        return "ends at " + clock(end, 0) + ", after the song's end (" + clock(total, 0) + ")" + meant(m[2]);
+    }
+
+    return "";
+}
+
+// The first line of the text with something wrong, said beside the save
+// button, and how many more there are
+function showLyricsTrouble() {
+
+    const found = [];
+
+    $("lyricsText").value.split("\n").forEach(function (raw, n) {
+        const what = lineTrouble(raw);
+
+        if (what) {
+            found.push("Line " + (n + 1) + " " + what);
+        }
+    });
+
+    $("lyricsWarn").textContent = found.length
+        ? found[0] + (found.length > 1 ? " (and " + (found.length - 1) + " more, marked red)" : "") : "";
 }
 
 // Whether the cover the video will have is a video: the one chosen, else
@@ -7959,8 +8035,7 @@ function checkBack() {
             back.append("\n");
         }
 
-        const t = raw.trim();
-        const bad = t && !t.startsWith("#") && !SECTION.test(raw) && !LINE.test(raw);
+        const bad = !!lineTrouble(raw);
 
         if (n === check.row || bad) {
             back.append(h("mark", { class: n === check.row ? "now" : "bad", text: raw || " " }));

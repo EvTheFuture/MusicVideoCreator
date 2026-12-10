@@ -2591,6 +2591,18 @@ def main(argv=None):
 
     total = probe_duration(opts.audio)
     length = min(opts.duration or total, total - opts.start)
+
+    # Lines with a time after the song's end: one that starts there never
+    # shows. Most often a slip: 0:28:00 is 28 minutes, where 0:28.00 is 28
+    # seconds
+    late = [r for r in rows if max(r["t"], r.get("e", 0)) > (total + 1) * 1000]
+
+    if late:
+        at = max(late[0]["t"], late[0].get("e", 0))
+        print("lyrics: %d line%s a time after the song's end (%d:%02d), the first %d:%02d (%s). A time with two "
+              "colons is hours:minutes:seconds: for 28 seconds write 0:28.00, not 0:28:00"
+              % (len(late), " has" if len(late) == 1 else "s have", total // 60, total % 60, at // 60000,
+                 at // 1000 % 60, late[0]["text"][:40]), file=sys.stderr)
     frames = int(length * opts.fps + 0.5)
     # Fade in when the render starts at the song's start, out when it ends at
     # the song's end, so a test stretch from 0 shows the opening as it will be
