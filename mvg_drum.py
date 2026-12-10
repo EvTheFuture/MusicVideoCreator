@@ -1262,6 +1262,24 @@ def beat_kinds(text):
     return kinds
 
 
+def light_colours(opts, kind):
+    """The beat lights' colours of one's own with their chances, [[colour,
+    chance], ...]: the two for all kinds (kind ""), or a kind's own two
+    ("kick_", "snare_", "hat_"). A colour not set, or without a chance, is
+    not among them."""
+
+    out = []
+
+    for n in ("1", "2"):
+        value = getattr(opts, "beats_%scolor_%s" % (kind, n))
+        chance = max(0.0, min(1.0, getattr(opts, "beats_%schance_%s" % (kind, n))))
+
+        if value and chance > 0:
+            out.append([value, chance])
+
+    return out
+
+
 def frame_box(text):
     """--beats-from-box and --beats-to-box: LEFT,TOP,WIDTH,HEIGHT in parts of
     the frame. Any size, none at all too (a line or a point), and any place,
@@ -2214,7 +2232,8 @@ def build_parser():
     p.add_argument("--beats-color-1", type=colour, default=None, metavar="#rrggbb",
                    help="a colour of one's own for some of the beat lights, in place of the cover's colours "
                         "(default: none, all from the cover): each light has the chance --beats-chance-1 of "
-                        "getting it")
+                        "getting it. For the lights of every kind of beat that has no colours of its own "
+                        "(--beats-kick-color-1 and the like)")
     p.add_argument("--beats-chance-1", type=float, default=0.5, metavar="PART",
                    help="how large a part of the beat lights get --beats-color-1, 0 - 1 (default 0.5). The two "
                         "chances together are at most all of the lights: what is left of 1 keeps the cover's "
@@ -2223,6 +2242,22 @@ def build_parser():
                    help="a second colour of one's own for the beat lights, as --beats-color-1")
     p.add_argument("--beats-chance-2", type=float, default=0.5, metavar="PART",
                    help="how large a part of the beat lights get --beats-color-2, 0 - 1 (default 0.5)")
+
+    # Two colours and their chances for each kind of beat, as the two for
+    # all of them
+    for kind, name in (("kick", "the kick's (the bass drum's)"), ("snare", "the snare's"),
+                       ("hat", "the hi-hat's")):
+
+        for n in ("1", "2"):
+            p.add_argument("--beats-%s-color-%s" % (kind, n), type=colour, default=None, metavar="#rrggbb",
+                           help="a colour of one's own for some of %s lights (default: none). With one or "
+                                "both of its colours set, a kind's lights go by these and their chances "
+                                "(--beats-%s-chance-1, -2) and not by --beats-color-1 and -2; what the "
+                                "chances leave of 1 keeps the cover's colours" % (name, kind))
+            p.add_argument("--beats-%s-chance-%s" % (kind, n), type=float, default=0.5, metavar="PART",
+                           help="how large a part of %s lights get --beats-%s-color-%s, 0 - 1 (default 0.5)"
+                                % (name, kind, n))
+
     p.add_argument("--beats-opacity", type=float, default=0.9, metavar="STRENGTH",
                    help="how bright the beat lights are, 0 - 2 (default 0.9); above 1 their cores burn white")
     p.add_argument("--beats-size", type=float, default=1.0, metavar="TIMES",
@@ -2548,9 +2583,9 @@ def main(argv=None):
                   "x": max(-2000.0, min(2000.0, opts.beats_x)),
                   "boxes": {"from": opts.beats_from_box, "fromAt": opts.beats_from_point,
                             "to": opts.beats_to_box, "toAt": opts.beats_to_point} if opts.beats_boxes else None,
-                  "colours": [[c, max(0.0, min(1.0, chance))] for c, chance in
-                              ((opts.beats_color_1, opts.beats_chance_1), (opts.beats_color_2, opts.beats_chance_2))
-                              if c and chance > 0]}, "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
+                  "colours": light_colours(opts, ""),
+                  "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")}},
+        "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
         "glowSmooth": opts.glow_smooth,

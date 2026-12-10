@@ -1876,19 +1876,22 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         const strength = (0.25 + 0.75 * v) * Math.pow(1 - age, 1.6) * B.opacity;
         const alpha = Math.min(1, strength);
         // Its colour: its kind's among the cover's, or one of the colours
-        // of one's own (--beats-color-1 and -2), each with its chance; the
-        // two together at most every light, shared out as they are set when
-        // they add up to more. Drawn last of its random numbers, so the
-        // places are the same with and without colours of one's own
+        // of one's own, each with its chance: its kind's two where the
+        // kind has any (--beats-kick-color-1 and the like), else the two
+        // for all kinds (--beats-color-1 and -2). The two together at most
+        // every light, shared out as they are set when they add up to
+        // more. Drawn last of its random numbers, so the places are the
+        // same with and without colours of one's own
         let c = specColor(k[3]);
+        const own = B.kindColours[beat.kind].length ? B.kindColours[beat.kind] : B.colours;
 
-        if (B.colours.length) {
-            const all = Math.max(1, B.colours.reduce(function (sum, one) {
+        if (own.length) {
+            const all = Math.max(1, own.reduce(function (sum, one) {
                 return sum + one[1];
             }, 0));
             let pick = rand() * all;
 
-            for (const one of B.colours) {
+            for (const one of own) {
 
                 if (pick < one[1]) {
                     c = one[0];

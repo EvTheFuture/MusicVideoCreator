@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.34 (2026-12-10)
+
+- Video: two colours of its own, each with its chance, for each kind of beat's lights:
+  `--beats-kick-color-1`, `--beats-kick-chance-1`, `--beats-kick-color-2`, `--beats-kick-chance-2`
+  and the same for `snare` and `hat`. A kind with colours of its own goes by them; `--beats-color-1`
+  and `-2` are for the kinds without ("All: colour 1" and 2 in the GUI, where each kind's colours
+  are under Beat lights while the kind is lit).
+
 ## 0.9.33 (2026-12-10)
 
 - Video: `--beats-kinds`, the beats that get a light (default all three: kick, snare, hat), in

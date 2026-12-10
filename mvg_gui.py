@@ -208,9 +208,16 @@ for _dest in ("beats_from", "beats_x", "beats_y", "beats_random_x", "beats_rando
               "beats_random_to_x", "beats_random_to_y"):
     SHOWN[_dest] = [alt + [["beats_boxes", "off", None]] for alt in LIGHTS]
 
-# A colour's chance only with the colour
+# A colour's chance only with the colour; a kind's colours only while the
+# kind has lights
 for _n in ("1", "2"):
     SHOWN["beats_chance_" + _n] = [alt + [["beats_color_" + _n, "on", None]] for alt in LIGHTS]
+
+    for _kind in ("kick", "snare", "hat"):
+        _lit = [alt + [["beats_kinds", "has", _kind]] for alt in LIGHTS]
+        SHOWN["beats_%s_color_%s" % (_kind, _n)] = _lit
+        SHOWN["beats_%s_chance_%s" % (_kind, _n)] = [alt + [["beats_%s_color_%s" % (_kind, _n), "on", None]]
+                                                     for alt in _lit]
 
 # The page's groups of settings, in order: name, when the group is shown
 # (a rule as above, None: always) and its options. Options named nowhere
@@ -228,7 +235,10 @@ GROUPS = [
     ("Music notes", NOTES, ["notes_travel", "notes_wave", "notes_opacity", "notes_pop", "notes_depth_start",
                             "notes_depth_middle", "notes_depth"]),
     ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_kinds", "beats_color_1", "beats_chance_1",
-                           "beats_color_2", "beats_chance_2", "beats_opacity", "beats_size", "beats_life",
+                           "beats_color_2", "beats_chance_2"]
+                    + ["beats_%s_%s_%s" % (k, what, n) for k in ("kick", "snare", "hat") for n in ("1", "2")
+                       for what in ("color", "chance")]
+                    + ["beats_opacity", "beats_size", "beats_life",
                            "beats_depth", "beats_boxes", "beats_from_box", "beats_from_point", "beats_to_box",
                            "beats_to_point", "beats_from", "beats_x", "beats_y", "beats_random_x",
                            "beats_random_y", "beats_to_x", "beats_to_y", "beats_random_to_x",
@@ -272,7 +282,10 @@ RANGES = {
     "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "notes_travel": (2, 20, 0.5),
     "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5), "notes_opacity": (0, 1, 0.05), "notes_pop": (0, 1, 0.05),
     "title_x": (-600, 600, 2), "title_y": (-500, 500, 2),
-    "beats_chance_1": (0, 1, 0.05), "beats_chance_2": (0, 1, 0.05), "beats_opacity": (0, 2, 0.05), "beats_size": (0.2, 4, 0.05), "beats_life": (0.3, 10, 0.1),
+    "beats_chance_1": (0, 1, 0.05), "beats_chance_2": (0, 1, 0.05),
+    "beats_kick_chance_1": (0, 1, 0.05), "beats_kick_chance_2": (0, 1, 0.05),
+    "beats_snare_chance_1": (0, 1, 0.05), "beats_snare_chance_2": (0, 1, 0.05),
+    "beats_hat_chance_1": (0, 1, 0.05), "beats_hat_chance_2": (0, 1, 0.05), "beats_opacity": (0, 2, 0.05), "beats_size": (0.2, 4, 0.05), "beats_life": (0.3, 10, 0.1),
     "beats_depth": (0, 3, 0.05), "beats_to_x": (-0.5, 1.5, 0.01), "beats_to_y": (-600, 600, 2),
     "beats_y": (-600, 600, 2), "beats_x": (-1100, 1100, 2), "beats_random_x": (0, 1100, 2), "beats_random_y": (0, 600, 2),
     "beats_random_to_x": (0, 1100, 2), "beats_random_to_y": (0, 600, 2),
@@ -288,8 +301,8 @@ LABELS = {
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
     "notes_depth": "Staff depth, end",
     "notes_no_rhythm": "Beat lights", "beats": "Beat lights", "beats_kinds": "Lights for",
-    "beats_color_1": "Colour 1", "beats_chance_1": "Colour 1, chance", "beats_color_2": "Colour 2",
-    "beats_chance_2": "Colour 2, chance", "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
+    "beats_color_1": "All: colour 1", "beats_chance_1": "All: colour 1, chance", "beats_color_2": "All: colour 2",
+    "beats_chance_2": "All: colour 2, chance", "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
     "beats_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
     "beats_to_box": "End box", "beats_to_point": "End box, most at",
@@ -322,6 +335,13 @@ LABELS = {
     "preset": "Encoder preset", "crf": "CRF", "qp": "QP", "vaapi_device": "VAAPI device",
     "chrome": "Chromium binary", "no_sandbox": "Chromium without sandbox", "gpu": "Chromium draws on the GPU",
 }
+
+# The beat lights' own colours for each kind of beat
+for _kind in ("kick", "snare", "hat"):
+
+    for _n in ("1", "2"):
+        LABELS["beats_%s_color_%s" % (_kind, _n)] = "%s: colour %s" % (_kind.capitalize(), _n)
+        LABELS["beats_%s_chance_%s" % (_kind, _n)] = "%s: colour %s, chance" % (_kind.capitalize(), _n)
 
 # Units after a number
 UNITS = {
