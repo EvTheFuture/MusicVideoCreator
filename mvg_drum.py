@@ -1712,7 +1712,7 @@ def open_page(cdp, opts, page):
 # the song folder, for every preview and render after: analysis.json, with
 # the audio file they are of (name, size, time) and the way they were found
 ANALYSIS = "analysis.json"
-ANALYSIS_VERSION = 7
+ANALYSIS_VERSION = 8
 
 
 def audio_key(path):

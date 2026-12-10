@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.50 (2026-12-10)
+
+- Beat lights: the hits of a fast snare roll in a full mix get their lights. Over guitars, a synth
+  bass and a voice such a hit is no even rise over the snare's range (the rest of the mix rises and
+  falls at its own pitches in the same moment, by more than a soft, fast hit adds), so it was taken
+  for no snare, at any sensitivity. A roll is now found by what it is: quick bursts at an even pace
+  (sixteenths and faster), each making most of the range's pitches a little louder. Its hits count
+  uneven as they are, and at half the jump a beat takes else.
+- Songs analysed before are analysed again at their next preview or video.
+
 ## 0.9.49 (2026-12-10)
 
 - GUI, thumbnail: "Move right" and "Move down" of the words and of the by-line reach across the

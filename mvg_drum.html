@@ -1427,6 +1427,9 @@ function* trackSteps(job) {
     const rose = new Float32Array(8);
     const scratch = new Float32Array(BANDS);
 
+    // The snare's range's rise as it is, however uneven
+    const plain = new Float32Array(m);
+
     // For the melody each moment's spectrum up to 4 kHz, where a lead's
     // pitch and first overtones are
     const k = bin(4000) + 2;
@@ -1491,6 +1494,10 @@ function* trackSteps(job) {
 
             flux[name][j] = j ? up / bins * share : 0;
             held[name][j] = sum / bins;
+
+            if (name === "snare" && j) {
+                plain[j] = up / bins;
+            }
         }
 
         was.set(mag);
@@ -1646,6 +1653,83 @@ function* trackSteps(job) {
     // two, the most a second], the hi-hat thinned the most
     const KINDS = { kick: [0.4, 0.35, 0.15, 4], snare: [0.5, 0.4, 0.09, 4], hat: [0.2, 0.3, 0.09, 2] };
     const usual = senseStrict((SENSES - 1) / 2);
+
+    // The hits of a fast roll over a full mix (guitars, a synth bass, a
+    // voice) are not an even rise: what else sounds rises and falls at its
+    // own pitches at the same moment, by more than a soft, fast hit adds.
+    // They are found by what a roll is, quick bursts at an even pace. A
+    // burst: more than half of the range's pitches (to 4 kHz, as far as the
+    // moments' spectra are kept) are louder than a moment before, each
+    // against itself, so that a few loud pitches do not make one, by at
+    // least 3 of 100 (most[], the pitch in the middle's gain). An even
+    // pace: over a second (half either way) the bursts are like themselves
+    // 2 - 7 moments on (46 - 163 ms, sixteenths and faster), by a quarter
+    // at least of what they are like themselves. Such a burst's rise
+    // counts as it is, uneven or not, and is a jump at half of what a
+    // jump takes else, as a roll's hits are softer than the beat's
+    const lowest = bin(500);
+    const pitches = bin(4000) - lowest + 1;
+    const gains = new Float32Array(pitches);
+    const most = new Float32Array(m);
+
+    for (let j = 1; j < m; j++) {
+        const least = 0.5 * between.snare[j];
+
+        for (let q = 0; q < pitches; q++) {
+            gains[q] = Math.log((spec[j * k + lowest + q] + least) / (spec[(j - 1) * k + lowest + q] + least));
+        }
+
+        most[j] = Math.max(0, partOf(Array.from(gains), 0.5));
+    }
+
+    const inRoll = new Uint8Array(m);
+    let paced = 0;
+
+    for (let i = 1; i < m - 1; i++) {
+
+        // The pace changes slowly: found anew every other moment
+        if (i % 2 === 0 || i === 1) {
+            const from = Math.max(0, i - (i % 2) - 22);
+            const to = Math.min(m - 1, i - (i % 2) + 22);
+            let mean = 0;
+
+            for (let j = from; j <= to; j++) {
+                mean += most[j];
+            }
+
+            mean /= to - from + 1;
+            let own = 0;
+
+            for (let j = from; j <= to; j++) {
+                own += (most[j] - mean) * (most[j] - mean);
+            }
+
+            paced = 0;
+
+            for (let lag = 2; own > 0 && lag <= 7; lag++) {
+                let like = 0;
+
+                for (let j = from; j + lag <= to; j++) {
+                    like += (most[j] - mean) * (most[j + lag] - mean);
+                }
+
+                paced = Math.max(paced, like / own);
+            }
+        }
+
+        if (paced > 0.25 && most[i] > 0.03 && most[i] >= most[i - 1] && most[i] > most[i + 1]) {
+            inRoll[i] = 1;
+            flux.snare[i] = Math.max(flux.snare[i], plain[i - 1], plain[i], plain[i + 1]);
+        }
+    }
+
+    const rollBase = new Float32Array(m);
+
+    for (let i = 0; i < m; i++) {
+        rollBase[i] = between.snare[i] * (inRoll[i] ? 0.5 : 1);
+    }
+
+    between.snare = rollBase;
     const wide = { kick: spread(flux.kick), snare: spread(flux.snare) };
 
     // What the kicks bring into the snare's range (their click), for each
