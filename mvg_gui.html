@@ -558,6 +558,24 @@ h1, h2, h3 {
     pointer-events: none;
 }
 
+/* The whole video, live with the song (Video live): the video's own page
+   at the preview's size, scaled into the preview's place over the still
+   picture, under the boxes. Not seen while it loads, but laid out, as the
+   page measures its texts when it is ready */
+.videoView {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+    background: #000;
+}
+
+.videoView.loading {
+    visibility: hidden;
+}
+
 /* Seen through, where it has no lines: a page in a frame is only so when
    it and the frame are of the same colour scheme, and the drum's page
    names none, which is the light one */
@@ -2352,6 +2370,7 @@ dialog p {
                 <button class="btn quiet" id="nextLine" title="To the next lyric line">Next line</button>
                 <span class="num" id="clock"></span>
                 <span id="lineNow"></span>
+                <label id="videoLabel" title="The whole video in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the glow, the lyrics and the beat lights as the video has them, seen and heard without rendering. Settings change it after a moment. Drawn by this browser at the preview's size, so how smoothly it runs is the browser's doing, not the video's"><input type="checkbox" id="videoOn"> Video live</label>
                 <label id="liveLabel" hidden title="The beat lights alone in the preview's place, moving with the song as it plays: how they go with the music, seen and heard without rendering. Drawn as in the video, at the places of the last preview; settings and the boxes change them at once. With the lyric drum over them where the video has lyrics"><input type="checkbox" id="liveOn"> Lights live</label>
                 <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
                 <label><input type="checkbox" id="auto" checked> Preview after changes</label>
@@ -4548,6 +4567,7 @@ function showAvatars() {
                     .then(function (data) {
                         setAvatars(data);
                         showAvatars();
+                        vlive.key = "";
                         schedulePreview();
                         posterSoon();
                     }).catch(fail);
@@ -4737,6 +4757,7 @@ function analyse() {
                 showAnalysis();
 
                 if (end.state === "done") {
+                    vlive.key = "";
                     schedulePreview();
                 } else {
                     toast("The music could not be analysed", true);
@@ -5396,6 +5417,8 @@ async function openSong(id) {
         showCommand();
         showBoxes();
         liveSong();
+        videoDrop();
+        videoAsk();
         preview();
         posterPreview();
     } catch (err) {
@@ -5697,6 +5720,13 @@ function schedulePreview() {
 
     // The lyrics check shows the drum live instead
     if (checking()) {
+        return;
+    }
+
+    // The whole video live takes the still picture's place: made anew
+    // where what it shows has changed, and no still picture drawn under it
+    if (videoOn()) {
+        videoSoon();
         return;
     }
 
@@ -6037,7 +6067,7 @@ function lightsInEffect() {
 
 function liveOn() {
 
-    return lightsInEffect() && $("liveOn").checked && !checking();
+    return lightsInEffect() && $("liveOn").checked && !checking() && !videoOn();
 }
 
 // The lights' settings and the song's beats, asked anew after a change
@@ -6184,6 +6214,162 @@ $("liveOn").addEventListener("change", function () {
     localStorage.setItem("mvg.live", this.checked ? "1" : "0");
     live.data = null;
     liveAsk();
+});
+
+// ---------------------------------------------------------------- video live
+
+// The whole video, live with the song (Video live): the page the video's
+// frames are drawn in, made by the program for the settings as they are
+// (/api/live) and shown in a frame in the preview's place, at the
+// preview's size. On every screen frame it is asked for the frame at the
+// song's place, which it draws when it is a new one. view: the frame
+// shown; info: what the program said of it (size, frame rate); song: whose
+// it is; key: the song, settings and size it was last asked for; run:
+// counts the askings, so only the newest is shown
+const vlive = { view: null, info: null, song: "", key: "", run: 0 };
+
+function videoOn() {
+
+    return !!S.song && $("videoOn").checked && !checking();
+}
+
+// Whether the video's page is what the preview's place shows
+function videoShown() {
+
+    return videoOn() && !!vlive.view && vlive.song === S.song.id;
+}
+
+function videoDrop() {
+
+    if (vlive.view) {
+        vlive.view.remove();
+    }
+
+    vlive.view = null;
+    vlive.key = "";
+    vlive.run++;
+}
+
+// The video's page for the settings as they are, unless it is the one
+// shown or on its way (fresh: made anew anyway, as a file it shows has
+// changed). The one shown stays until the new one has drawn its first
+// frame
+async function videoAsk(fresh) {
+
+    if (!videoOn()) {
+        return;
+    }
+
+    const height = parseInt($("previewHeight").value, 10);
+    const body = Object.assign(request(), { height: height });
+    const key = JSON.stringify(body);
+
+    if (key === vlive.key && fresh !== true) {
+        return;
+    }
+
+    vlive.key = key;
+    const run = ++vlive.run;
+    const song = S.song.id;
+    const monitor = $("monitor");
+    const size = String(S.settings.size || "1920x1080").split("x");
+    monitor.style.aspectRatio = (parseInt(size[0], 10) || 16) + " / " + (parseInt(size[1], 10) || 9);
+    monitor.classList.add("busy");
+    $("shotNote").textContent = "Making the live video";
+    let frame = null;
+
+    try {
+        const info = await call("/api/live", body);
+
+        if (run !== vlive.run) {
+            return;
+        }
+
+        frame = h("iframe", { class: "videoView loading", title: "The whole video, live with the song" });
+        frame.style.width = info.width + "px";
+        frame.style.height = info.height + "px";
+        const loaded = new Promise(function (ok, bad) {
+            frame.addEventListener("load", ok);
+            frame.addEventListener("error", bad);
+        });
+        frame.src = info.url;
+        monitor.insertBefore(frame, $("lightsView"));
+        await loaded;
+        await frame.contentWindow.ready;
+        await frame.contentWindow.live(S.playing ? $("player").currentTime : S.time);
+
+        if (run !== vlive.run || !videoOn() || S.song.id !== song) {
+            frame.remove();
+            return;
+        }
+
+        if (vlive.view) {
+            vlive.view.remove();
+        }
+
+        frame.classList.remove("loading");
+        vlive.view = frame;
+        vlive.info = info;
+        vlive.song = song;
+        frame = null;
+        $("shotError").hidden = true;
+        $("shotNote").textContent = "Live, " + info.fps + " frames a second, made in " + info.seconds + " s";
+    } catch (err) {
+
+        if (frame) {
+            frame.remove();
+        }
+
+        if (run === vlive.run) {
+            vlive.key = "";
+            $("shotError").textContent = err.message;
+            $("shotError").hidden = false;
+            $("shotNote").textContent = "The live video failed";
+        }
+    } finally {
+
+        if (run === vlive.run) {
+            monitor.classList.remove("busy");
+        }
+    }
+}
+
+const videoSoon = later(videoAsk, 400);
+
+// Every screen frame: the page fitted to the preview's place and asked for
+// the frame at the song's place
+function videoTick() {
+
+    requestAnimationFrame(videoTick);
+
+    if (!videoOn()) {
+
+        if (vlive.view) {
+            videoDrop();
+        }
+
+        return;
+    }
+
+    if (!videoShown() || !vlive.view.contentWindow || !vlive.view.contentWindow.live) {
+        return;
+    }
+
+    vlive.view.style.transform = "scale(" + ($("monitor").clientWidth / vlive.info.width).toFixed(5) + ")";
+    vlive.view.contentWindow.live(S.playing ? $("player").currentTime : S.time).catch(function () {});
+}
+
+requestAnimationFrame(videoTick);
+
+$("videoOn").addEventListener("change", function () {
+    localStorage.setItem("mvg.video", this.checked ? "1" : "0");
+
+    if (this.checked) {
+        videoAsk();
+    } else {
+        videoDrop();
+        preview();
+    }
 });
 
 // ---------------------------------------------------------------- time
@@ -7825,6 +8011,7 @@ async function saveLyrics(reset) {
         readLyrics();
         showTime();
         toast(reset ? "The lyrics are Mureka's again" : "Saved the lyrics");
+        vlive.key = "";
         schedulePreview();
     } catch (err) {
         fail(err);
@@ -8389,7 +8576,10 @@ $("player").addEventListener("play", function () {
     }
 
     $("play").textContent = "Pause";
-    $("shotNote").textContent = "Playing: the preview is a still, pause to draw it";
+
+    if (!videoShown()) {
+        $("shotNote").textContent = "Playing: the preview is a still, pause to draw it";
+    }
 });
 
 $("player").addEventListener("timeupdate", function () {
@@ -8615,10 +8805,22 @@ $("nextLine").addEventListener("click", function () {
     stepLine(1);
 });
 
-$("refresh").addEventListener("click", preview);
+$("refresh").addEventListener("click", function () {
+
+    if (videoOn()) {
+        videoAsk(true);
+    } else {
+        preview();
+    }
+});
 $("previewHeight").addEventListener("change", function () {
     localStorage.setItem("mvg.height", this.value);
-    preview();
+
+    if (videoOn()) {
+        videoAsk();
+    } else {
+        preview();
+    }
 });
 
 $("auto").addEventListener("change", function () {
@@ -9078,6 +9280,7 @@ listen();
         $("previewHeight").value = localStorage.getItem("mvg.height") || "720";
         $("boxesOn").checked = localStorage.getItem("mvg.boxes") !== "0";
         $("liveOn").checked = localStorage.getItem("mvg.live") === "1";
+        $("videoOn").checked = localStorage.getItem("mvg.video") === "1";
         $("sortSongs").value = localStorage.getItem("mvg.sort") || "title";
         $("hidePublished").checked = localStorage.getItem("mvg.hidePublished") === "1";
         const tab = document.querySelector('#tabs button[data-tab="' + (localStorage.getItem("mvg.tab") || "files") + '"]');

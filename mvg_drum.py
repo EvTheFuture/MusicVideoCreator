@@ -101,6 +101,7 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import mvg_version
@@ -911,7 +912,7 @@ def prepare_backdrop(opts, work, total, snap):
         if not os.path.exists(os.path.join(bdir, "000000.jpg")):
             sys.exit("No frame at %.2f s in the background video %s" % (i / opts.fps, opts.background))
 
-        return {"count": 1, "mode": "repeat", "dir": "file://" + bdir}
+        return {"count": 1, "mode": "repeat", "dir": page_url(bdir, True)}
 
     # No more of the video than the song is long
     run_counted(["ffmpeg", "-v", "error", "-y", "-t", "%.3f" % total, "-i", opts.background,
@@ -936,7 +937,7 @@ def prepare_backdrop(opts, work, total, snap):
            % (count, (2 * count - 2 if there else count) / opts.fps, " there and back" if there else "",
               size // 1000000, work), True)
 
-    return {"count": count, "mode": opts.background_loop, "dir": "file://" + bdir}
+    return {"count": count, "mode": opts.background_loop, "dir": page_url(bdir, True)}
 
 
 def status(text, end=False):
@@ -1076,8 +1077,8 @@ def prepare_loop(opts, work, total):
            % (count, (2 * count - 2 if opts.cover_loop == "pingpong" and count > 1 else count) / opts.fps,
               " there and back" if opts.cover_loop == "pingpong" else "", size // 1000000, work), True)
 
-    return {"count": count, "mode": opts.cover_loop, "cover": "file://" + cdir,
-            "bg": "file://" + bdir if moving else "", "edges": "file://" + edges, "edgeN": n}
+    return {"count": count, "mode": opts.cover_loop, "cover": page_url(cdir, True),
+            "bg": page_url(bdir, True) if moving else "", "edges": page_url(edges), "edgeN": n}
 
 
 def prepare_shot(opts, work, total):
@@ -1138,8 +1139,8 @@ def prepare_shot(opts, work, total):
     with open(edges, "wb") as fh:
         fh.write(bytes(v for name in ("top", "bottom", "left", "right") for c in e[name] for v in c))
 
-    return {"count": 1, "mode": "repeat", "cover": "file://" + cdir, "bg": "file://" + bdir if moving else "",
-            "edges": "file://" + edges, "edgeN": side}
+    return {"count": 1, "mode": "repeat", "cover": page_url(cdir, True),
+            "bg": page_url(bdir, True) if moving else "", "edges": page_url(edges), "edgeN": side}
 
 
 def page_html(template, lyrics_js, cfg):
@@ -1673,6 +1674,47 @@ def chrome_tail(path, code):
             tail.append(ln)
 
     return "Chromium exited with %s, last lines of its log:\n%s" % (code, "\n".join("  " + ln for ln in tail[-30:]))
+
+
+# The folders the page of a live view takes its files from (--live), in the
+# order the page's addresses count them; None for a page Chromium opens as
+# a file, which gets whole file addresses
+LIVE_ROOTS = None
+
+
+def page_url(path, folder=False):
+    """A file (or a folder of files) as the frame page asks for it: its
+    file address, or for a live view its place under the page's own
+    address, r/<number of its folder>/<name>. Only the folders counted in
+    LIVE_ROOTS are then served, and only the files right in them."""
+
+    if not path:
+        return ""
+
+    path = os.path.abspath(path)
+
+    if LIVE_ROOTS is None:
+        return "file://" + path
+
+    root = path if folder else os.path.dirname(path)
+
+    if root not in LIVE_ROOTS:
+        LIVE_ROOTS.append(root)
+
+    at = "r/%d" % LIVE_ROOTS.index(root)
+
+    return at if folder else at + "/" + urllib.parse.quote(os.path.basename(path))
+
+
+def stop_all(procs):
+    """On the way out of a run that keeps its folder (--live): Chromium and
+    ffmpeg processes still running are stopped."""
+
+    for proc in procs:
+
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
 
 
 def cleanup(work, procs):
@@ -2438,6 +2480,12 @@ def build_parser():
     # With --snapshot, for the GUI: where the beat lights are in the frame,
     # as JSON into this file, for its live view of the lights to follow
     p.add_argument("--layout", default=None, metavar="FILE", help=argparse.SUPPRESS)
+    # For the GUI's live view of the whole video: nothing is rendered. The
+    # frame page is written into this folder (frame.html) with all it
+    # shows, its files addressed under the page's own address, and beside
+    # it live.json: the folders those addresses stand for (roots) and the
+    # video's frame rate and length
+    p.add_argument("--live", default=None, metavar="FOLDER", help=argparse.SUPPRESS)
     p.add_argument("--start", type=float, default=0, help="seconds, for quick tests")
     p.add_argument("--duration", type=float, default=0, help="seconds, for quick tests")
     p.add_argument("-q", "--quality", choices=list(QUALITY), default="max",
@@ -2481,7 +2529,7 @@ def main(argv=None):
     # A snapshot is one frame of the whole song's video
     snap = opts.snapshot is not None
 
-    if snap:
+    if snap or opts.live:
         opts.start, opts.duration = 0, 0
 
     # Codec and encoder: the GPU's when it works, else the CPU's; a codec this
@@ -2492,8 +2540,9 @@ def main(argv=None):
     if opts.codec == "h264":
         opts.bits = 8
 
-    # Nothing is encoded for a snapshot, so no encoder is tried out
-    if snap:
+    # Nothing is encoded for a snapshot or a live view, so no encoder is
+    # tried out
+    if snap or opts.live:
         opts.encoder = "cpu"
     elif opts.encoder in ("auto", "vaapi") and vaapi_works(opts.vaapi_device, opts.codec, opts.bits):
         opts.encoder = "vaapi"
@@ -2627,12 +2676,23 @@ def main(argv=None):
     # little
     jobs = opts.jobs or default_jobs(opts.width, opts.height)
     jobs = max(1, min(jobs, frames // opts.fps or 1))
-    work = tempfile.mkdtemp(prefix="mvg-drum-")
-
-    # Cleaned up however the program ends, Ctrl+C included: a cover video's
-    # pictures alone can be hundreds of MB
     procs = []
-    atexit.register(cleanup, work, procs)
+
+    if opts.live:
+        # A live view's folder is kept for the page: whoever asked for it
+        # removes it
+        global LIVE_ROOTS
+        LIVE_ROOTS = []
+        work = os.path.abspath(opts.live)
+        os.makedirs(work, exist_ok=True)
+        atexit.register(stop_all, procs)
+    else:
+        work = tempfile.mkdtemp(prefix="mvg-drum-")
+
+        # Cleaned up however the program ends, Ctrl+C included: a cover
+        # video's pictures alone can be hundreds of MB
+        atexit.register(cleanup, work, procs)
+
     print("preparing background%s" % (" and audio analysis" if effects else ""), file=sys.stderr)
     bg, pcm = prepare(opts, work)
     loop = None
@@ -2655,8 +2715,7 @@ def main(argv=None):
     if opts.background_video and opts.still_background is None:
         back = prepare_backdrop(opts, work, total, snap)
 
-    def url(path):
-        return "file://" + os.path.abspath(path) if path else ""
+    url = page_url
 
     # A cover video starts on its first pictures
     first = "/000000.jpg"
@@ -2718,6 +2777,17 @@ def main(argv=None):
     # anew, and nothing else done). The page is written again with them
     if opts.analyse or opts.panel == "notes" or opts.beats:
         track = None if opts.analyse else load_analysis(folder, opts.audio)
+
+        # A live view's page is not one Chromium can open as a file: the
+        # music is gone through in a run of its own, which keeps what it
+        # finds for this one
+        if not track and opts.live:
+            again = [sys.executable, os.path.abspath(__file__), opts.source, "--analyse", "--audio", opts.audio]
+            again += ["--chrome", opts.chrome] if opts.chrome else []
+            again += ["--no-sandbox"] if opts.no_sandbox else []
+            subprocess.run(again, check=True)
+            track = load_analysis(folder, opts.audio)
+
         track = track or analyse(opts, work, page, procs, folder)
 
         if opts.analyse:
@@ -2727,6 +2797,15 @@ def main(argv=None):
 
         with open(page, "w", encoding="utf-8") as fh:
             fh.write(page_html(template, lyrics_js, cfg))
+
+    if opts.live:
+
+        with open(os.path.join(work, "live.json"), "w", encoding="utf-8") as fh:
+            json.dump({"roots": LIVE_ROOTS, "fps": opts.fps, "frames": frames, "width": opts.width,
+                       "height": opts.height}, fh)
+
+        print("wrote %s for a live view" % page, file=sys.stderr)
+        return
 
     if snap:
         at = max(0, min(frames - 1, int(opts.snapshot * opts.fps + 0.5)))

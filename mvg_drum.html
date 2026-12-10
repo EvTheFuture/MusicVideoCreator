@@ -3753,6 +3753,63 @@ window.warm = async function (i0, drawn) {
     return i0;
 };
 
+// For a view that follows the song as it plays (the GUI's "Video live"):
+// the frame the video has at a place in the song, sec. Frames are run in
+// their order at the video's own pace, as a render runs them, since the
+// bars, the wave, the glow and the pulse ease from frame to frame: a frame
+// the screen had no time for is run without being drawn. At a jump (the
+// playhead moved, or the first frame asked for) the three seconds before
+// are run that way, so the easing is about where the video has it, and
+// what was rolling or fading is set where it ends. One frame at a time:
+// asked again before it is done, nothing is drawn. Returns the frame's
+// number, -1 when nothing was drawn
+let liveAt = -1;
+let liveBusy = false;
+
+window.live = async function (sec) {
+
+    const i = Math.max(0, Math.round((sec - CFG.start) * CFG.fps));
+
+    if (liveBusy || i === liveAt) {
+        return -1;
+    }
+
+    liveBusy = true;
+
+    try {
+        let from = liveAt + 1;
+
+        if (liveAt < 0 || i < liveAt || i - liveAt > CFG.fps) {
+            from = Math.max(0, i - Math.ceil(3 * CFG.fps));
+            lastMs = null;
+            first = true;
+
+            for (const a of document.getAnimations()) {
+                const end = a.effect ? a.effect.getComputedTiming().endTime : Infinity;
+
+                if (isFinite(end)) {
+                    a.finish();
+                }
+            }
+        }
+
+        for (let j = from; j < i; j++) {
+            const dt = step(frameMs(j));
+
+            if (CFG.fx === "stars") {
+                drawStars(dt, false);
+            }
+        }
+
+        await frame(frameMs(i));
+        liveAt = i;
+    } finally {
+        liveBusy = false;
+    }
+
+    return i;
+};
+
 // Where the beat lights are in the frame, for a view of the lights alone
 // to draw them at the same places (the GUI's, see mvg_lights.html): the
 // frame's size, the cover's place, the cover's colours the lights take

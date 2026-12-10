@@ -2187,6 +2187,87 @@ class Preview:
                 os.remove(out)
 
 
+class LiveView:
+    """The whole video's page for the view that follows the song as it
+    plays (Video live): mvg_drum.py --live writes the frame page and what
+    it shows into a folder, which is served under an address of its own
+    that nobody can guess. One at a time is made: a newer request stops
+    the one under way. The two before the newest are kept too, as the page
+    shows an earlier one until the newest is loaded."""
+
+    def __init__(self):
+        """A folder of its own for the views' folders."""
+
+        self.lock = threading.Lock()
+        self.count = 0
+        self.proc = None
+        self.folder = tempfile.mkdtemp(prefix="mvg-live-")
+        self.views = {}
+
+    def make(self, cmd):
+        """Run the command with --live, return the view's name and what
+        mvg_drum.py says of it (frame rate, frames, size). Raises Fault
+        when it fails or a newer view took its place."""
+
+        with self.lock:
+            self.count += 1
+            mine = self.count
+            name = secrets.token_urlsafe(12)
+            out = os.path.join(self.folder, name)
+
+            if self.proc and self.proc.poll() is None:
+                self.proc.terminate()
+
+            proc = subprocess.Popen(cmd + ["--live", out], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                    stdin=subprocess.DEVNULL)
+            self.proc = proc
+
+        err = proc.communicate()[1].decode("utf-8", "replace")
+        said = read_json(os.path.join(out, "live.json"), None)
+
+        if mine != self.count or proc.returncode != 0 or not said:
+            shutil.rmtree(out, ignore_errors=True)
+
+            if mine != self.count:
+                raise Fault("A newer view took its place", 409)
+
+            lines = [ln for ln in re.split(r"[\r\n]+", err) if ln.strip()]
+            wrong = [ln.split("error: ", 1)[1] for ln in lines if re.match(r"\S+\.py: error: ", ln)]
+            raise Fault("\n".join(wrong or lines[-6:]) or "The live view failed", 500)
+
+        with self.lock:
+            self.views[name] = {"folder": out, "roots": [str(root) for root in said.pop("roots", [])]}
+
+            # All but the newest three go: the page may still show the one
+            # before the one it is loading, which asks for a moving cover's
+            # pictures as it comes to them
+            for old in list(self.views)[:-3]:
+                shutil.rmtree(self.views.pop(old)["folder"], ignore_errors=True)
+
+        return name, said
+
+    def file(self, name, parts):
+        """The file a view's page asks for: the page itself, or a file
+        right in one of the folders the page was written for, by the
+        folder's number."""
+
+        view = self.views.get(name)
+        path = ""
+
+        if view and parts == ["frame.html"]:
+            path = os.path.join(view["folder"], "frame.html")
+        elif view and len(parts) == 3 and parts[0] == "r" and parts[1].isdigit() and int(parts[1]) < len(view["roots"]):
+            leaf = os.path.basename(parts[2])
+
+            if leaf == parts[2] and not leaf.startswith("."):
+                path = os.path.join(view["roots"][int(parts[1])], leaf)
+
+        if not path or not os.path.isfile(path):
+            raise Fault("Nothing here", 404)
+
+        return path
+
+
 class Server(ThreadingHTTPServer):
     """The web server, quiet about a browser that hangs up mid-answer."""
 
@@ -2205,6 +2286,7 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     library = None
     preview = None
+    live = None
     local = True
 
     def log_message(self, *args):
@@ -2265,15 +2347,23 @@ class Handler(BaseHTTPRequestHandler):
         must also be meant for it: a page elsewhere whose name was made to
         point here does not get in."""
 
-        if self.local:
-            host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
-
-            if host not in ("127.0.0.1", "localhost", "::1"):
-                return False
+        if not self.meant():
+            return False
 
         given = self.headers.get("X-MVG-Key") or (query.get("k") or [""])[0]
 
         return secrets.compare_digest(given, KEY)
+
+    def meant(self):
+        """On this computer a request must be meant for it: a page
+        elsewhere whose name was made to point here does not get in."""
+
+        if not self.local:
+            return True
+
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
+
+        return host in ("127.0.0.1", "localhost", "::1")
 
     def body(self):
         """A request's JSON body."""
@@ -2319,6 +2409,12 @@ class Handler(BaseHTTPRequestHandler):
                     page = page.replace("/*POSTER_HELP*/{}", json.dumps(poster_help()).replace("</", "<\\/"))
 
                 self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            elif len(parts) >= 3 and parts[0] == "live" and self.meant():
+
+                # A live view's page and its files: the view's name in the
+                # address is what lets in, as the page's own requests for
+                # its files carry no key
+                self.send_file(self.live.file(parts[1], parts[2:]))
             elif not self.allowed(query):
                 raise Fault("Not from this program's page", 403)
             elif parts == ["check"]:
@@ -2481,6 +2577,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, self.lights(song, body))
             elif what == "/api/preview":
                 self.make_preview(song, body)
+            elif what == "/api/live":
+                self.reply(200, self.make_live(song, body))
             elif what == "/api/render":
                 body["avatar"] = pinned_avatar(lib.folder(song), body.get("avatar"))
                 extra = self.render_extra(song, body)
@@ -2707,6 +2805,21 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(png)
 
+    def make_live(self, song, body):
+        """The whole video's page for the view that follows the song, at
+        the preview's size: its address and the video's frame rate."""
+
+        settings = clean_settings(body.get("settings"))
+        w, h = frame_size(settings)
+        height = max(180, min(h, int(body.get("height") or 720)))
+        width = max(2, round(w * height / h / 2) * 2)
+        cmd, _ = self.library.command(song, body, ["--size=%dx%d" % (width, height)], height / h)
+        started = time.time()
+        analysis_wait(song)
+        name, said = self.live.make(cmd)
+
+        return dict(said, url="/live/%s/frame.html" % name, seconds=round(time.time() - started, 1))
+
     def lights(self, song, body):
         """For the live view of the beat lights alone: their settings as
         the video's page gets them, and the song's kept beats (None while
@@ -2882,6 +2995,7 @@ def main():
     Handler.library = Library(args.songs)
     Handler.preview = Preview()
     Handler.poster_preview = Preview()
+    Handler.live = LiveView()
     Handler.local = args.host in ("127.0.0.1", "localhost", "::1")
     server = None
 
@@ -2917,6 +3031,7 @@ def main():
             job.stop()
 
         shutil.rmtree(Handler.preview.folder, ignore_errors=True)
+        shutil.rmtree(Handler.live.folder, ignore_errors=True)
 
 
 if __name__ == "__main__":

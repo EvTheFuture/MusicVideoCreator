@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.53 (2026-12-10)
+
+- GUI: "Video live" under the preview: the whole video in the preview's place, moving with the
+  song as it plays. The bars, the wave, the ring, the glow and the pulse, a moving cover, the
+  lyrics and the beat lights, as the video has them, seen and heard without rendering. It is the
+  video's own frame page, made for the settings as they are (`mvg_drum.py --live`, for the GUI)
+  and run by the browser at the preview's size and the video's frame rate; a setting changed
+  shows after a moment, the view of before staying until then. Paused, it shows the frame at the
+  playhead. "Preview now" and the preview's size are the live view's while it is on.
+
 ## 0.9.52 (2026-12-10)
 
 - GUI: choosing in the colour chooser the very colour it opened with is taken, where the field held
