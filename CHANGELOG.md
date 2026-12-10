@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.43 (2026-12-10)
+
+- Video: a brightness for each kind of beat's lights, `--beats-kick-brightness`,
+  `--beats-snare-brightness` and `--beats-hat-brightness`, times `--beats-opacity`; and
+  `--beats-strength`, how much a beat's strength shows in its light (a stronger beat's light has
+  always been larger and brighter: 1 is that, 0 all lights alike, above 1 the weak ones weaker
+  still). In the GUI "Brightness" in each kind's part, and "Beat strength shows".
+
 ## 0.9.42 (2026-12-10)
 
 - Video: a size for each kind of beat's lights, `--beats-kick-size`, `--beats-snare-size` and

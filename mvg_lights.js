@@ -17,8 +17,9 @@
 // (--beats-life). The kick the largest, in the cover's deep colour, the
 // snare and the hi-hat smaller and lighter, each from a place of its
 // own (all moved by --beats-y); any of them can be left out
-// (--beats-kinds). Sizes and brightness by --beats-size, each kind's own
-// size (--beats-kick-size and the like) and --beats-opacity
+// (--beats-kinds). Sizes and brightness by --beats-size and
+// --beats-opacity, each kind's own (--beats-kick-size, --beats-kick-brightness
+// and the like), and by how strong each beat is
 function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
     const B = CFG.beats;
@@ -45,7 +46,13 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         // when rounding puts it there, and must not be older than 1
         const age = Math.min(1, (sec - beat.t) / life);
         const k = kinds[beat.kind];
-        const v = beat.v || 0;
+
+        // How strong the beat is, 0 - 1, as far as that is to show
+        // (--beats-strength): not at all, every light as the strongest;
+        // as it is; or more, the weaker ones smaller and dimmer still
+        const heard = beat.v || 0;
+        const v = B.strength === 1 ? heard
+            : B.strength < 1 ? 1 - B.strength * (1 - heard) : Math.pow(heard, B.strength);
 
         // Where it flares up: its kind's own place, or (--beats-from)
         // near the left or right edge; then moved at random, as far as
@@ -112,7 +119,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
         const flare = Math.min(1, (sec - beat.t) / 0.06);
         const r = tall * k[2] * B.size * B.kindSize[beat.kind] * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare);
-        const strength = (0.25 + 0.75 * v) * Math.pow(1 - age, 1.6) * B.opacity;
+        const strength = (0.25 + 0.75 * v) * Math.pow(1 - age, 1.6) * B.opacity * B.kindBright[beat.kind];
         const alpha = Math.min(1, strength);
         // Its colour: its kind's among the cover's, or one of the colours
         // of one's own, each with its chance: its kind's two where the

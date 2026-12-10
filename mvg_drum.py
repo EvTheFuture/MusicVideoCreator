@@ -1328,7 +1328,10 @@ def beats_cfg(opts):
             "sense": {kind: round(max(0.0, min(1.0, getattr(opts, "beats_%s_sensitivity" % kind))) * 20)
                       for kind in ("kick", "snare", "hat")},
             "kindSize": {kind: max(0.1, min(5.0, getattr(opts, "beats_%s_size" % kind)))
-                         for kind in ("kick", "snare", "hat")}}
+                         for kind in ("kick", "snare", "hat")},
+            "kindBright": {kind: max(0.0, min(3.0, getattr(opts, "beats_%s_brightness" % kind)))
+                           for kind in ("kick", "snare", "hat")},
+            "strength": max(0.0, min(3.0, opts.beats_strength))}
 
 
 def frame_box(text):
@@ -2307,6 +2310,9 @@ def build_parser():
                             "(default 0.5). Higher finds more of them, the weaker and the closer ones too; "
                             "lower keeps only the clearest. For music where the lights come at sounds that "
                             "are no such beat (lower), or miss beats that are heard (higher)" % name)
+        p.add_argument("--beats-%s-brightness" % kind, type=float, default=1.0, metavar="TIMES",
+                       help="how bright the lights of that kind are, times what --beats-opacity makes them, "
+                            "0 - 3 (default 1)")
         p.add_argument("--beats-%s-size" % kind, type=float, default=1.0, metavar="TIMES",
                        help="how large the lights of %s are, times what --beats-size makes them, 0.1 - 5 "
                             "(default 1: the kick's the largest, the snare's about two thirds and the "
@@ -2334,6 +2340,11 @@ def build_parser():
 
     p.add_argument("--beats-opacity", type=float, default=0.9, metavar="STRENGTH",
                    help="how bright the beat lights are, 0 - 2 (default 0.9); above 1 their cores burn white")
+    p.add_argument("--beats-strength", type=float, default=1.0, metavar="PART",
+                   help="how much a beat's strength shows in its light, 0 - 3 (default 1): a strong beat's "
+                        "light is larger and brighter than a weak one's, at 1 up to four times as bright "
+                        "and well over twice as large. 0: all alike, as the strongest; above 1 the weaker "
+                        "ones are smaller and dimmer still")
     p.add_argument("--beats-size", type=float, default=1.95, metavar="TIMES",
                    help="how large the beat lights are, times their own size, 0.2 - 4 (default 1.95)")
     p.add_argument("--beats-life", type=float, default=3.8, metavar="SECONDS",
