@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.49 (2026-12-10)
+
+- GUI, thumbnail: "Move right" and "Move down" of the words and of the by-line reach across the
+  whole picture (1200 px either way, 700 px up or down), where 400 and 300 px took a title from
+  the top to the middle and no further.
+- GUI, thumbnail: "Words at" (Top, Bottom) of a full picture is with the other settings of the
+  words, above "Move right", where it was among the picture's and not found.
+
 ## 0.9.48 (2026-12-10)
 
 - Beat lights: snares are found in a full mix, where a song with hi-hats or cymbals all the way

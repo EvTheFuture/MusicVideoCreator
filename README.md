@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.48, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.49, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -411,7 +411,7 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 | `--text`, `--line`, `--caps` | other big words, a short line above them such as "Lyric video", capitals |
 | `--arch BEND` | the big words along an arc: 0 - 1 like a rainbow, the ends lower (0.4 is gentle), 0 - -1 like a smile. With `--lines 1` the title stays one arched line |
 | `--lines N` | at most this many lines of big words, 1 - 4 |
-| `--text-scale PART`, `--text-x PX`, `--text-y PX` | the big words' size as part of the largest that fits (0.3 - 1), and moved right and down from their place |
+| `--text-scale PART`, `--text-x PX`, `--text-y PX` | the big words' size as part of the largest that fits (0.3 - 1), and moved right and down from their place. In the GUI "Move right" and "Move down" reach across the whole picture (1200 px either way, 700 px up or down); for the title along the bottom of a full picture `--text-position bottom` ("Words at: Bottom", with the other settings of the words) is the nearer way, as the darkening behind the words goes with it |
 | `--artist NAME`, `--no-artist` | the "by" line's name, or none |
 | `--artist-position` | where the "by" line goes: `below` or `above` the big words (default below), `avatar` beside the creator's picture, or a corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`; bottom-right is under YouTube's length badge) |
 | `--artist-size PX`, `--artist-x PX`, `--artist-y PX` | its text size, and moved from its place (over or under the big words it moves alone) |

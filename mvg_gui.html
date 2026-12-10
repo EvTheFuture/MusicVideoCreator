@@ -2547,10 +2547,15 @@ dialog p {
                     <div class="inline">
                         <input type="range" id="posterScale" data-key="textScale" min="0.3" max="1" step="0.05" data-unit="%" title="As part of the largest that fits">
                     </div>
+                    <span class="full">Words at</span>
+                    <div class="seg full" data-key="textPosition">
+                        <button type="button" data-v="top" title="Across the top of the picture">Top</button>
+                        <button type="button" data-v="bottom" title="Along the bottom of the picture, clear of the length YouTube shows">Bottom</button>
+                    </div>
                     <label for="posterTX">Move right</label>
-                    <div class="inline"><input type="range" id="posterTX" data-key="textX" min="-400" max="400" step="2" data-unit="px"></div>
+                    <div class="inline"><input type="range" id="posterTX" data-key="textX" min="-1200" max="1200" step="2" data-unit="px" title="From their place, as far as across the whole picture"></div>
                     <label for="posterTY">Move down</label>
-                    <div class="inline"><input type="range" id="posterTY" data-key="textY" min="-300" max="300" step="2" data-unit="px"></div>
+                    <div class="inline"><input type="range" id="posterTY" data-key="textY" min="-700" max="700" step="2" data-unit="px" title="From their place, as far as from the top to the bottom of the picture"></div>
 
                     <h4>By-line</h4>
                     <span>Show</span>
@@ -2593,9 +2598,9 @@ dialog p {
                         <input type="color" class="well" aria-label="Colour of the by-line">
                     </div>
                     <label for="posterBX">Move right</label>
-                    <div class="inline"><input type="range" id="posterBX" data-key="artistX" min="-400" max="400" step="2" data-unit="px" title="From its place; over or under the big words it moves alone"></div>
+                    <div class="inline"><input type="range" id="posterBX" data-key="artistX" min="-1200" max="1200" step="2" data-unit="px" title="From its place; over or under the big words it moves alone"></div>
                     <label for="posterBY">Move down</label>
-                    <div class="inline"><input type="range" id="posterBY" data-key="artistY" min="-300" max="300" step="2" data-unit="px"></div>
+                    <div class="inline"><input type="range" id="posterBY" data-key="artistY" min="-700" max="700" step="2" data-unit="px"></div>
                     <label for="posterByShadow">Shadow</label>
                     <div class="inline"><input type="range" id="posterByShadow" data-key="artistShadow" min="0" max="1" step="0.05" data-unit="%" title="Its darkness, 0 none"></div>
                     <span>Shadow colour</span>
@@ -2668,11 +2673,6 @@ dialog p {
                     </div>
                     <label for="posterDim">Darken behind words</label>
                     <div class="inline"><input type="range" id="posterDim" data-key="dim" min="0" max="1" step="0.05" data-unit="%"></div>
-                    <span class="full">Words at</span>
-                    <div class="seg full" data-key="textPosition">
-                        <button type="button" data-v="top">Top</button>
-                        <button type="button" data-v="bottom">Bottom</button>
-                    </div>
                     <span>Part of it</span>
                     <div class="inline" data-reset="x y zoom">
                         <button class="btn" type="button" id="posterPick">Choose on the picture</button>
