@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.51 (2026-12-10)
+
+- GUI: the chooser beside a colour's field is faint and dashed where the field holds no colour
+  (`auto`, or nothing set), and says so. It showed the colour it would open with as if it were
+  in use: red beside a kick's "Colour 1" set to `auto`, where the kick's lights then have the
+  colours for all kinds or the cover's, white beside an empty "Colour 2".
+
 ## 0.9.50 (2026-12-10)
 
 - Beat lights: the hits of a fast snare roll in a full mix get their lights. Over guitars, a synth

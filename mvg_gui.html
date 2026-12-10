@@ -2021,6 +2021,12 @@ dialog p {
     cursor: pointer;
 }
 
+/* No colour set in its field */
+.ctl .well.none {
+    opacity: 0.25;
+    border-style: dashed;
+}
+
 /* A button among a group's settings */
 .act {
     display: flex;
@@ -6735,9 +6741,32 @@ function control(item) {
         }, onchange: function () {
             setValue(item.dest, well.value);
         } });
-        well.value = [value, item.default, "#ffffff"].find(function (c) {
-            return /^#[0-9a-f]{6}$/i.test(c);
+        // The chooser shows the colour in use: the field's, or the one the
+        // setting has when the field is empty. Where neither is a colour
+        // (auto, or nothing set) it is shown as holding none, faint and
+        // dashed, as the colour it would open with is not one the video has
+        const shown = function () {
+            const now = [text.value.trim(), item.default].find(function (c) {
+                return c;
+            }) || "";
+            const colour = /^#[0-9a-f]{6}$/i.test(now);
+
+            if (colour) {
+                well.value = now;
+            }
+
+            well.classList.toggle("none", !colour);
+            well.title = colour ? "" : "No colour set here: the lights take theirs from elsewhere";
+        };
+
+        well.value = item.default && /^#[0-9a-f]{6}$/i.test(item.default) ? item.default : "#ffffff";
+        well.addEventListener("input", function () {
+            well.classList.remove("none");
+            well.title = "";
         });
+        text.addEventListener("input", shown);
+        text.addEventListener("change", shown);
+        shown();
 
         return [text, well];
     }
