@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.42 (2026-12-10)
+
+- Video: a size for each kind of beat's lights, `--beats-kick-size`, `--beats-snare-size` and
+  `--beats-hat-size`, times what `--beats-size` makes them (default 1). In the GUI "Size" in each
+  kind's part of Beat lights.
+
 ## 0.9.41 (2026-12-10)
 
 - Video: beats that the new way of finding them (0.9.39) left out. The hits of a snare roll, which

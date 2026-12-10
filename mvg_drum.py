@@ -1326,7 +1326,9 @@ def beats_cfg(opts):
             "colours": light_colours(opts, ""),
             "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
             "sense": {kind: round(max(0.0, min(1.0, getattr(opts, "beats_%s_sensitivity" % kind))) * 20)
-                      for kind in ("kick", "snare", "hat")}}
+                      for kind in ("kick", "snare", "hat")},
+            "kindSize": {kind: max(0.1, min(5.0, getattr(opts, "beats_%s_size" % kind)))
+                         for kind in ("kick", "snare", "hat")}}
 
 
 def frame_box(text):
@@ -2305,6 +2307,11 @@ def build_parser():
                             "(default 0.5). Higher finds more of them, the weaker and the closer ones too; "
                             "lower keeps only the clearest. For music where the lights come at sounds that "
                             "are no such beat (lower), or miss beats that are heard (higher)" % name)
+        p.add_argument("--beats-%s-size" % kind, type=float, default=1.0, metavar="TIMES",
+                       help="how large the lights of %s are, times what --beats-size makes them, 0.1 - 5 "
+                            "(default 1: the kick's the largest, the snare's about two thirds and the "
+                            "hi-hat's a third of that)" % name.replace("a kick (a bass drum's beat)", "the kick")
+                            .replace("a snare's beat", "the snare").replace("a hi-hat's beat", "the hi-hat"))
 
     # Two colours and their chances for each kind of beat, as the two for
     # all of them

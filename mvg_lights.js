@@ -17,8 +17,8 @@
 // (--beats-life). The kick the largest, in the cover's deep colour, the
 // snare and the hi-hat smaller and lighter, each from a place of its
 // own (all moved by --beats-y); any of them can be left out
-// (--beats-kinds). Sizes and brightness by --beats-size and
-// --beats-opacity
+// (--beats-kinds). Sizes and brightness by --beats-size, each kind's own
+// size (--beats-kick-size and the like) and --beats-opacity
 function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
     const B = CFG.beats;
@@ -27,8 +27,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
     const fx = w * B.toX;
     const fy = rhythmAt - tall * 0.16 + (B.y + B.toY) * unit;
     const down = B.y * unit;
-    const kinds = { kick: [0.3, 0.8, 0.22, 0.08], snare: [0.14, 0.74, 0.14, 0.5],
-                    hat: [0.46, 0.7, 0.08, 0.92] };
+    const kinds = lightKinds();
 
     for (let i = firstFrom(track.beats, sec - life); i < track.beats.length; i++) {
         const beat = track.beats[i];
@@ -112,7 +111,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         }
 
         const flare = Math.min(1, (sec - beat.t) / 0.06);
-        const r = tall * k[2] * B.size * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare);
+        const r = tall * k[2] * B.size * B.kindSize[beat.kind] * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare);
         const strength = (0.25 + 0.75 * v) * Math.pow(1 - age, 1.6) * B.opacity;
         const alpha = Math.min(1, strength);
         // Its colour: its kind's among the cover's, or one of the colours
@@ -151,6 +150,29 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
     }
+}
+
+// Each kind of beat's light: [where it flares up without the boxes, across
+// and down its area, 0 - 1; its radius in parts of tall; which of the
+// cover's colours it has, 0 - 1]. A function, as the page asks for the
+// lights' reach before it has come to this part of its script
+function lightKinds() {
+
+    return { kick: [0.3, 0.8, 0.22, 0.08], snare: [0.14, 0.74, 0.14, 0.5], hat: [0.46, 0.7, 0.08, 0.92] };
+}
+
+// The largest radius a light can have, for the room the lights are given:
+// that of the largest kind as the sizes are set, at its strongest
+function lightsReach(tall) {
+
+    const kinds = lightKinds();
+    let widest = 0;
+
+    for (const kind in kinds) {
+        widest = Math.max(widest, kinds[kind][2] * CFG.beats.kindSize[kind]);
+    }
+
+    return tall * widest * CFG.beats.size * 1.2;
 }
 
 // A place along a box's side, 0 - 1, from an even random number: half of

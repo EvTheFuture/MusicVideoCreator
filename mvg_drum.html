@@ -811,7 +811,7 @@ const staffBelow = (function () {
     const unit = H / 1080;
     const from = staffH * 0.8 + (B.y + B.randomY / 2) * unit;
     const to = staffRhythmAt - staffTall * 0.16 + (B.y + B.toY + B.randomToY / 2) * unit;
-    const low = Math.max(from, to) + staffTall * 0.22 * B.size * 1.2;
+    const low = Math.max(from, to) + lightsReach(staffTall);
 
     return Math.max(0, Math.min(H, Math.ceil(low) + 2 - staffH));
 })();
@@ -845,7 +845,7 @@ const lb = lightsBox.getContext("2d");
 let boxArea = null;
 
 if (boxed) {
-    const reach = staffTall * 0.22 * CFG.beats.size * 1.2 + 2;
+    const reach = lightsReach(staffTall) + 2;
     const x0 = Math.max(0, Math.floor(Math.min(boxed.from[0], boxed.to[0]) * W - reach));
     const y0 = Math.max(0, Math.floor(Math.min(boxed.from[1], boxed.to[1]) * H - reach));
     const right = Math.max(boxed.from[0] + boxed.from[2], boxed.to[0] + boxed.to[2]);

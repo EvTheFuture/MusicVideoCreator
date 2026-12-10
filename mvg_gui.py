@@ -216,6 +216,7 @@ for _n in ("1", "2"):
     for _kind in ("kick", "snare", "hat"):
         _lit = [alt + [["beats_kinds", "has", _kind]] for alt in LIGHTS]
         SHOWN["beats_%s_sensitivity" % _kind] = _lit
+        SHOWN["beats_%s_size" % _kind] = _lit
         SHOWN["beats_%s_color_%s" % (_kind, _n)] = _lit
         SHOWN["beats_%s_chance_%s" % (_kind, _n)] = [alt + [["beats_%s_color_%s" % (_kind, _n), "on", None]]
                                                      for alt in _lit]
@@ -224,7 +225,7 @@ for _n in ("1", "2"):
 # (a rule as above, None: always) and its options. Options named nowhere
 # here land in Advanced
 # Each kind of beat's own settings for its lights
-LIGHT_KIND = {kind: ["beats_%s_sensitivity" % kind] + ["beats_%s_%s_%s" % (kind, what, n) for n in ("1", "2")
+LIGHT_KIND = {kind: ["beats_%s_sensitivity" % kind, "beats_%s_size" % kind] + ["beats_%s_%s_%s" % (kind, what, n) for n in ("1", "2")
                                                          for what in ("color", "chance")]
               for kind in ("kick", "snare", "hat")}
 
@@ -304,6 +305,7 @@ RANGES = {
     "beats_chance_1": (0, 1, 0.05), "beats_chance_2": (0, 1, 0.05),
     "beats_kick_sensitivity": (0, 1, 0.05), "beats_snare_sensitivity": (0, 1, 0.05),
     "beats_hat_sensitivity": (0, 1, 0.05),
+    "beats_kick_size": (0.1, 4, 0.05), "beats_snare_size": (0.1, 4, 0.05), "beats_hat_size": (0.1, 4, 0.05),
     "beats_kick_chance_1": (0, 1, 0.05), "beats_kick_chance_2": (0, 1, 0.05),
     "beats_snare_chance_1": (0, 1, 0.05), "beats_snare_chance_2": (0, 1, 0.05),
     "beats_hat_chance_1": (0, 1, 0.05), "beats_hat_chance_2": (0, 1, 0.05), "beats_opacity": (0, 2, 0.05), "beats_size": (0.2, 4, 0.05), "beats_life": (0.3, 10, 0.1),
@@ -360,6 +362,7 @@ LABELS = {
 # The beat lights' own settings for each kind of beat
 for _kind in ("kick", "snare", "hat"):
     LABELS["beats_%s_sensitivity" % _kind] = "Sensitivity"
+    LABELS["beats_%s_size" % _kind] = "Size"
 
     for _n in ("1", "2"):
         LABELS["beats_%s_color_%s" % (_kind, _n)] = "Colour %s" % _n
@@ -371,7 +374,7 @@ UNITS = {
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "words_every": "s", "title_x": "px", "title_y": "px",
-    "beats_size": "x", "beats_life": "s", "beats_to_y": "px", "beats_y": "px", "beats_x": "px", "beats_random_x": "px",
+    "beats_size": "x", "beats_kick_size": "x", "beats_snare_size": "x", "beats_hat_size": "x", "beats_life": "s", "beats_to_y": "px", "beats_y": "px", "beats_x": "px", "beats_random_x": "px",
     "beats_random_y": "px", "beats_random_to_x": "px", "beats_random_to_y": "px",
 }
 
