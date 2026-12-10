@@ -547,14 +547,22 @@ h1, h2, h3 {
 }
 
 /* The beat lights alone, live with the song, in the preview's place
-   (Lights live): under the boxes, which are moved through it */
-#lightsView {
+   (Lights live), and over them the lyric drum where the video has one:
+   under the boxes, which are moved through them */
+#lightsView, #liveDrum {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     border: 0;
     pointer-events: none;
+}
+
+/* Seen through, where it has no lines: a page in a frame is only so when
+   it and the frame are of the same colour scheme, and the drum's page
+   names none, which is the light one */
+#liveDrum {
+    color-scheme: light;
 }
 
 /* The beat lights' two boxes, laid over the preview: where the lights
@@ -2308,6 +2316,7 @@ dialog p {
             <div id="monitor">
                 <img id="shot" alt="Preview of the video at the playhead">
                 <iframe id="lightsView" title="The beat lights alone, live with the song" hidden></iframe>
+                <iframe id="liveDrum" title="The lyric drum over the beat lights, live with the song" hidden></iframe>
                 <span class="note" id="shotNote">No preview yet</span>
                 <div id="boxes" hidden>
                     <canvas id="boxFlow"></canvas>
@@ -2327,7 +2336,7 @@ dialog p {
                 <button class="btn quiet" id="nextLine" title="To the next lyric line">Next line</button>
                 <span class="num" id="clock"></span>
                 <span id="lineNow"></span>
-                <label id="liveLabel" hidden title="The beat lights alone in the preview's place, moving with the song as it plays: how they go with the music, seen and heard without rendering. Drawn as in the video, at the places of the last preview; settings and the boxes change them at once"><input type="checkbox" id="liveOn"> Lights live</label>
+                <label id="liveLabel" hidden title="The beat lights alone in the preview's place, moving with the song as it plays: how they go with the music, seen and heard without rendering. Drawn as in the video, at the places of the last preview; settings and the boxes change them at once. With the lyric drum over them where the video has lyrics"><input type="checkbox" id="liveOn"> Lights live</label>
                 <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
                 <label><input type="checkbox" id="auto" checked> Preview after changes</label>
                 <select class="field" id="previewHeight" aria-label="Preview size">
@@ -6098,6 +6107,52 @@ function liveTick() {
     view.contentWindow.show(S.playing ? $("player").currentTime : S.time);
 }
 
+// The lyric drum over the live lights, where the video shows lyrics: the
+// drum of the lyrics check in a page of its own over the lights, at the
+// place and width the last preview had the drum. ready: its page is
+// loaded; sent: what it has been given; last: the song's place last shown
+const liveDrum = { ready: false, sent: "", last: -1 };
+
+function liveDrumTick() {
+
+    requestAnimationFrame(liveDrumTick);
+    const view = $("liveDrum");
+    const at = live.layout && live.song === (S.song && S.song.id) ? live.layout.roll : null;
+    const on = liveOn() && !!at && !!(S.lines && S.lines.length) && !S.settings.no_lyrics;
+    view.hidden = !on;
+
+    if (!on) {
+        return;
+    }
+
+    if (!view.getAttribute("src")) {
+        view.addEventListener("load", function () {
+            liveDrum.ready = true;
+            liveDrum.sent = "";
+        });
+        view.src = "/check?live=1&k=" + KEY;
+    }
+
+    if (!liveDrum.ready || !view.contentWindow || !view.contentWindow.setup) {
+        return;
+    }
+
+    const cfg = checkConfig();
+    const key = JSON.stringify([cfg, at, view.clientWidth, view.clientHeight]) + "\n" + $("lyricsText").value;
+    const sec = S.playing ? $("player").currentTime : S.time;
+    let force = Math.abs(sec - liveDrum.last) > 0.5;
+
+    if (key !== liveDrum.sent) {
+        liveDrum.sent = key;
+        view.contentWindow.place(at);
+        view.contentWindow.setup(Object.assign({ rows: checkRows() }, cfg));
+        force = true;
+    }
+
+    liveDrum.last = sec;
+    view.contentWindow.show(sec * 1000, force);
+}
+
 $("liveOn").addEventListener("change", function () {
     localStorage.setItem("mvg.live", this.checked ? "1" : "0");
     live.data = null;
@@ -8089,6 +8144,7 @@ function checkTick() {
 
 requestAnimationFrame(checkTick);
 requestAnimationFrame(liveTick);
+requestAnimationFrame(liveDrumTick);
 
 // ---------------------------------------------------------------- render
 

@@ -11,6 +11,10 @@
     player: let go, the song moves to the line in the middle (the GUI's
     checkSeek).
 
+    Opened with ?live=1 it is the drum of the live view of the beat lights
+    instead: over the lights, nothing behind it, not to be turned, and at
+    the place and width the video has it (place(), from the last preview).
+
     mvg_gui.py fills in MurekaPlayer's src/shared/lyrics.js.
 -->
 <html>
@@ -41,6 +45,19 @@ html, body {
 
 #stage.turning {
     cursor: grabbing;
+}
+
+/* Over the beat lights, in the live view of them: only the lines */
+html.live, html.live body {
+    background: none;
+}
+
+html.live #stage {
+    cursor: default;
+}
+
+html.live #empty {
+    display: none;
 }
 
 #roll {
@@ -81,18 +98,51 @@ const box = document.getElementById("roll");
 let roll = null;
 let fitMin = 0.6;
 
+// Over the beat lights: the window is the video's frame, and the drum is
+// where the video has it
+const LIVE = /[?&]live=1/.test(location.search);
+let placed = null;
+
+if (LIVE) {
+    document.documentElement.classList.add("live");
+}
+
 // The stage as large as fits the window: the drum's own height and a
-// little room above and below it
+// little room above and below it. Over the lights, as large as in a frame
+// the window's size, its middle where the video's drum has its
 let scale = 1;
 
 function scaleStage() {
 
     const tall = (roll && roll.geo ? box.offsetHeight : 240) + 40;
     stage.style.height = tall + "px";
+
+    if (LIVE) {
+        const wide = (placed ? placed.wide : 880) + 80;
+        stage.style.width = wide + "px";
+        box.style.width = wide - 80 + "px";
+        scale = window.innerWidth / 1280;
+        stage.style.transform = "translate("
+            + ((placed ? placed.cx : 0.5) * window.innerWidth - wide * scale / 2).toFixed(1) + "px, "
+            + ((placed ? placed.cy : 0.5) * window.innerHeight - tall * scale / 2).toFixed(1) + "px) scale("
+            + scale.toFixed(4) + ")";
+
+        return;
+    }
+
     scale = Math.min(window.innerWidth / 960, window.innerHeight / tall);
     stage.style.transform = "translate(" + ((window.innerWidth - 960 * scale) / 2).toFixed(1) + "px, " +
         ((window.innerHeight - tall * scale) / 2).toFixed(1) + "px) scale(" + scale.toFixed(4) + ")";
 }
+
+// Where the video has the drum: {cx, cy} its middle in parts of the frame,
+// wide its width in px of a frame 720 high. Before setup(), which lays the
+// lines out in that width
+window.place = function (at) {
+
+    placed = at;
+    scaleStage();
+};
 
 window.addEventListener("resize", scaleStage);
 scaleStage();
@@ -165,7 +215,7 @@ let held = null;
 
 stage.addEventListener("pointerdown", function (ev) {
 
-    if (!roll || ev.button > 0) {
+    if (!roll || ev.button > 0 || LIVE) {
         return;
     }
 

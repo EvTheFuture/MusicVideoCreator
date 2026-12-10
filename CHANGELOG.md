@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.46 (2026-12-10)
+
+- GUI: "Lights live" shows the lyric drum too, where the video has lyrics: over the lights, at
+  the place and width the last preview had it, rolling with the song as it plays.
+
 ## 0.9.45 (2026-12-10)
 
 - GUI: "Delete from this computer" in a song's menu (right click on it in the list): after a

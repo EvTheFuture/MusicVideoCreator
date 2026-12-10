@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.45, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.46, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -81,7 +81,8 @@ always the current one.
   alone in the preview's place, moving with the song as it plays: how they go with the music is
   seen and heard at once, without rendering. They are drawn by the same code as in the video, at
   the places the last preview had them, with only the cover's place drawn besides, as they pass
-  under it; a change of their settings, their sensitivities or the boxes shows at once.
+  under it, and the lyric drum over them where the video has lyrics (the drum of the lyrics
+  check, at the place and width the video has it); a change of their settings, their sensitivities or the boxes shows at once.
   "Show the boxes" under the preview takes the drawing away to see the picture alone: the
   lights keep to the boxes, shown or not.
 - **Video** (the first tab): the video's cover, background and creator's picture, and what is in
