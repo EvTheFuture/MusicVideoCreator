@@ -9,6 +9,9 @@ Versions: the third number goes up by one with each new feature.
   and the same for `snare` and `hat`. A kind with colours of its own goes by them; `--beats-color-1`
   and `-2` are for the kinds without ("All: colour 1" and 2 in the GUI, where each kind's colours
   are under Beat lights while the kind is lit).
+- GUI: "Speed into the screen" of the beat lights in steps of 0.01 from 0 to 1, where it went to 3
+  in steps of 0.05: the speeds in use are at the low end. Higher ones, up to 3, can still be
+  typed in its field or given as `--beats-depth`.
 
 ## 0.9.33 (2026-12-10)
 
