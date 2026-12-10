@@ -2,6 +2,19 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.39 (2026-12-10)
+
+- Video: the beats are found by what their sound is like, where they were found by a rise in a
+  range of pitches alone, which much else in a song makes too (a snare light at voices, guitars
+  and every hi-hat; a kick light at bass notes), and filled up to the most allowed a second. Now a
+  snare or a hi-hat is a burst of noise (a rise even over its range, as a skin, a clap or a cymbal
+  makes and a note does not), the snare's less what the kicks and hi-hats of the song bring into
+  its range; and every beat is a jump against what its range held just before. On test songs with
+  known drums among bass, strummed guitar, organ, woodblock and a voice: snares 233 of 254 found
+  with 8 false ones (before: all found, with 594 false), kicks 637 of 645 with 3 false (before 609,
+  with 458 false). The kept analysis of each song is made anew once, and the lights of existing
+  songs change with it.
+
 ## 0.9.38 (2026-12-10)
 
 - GUI: parts of a settings group that fold away under a heading of their own, so a group with many

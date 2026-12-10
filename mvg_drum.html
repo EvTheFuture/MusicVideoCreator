@@ -874,29 +874,38 @@ if (CFG.panel === "notes") {
     sg2.setTransform(1, 0, 0, 1, staffLeft, 0);
 }
 
-// Where the music's notes and beats start, from how much more sound there
-// is from one moment to the next in a range of pitches (its flux): a
-// moment rising clearly above its surroundings is a start. hop 1024
-// samples, about 23 ms. strict: how much clearer than usual a start has to
-// be, 1 the usual (the beats' sensitivities ask for more and for less).
-// Each with how much it rises, v, to be set against the others'
-function findStarts(flux, gapS, hopS, strict) {
-
-    const local = 1 + 0.45 * strict;
-    const whole = 0.35 * strict;
+// The beats: the kick, the snare (or what claps in its place) and the
+// hi-hat, each found by what its sound is like and not only by where in
+// pitch it is, as much else in a song rises in the same ranges: a bass
+// note where the kick is, voices, guitars and organs where the snare is.
+//
+// For each a rise from one moment to the next (hop 1024 samples, 46 ms):
+// the kick's deep down (40 - 130 Hz); the snare's and the hi-hat's in
+// their ranges (500 - 4500 Hz, 6500 - 11000 Hz) as far as it is even over
+// the range, which a burst of noise is (a drum's skin and wires, a clap, a
+// cymbal) and a note is not (a voice or a string rises at its pitch and
+// overtones only, a woodblock at one pitch). The snare's less what the
+// kicks and the hi-hats of the song bring with them into its range (a
+// kick's click, a hi-hat's lower end), taken from the kicks and hi-hats
+// that bring the least. And a rise is a beat only when it is a jump: a
+// share of what the range held just before, so what ticks along under the
+// rest is none.
+//
+// The moments that are candidates: a rise that is the highest within two
+// moments either way and well above what is around it (ten either way),
+// where ok says the moment may be one
+function beatPeaks(flux, ok) {
 
     const out = [];
     const n = flux.length;
-    let mean = 0;
-
-    for (let i = 0; i < n; i++) {
-        mean += flux[i];
-    }
-
-    mean /= Math.max(1, n);
-    let last = -1e9;
 
     for (let i = 2; i < n - 2; i++) {
+        const v = flux[i];
+
+        if (!(v > 0) || v < flux[i - 1] || v < flux[i + 1] || v < flux[i - 2] || v < flux[i + 2] || !ok(i)) {
+            continue;
+        }
+
         let around = 0;
         let count = 0;
 
@@ -905,33 +914,75 @@ function findStarts(flux, gapS, hopS, strict) {
             count += 1;
         }
 
-        const v = flux[i];
-
-        if (v > around / count * local + mean * whole && v >= flux[i - 1] && v >= flux[i + 1] &&
-            v >= flux[i - 2] && v >= flux[i + 2] && (i - last) * hopS >= gapS) {
+        if (v > around / count * 1.45) {
             out.push({ i: i, v: v });
-            last = i;
         }
     }
 
     return out;
 }
 
-// What counts as a strong start among these: their 90th percentile
-function strongOf(starts) {
+// The beats among the candidates: at least rel of what the strong ones
+// rise by, no closer than gap moments (of two closer, the stronger), and
+// no more than keep of them, the strongest
+function beatsOf(cands, rel, strong, gap, keep) {
 
-    const sorted = starts.map(function (o) {
-        return o.v;
-    }).sort(function (a, b) {
-        return a - b;
+    let out = [];
+
+    for (const o of cands) {
+
+        if (o.v < rel * strong) {
+            continue;
+        }
+
+        const last = out[out.length - 1];
+
+        if (last && o.i - last.i < gap) {
+
+            if (o.v > last.v) {
+                out[out.length - 1] = o;
+            }
+
+            continue;
+        }
+
+        out.push(o);
+    }
+
+    if (out.length > keep) {
+        const bar = out.map(function (o) {
+            return o.v;
+        }).sort(function (x, y) {
+            return y - x;
+        })[keep];
+        out = out.filter(function (o) {
+            return o.v > bar;
+        });
+    }
+
+    return out;
+}
+
+// The value a part (0 - 1) of the way up a list of numbers
+function partOf(values, part) {
+
+    if (!values.length) {
+        return 0;
+    }
+
+    const sorted = values.slice().sort(function (x, y) {
+        return x - y;
     });
+    const at = part * (sorted.length - 1);
+    const lo = Math.floor(at);
+    const hi = Math.min(sorted.length - 1, lo + 1);
 
-    return sorted.length ? sorted[Math.floor(sorted.length * 0.9)] || sorted[sorted.length - 1] : 1;
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (at - lo);
 }
 
 // The beats' sensitivities (--beats-kick-sensitivity and the like): 21 of
 // them, 0 - 1 in steps of 0.05, the 11th (0.5) the usual one. How much
-// clearer than usual a start has to be at each: 4 times at 0, as usual at
+// clearer than usual a beat has to be at each: 4 times at 0, as usual at
 // 0.5, a quarter at 1
 const SENSES = 21;
 
@@ -1334,13 +1385,18 @@ function* trackSteps(job) {
     const bin = function (f) {
         return Math.max(1, Math.min(N / 2 - 1, Math.round(f * N / SR)));
     };
-    const ranges = { kick: [bin(40), bin(130)], snare: [bin(1500), bin(6000)],
-                     hat: [bin(7000), bin(11000)] };
+    const ranges = { kick: [bin(40), bin(130)], snare: [bin(500), bin(4500)],
+                     hat: [bin(6500), bin(11000)] };
+
+    // For each beat's range and moment: how much it rises (for the snare
+    // and the hi-hat as far as the rise is even over the range) and how
+    // much it holds
     const flux = { kick: new Float32Array(n), snare: new Float32Array(n),
                    hat: new Float32Array(n) };
+    const held = { kick: new Float32Array(n), snare: new Float32Array(n),
+                   hat: new Float32Array(n) };
     const level = new Float32Array(n);
-    const prev = new Float32Array(N / 2);
-    const now = new Float32Array(N / 2);
+    const was = new Float32Array(N / 2);
     const scratch = new Float32Array(BANDS);
 
     // The melody's moments are twice as many, half a hop apart, every
@@ -1371,28 +1427,36 @@ function* trackSteps(job) {
         const i = j / 2;
         let all = 0;
 
-        for (let k = 1; k < N / 2; k++) {
-            now[k] = Math.log(1 + 100 * mag[k]);
-
-            if (k >= bin(100) && k <= bin(5000)) {
-                all += mag[k];
-            }
+        for (let k = bin(100); k <= bin(5000); k++) {
+            all += mag[k];
         }
 
         level[i] = all;
 
         for (const name in ranges) {
             const r = ranges[name];
-            let f = 0;
+            const bins = r[1] - r[0] + 1;
+            let up = 0;
+            let logs = 0;
+            let sum = 0;
 
             for (let k = r[0]; k <= r[1]; k++) {
-                f += Math.max(0, now[k] - prev[k]);
+                const d = Math.max(0, mag[k] - was[k]);
+                up += d;
+                logs += Math.log(d + 1e-4);
+                sum += mag[k];
             }
 
-            flux[name][i] = f / (r[1] - r[0] + 1);
+            // How even the rise is over the range, 0 (at a few pitches) -
+            // 1 (all alike): its geometric mean over its mean. A quarter
+            // counts as not at all, 0.55 as fully
+            const even = Math.exp(logs / bins) / (up / bins + 1e-4);
+            const share = name === "kick" ? 1 : Math.max(0, Math.min(1, (even - 0.25) / 0.3));
+            flux[name][i] = i ? up / bins * share : 0;
+            held[name][i] = sum / bins;
         }
 
-        prev.set(now);
+        was.set(mag);
     }
 
     job.done = m;
@@ -1447,33 +1511,116 @@ function* trackSteps(job) {
         return { t: ms(o.i), step: staffStep(440 * Math.pow(2, (o.midi - 69) / 12)),
                  v: Math.round(Math.min(1, o.v) * 100) / 100, kind: next >= 0.9 ? 2 : next >= 0.5 ? 4 : 8 };
     });
+
+    // What each range held before each moment: its mean over the eight
+    // moments before (a third of a second), and a little of its mean over
+    // the song so silence does not make every sound a jump
+    const before = {};
+
+    for (const name in held) {
+        const h = held[name];
+        const sums = new Float64Array(n + 1);
+
+        for (let i = 0; i < n; i++) {
+            sums[i + 1] = sums[i] + h[i];
+        }
+
+        before[name] = new Float32Array(n);
+
+        for (let i = 0; i < n; i++) {
+            const from = Math.max(0, i - 8);
+            before[name][i] = (sums[i] - sums[from]) / Math.max(1, i - from) + sums[n] / n * 0.05;
+        }
+    }
+
+    // A kind's beats at a sensitivity: a jump of at least jump times what
+    // the range held, and as beatsOf has it. strong: what the strong ones
+    // rise by at the usual sensitivity (null to have it found, and given
+    // back with the beats)
+    const kindBeats = function (rise, held0, jump, gapS, perS, strict, strong) {
+
+        const cands = beatPeaks(rise, function (i) {
+            return heard({ i: i }) && rise[i] > jump * strict * held0[i];
+        });
+        const top = strong === null ? partOf(cands.map(function (o) {
+            return o.v;
+        }), 0.9) : strong;
+
+        return { strong: top, beats: beatsOf(cands, 0.3 * Math.sqrt(strict), top, gapS / hopS,
+                                             Math.floor(perS / Math.pow(strict, 0.75) * secs)) };
+    };
+
+    // The larger of a rise and its two neighbours: a kick or a hi-hat and
+    // what it brings into the snare's range can be a moment apart
+    const spread = function (rise) {
+
+        const out = new Float32Array(n);
+
+        for (let i = 0; i < n; i++) {
+            out[i] = Math.max(rise[i], rise[Math.max(0, i - 1)], rise[Math.min(n - 1, i + 1)]);
+        }
+
+        return out;
+    };
+
+    // What a kind's beats bring into the snare's range, for each unit of
+    // their own rise: that of the ones bringing little (30 of 100 bring
+    // less) and half as much again, as those are the ones with no snare
+    // at the same time. Nothing with fewer than 8 of them to tell by
+    const brought = function (found, rise) {
+
+        const wide = spread(rise);
+        const mid = spread(flux.snare);
+        const ratios = [];
+
+        for (const o of found) {
+
+            if (wide[o.i] > 0) {
+                ratios.push(mid[o.i] / wide[o.i]);
+            }
+        }
+
+        return ratios.length >= 8 ? partOf(ratios, 0.3) * 1.5 : 0;
+    };
+
+    // Kind by kind: [in the range held, the jump it takes, the least time
+    // between two, the most a second], the hi-hat thinned the most
+    const KINDS = { kick: [0.8, 0.2, 3], snare: [0.5, 0.2, 2.5], hat: [0.4, 0.15, 2] };
+    const usual = senseStrict((SENSES - 1) / 2);
+    const kicks = kindBeats(flux.kick, before.kick, 0.8, 0.2, 3, usual, null);
+    const hats = kindBeats(flux.hat, before.hat, 0.4, 0.15, 99, usual, null);
+    const fromKick = brought(kicks.beats, flux.kick);
+    const fromHat = brought(hats.beats, flux.hat);
+    const wideKick = spread(flux.kick);
+    const wideHat = spread(flux.hat);
+    const snare = new Float32Array(n);
+
+    for (let i = 0; i < n; i++) {
+        snare[i] = Math.max(0, flux.snare[i] - fromKick * wideKick[i] - fromHat * wideHat[i]);
+    }
+
+    const rises = { kick: flux.kick, snare: snare, hat: flux.hat };
     const beats = [];
 
-    // The beats, each with its strength: the kick, the snare and the
-    // hi-hat, the hi-hat thinned the most. Found at every sensitivity, as
-    // which starts count is not only a matter of how strong each is (what
-    // is around it, how close the last one was, how many a second there
-    // may be: more of them the more sensitive): each beat keeps at which
-    // sensitivities it is one, a bit each in s, the lowest bit for 0. A
-    // video then takes the beats of the sensitivity it is made with,
-    // without the music being gone through again
-    for (const [name, gapS, perS] of [["kick", 0.2, 3], ["snare", 0.2, 2.5], ["hat", 0.15, 2]]) {
-        const usual = (SENSES - 1) / 2;
-        const strong = strongOf(findStarts(flux[name], gapS, hopS, senseStrict(usual)));
+    // Found at every sensitivity, as which rises count as beats is not
+    // only a matter of how strong each is (what is around it, how close
+    // the last one was, how many a second there may be: more of them the
+    // more sensitive): each beat keeps at which sensitivities it is one, a
+    // bit each in s, the lowest bit for 0. A video then takes the beats of
+    // the sensitivity it is made with, without the music being gone
+    // through again. Each with its strength, 0 - 1 of the strong ones' at
+    // the usual sensitivity
+    for (const name in KINDS) {
+        const [jump, gapS, perS] = KINDS[name];
+        const strong = kindBeats(rises[name], before[name], jump, gapS, perS, usual, null).strong;
         const found = new Map();
 
         for (let level = 0; level < SENSES; level++) {
-            const strict = senseStrict(level);
-            const starts = findStarts(flux[name], gapS, hopS, strict);
+            const at = kindBeats(rises[name], before[name], jump, gapS, perS, senseStrict(level), strong);
 
-            // Each start's strength, 0 - 1 of the strong ones' at the usual
-            // sensitivity, so a beat is as strong at every sensitivity
-            for (const o of starts) {
-                o.v = Math.min(1, o.v / Math.max(1e-9, strong));
-            }
-
-            for (const o of strongest(starts.filter(heard), perS / Math.pow(strict, 0.75), secs)) {
-                const beat = found.get(o.i) || { t: ms(o.i), kind: name, v: Math.round(o.v * 100) / 100, s: 0 };
+            for (const o of at.beats) {
+                const beat = found.get(o.i) || { t: ms(o.i), kind: name, s: 0,
+                                                 v: Math.round(Math.min(1, o.v / Math.max(1e-9, strong)) * 100) / 100 };
                 beat.s |= 1 << level;
                 found.set(o.i, beat);
             }
