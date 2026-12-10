@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.36 (2026-12-10)
+
+- Video: how easily a sound counts as a beat, for each kind: `--beats-kick-sensitivity`,
+  `--beats-snare-sensitivity` and `--beats-hat-sensitivity`, 0 - 1 (default 0.5, the beats as they
+  were found before). Higher finds more of them, lower keeps the clearest. In the GUI under Beat
+  lights. The music's beats are found at all sensitivities at once and kept, so the kept analysis
+  of each song is made anew once (a moment at its next preview or render).
+
 ## 0.9.35 (2026-12-10)
 
 - Video: `--beats-follow`, with `--beats-boxes`: how much the place a beat light ends at in the end

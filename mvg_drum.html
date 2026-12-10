@@ -877,8 +877,13 @@ if (CFG.panel === "notes") {
 // Where the music's notes and beats start, from how much more sound there
 // is from one moment to the next in a range of pitches (its flux): a
 // moment rising clearly above its surroundings is a start. hop 1024
-// samples, about 23 ms
-function findStarts(flux, gapS, hopS) {
+// samples, about 23 ms. strict: how much clearer than usual a start has to
+// be, 1 the usual (the beats' sensitivities ask for more and for less).
+// Each with how much it rises, v, to be set against the others'
+function findStarts(flux, gapS, hopS, strict) {
+
+    const local = 1 + 0.45 * strict;
+    const whole = 0.35 * strict;
 
     const out = [];
     const n = flux.length;
@@ -902,26 +907,37 @@ function findStarts(flux, gapS, hopS) {
 
         const v = flux[i];
 
-        if (v > around / count * 1.45 + mean * 0.35 && v >= flux[i - 1] && v >= flux[i + 1] &&
+        if (v > around / count * local + mean * whole && v >= flux[i - 1] && v >= flux[i + 1] &&
             v >= flux[i - 2] && v >= flux[i + 2] && (i - last) * hopS >= gapS) {
             out.push({ i: i, v: v });
             last = i;
         }
     }
 
-    // Each start's strength, 0 - 1 of the strong ones' (the 90th percentile)
-    const sorted = out.map(function (o) {
+    return out;
+}
+
+// What counts as a strong start among these: their 90th percentile
+function strongOf(starts) {
+
+    const sorted = starts.map(function (o) {
         return o.v;
     }).sort(function (a, b) {
         return a - b;
     });
-    const strong = sorted.length ? sorted[Math.floor(sorted.length * 0.9)] || sorted[sorted.length - 1] : 1;
 
-    for (const o of out) {
-        o.v = Math.min(1, o.v / Math.max(1e-9, strong));
-    }
+    return sorted.length ? sorted[Math.floor(sorted.length * 0.9)] || sorted[sorted.length - 1] : 1;
+}
 
-    return out;
+// The beats' sensitivities (--beats-kick-sensitivity and the like): 21 of
+// them, 0 - 1 in steps of 0.05, the 11th (0.5) the usual one. How much
+// clearer than usual a start has to be at each: 4 times at 0, as usual at
+// 0.5, a quarter at 1
+const SENSES = 21;
+
+function senseStrict(level) {
+
+    return Math.pow(4, 1 - 2 * level / (SENSES - 1));
 }
 
 // Only the strongest starts, so there are no more than perS a second on
@@ -1434,11 +1450,37 @@ function* trackSteps(job) {
     const beats = [];
 
     // The beats, each with its strength: the kick, the snare and the
-    // hi-hat, the hi-hat thinned the most
+    // hi-hat, the hi-hat thinned the most. Found at every sensitivity, as
+    // which starts count is not only a matter of how strong each is (what
+    // is around it, how close the last one was, how many a second there
+    // may be: more of them the more sensitive): each beat keeps at which
+    // sensitivities it is one, a bit each in s, the lowest bit for 0. A
+    // video then takes the beats of the sensitivity it is made with,
+    // without the music being gone through again
     for (const [name, gapS, perS] of [["kick", 0.2, 3], ["snare", 0.2, 2.5], ["hat", 0.15, 2]]) {
+        const usual = (SENSES - 1) / 2;
+        const strong = strongOf(findStarts(flux[name], gapS, hopS, senseStrict(usual)));
+        const found = new Map();
 
-        for (const o of strongest(findStarts(flux[name], gapS, hopS).filter(heard), perS, secs)) {
-            beats.push({ t: ms(o.i), kind: name, v: Math.round(o.v * 100) / 100 });
+        for (let level = 0; level < SENSES; level++) {
+            const strict = senseStrict(level);
+            const starts = findStarts(flux[name], gapS, hopS, strict);
+
+            // Each start's strength, 0 - 1 of the strong ones' at the usual
+            // sensitivity, so a beat is as strong at every sensitivity
+            for (const o of starts) {
+                o.v = Math.min(1, o.v / Math.max(1e-9, strong));
+            }
+
+            for (const o of strongest(starts.filter(heard), perS / Math.pow(strict, 0.75), secs)) {
+                const beat = found.get(o.i) || { t: ms(o.i), kind: name, v: Math.round(o.v * 100) / 100, s: 0 };
+                beat.s |= 1 << level;
+                found.set(o.i, beat);
+            }
+        }
+
+        for (const beat of found.values()) {
+            beats.push(beat);
         }
     }
 
@@ -1800,7 +1842,8 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             break;
         }
 
-        if (B.leaveOut.includes(beat.kind)) {
+        // Not a kind with lights, or not a beat at its kind's sensitivity
+        if (B.leaveOut.includes(beat.kind) || (beat.s !== undefined && !((beat.s >> B.sense[beat.kind]) & 1))) {
             continue;
         }
 

@@ -215,6 +215,7 @@ for _n in ("1", "2"):
 
     for _kind in ("kick", "snare", "hat"):
         _lit = [alt + [["beats_kinds", "has", _kind]] for alt in LIGHTS]
+        SHOWN["beats_%s_sensitivity" % _kind] = _lit
         SHOWN["beats_%s_color_%s" % (_kind, _n)] = _lit
         SHOWN["beats_%s_chance_%s" % (_kind, _n)] = [alt + [["beats_%s_color_%s" % (_kind, _n), "on", None]]
                                                      for alt in _lit]
@@ -234,7 +235,8 @@ GROUPS = [
     ("Record", panel_is("vinyl"), ["vinyl_rpm"]),
     ("Music notes", NOTES, ["notes_travel", "notes_wave", "notes_opacity", "notes_pop", "notes_depth_start",
                             "notes_depth_middle", "notes_depth"]),
-    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_kinds", "beats_color_1", "beats_chance_1",
+    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_kinds", "beats_kick_sensitivity",
+                           "beats_snare_sensitivity", "beats_hat_sensitivity", "beats_color_1", "beats_chance_1",
                            "beats_color_2", "beats_chance_2"]
                     + ["beats_%s_%s_%s" % (k, what, n) for k in ("kick", "snare", "hat") for n in ("1", "2")
                        for what in ("color", "chance")]
@@ -283,6 +285,8 @@ RANGES = {
     "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5), "notes_opacity": (0, 1, 0.05), "notes_pop": (0, 1, 0.05),
     "title_x": (-600, 600, 2), "title_y": (-500, 500, 2),
     "beats_chance_1": (0, 1, 0.05), "beats_chance_2": (0, 1, 0.05),
+    "beats_kick_sensitivity": (0, 1, 0.05), "beats_snare_sensitivity": (0, 1, 0.05),
+    "beats_hat_sensitivity": (0, 1, 0.05),
     "beats_kick_chance_1": (0, 1, 0.05), "beats_kick_chance_2": (0, 1, 0.05),
     "beats_snare_chance_1": (0, 1, 0.05), "beats_snare_chance_2": (0, 1, 0.05),
     "beats_hat_chance_1": (0, 1, 0.05), "beats_hat_chance_2": (0, 1, 0.05), "beats_opacity": (0, 2, 0.05), "beats_size": (0.2, 4, 0.05), "beats_life": (0.3, 10, 0.1),
@@ -336,8 +340,9 @@ LABELS = {
     "chrome": "Chromium binary", "no_sandbox": "Chromium without sandbox", "gpu": "Chromium draws on the GPU",
 }
 
-# The beat lights' own colours for each kind of beat
+# The beat lights' own settings for each kind of beat
 for _kind in ("kick", "snare", "hat"):
+    LABELS["beats_%s_sensitivity" % _kind] = "%s: sensitivity" % _kind.capitalize()
 
     for _n in ("1", "2"):
         LABELS["beats_%s_color_%s" % (_kind, _n)] = "%s: colour %s" % (_kind.capitalize(), _n)

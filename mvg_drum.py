@@ -1658,7 +1658,7 @@ def open_page(cdp, opts, page):
 # the song folder, for every preview and render after: analysis.json, with
 # the audio file they are of (name, size, time) and the way they were found
 ANALYSIS = "analysis.json"
-ANALYSIS_VERSION = 3
+ANALYSIS_VERSION = 4
 
 
 def audio_key(path):
@@ -2243,6 +2243,14 @@ def build_parser():
     p.add_argument("--beats-chance-2", type=float, default=0.5, metavar="PART",
                    help="how large a part of the beat lights get --beats-color-2, 0 - 1 (default 0.5)")
 
+    for kind, name in (("kick", "a kick (a bass drum's beat)"), ("snare", "a snare's beat"),
+                       ("hat", "a hi-hat's beat")):
+        p.add_argument("--beats-%s-sensitivity" % kind, type=float, default=0.5, metavar="PART",
+                       help="how easily a sound counts as %s and gets its light, 0 - 1 in steps of 0.05 "
+                            "(default 0.5). Higher finds more of them, the weaker and the closer ones too; "
+                            "lower keeps only the clearest. For music where the lights come at sounds that "
+                            "are no such beat (lower), or miss beats that are heard (higher)" % name)
+
     # Two colours and their chances for each kind of beat, as the two for
     # all of them
     for kind, name in (("kick", "the kick's (the bass drum's)"), ("snare", "the snare's"),
@@ -2592,7 +2600,9 @@ def main(argv=None):
                             "to": opts.beats_to_box, "toAt": opts.beats_to_point,
                             "follow": max(0.0, min(1.0, opts.beats_follow))} if opts.beats_boxes else None,
                   "colours": light_colours(opts, ""),
-                  "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")}},
+                  "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
+                  "sense": {kind: round(max(0.0, min(1.0, getattr(opts, "beats_%s_sensitivity" % kind))) * 20)
+                            for kind in ("kick", "snare", "hat")}},
         "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
