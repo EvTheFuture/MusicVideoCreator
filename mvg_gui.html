@@ -5308,6 +5308,7 @@ async function openSong(id) {
         showTime();
         showCommand();
         showBoxes();
+        liveSong();
         preview();
         posterPreview();
     } catch (err) {
@@ -5585,7 +5586,7 @@ async function preview() {
             live.layout = null;
         }
 
-        if (live.data && !live.data.track) {
+        if (!live.data || !live.data.track) {
             liveAsk();
         }
     } catch (err) {
@@ -5936,9 +5937,10 @@ function boxesCommit() {
 // own in the preview's place (mvg_lights.html, at /lights), given the
 // lights' settings and the song's beats by the program, the places of the
 // last preview, and the song's place on every screen frame. ready: its
-// page is loaded; data: what the program last gave; layout: where the last
-// preview had the lights; sent: what the page has been given
-const live = { ready: false, data: null, layout: null, sent: "", run: 0 };
+// page is loaded; data: what the program last gave, for the song song,
+// counted in stamp; layout: where the last preview had the lights; sent:
+// what the page has been given
+const live = { ready: false, data: null, song: "", stamp: 0, layout: null, sent: "", run: 0 };
 
 // Whether the video has beat lights at all, as the settings are
 function lightsInEffect() {
@@ -5952,6 +5954,9 @@ function liveOn() {
 }
 
 // The lights' settings and the song's beats, asked anew after a change
+// and for every song opened. A song whose beats are not found yet (they
+// are for its first preview with lights, and anew when the way of finding
+// them has changed) is asked about again until they are
 async function liveAsk() {
 
     if (!liveOn()) {
@@ -5959,17 +5964,41 @@ async function liveAsk() {
     }
 
     const run = ++live.run;
+    const song = S.song.id;
 
     try {
         const data = await call("/api/lights", request());
 
-        if (run === live.run) {
-            live.data = data;
+        if (run !== live.run || !S.song || S.song.id !== song) {
+            return;
+        }
+
+        live.data = data;
+        live.song = song;
+        live.stamp++;
+
+        if (!data.track) {
+            setTimeout(function () {
+
+                if (run === live.run) {
+                    liveAsk();
+                }
+            }, 1500);
         }
     } catch (err) {
 
         // The preview says what is wrong with the settings
     }
+}
+
+// Another song: nothing of the one before is shown, and its own is asked
+// for
+function liveSong() {
+
+    live.data = null;
+    live.layout = null;
+    live.run++;
+    liveAsk();
 }
 
 const liveSoon = later(liveAsk, 150);
@@ -5996,16 +6025,18 @@ function liveTick() {
         view.src = "/lights?k=" + KEY;
     }
 
-    if (!live.ready || !view.contentWindow || !view.contentWindow.setup || !live.data) {
+    if (!live.ready || !view.contentWindow || !view.contentWindow.setup) {
         return;
     }
 
-    const key = JSON.stringify([live.data.beats, live.data.track ? live.data.track.length : -1, live.layout]);
+    // What the view has is of this song and of now, or it is empty
+    const mine = live.data && live.song === S.song.id ? live.data : null;
+    const key = mine ? JSON.stringify([live.song, live.stamp, live.layout]) : "none";
 
     if (key !== live.sent) {
         live.sent = key;
-        view.contentWindow.setup({ beats: JSON.parse(JSON.stringify(live.data.beats)), track: live.data.track,
-                                   layout: live.layout });
+        view.contentWindow.setup(mine ? { beats: JSON.parse(JSON.stringify(mine.beats)), track: mine.track,
+                                          layout: live.layout } : {});
     }
 
     // Boxes being moved are followed before they are settings

@@ -15,6 +15,10 @@ Versions: the third number goes up by one with each new feature.
   snares 444 of 466 with 40 false ones (were 356 with 8), kicks 979 of 1029 with 14 false (were 974
   with 3); a sensitivity of 0.25 has 403 snares with 4 false. The kept analysis of each song is
   made anew once.
+- Fixed: "Lights live" showed nothing for a song opened while it was on until the lights or the
+  view were turned off and on again: the lights' beats were only asked for when a setting
+  changed, and a song whose beats were not found yet was not asked about again once they were.
+  Each song opened is now asked for, and again until its beats are there.
 
 ## 0.9.40 (2026-12-10)
 
