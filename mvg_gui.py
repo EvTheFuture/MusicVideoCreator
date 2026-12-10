@@ -117,7 +117,7 @@ VIDEOS = mvg_drum.VIDEO_TYPES
 
 # Options the page handles in its own places (the song, its files, the
 # render's range and name) or that make no sense in it
-HIDDEN = {"analyse", "beats_spread", "beats_leave_out", "layout", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
+HIDDEN = {"analyse", "beats_spread", "beats_leave_out", "beats_boxes", "layout", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
@@ -156,7 +156,7 @@ LYRICS = panel_is("drum")
 
 # Switches shown the other way round: on for what the option turns off,
 # where that reads more plainly (Lyrics on, rather than No lyrics off)
-INVERTED = {"no_lyrics", "notes_no_rhythm"}
+INVERTED = {"no_lyrics", "notes_no_rhythm", "beats_no_boxes"}
 NOTES = panel_is("notes")
 # The beat lights: with the music notes unless switched off there, with
 # anything else under the title when switched on
@@ -196,17 +196,17 @@ SHOWN = {
 
 # The beat lights' settings, but the switch that turns them off
 for _dest in ("beats_kinds", "beats_color_1", "beats_color_2", "beats_opacity", "beats_size", "beats_life",
-              "beats_depth", "beats_boxes"):
+              "beats_depth", "beats_no_boxes"):
     SHOWN[_dest] = LIGHTS
 
 # Where they start and go: by the two boxes drawn on the preview, or by the
 # places and distances of before
 for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow"):
-    SHOWN[_dest] = [alt + [["beats_boxes", "on", None]] for alt in LIGHTS]
+    SHOWN[_dest] = [alt + [["beats_no_boxes", "off", None]] for alt in LIGHTS]
 
 for _dest in ("beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
               "beats_random_to_x", "beats_random_to_y"):
-    SHOWN[_dest] = [alt + [["beats_boxes", "off", None]] for alt in LIGHTS]
+    SHOWN[_dest] = [alt + [["beats_no_boxes", "on", None]] for alt in LIGHTS]
 
 # A colour's chance only with the colour; a kind's colours only while the
 # kind has lights
@@ -239,7 +239,7 @@ for _kind in ("kick", "snare", "hat"):
 PARTS.update({_dest: "Colours for all kinds" for _dest in ("beats_color_1", "beats_chance_1", "beats_color_2",
                                                            "beats_chance_2")})
 PARTS.update({_dest: "Where they start and go" for _dest in (
-    "beats_boxes", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow",
+    "beats_no_boxes", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow",
     "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
     "beats_random_to_x", "beats_random_to_y")})
 
@@ -259,7 +259,7 @@ GROUPS = [
                            "beats_depth"]
                     + [name for k in ("kick", "snare", "hat") for name in LIGHT_KIND[k]]
                     + ["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2",
-                       "beats_boxes", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
+                       "beats_no_boxes", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
                        "beats_follow", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y",
                        "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
     ("Words", panel_is("words"), ["words", "words_every"]),
@@ -325,7 +325,7 @@ LABELS = {
     "beats_color_1": "Colour 1", "beats_chance_1": "Colour 1, chance", "beats_color_2": "Colour 2",
     "beats_chance_2": "Colour 2, chance", "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
-    "beats_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
+    "beats_no_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
     "beats_to_box": "End box", "beats_to_point": "End box, most at", "beats_follow": "End follows start",
     "beats_from": "Come from", "beats_random_x": "Start random, across",
     "beats_random_y": "Start random, up and down", "beats_random_to_x": "End random, across",
@@ -449,8 +449,10 @@ def make_schema():
         else:
             default = "auto" if a.dest == "cover_aspect" else (a.default or "")
 
-            # Several numbers (a box, a point): as they are written
-            if isinstance(default, list):
+            # A colour, or several numbers (a box, a point): as written
+            if isinstance(default, list) and a.type is mvg_drum.colour:
+                default = "#%02x%02x%02x" % tuple(default)
+            elif isinstance(default, list):
                 default = ",".join("%g" % v for v in default)
 
             item.update(kind="text", default=default, colour=a.type is mvg_drum.colour)
@@ -502,6 +504,120 @@ INFO_SOURCE = re.compile(r"remix|origin|source|parent|refer|ref_|cover_from|exte
 
 # Fields that are of no use to read: links to files, the waveform
 INFO_SKIP = re.compile(r"(^|\.)(lyrics|wave_list|rows|words)($|\.)|url$|(^|\.)(cover|mp3|flac|wav|profile_image)")
+
+
+# What the beat lights had by default before 0.9.40, where their defaults
+# changed (the boxes, two kinds lit with a colour each, larger, slower)
+SETTINGS_GEN = 2
+LIGHTS_BEFORE = {"beats_size": 1.0, "beats_life": 2.4, "beats_depth": 0.4}
+BOXES_BEFORE = {"beats_from_box": "0.42,0.6,0.54,0.3", "beats_to_box": "0.78,0.36,0.12,0.12",
+                "beats_to_point": "0.5,0.5", "beats_follow": 0.0}
+
+
+def as_before(settings):
+    """Settings kept before the beat lights' defaults changed, with what
+    they left to the defaults of then written out, so a song, a preset or
+    a template of then still gives the video it gave. Only where it has
+    beat lights: one without gets the new defaults when they are turned
+    on."""
+
+    out = dict(settings or {})
+    boxes = bool(out.pop("beats_boxes", False))
+
+    if not (out.get("beats") or out.get("panel") == "notes"):
+        return out
+
+    for key, value in LIGHTS_BEFORE.items():
+        out.setdefault(key, value)
+
+    if "beats_leave_out" not in out:
+        out.setdefault("beats_kinds", list(MULTI["beats_kinds"]))
+
+    if boxes:
+
+        for key, value in BOXES_BEFORE.items():
+            out.setdefault(key, value)
+    else:
+        out.setdefault("beats_no_boxes", True)
+
+    # No colour of its own for a kind then, and half of its lights for one
+    # that was set
+    for kind in ("kick", "snare", "hat"):
+
+        if out.get("beats_%s_color_1" % kind):
+            out.setdefault("beats_%s_chance_1" % kind, 0.5)
+        elif (kind, "1") in mvg_drum.BEATS_COLOURS:
+            out["beats_%s_color_1" % kind] = "auto"
+
+    return out
+
+
+def song_state(path):
+    """What is remembered for a song (its mvg.json), settings of before
+    the lights' defaults changed made into what they meant then."""
+
+    saved = read_json(os.path.join(path, "mvg.json"), {})
+
+    if not isinstance(saved, dict):
+        return {}
+
+    if saved and saved.get("gen", 1) < SETTINGS_GEN:
+        saved["settings"] = as_before(saved.get("settings"))
+
+    return saved
+
+
+def keep_state(path, saved):
+    """Write what is remembered for a song, marked as of now: its settings
+    mean what they say with the defaults of now."""
+
+    saved["gen"] = SETTINGS_GEN
+    write_json(os.path.join(path, "mvg.json"), saved)
+
+
+def update_kept():
+    """Once, when the program is first run after the lights' defaults
+    changed: the kept presets, templates and last settings made into what
+    they meant before (the songs' own are, each when it is read)."""
+
+    mark = os.path.join(CONFIG, "generation")
+
+    try:
+
+        with open(mark, encoding="utf-8") as fh:
+            gen = int(fh.read().strip() or 1)
+    except (OSError, ValueError):
+        gen = 1
+
+    if gen >= SETTINGS_GEN:
+        return
+
+    presets = read_json(os.path.join(CONFIG, "presets.json"), None)
+
+    if isinstance(presets, dict):
+        write_json(os.path.join(CONFIG, "presets.json"),
+                   {name: as_before(kept) if isinstance(kept, dict) else kept for name, kept in presets.items()})
+
+    last = read_json(os.path.join(CONFIG, "last.json"), None)
+
+    if isinstance(last, dict):
+        write_json(os.path.join(CONFIG, "last.json"), as_before(last))
+
+    kept = read_json(TEMPLATES, None)
+
+    if isinstance(kept, dict):
+
+        for template in kept.values():
+
+            if isinstance(template, dict) and isinstance(template.get("video"), dict):
+                template["video"] = as_before(template["video"])
+
+        write_json(TEMPLATES, kept)
+
+    os.makedirs(CONFIG, exist_ok=True)
+
+    with open(mark, "w", encoding="utf-8") as fh:
+        fh.write("%d\n" % SETTINGS_GEN)
 
 
 def video_presets():
@@ -1313,7 +1429,7 @@ class Library:
             title, artist = name, ""
 
         picture = mvg_drum.cover_file(path, True)
-        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved = song_state(path)
 
         return {"id": name, "title": title or name, "artist": artist, "added": self.added(path, saved),
                 "picture": os.path.basename(picture) if picture else "",
@@ -1455,7 +1571,7 @@ class Library:
         videos are out, with the time it was made."""
 
         path = self.folder(song)
-        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved = song_state(path)
         saved["published"] = bool(flag)
         saved.setdefault("added", self.added(path, saved))
 
@@ -1464,7 +1580,7 @@ class Library:
         else:
             saved.pop("published_at", None)
 
-        write_json(os.path.join(path, "mvg.json"), saved)
+        keep_state(path, saved)
 
         return self.summary(song)
 
@@ -1552,7 +1668,7 @@ class Library:
 
         path = self.folder(song)
         out = self.summary(song)
-        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved = song_state(path)
         txt = os.path.join(path, "lyrics.txt")
 
         # A folder from before lyrics.txt existed gets one now
@@ -1592,7 +1708,7 @@ class Library:
         """Keep a song's settings in its folder, and as the last ones used."""
 
         path = self.folder(song)
-        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved = song_state(path)
         settings = clean_settings(body.get("settings"))
 
         # The thumbnail's settings come along only from its own tab
@@ -1612,7 +1728,7 @@ class Library:
                      start=max(0.0, float(body.get("start") or 0)), duration=max(0.0, float(body.get("duration") or 0)),
                      output=os.path.basename(str(body.get("output") or "")),
                      preset=" ".join(str(body.get("preset") or "").split())[:70])
-        write_json(os.path.join(path, "mvg.json"), saved)
+        keep_state(path, saved)
         write_json(os.path.join(CONFIG, "last.json"), clean_settings(settings, True))
 
     def apply_template(self, song, template, parts):
@@ -1620,7 +1736,7 @@ class Library:
         is kept in its mvg.json, for taking it back."""
 
         path = self.folder(song)
-        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved = song_state(path)
         saved["before_template"] = {k: saved.get(k) for k in ("settings", "poster", "avatar", "preset")}
         poster = clean_poster(saved.get("poster"), path)
 
@@ -1641,14 +1757,14 @@ class Library:
 
         saved["poster"] = poster
         saved.setdefault("added", self.added(path, saved))
-        write_json(os.path.join(path, "mvg.json"), saved)
+        keep_state(path, saved)
 
     def undo_template(self, song):
         """A song as it was before the last template given to it; False
         when there is nothing to take back."""
 
         path = self.folder(song)
-        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved = song_state(path)
         before = saved.pop("before_template", None)
 
         if not isinstance(before, dict):
@@ -1661,7 +1777,7 @@ class Library:
             else:
                 saved[key] = value
 
-        write_json(os.path.join(path, "mvg.json"), saved)
+        keep_state(path, saved)
 
         return True
 
@@ -1669,9 +1785,9 @@ class Library:
         """Keep a song's creator's picture as chosen, nothing else."""
 
         path = self.folder(song)
-        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved = song_state(path)
         saved["avatar"] = clean_avatar(choice)
-        write_json(os.path.join(path, "mvg.json"), saved)
+        keep_state(path, saved)
 
     def note_render(self, song, name, job=None, start=0.0, duration=0.0):
         """Remember a rendered video's name, so the page lists it, and of
@@ -1679,7 +1795,7 @@ class Library:
         part of the song it is."""
 
         path = self.folder(song)
-        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved = song_state(path)
         saved["renders"] = [r for r in saved.get("renders", []) if r != name] + [name]
 
         if job:
@@ -1688,7 +1804,7 @@ class Library:
                          "duration": duration}
             saved["render_log"] = {r: log[r] for r in saved["renders"] if r in log}
 
-        write_json(os.path.join(path, "mvg.json"), saved)
+        keep_state(path, saved)
 
     def renders(self, path, saved, title):
         """The rendered videos there are in a song's folder, oldest first:
@@ -1709,7 +1825,7 @@ class Library:
 
         path = self.folder(song)
         out = self.summary(song)
-        saved = read_json(os.path.join(path, "mvg.json"), {})
+        saved = song_state(path)
         log = saved.get("render_log") if isinstance(saved.get("render_log"), dict) else {}
         videos = []
 
@@ -2679,6 +2795,7 @@ def main():
     if not os.path.exists(PAGE):
         sys.exit("mvg_gui.html must be next to mvg_gui.py")
 
+    update_kept()
     Handler.library = Library(args.songs)
     Handler.preview = Preview()
     Handler.poster_preview = Preview()

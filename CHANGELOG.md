@@ -2,6 +2,20 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.40 (2026-12-10)
+
+- Video: new defaults for the beat lights. They go between the two boxes unless `--beats-no-boxes`
+  (`--beats-boxes` is still taken and no longer needed): from a strip along the frame's bottom
+  (`--beats-from-box` -0.006,0.85,1.028,0.145) to a small box right of the middle (`--beats-to-box`
+  0.657,0.621,0.12,0.053, `--beats-to-point` 0.511,0.529), the end following the start
+  (`--beats-follow` 0.7). Lights for the kick and the snare (`--beats-kinds`), every kick red and
+  every snare blue (`--beats-kick-color-1` #ff0000, `--beats-snare-color-1` #2400ff, each kind's
+  first colour with a chance of 1; `auto` as a colour is none, the cover's colours); larger and
+  slower (`--beats-size` 1.95, `--beats-life` 3.8, `--beats-depth` 0.21). Whether there are lights
+  at all is as before (`--beats`, or the music notes). A command line of before gives other
+  lights now unless it names these; in the GUI the songs, presets and templates kept before keep
+  the lights they had, the defaults of then written into them where they have lights.
+
 ## 0.9.39 (2026-12-10)
 
 - Video: the beats are found by what their sound is like, where they were found by a rise in a

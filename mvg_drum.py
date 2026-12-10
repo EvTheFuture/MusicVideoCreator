@@ -1246,11 +1246,16 @@ STAMPS = (("elapsed", "left", "the time played (1:23)"), ("remaining", "right", 
           ("total", "center", "the song's length (3:43)"))
 
 
-# The beat lights' boxes when none are given (--beats-boxes): from the lower
-# part of the area beside the cover to a small one further up and right,
-# near where the lights go without boxes
-BEATS_FROM_BOX = (0.42, 0.6, 0.54, 0.3)
-BEATS_TO_BOX = (0.78, 0.36, 0.12, 0.12)
+# The beat lights' boxes when none are given: from a strip along the frame's
+# bottom, all of its width, to a small one right of the middle, and where
+# in that one most lights go
+BEATS_FROM_BOX = (-0.006, 0.85, 1.028, 0.145)
+BEATS_TO_BOX = (0.657, 0.621, 0.12, 0.053)
+BEATS_TO_POINT = (0.511, 0.529)
+
+# The colours of their own the kinds of beat have when none are given, by
+# kind and which of its two: the kick red, the snare blue
+BEATS_COLOURS = {("kick", "1"): "#ff0000", ("snare", "1"): "#2400ff"}
 
 
 def beat_kinds(text):
@@ -1317,7 +1322,7 @@ def beats_cfg(opts):
             "x": max(-2000.0, min(2000.0, opts.beats_x)),
             "boxes": {"from": opts.beats_from_box, "fromAt": opts.beats_from_point,
                       "to": opts.beats_to_box, "toAt": opts.beats_to_point,
-                      "follow": max(0.0, min(1.0, opts.beats_follow))} if opts.beats_boxes else None,
+                      "follow": max(0.0, min(1.0, opts.beats_follow))} if not opts.beats_no_boxes else None,
             "colours": light_colours(opts, ""),
             "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
             "sense": {kind: round(max(0.0, min(1.0, getattr(opts, "beats_%s_sensitivity" % kind))) * 20)
@@ -2270,10 +2275,10 @@ def build_parser():
                         "snare and the hi-hat as lights going into the screen, set by the --beats-... options. "
                         "With the music notes (--panel notes) they are there without this, unless "
                         "--notes-no-rhythm")
-    p.add_argument("--beats-kinds", type=beat_kinds, default=["kick", "snare", "hat"], metavar="KINDS",
+    p.add_argument("--beats-kinds", type=beat_kinds, default=["kick", "snare"], metavar="KINDS",
                    help="the beats that get a light, one or several of kick (the bass drum, the largest), "
-                        "snare and hat (the hi-hat), comma separated; default all three (kick,snare,hat). "
-                        "None of them, --beats-kinds=none, is no lights at all")
+                        "snare and hat (the hi-hat), comma separated; default kick,snare. None of them, "
+                        "--beats-kinds=none, is no lights at all")
 
     # The same said the other way round, as it was before --beats-kinds:
     # the kinds without a light. Still taken, so a command line kept from
@@ -2307,24 +2312,28 @@ def build_parser():
                        ("hat", "the hi-hat's")):
 
         for n in ("1", "2"):
-            p.add_argument("--beats-%s-color-%s" % (kind, n), type=colour, default=None, metavar="#rrggbb",
-                           help="a colour of one's own for some of %s lights (default: none). With one or "
-                                "both of its colours set, a kind's lights go by these and their chances "
-                                "(--beats-%s-chance-1, -2) and not by --beats-color-1 and -2; what the "
-                                "chances leave of 1 keeps the cover's colours" % (name, kind))
-            p.add_argument("--beats-%s-chance-%s" % (kind, n), type=float, default=0.5, metavar="PART",
-                           help="how large a part of %s lights get --beats-%s-color-%s, 0 - 1 (default 0.5)"
-                                % (name, kind, n))
+            own = BEATS_COLOURS.get((kind, n))
+            p.add_argument("--beats-%s-color-%s" % (kind, n), type=colour, default=colour(own) if own else None,
+                           metavar="#rrggbb",
+                           help="a colour of one's own for some of %s lights (default: %s; auto for none, "
+                                "the cover's colours). With one or both of its colours set, a kind's lights "
+                                "go by these and their chances (--beats-%s-chance-1, -2) and not by "
+                                "--beats-color-1 and -2; what the chances leave of 1 keeps the cover's "
+                                "colours" % (name, own or "none", kind))
+            p.add_argument("--beats-%s-chance-%s" % (kind, n), type=float, default=1.0 if n == "1" else 0.5,
+                           metavar="PART",
+                           help="how large a part of %s lights get --beats-%s-color-%s, 0 - 1 (default %s)"
+                                % (name, kind, n, "1, all of them" if n == "1" else "0.5"))
 
     p.add_argument("--beats-opacity", type=float, default=0.9, metavar="STRENGTH",
                    help="how bright the beat lights are, 0 - 2 (default 0.9); above 1 their cores burn white")
-    p.add_argument("--beats-size", type=float, default=1.0, metavar="TIMES",
-                   help="how large the beat lights are, times their own size, 0.2 - 4 (default 1)")
-    p.add_argument("--beats-life", type=float, default=2.4, metavar="SECONDS",
-                   help="how long a beat light lasts, sinking away and fading, 0.3 - 10 s (default 2.4)")
-    p.add_argument("--beats-depth", type=float, default=0.4, metavar="SPEED",
+    p.add_argument("--beats-size", type=float, default=1.95, metavar="TIMES",
+                   help="how large the beat lights are, times their own size, 0.2 - 4 (default 1.95)")
+    p.add_argument("--beats-life", type=float, default=3.8, metavar="SECONDS",
+                   help="how long a beat light lasts, sinking away and fading, 0.3 - 10 s (default 3.8)")
+    p.add_argument("--beats-depth", type=float, default=0.21, metavar="SPEED",
                    help="how fast the beat lights go into the screen towards where they go, 0 (they stay "
-                        "where they flare up, only fading) - 3 (default 0.4)")
+                        "where they flare up, only fading) - 3 (default 0.21)")
     p.add_argument("--beats-to-x", type=float, default=0.82, metavar="PART",
                    help="where the beat lights go, across the panel: 0 its left, 1 its right (default 0.82)")
     p.add_argument("--beats-to-y", type=float, default=0.0, metavar="PX",
@@ -2357,15 +2366,19 @@ def build_parser():
     p.add_argument("--beats-y", type=float, default=0.0, metavar="PX",
                    help="where the beat lights flare up moved down, px at 1080p; less than 0 up (default 0: "
                         "under the staff)")
-    p.add_argument("--beats-boxes", action="store_true",
-                   help="the beat lights from one box of the frame to another, in place of --beats-from, "
-                        "--beats-x, -y, --beats-to-x, -to-y and the four --beats-random-... options: each "
-                        "light flares up at a random place in --beats-from-box and goes, over its life, to "
-                        "a random place in --beats-to-box, under the cover where its way crosses it. "
+    p.add_argument("--beats-no-boxes", action="store_true",
+                   help="the beat lights by --beats-from, --beats-x, -y, --beats-to-x, -to-y and the four "
+                        "--beats-random-... options, in the area beside the cover, as before there were "
+                        "boxes. Without this they go from one box of the frame to another: each light "
+                        "flares up at a random place in --beats-from-box and goes, over its life, to a "
+                        "random place in --beats-to-box, under the cover where its way crosses it; "
                         "--beats-depth then sets how much it shrinks on the way and how early it moves "
                         "most (0: evenly, at its full size)")
+
+    # The boxes were asked for with this before they were the usual way
+    p.add_argument("--beats-boxes", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--beats-from-box", type=frame_box, default=list(BEATS_FROM_BOX), metavar="L,T,W,H",
-                   help="with --beats-boxes, the box the lights flare up in: left, top, width and height in "
+                   help="the box the lights flare up in (not with --beats-no-boxes): left, top, width and height in "
                         "parts of the frame (default %s). Any size and place: wide and flat, tall and "
                         "narrow, without width or height (a line, a point), past the frame's edges"
                         % ",".join("%g" % v for v in BEATS_FROM_BOX))
@@ -2375,14 +2388,15 @@ def build_parser():
                         "to each side of the point, and half above and below it: at 0.2,0.5 half start in "
                         "the left fifth of the box")
     p.add_argument("--beats-to-box", type=frame_box, default=list(BEATS_TO_BOX), metavar="L,T,W,H",
-                   help="with --beats-boxes, the box the lights go to, as --beats-from-box (default %s)"
+                   help="the box the lights go to, as --beats-from-box (default %s)"
                         % ",".join("%g" % v for v in BEATS_TO_BOX))
-    p.add_argument("--beats-to-point", type=box_point, default=[0.5, 0.5], metavar="X,Y",
-                   help="where in --beats-to-box most lights go, as --beats-from-point (default 0.5,0.5)")
-    p.add_argument("--beats-follow", type=float, default=0.0, metavar="PART",
-                   help="with --beats-boxes, how much the place a light goes to in the end box follows the "
-                        "place it started at in the start box, 0 - 1 (default 0: not at all, a light from "
-                        "the left of the start box ends anywhere in the end box). Higher, a light that "
+    p.add_argument("--beats-to-point", type=box_point, default=list(BEATS_TO_POINT), metavar="X,Y",
+                   help="where in --beats-to-box most lights go, as --beats-from-point (default %s)"
+                        % ",".join("%g" % v for v in BEATS_TO_POINT))
+    p.add_argument("--beats-follow", type=float, default=0.7, metavar="PART",
+                   help="how much the place a light goes to in the end box follows the place it started at "
+                        "in the start box, 0 - 1 (default 0.7; 0: not at all, a light from the left of the "
+                        "start box ends anywhere in the end box). Higher, a light that "
                         "starts to the left more likely ends to the left, one from the top at the top: at "
                         "0.5 within half the box's width of the same place, at 1 at the very same place of "
                         "the end box. The lights still fill the end box as --beats-to-point has it")
