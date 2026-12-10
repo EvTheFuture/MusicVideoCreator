@@ -117,7 +117,7 @@ VIDEOS = mvg_drum.VIDEO_TYPES
 
 # Options the page handles in its own places (the song, its files, the
 # render's range and name) or that make no sense in it
-HIDDEN = {"analyse", "beats_spread", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
+HIDDEN = {"analyse", "beats_spread", "beats_leave_out", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
@@ -125,7 +125,7 @@ PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics"}
 
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
-         "beats_leave_out": ["kick", "snare", "hat"]}
+         "beats_kinds": ["kick", "snare", "hat"]}
 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
@@ -195,7 +195,7 @@ SHOWN = {
 }
 
 # The beat lights' settings, but the switch that turns them off
-for _dest in ("beats_leave_out", "beats_color_1", "beats_color_2", "beats_opacity", "beats_size", "beats_life",
+for _dest in ("beats_kinds", "beats_color_1", "beats_color_2", "beats_opacity", "beats_size", "beats_life",
               "beats_depth", "beats_boxes"):
     SHOWN[_dest] = LIGHTS
 
@@ -227,7 +227,7 @@ GROUPS = [
     ("Record", panel_is("vinyl"), ["vinyl_rpm"]),
     ("Music notes", NOTES, ["notes_travel", "notes_wave", "notes_opacity", "notes_pop", "notes_depth_start",
                             "notes_depth_middle", "notes_depth"]),
-    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_leave_out", "beats_color_1", "beats_chance_1",
+    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_kinds", "beats_color_1", "beats_chance_1",
                            "beats_color_2", "beats_chance_2", "beats_opacity", "beats_size", "beats_life",
                            "beats_depth", "beats_boxes", "beats_from_box", "beats_from_point", "beats_to_box",
                            "beats_to_point", "beats_from", "beats_x", "beats_y", "beats_random_x",
@@ -287,7 +287,7 @@ LABELS = {
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out",
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
     "notes_depth": "Staff depth, end",
-    "notes_no_rhythm": "Beat lights", "beats": "Beat lights", "beats_leave_out": "Leave out",
+    "notes_no_rhythm": "Beat lights", "beats": "Beat lights", "beats_kinds": "Lights for",
     "beats_color_1": "Colour 1", "beats_chance_1": "Colour 1, chance", "beats_color_2": "Colour 2",
     "beats_chance_2": "Colour 2, chance", "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
@@ -385,7 +385,7 @@ def make_schema():
         if isinstance(a, argparse._StoreTrueAction):
             item.update(kind="bool", default=False, invert=a.dest in INVERTED)
         elif a.dest in MULTI:
-            item.update(kind="multi", choices=MULTI[a.dest], default=[])
+            item.update(kind="multi", choices=MULTI[a.dest], default=list(a.default or []))
         elif a.choices:
             item.update(kind="choice", choices=[str(c) for c in a.choices],
                         default="" if a.default is None else str(a.default), blank=BLANK.get(a.dest, "auto"),
@@ -461,6 +461,20 @@ INFO_SOURCE = re.compile(r"remix|origin|source|parent|refer|ref_|cover_from|exte
 INFO_SKIP = re.compile(r"(^|\.)(lyrics|wave_list|rows|words)($|\.)|url$|(^|\.)(cover|mp3|flac|wav|profile_image)")
 
 
+def video_presets():
+    """The kept video presets, name: settings. Read through clean_settings,
+    so a setting that has changed its name or its meaning since a preset
+    was kept comes to the page as it is now, and shows there as it will
+    be used."""
+
+    kept = read_json(os.path.join(CONFIG, "presets.json"), {})
+
+    if not isinstance(kept, dict):
+        return {}
+
+    return {name: clean_settings(settings, True) for name, settings in kept.items() if isinstance(settings, dict)}
+
+
 def clean_settings(settings, preset=False):
     """Only settings the schema knows, of the right kind and not at their
     default; for a preset also none that belong to one song."""
@@ -474,6 +488,16 @@ def clean_settings(settings, preset=False):
         spread = max(0.0, min(1.0, settings["beats_spread"]))
         settings.setdefault("beats_random_x", round(288 * spread))
         settings.setdefault("beats_random_y", round(466 * spread))
+
+    # Leave out, the beat lights' kinds without a light: now Lights for,
+    # the kinds with one. Kept settings are turned round
+    left_out = settings.pop("beats_leave_out", None)
+
+    if isinstance(left_out, str):
+        left_out = left_out.split(",")
+
+    if isinstance(left_out, list) and "beats_kinds" not in settings:
+        settings["beats_kinds"] = [k for k in MULTI["beats_kinds"] if k not in left_out]
 
     for item in SCHEMA:
         dest = item["dest"]
@@ -2072,7 +2096,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, {"songs": self.library.songs(), "schema": SCHEMA,
                                  "groups": [{"name": n, "when": rule} for n, rule, _ in GROUPS] +
                                            [{"name": "Advanced", "when": None}],
-                                 "builtin": BUILTIN, "presets": read_json(os.path.join(CONFIG, "presets.json"), {}),
+                                 "builtin": BUILTIN, "presets": video_presets(),
                                  "posterPresets": poster_presets(),
                                  "last": clean_settings(read_json(os.path.join(CONFIG, "last.json"), {}), True),
                                  "root": self.library.root, "templates": templates(),

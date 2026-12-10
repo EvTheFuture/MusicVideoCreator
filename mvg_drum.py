@@ -1242,8 +1242,8 @@ BEATS_TO_BOX = (0.78, 0.36, 0.12, 0.12)
 
 
 def beat_kinds(text):
-    """--beats-leave-out: none, or one or several of kick, snare and hat,
-    comma separated."""
+    """--beats-kinds (and --beats-leave-out, its opposite of before): none,
+    or one or several of kick, snare and hat, comma separated."""
 
     kinds = []
 
@@ -2202,9 +2202,15 @@ def build_parser():
                         "snare and the hi-hat as lights going into the screen, set by the --beats-... options. "
                         "With the music notes (--panel notes) they are there without this, unless "
                         "--notes-no-rhythm")
-    p.add_argument("--beats-leave-out", type=beat_kinds, default=[], metavar="KINDS",
-                   help="beat lights not to show, one or several of kick (the bass drum, the largest), snare "
-                        "and hat (the hi-hat), comma separated; default none")
+    p.add_argument("--beats-kinds", type=beat_kinds, default=["kick", "snare", "hat"], metavar="KINDS",
+                   help="the beats that get a light, one or several of kick (the bass drum, the largest), "
+                        "snare and hat (the hi-hat), comma separated; default all three (kick,snare,hat). "
+                        "None of them, --beats-kinds=none, is no lights at all")
+
+    # The same said the other way round, as it was before --beats-kinds:
+    # the kinds without a light. Still taken, so a command line kept from
+    # then gives the video it gave
+    p.add_argument("--beats-leave-out", type=beat_kinds, default=[], metavar="KINDS", help=argparse.SUPPRESS)
     p.add_argument("--beats-color-1", type=colour, default=None, metavar="#rrggbb",
                    help="a colour of one's own for some of the beat lights, in place of the cover's colours "
                         "(default: none, all from the cover): each light has the chance --beats-chance-1 of "
@@ -2526,7 +2532,9 @@ def main(argv=None):
         "notesDepthStart": max(0.0, min(2.0, opts.notes_depth_start)),
         "notesDepthMiddle": max(0.0, min(2.0, opts.notes_depth_middle)),
         "notesRhythm": not opts.notes_no_rhythm, "beatsOn": opts.beats and opts.panel != "notes",
-        "beats": {"leaveOut": opts.beats_leave_out, "opacity": max(0.0, min(2.0, opts.beats_opacity)),
+        "beats": {"leaveOut": [k for k in ("kick", "snare", "hat")
+                               if k not in opts.beats_kinds or k in opts.beats_leave_out],
+                  "opacity": max(0.0, min(2.0, opts.beats_opacity)),
                   "size": max(0.2, min(4.0, opts.beats_size)), "life": max(0.3, min(10.0, opts.beats_life)),
                   "depth": max(0.0, min(3.0, opts.beats_depth)), "toX": max(-0.5, min(1.5, opts.beats_to_x)),
                   "toY": max(-1000.0, min(1000.0, opts.beats_to_y)),

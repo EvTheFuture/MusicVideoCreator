@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.33 (2026-12-10)
+
+- Video: `--beats-kinds`, the beats that get a light (default all three: kick, snare, hat), in
+  place of `--beats-leave-out`, which named the ones without and was easy to read the other way
+  round. In the GUI "Lights for" in place of "Leave out": the chosen kinds are the lit ones.
+  Kept settings and presets are turned round when read, and `--beats-leave-out` on a command line
+  still works as it did.
+
 ## 0.9.32 (2026-12-10)
 
 - GUI: the left and right arrow keys move the playhead half a second back and on, and the preview
