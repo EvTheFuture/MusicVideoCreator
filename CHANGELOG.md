@@ -2,6 +2,19 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.48 (2026-12-10)
+
+- Beat lights: snares are found in a full mix, where a song with hi-hats or cymbals all the way
+  through and a wall of guitars got no snare light at all, however sensitive. The snare's rise was
+  counted only as far as it was more than what the song's hi-hats bring into its range, and with a
+  hi-hat at every beat that was the snare itself. Only what the kicks bring is taken off now.
+- Beat lights: a snare roll going on for seconds keeps its lights. A hit is a jump against what
+  the range holds between hits in the second around, and a long roll fills its own second; it is
+  now set against the five seconds around too, where those hold less.
+- Beat lights: fewer snare lights at what is no snare (a kick with a strum and an organ chord at
+  the same moment): a snare has to be in more of its range, and nearer to the strong ones around.
+- Songs analysed before are analysed again at their next preview or video.
+
 ## 0.9.47 (2026-12-10)
 
 - GUI: a lyrics line with a time that cannot be meant is marked red and said above the text, where
