@@ -2,6 +2,20 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.41 (2026-12-10)
+
+- Video: beats that the new way of finding them (0.9.39) left out. The hits of a snare roll, which
+  were no jump against a range still full of the hit before, and too close to be told apart:
+  the music is now gone through in steps of 23 ms (were 46), a jump is set against what the range
+  holds between hits (not just before), and beats can be 0.09 s apart (the kick's 0.15), up to 4 a
+  second. A snare at the same time as a kick or a hi-hat, of which too much was taken off: it now
+  counts as far as it is more than those bring, and has to be wide as well as even. Beats of a
+  soft passage, which were too weak against the strong ones of the whole song: now against the
+  strong ones of the seconds around. On twelve test songs (rolls and soft passages among them):
+  snares 444 of 466 with 40 false ones (were 356 with 8), kicks 979 of 1029 with 14 false (were 974
+  with 3); a sensitivity of 0.25 has 403 snares with 4 false. The kept analysis of each song is
+  made anew once.
+
 ## 0.9.40 (2026-12-10)
 
 - Video: new defaults for the beat lights. They go between the two boxes unless `--beats-no-boxes`
