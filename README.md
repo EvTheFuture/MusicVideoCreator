@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.37, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.38, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -149,7 +149,7 @@ always the current one.
   a video as the cover, the ring's and the wave's only with those spectrum styles, a time stamp's
   only when it is shown, an effect's speed only with an effect, and so on; the thumbnail's form
   likewise (the by-line's settings only with the by-line, the cover's corners and shadow only in
-  the Cover beside layout). A copper dot marks a changed setting, and the round arrow at the end of
+  the Cover beside layout). Settings that belong together within a group are in parts of it that fold away under a heading of their own (the beat lights' Kick, Snare, Hat, Colours for all kinds, Where they start and go): shut until opened, each telling how many of its settings are changed. A copper dot marks a changed setting, and the round arrow at the end of
   each setting's row puts its default back (faint while it has it);
   pointing at a setting shows its option and help at the bottom, and after a moment what it does in
   a popup beside it. Presets keep a look under a name

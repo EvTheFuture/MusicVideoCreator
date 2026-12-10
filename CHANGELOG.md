@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.38 (2026-12-10)
+
+- GUI: parts of a settings group that fold away under a heading of their own, so a group with many
+  settings shows a few at a time. Beat lights has them: Kick, Snare and Hat (each kind's
+  sensitivity and its two colours), Colours for all kinds, and Where they start and go. Shut until
+  opened and kept as left; each tells how many of its settings are changed, and a search looks
+  into them.
+
 ## 0.9.37 (2026-12-10)
 
 - GUI: "Lights live" under the preview: the beat lights alone in the preview's place, moving with

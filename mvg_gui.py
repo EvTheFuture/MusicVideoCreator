@@ -223,6 +223,26 @@ for _n in ("1", "2"):
 # The page's groups of settings, in order: name, when the group is shown
 # (a rule as above, None: always) and its options. Options named nowhere
 # here land in Advanced
+# Each kind of beat's own settings for its lights
+LIGHT_KIND = {kind: ["beats_%s_sensitivity" % kind] + ["beats_%s_%s_%s" % (kind, what, n) for n in ("1", "2")
+                                                         for what in ("color", "chance")]
+              for kind in ("kick", "snare", "hat")}
+
+# Parts of a group that fold away on their own, each under a heading:
+# settings that belong together and would crowd their group when all are
+# shown. By setting, the part's name
+PARTS = {}
+
+for _kind in ("kick", "snare", "hat"):
+    PARTS.update({_dest: _kind.capitalize() for _dest in LIGHT_KIND[_kind]})
+
+PARTS.update({_dest: "Colours for all kinds" for _dest in ("beats_color_1", "beats_chance_1", "beats_color_2",
+                                                           "beats_chance_2")})
+PARTS.update({_dest: "Where they start and go" for _dest in (
+    "beats_boxes", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow",
+    "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
+    "beats_random_to_x", "beats_random_to_y")})
+
 GROUPS = [
     ("Cover", None, ["cover_aspect", "cover_x", "cover_y", "cover_zoom", "cover_size", "cover_width", "cover_shadow",
                      "cover_shadow_size", "cover_shadow_y", "cover_loop", "cover_fade"]),
@@ -235,16 +255,13 @@ GROUPS = [
     ("Record", panel_is("vinyl"), ["vinyl_rpm"]),
     ("Music notes", NOTES, ["notes_travel", "notes_wave", "notes_opacity", "notes_pop", "notes_depth_start",
                             "notes_depth_middle", "notes_depth"]),
-    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_kinds", "beats_kick_sensitivity",
-                           "beats_snare_sensitivity", "beats_hat_sensitivity", "beats_color_1", "beats_chance_1",
-                           "beats_color_2", "beats_chance_2"]
-                    + ["beats_%s_%s_%s" % (k, what, n) for k in ("kick", "snare", "hat") for n in ("1", "2")
-                       for what in ("color", "chance")]
-                    + ["beats_opacity", "beats_size", "beats_life",
-                           "beats_depth", "beats_boxes", "beats_from_box", "beats_from_point", "beats_to_box",
-                           "beats_to_point", "beats_follow", "beats_from", "beats_x", "beats_y", "beats_random_x",
-                           "beats_random_y", "beats_to_x", "beats_to_y", "beats_random_to_x",
-                           "beats_random_to_y"]),
+    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_kinds", "beats_opacity", "beats_size", "beats_life",
+                           "beats_depth"]
+                    + [name for k in ("kick", "snare", "hat") for name in LIGHT_KIND[k]]
+                    + ["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2",
+                       "beats_boxes", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
+                       "beats_follow", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y",
+                       "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
     ("Words", panel_is("words"), ["words", "words_every"]),
     ("Opening and end", None, ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
     ("Time", None, ["time", "time_position", "time_size", "time_x", "time_y"]),
@@ -305,8 +322,8 @@ LABELS = {
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
     "notes_depth": "Staff depth, end",
     "notes_no_rhythm": "Beat lights", "beats": "Beat lights", "beats_kinds": "Lights for",
-    "beats_color_1": "All: colour 1", "beats_chance_1": "All: colour 1, chance", "beats_color_2": "All: colour 2",
-    "beats_chance_2": "All: colour 2, chance", "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
+    "beats_color_1": "Colour 1", "beats_chance_1": "Colour 1, chance", "beats_color_2": "Colour 2",
+    "beats_chance_2": "Colour 2, chance", "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
     "beats_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
     "beats_to_box": "End box", "beats_to_point": "End box, most at", "beats_follow": "End follows start",
@@ -342,11 +359,11 @@ LABELS = {
 
 # The beat lights' own settings for each kind of beat
 for _kind in ("kick", "snare", "hat"):
-    LABELS["beats_%s_sensitivity" % _kind] = "%s: sensitivity" % _kind.capitalize()
+    LABELS["beats_%s_sensitivity" % _kind] = "Sensitivity"
 
     for _n in ("1", "2"):
-        LABELS["beats_%s_color_%s" % (_kind, _n)] = "%s: colour %s" % (_kind.capitalize(), _n)
-        LABELS["beats_%s_chance_%s" % (_kind, _n)] = "%s: colour %s, chance" % (_kind.capitalize(), _n)
+        LABELS["beats_%s_color_%s" % (_kind, _n)] = "Colour %s" % _n
+        LABELS["beats_%s_chance_%s" % (_kind, _n)] = "Colour %s, chance" % _n
 
 # Units after a number
 UNITS = {
@@ -405,6 +422,7 @@ def make_schema():
         item = {"dest": a.dest, "flag": flags[0], "help": " ".join((a.help or "").split()),
                 "label": LABELS.get(a.dest, a.dest.replace("_", " ").capitalize()),
                 "group": grouped.get(a.dest, "Advanced"), "perSong": a.dest in PER_SONG, "when": SHOWN.get(a.dest),
+                "part": PARTS.get(a.dest, ""),
                 "unit": UNITS.get(a.dest, "")}
 
         if isinstance(a, argparse._StoreTrueAction):
