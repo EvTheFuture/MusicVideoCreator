@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.45 (2026-12-10)
+
+- GUI: "Delete from this computer" in a song's menu (right click on it in the list): after a
+  warning naming its folder, how many files and how much, the song's folder is deleted with all
+  that is in it (the music and covers, corrected lyrics, settings, thumbnail, what was added, the
+  videos rendered) and the small pictures kept of it. Not to be undone; the song on Mureka is not
+  touched and can be fetched again. Refused while a video of the song is rendered or it is being
+  fetched; the open song is closed when it is the one deleted.
+
 ## 0.9.44 (2026-12-10)
 
 - Thumbnail: the creator's line under or over the big words no longer takes room from them. The

@@ -454,6 +454,11 @@ h1, h2, h3 {
     background: none;
 }
 
+/* What cannot be taken back */
+#songMenu button.danger {
+    color: var(--bad);
+}
+
 #songMenu dl {
     display: grid;
     grid-template-columns: max-content 1fr;
@@ -3401,6 +3406,47 @@ for (const id of ["sortSongs", "hidePublished"]) {
     });
 }
 
+// A song taken off this computer, after a warning of all that goes with
+// it: its folder as it is, with what was added, corrected, set and made
+// here. brief: what its menu knows of it
+async function deleteSong(song, brief) {
+
+    const made = brief.videos.length;
+    const more = "Its folder " + song.id + " and all " + brief.files + " files in it (" + megabytes(brief.bytes)
+        + ") are deleted: the music and covers, the lyrics as corrected here, the settings and thumbnail, "
+        + "anything you added" + (made ? ", and " + (made === 1 ? "the video" : "the " + made + " videos")
+                                  + " rendered of it" : "")
+        + ". This cannot be undone. The song on Mureka is not touched and can be fetched again.";
+
+    if (!await ask("Delete " + brief.title + " from this computer?", more, "Delete")) {
+        return;
+    }
+
+    const res = await call("/api/delete", { song: song.id });
+    S.songs = res.songs;
+
+    if (S.song && S.song.id === song.id) {
+        closeSong();
+    }
+
+    showSongs();
+    toast("Deleted " + brief.title + " from this computer");
+}
+
+// No song open: as before one was chosen
+function closeSong() {
+
+    $("player").pause();
+    $("player").removeAttribute("src");
+    $("player").load();
+    S.playing = false;
+    S.song = null;
+    localStorage.removeItem("mvg.song");
+    $("song").hidden = true;
+    $("noSong").hidden = false;
+    $("boxes").hidden = true;
+}
+
 // Mark a song published or not, the open one or another in the list
 function setPublished(id, flag) {
 
@@ -5102,6 +5148,8 @@ async function songMenu(song, x, y, from) {
         } });
         b.disabled = !!off;
         menu.append(b);
+
+        return b;
     };
 
     menu.append(h("header", null, h("b", { text: brief.title }),
@@ -5134,6 +5182,9 @@ async function songMenu(song, x, y, from) {
     item(brief.published ? "Remove the Published mark" : "Mark as published", function () {
         setPublished(song.id, !brief.published).catch(fail);
     });
+    item("Delete from this computer", function () {
+        deleteSong(song, brief).catch(fail);
+    }).classList.add("danger");
     menu.append(h("hr"));
 
     // What has been rendered: the newest video, and how many more

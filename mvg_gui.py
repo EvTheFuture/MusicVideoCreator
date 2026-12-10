@@ -1594,6 +1594,75 @@ class Library:
 
         return self.summary(song)
 
+    def weight(self, path):
+        """How much a song's folder holds: (files, bytes), all of it."""
+
+        files = 0
+        size = 0
+
+        for top, _, names in os.walk(path):
+
+            for name in names:
+
+                try:
+                    size += os.lstat(os.path.join(top, name)).st_size
+                    files += 1
+                except OSError:
+                    pass
+
+        return files, size
+
+    def remove(self, song):
+        """Take a song off this computer: its folder with all that is in it
+        (what was fetched, what was added, corrected and set, every video
+        and thumbnail made) and the small pictures kept of it. Nothing at
+        Mureka is touched. Refused while a video of it is rendered or it is
+        being fetched; a look for its notes and beats under way is stopped."""
+
+        path = self.folder(song)
+
+        for job in list(Job.jobs.values()):
+
+            if job.song != song or job.state not in ("running", "stopping"):
+                continue
+
+            if job.kind != "analyse":
+                raise Fault("%s is being %s: stop that first" % (self.summary(song)["title"],
+                                                                 "rendered" if job.kind == "render" else "fetched"), 409)
+
+            job.stop()
+
+            try:
+                job.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                job.proc.kill()
+
+        # A folder that is a link to one elsewhere: the link goes, not what
+        # it points at
+        if os.path.islink(path):
+            os.unlink(path)
+        else:
+            shutil.rmtree(path)
+
+        ANALYSES.pop(song, None)
+        thumbs = os.path.join(CACHE, "thumbs")
+
+        try:
+            kept = os.listdir(thumbs)
+        except OSError:
+            kept = []
+
+        for name in kept:
+
+            if name.startswith(song[:40] + "-"):
+
+                try:
+                    os.unlink(os.path.join(thumbs, name))
+                except OSError:
+                    pass
+
+        return {"songs": self.songs()}
+
     def songs(self):
         """Every song folder, by title; the page sorts them its own way."""
 
@@ -1860,7 +1929,9 @@ class Library:
         about = data.get("song") if isinstance(data, dict) and isinstance(data.get("song"), dict) else {}
         picture = mvg_song.full_url(str(about.get("cover") or ""))
         moving = mvg_song.full_url(mvg_song.cover_video_path(data)) if isinstance(data, dict) else ""
+        files, size = self.weight(path)
         out.update(link=mureka_link(data, song), length=self.length(path), videos=videos, folder=path,
+                   files=files, bytes=size,
                    cover_link=picture if picture.startswith("http") else "",
                    moving_link=moving if moving.startswith("http") else "")
 
@@ -2394,6 +2465,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, avatars())
             elif what == "/api/published":
                 self.reply(200, lib.publish(song, body.get("published")))
+            elif what == "/api/delete":
+                self.reply(200, lib.remove(song))
             elif what == "/api/command":
                 cmd, _ = lib.command(song, body, self.render_extra(song, body))
                 self.reply(200, {"command": say(cmd)})
