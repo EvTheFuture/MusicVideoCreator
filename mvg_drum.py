@@ -2321,6 +2321,13 @@ def build_parser():
                         % ",".join("%g" % v for v in BEATS_TO_BOX))
     p.add_argument("--beats-to-point", type=box_point, default=[0.5, 0.5], metavar="X,Y",
                    help="where in --beats-to-box most lights go, as --beats-from-point (default 0.5,0.5)")
+    p.add_argument("--beats-follow", type=float, default=0.0, metavar="PART",
+                   help="with --beats-boxes, how much the place a light goes to in the end box follows the "
+                        "place it started at in the start box, 0 - 1 (default 0: not at all, a light from "
+                        "the left of the start box ends anywhere in the end box). Higher, a light that "
+                        "starts to the left more likely ends to the left, one from the top at the top: at "
+                        "0.5 within half the box's width of the same place, at 1 at the very same place of "
+                        "the end box. The lights still fill the end box as --beats-to-point has it")
     p.add_argument("--analyse", action="store_true",
                    help="only find the music's notes and beats anew and keep them in analysis.json in the song "
                         "folder (otherwise found once, when --panel notes first needs them)")
@@ -2582,7 +2589,8 @@ def main(argv=None):
                   "randomToY": max(0.0, min(2000.0, opts.beats_random_to_y)), "y": max(-1000.0, min(1000.0, opts.beats_y)),
                   "x": max(-2000.0, min(2000.0, opts.beats_x)),
                   "boxes": {"from": opts.beats_from_box, "fromAt": opts.beats_from_point,
-                            "to": opts.beats_to_box, "toAt": opts.beats_to_point} if opts.beats_boxes else None,
+                            "to": opts.beats_to_box, "toAt": opts.beats_to_point,
+                            "follow": max(0.0, min(1.0, opts.beats_follow))} if opts.beats_boxes else None,
                   "colours": light_colours(opts, ""),
                   "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")}},
         "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,

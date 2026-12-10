@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.35 (2026-12-10)
+
+- Video: `--beats-follow`, with `--beats-boxes`: how much the place a beat light ends at in the end
+  box follows the place it started at in the start box, 0 (not at all, as before) to 1 (the same
+  place of the box). In between, a light from the left more likely ends to the left, without
+  that being sure. "End follows start" in the GUI, where the arrows on the preview show it.
+
 ## 0.9.34 (2026-12-10)
 
 - Video: two colours of its own, each with its chance, for each kind of beat's lights:

@@ -201,7 +201,7 @@ for _dest in ("beats_kinds", "beats_color_1", "beats_color_2", "beats_opacity", 
 
 # Where they start and go: by the two boxes drawn on the preview, or by the
 # places and distances of before
-for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point"):
+for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow"):
     SHOWN[_dest] = [alt + [["beats_boxes", "on", None]] for alt in LIGHTS]
 
 for _dest in ("beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
@@ -240,7 +240,7 @@ GROUPS = [
                        for what in ("color", "chance")]
                     + ["beats_opacity", "beats_size", "beats_life",
                            "beats_depth", "beats_boxes", "beats_from_box", "beats_from_point", "beats_to_box",
-                           "beats_to_point", "beats_from", "beats_x", "beats_y", "beats_random_x",
+                           "beats_to_point", "beats_follow", "beats_from", "beats_x", "beats_y", "beats_random_x",
                            "beats_random_y", "beats_to_x", "beats_to_y", "beats_random_to_x",
                            "beats_random_to_y"]),
     ("Words", panel_is("words"), ["words", "words_every"]),
@@ -286,7 +286,7 @@ RANGES = {
     "beats_kick_chance_1": (0, 1, 0.05), "beats_kick_chance_2": (0, 1, 0.05),
     "beats_snare_chance_1": (0, 1, 0.05), "beats_snare_chance_2": (0, 1, 0.05),
     "beats_hat_chance_1": (0, 1, 0.05), "beats_hat_chance_2": (0, 1, 0.05), "beats_opacity": (0, 2, 0.05), "beats_size": (0.2, 4, 0.05), "beats_life": (0.3, 10, 0.1),
-    "beats_depth": (0, 1, 0.01), "beats_to_x": (-0.5, 1.5, 0.01), "beats_to_y": (-600, 600, 2),
+    "beats_depth": (0, 1, 0.01), "beats_follow": (0, 1, 0.05), "beats_to_x": (-0.5, 1.5, 0.01), "beats_to_y": (-600, 600, 2),
     "beats_y": (-600, 600, 2), "beats_x": (-1100, 1100, 2), "beats_random_x": (0, 1100, 2), "beats_random_y": (0, 600, 2),
     "beats_random_to_x": (0, 1100, 2), "beats_random_to_y": (0, 600, 2),
     "notes_depth": (0, 2, 0.05), "notes_depth_start": (0, 2, 0.05), "notes_depth_middle": (0, 2, 0.05),
@@ -305,7 +305,7 @@ LABELS = {
     "beats_chance_2": "All: colour 2, chance", "beats_opacity": "Brightness", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
     "beats_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
-    "beats_to_box": "End box", "beats_to_point": "End box, most at",
+    "beats_to_box": "End box", "beats_to_point": "End box, most at", "beats_follow": "End follows start",
     "beats_from": "Come from", "beats_random_x": "Start random, across",
     "beats_random_y": "Start random, up and down", "beats_random_to_x": "End random, across",
     "beats_random_to_y": "End random, up and down",

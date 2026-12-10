@@ -1832,10 +1832,12 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             // life: as the depth has it nearing, with what is left of
             // that way at the end of its life taken out, which without
             // depth is an even pace
-            const sx = (boxed.from[0] + boxed.from[2] * aroundPoint(rand(), boxed.fromAt[0])) * W;
-            const sy = (boxed.from[1] + boxed.from[3] * aroundPoint(rand(), boxed.fromAt[1])) * H;
-            const tx = (boxed.to[0] + boxed.to[2] * aroundPoint(rand(), boxed.toAt[0])) * W;
-            const ty = (boxed.to[1] + boxed.to[3] * aroundPoint(rand(), boxed.toAt[1])) * H;
+            const ux = rand();
+            const uy = rand();
+            const sx = (boxed.from[0] + boxed.from[2] * aroundPoint(ux, boxed.fromAt[0])) * W;
+            const sy = (boxed.from[1] + boxed.from[3] * aroundPoint(uy, boxed.fromAt[1])) * H;
+            const tx = (boxed.to[0] + boxed.to[2] * aroundPoint(followed(ux, rand(), boxed.follow), boxed.toAt[0])) * W;
+            const ty = (boxed.to[1] + boxed.to[3] * aroundPoint(followed(uy, rand(), boxed.follow), boxed.toAt[1])) * H;
             const far = 1 - 1 / (1 + life * B.depth * 25 / 6);
             const gone = far > 1e-6 ? (1 - near) / far : since / life;
             x = sx + (tx - sx) * gone;
@@ -1920,6 +1922,23 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 function aroundPoint(u, at) {
 
     return u < 0.5 ? 2 * u * at : at + (2 * u - 1) * (1 - at);
+}
+
+// Where along the end box a light goes, 0 - 1, from where along the start
+// box it started (from) and a random number of its own (u), by how much
+// the end follows the start (--beats-follow): not at all, its own number
+// as it is; else the start's place moved by up to what is left of 1 either
+// way, turned back in at the box's ends. That is always even over the
+// box, however much it follows, so the end box is filled the same
+function followed(from, u, follow) {
+
+    if (!(follow > 0)) {
+        return u;
+    }
+
+    const at = from + (2 * u - 1) * (1 - follow);
+
+    return at < 0 ? -at : at > 1 ? 2 - at : at;
 }
 
 // The beat lights from box to box (--beats-boxes), on their own canvas

@@ -5634,6 +5634,20 @@ function aroundPoint(u, at) {
     return u < 0.5 ? 2 * u * at : at + (2 * u - 1) * (1 - at);
 }
 
+// Where along the end box a light goes from where along the start box it
+// started, by how much the end follows the start (End follows start). As
+// mvg_drum.html has it
+function followed(from, u, follow) {
+
+    if (!(follow > 0)) {
+        return u;
+    }
+
+    const at = from + (2 * u - 1) * (1 - follow);
+
+    return at < 0 ? -at : at > 1 ? 2 - at : at;
+}
+
 // The n:th number of an even spread over 0 - 1 (Halton's, in a base)
 function spreadNumber(n, base) {
 
@@ -5667,15 +5681,18 @@ function drawFlow() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, wide, high);
     const E = LB.edit;
+    const follow = Math.max(0, Math.min(1, Number(valueOf("beats_follow")) || 0));
     const start = "134, 211, 166";
     const end = "229, 164, 106";
     ctx.lineWidth = 1.25;
 
     for (let n = 1; n <= 40; n++) {
-        const sx = (E.from[0] + E.from[2] * aroundPoint(spreadNumber(n, 2), E.fromAt[0])) * wide;
-        const sy = (E.from[1] + E.from[3] * aroundPoint(spreadNumber(n, 3), E.fromAt[1])) * high;
-        const tx = (E.to[0] + E.to[2] * aroundPoint(spreadNumber(n, 5), E.toAt[0])) * wide;
-        const ty = (E.to[1] + E.to[3] * aroundPoint(spreadNumber(n, 7), E.toAt[1])) * high;
+        const ax = spreadNumber(n, 2);
+        const ay = spreadNumber(n, 3);
+        const sx = (E.from[0] + E.from[2] * aroundPoint(ax, E.fromAt[0])) * wide;
+        const sy = (E.from[1] + E.from[3] * aroundPoint(ay, E.fromAt[1])) * high;
+        const tx = (E.to[0] + E.to[2] * aroundPoint(followed(ax, spreadNumber(n, 5), follow), E.toAt[0])) * wide;
+        const ty = (E.to[1] + E.to[3] * aroundPoint(followed(ay, spreadNumber(n, 7), follow), E.toAt[1])) * high;
         const far = Math.hypot(tx - sx, ty - sy);
         ctx.fillStyle = "rgba(" + start + ", 0.9)";
         ctx.beginPath();

@@ -18,7 +18,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.34, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.35, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -596,6 +596,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--beats-boxes` | | the beat lights from one box of the frame to another, in place of `--beats-from`, `--beats-x`, `-y`, `--beats-to-x`, `-to-y` and the four `--beats-random-...`: each light flares up at a random place in the start box and goes, over its life, all the way to a random place in the end box, anywhere in the frame and under the cover where its way crosses it. `--beats-depth` then sets how much it shrinks on the way and how early it moves most (0: at an even pace and its full size). In the GUI the boxes are drawn on the preview, to move and size there |
 | `--beats-from-box`, `--beats-to-box` | 0.42,0.6,0.54,0.3 and 0.78,0.36,0.12,0.12 | with `--beats-boxes`, the box the lights start in and the one they go to: `LEFT,TOP,WIDTH,HEIGHT` in parts of the frame. Any size and place: `0,0.95,1,0` is a line along the frame's bottom, `0.5,0.5,0,0` a single point, `-0.2,0,0.1,1` a strip to the left of the frame |
 | `--beats-from-point`, `--beats-to-point` | 0.5,0.5 | where in its box most lights start, and end: `X,Y` in parts of the box. Half of the lights are to each side of the point, and half above and below it: in the middle they are spread evenly over the box, at `0.2,0.5` half of them are in its left fifth |
+| `--beats-follow` | 0 | with `--beats-boxes`, how much the place a light ends at in the end box follows the place it started at in the start box, 0 (not at all) - 1 (the very same place of the box): higher, a light from the left more likely ends to the left, one from the top at the top, without it being sure before 1. At 0.25 two of three lights from the start box's left quarter end in the end box's left half, at 0.5 nine of ten. The end box is filled the same whatever this is. In the GUI "End follows start", the arrows on the preview showing it |
 | `--analyse` | | only find the music's notes and beats anew, into `analysis.json`; otherwise they are found once, when `--panel notes` first needs them, and kept |
 | `--words` | | the words, separated by `\|`; else `words.txt` in the song folder, else genres, moods, tempo and "Instrumental" from Mureka |
 | `--words-every` | 6 | seconds each of the words shows |
