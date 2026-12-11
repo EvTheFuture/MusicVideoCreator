@@ -825,8 +825,9 @@ function drawWords(sec) {
 // bending into the screen (--notes-depth). The notes are the music's own:
 // one for each note that starts in it (an onset in the middle of the
 // sound), as high on the staff as the strongest pitch it starts with, its
-// kind from how long until the next one. Each comes out of the staff a
-// little when it is heard (--notes-pop), then rides the waves out. Under
+// kind from how long until the next one. Each is on the staff a while
+// before it is heard (--notes-early), comes out of it a little as it is
+// heard (--notes-pop), then rides the waves out. Under
 // it, the rhythm on a line of its own: the kick under the line, the snare
 // on it, the hi-hat above it. All of it is found once, from the whole
 // song, so a render split over workers draws the same notes
@@ -2308,12 +2309,16 @@ function drawStaff(sec) {
         return;
     }
 
-    // Its place along the way: born at the left a moment after it is
-    // heard, out to the right; how far it is out of the cloth (pop): up
-    // fast when heard, settled back a third of the way along
+    // Its place along the way: it comes onto the staff at the left a
+    // while before it is heard (--notes-early), so it sits on its line,
+    // faded in, when its sound comes, and goes on out to the right. How
+    // far it is out of the cloth (pop): up as it is heard and back on its
+    // line a third of a second after, where it took a third of the way
+    // along and was off its line for most of the time one looked at it
     const along = function (t) {
-        const u = (sec - t) / CFG.notesTravel;
-        const pop = CFG.notesPop * Math.sin(Math.PI * Math.min(1, u / 0.3)) * (u < 0.3 ? 1 : 0);
+        const u = (sec - t + CFG.notesEarly) / CFG.notesTravel;
+        const since = (sec - t) / 0.35;
+        const pop = since > 0 && since < 1 ? CFG.notesPop * Math.sin(Math.PI * since) : 0;
 
         return { u: u, pop: pop };
     };
@@ -2322,10 +2327,10 @@ function drawStaff(sec) {
     sg2.globalCompositeOperation = "lighter";
 
     // The tune
-    for (let i = firstFrom(track.notes, sec - CFG.notesTravel); i < track.notes.length; i++) {
+    for (let i = firstFrom(track.notes, sec + CFG.notesEarly - CFG.notesTravel); i < track.notes.length; i++) {
         const note = track.notes[i];
 
-        if (note.t > sec) {
+        if (note.t > sec + CFG.notesEarly) {
             break;
         }
 

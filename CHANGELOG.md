@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.58 (2026-12-11)
+
+- Music notes: a note is on the staff before it is heard, a second unless said (`--notes-early`,
+  "Notes come early"), so it sits on its line when its sound comes. It appeared as it was heard
+  and was at once lifted out of the staff, back on its line only a third of the way along (1.8 s
+  at the usual pace), so a note was off its line for most of the time one looked for it. The lift
+  (`--notes-pop`) is now a third of a second, as the note is heard.
+
 ## 0.9.57 (2026-12-11)
 
 - Music notes: two voices are followed where there was one line, a lower (D3 to B4) and an upper

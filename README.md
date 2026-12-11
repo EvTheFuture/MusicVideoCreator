@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.57, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.58, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -596,6 +596,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--vinyl-size`, `--vinyl-x`, `--vinyl-y` | 1, 0, 0 | the record's size, 0.3 - 3 times what its place under the title gives it (it grows about its middle, the title stays where it is), and how far it is moved right and down, in parts of the frame's width and height (negative: left, up). In the GUI the record is dragged in the preview and sized by the square at its corner; a double click puts it back |
 | `--vinyl-warp` | 0.5 | how far the record is from flat and from true, 0 - 1: it goes a little round its spindle as it turns, the arm's head rides up and down and in and out on it, a gleam goes round with it and the light on it sways. 0: a flat record, still but for its label |
 | `--notes-sensitivity` | 0.5 | how many of the notes found are shown, 0 - 1: at 0.5 the two voices' notes, at most 3 a second; under it fewer, the strongest of each voice, a quarter of them at 0; over it the softer starts between them too, all there are at 1. Changing it does not go through the music again |
+| `--notes-early` | 1 | seconds before it is heard that a note comes onto the staff, 0 - 5: it is on its line, faded in, when its sound comes, and comes out of the staff a little just then (`--notes-pop`), back on its line a third of a second after. 0: it appears as it is heard |
 | `--notes-travel`, `--notes-wave` | 6, 0.5 | seconds a note takes along the staff; how much the staff waves, 0 - 1 |
 | `--notes-opacity`, `--notes-pop` | 0.9, 0.5 | how much the notes and the staff show (opacity); how far a note comes out of the staff when heard; each 0 - 1 |
 | `--notes-depth-start`, `--notes-depth-middle`, `--notes-depth` | 0, 0.1, 0.4 | how far into the screen the staff is at its start (left), its middle and its end (right), each 0 (at the screen) - 2; at 1 a fifth of its size. It bends along a smooth curve through the three, seen in perspective: 0, 0.25, 1 bends the end away strongly, 1, 0, 1 has both ends far and the middle near, 0, 1, 0 the middle sinking away. The end's depth also sets how fast the beat lights go in |

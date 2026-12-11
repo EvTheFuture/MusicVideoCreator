@@ -2348,8 +2348,12 @@ def build_parser():
                    help="how much the staff waves, 0 (flat) - 1 (default 0.5)")
     p.add_argument("--notes-opacity", type=float, default=0.9, metavar="OPACITY",
                    help="how much the notes and the staff show, 0 - 1 (default 0.9)")
+    p.add_argument("--notes-early", type=float, default=1.0, metavar="SECONDS",
+                   help="how long before it is heard a note comes onto the staff, 0 - 5 (default 1): it is on its "
+                        "line, faded in, when its sound comes. 0: it appears as it is heard")
     p.add_argument("--notes-pop", type=float, default=0.5, metavar="STRENGTH",
-                   help="how far a note comes out of the staff when it is heard, 0 - 1 (default 0.5)")
+                   help="how far a note comes out of the staff as it is heard, 0 - 1 (default 0.5); it is back on "
+                        "its line a third of a second after")
     p.add_argument("--notes-depth-start", type=float, default=0.0, metavar="DEPTH",
                    help="how far into the screen the staff is where it starts, on the left: 0 at the screen "
                         "(default) - 2 far in; 1 is a fifth of its size")
@@ -2779,7 +2783,8 @@ def main(argv=None):
         "vinylX": max(-2.0, min(2.0, opts.vinyl_x)), "vinylY": max(-2.0, min(2.0, opts.vinyl_y)), "words": words,
         "wordsEvery": max(1.0, opts.words_every), "notesTravel": max(1.0, min(30.0, opts.notes_travel)),
         "notesWave": max(0.0, min(1.0, opts.notes_wave)), "notesOpacity": max(0.0, min(1.0, opts.notes_opacity)),
-        "notesPop": max(0.0, min(1.0, opts.notes_pop)), "notesDepth": max(0.0, min(2.0, opts.notes_depth)),
+        "notesPop": max(0.0, min(1.0, opts.notes_pop)), "notesEarly": max(0.0, min(5.0, opts.notes_early)),
+        "notesDepth": max(0.0, min(2.0, opts.notes_depth)),
         "notesDepthStart": max(0.0, min(2.0, opts.notes_depth_start)),
         "notesDepthMiddle": max(0.0, min(2.0, opts.notes_depth_middle)),
         "notesRhythm": not opts.notes_no_rhythm, "beatsOn": opts.beats and opts.panel != "notes",
