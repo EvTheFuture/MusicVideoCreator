@@ -3996,7 +3996,7 @@ function depthPoint(rx, ry, ux, uy, uz, s) {
     return [coverCx + (rx + ux * s) * k, coverCy + (ry + uy * s) * k, k];
 }
 
-function depthBar(p, len, width, c) {
+function depthBar(p, len, width, c, hole) {
 
     // Direction in 3D from the vanishing point behind the centre (depth
     // ringVz) through the outline point (depth 0); negative z is nearer
@@ -4030,6 +4030,29 @@ function depthBar(p, len, width, c) {
     const ty = rx / r;
     const w0 = width / 2 * root[2] * root[2];
     const w1 = width / 2 * tip[2] * tip[2];
+
+    // As a hole in what is under the ring (hole: half the bars' distance
+    // along the edge): the bar's own shape with its near end's disc, solid
+    // and no narrower than its place among the bars, which lie further
+    // apart the nearer they come
+    if (hole) {
+        const a = Math.max(w0, hole * root[2]);
+        const z = Math.max(w1, hole * tip[2]);
+        g.fillStyle = "#000";
+        g.beginPath();
+        g.moveTo(root[0] - tx * a, root[1] - ty * a);
+        g.lineTo(tip[0] - tx * z, tip[1] - ty * z);
+        g.lineTo(tip[0] + tx * z, tip[1] + ty * z);
+        g.lineTo(root[0] + tx * a, root[1] + ty * a);
+        g.closePath();
+        g.fill();
+        g.beginPath();
+        g.arc(tip[0], tip[1], z, 0, Math.PI * 2);
+        g.fill();
+
+        return;
+    }
+
     const grad = g.createLinearGradient(root[0], root[1], tip[0], tip[1]);
 
     // Faint where it comes out from under the cover, bright at its near end
@@ -4115,6 +4138,14 @@ function drawRing(erase) {
         const y1 = p[1] + dy * reachLen;
 
         if (erase) {
+
+            // The bars as they are drawn from the centre come nearer and
+            // reach further than the flat ones: their own shape
+            if (CFG.ringFrom === "center") {
+                depthBar(p, len, width * 1.6, c, width / 0.55 * 0.54);
+                continue;
+            }
+
             g.strokeStyle = "#000";
             g.lineWidth = width / 0.55 * 1.08;
             g.beginPath();
@@ -4162,9 +4193,10 @@ function drawRing(erase) {
 // that and made solid; the ring by being drawn once more as a hole
 const solidMasks = {};
 
-// A layer's picture with its see-through parts made nearly solid: laid
-// over itself eight times, which leaves a tenth see-through of what was
-// three quarters see-through, and nothing where nothing is drawn
+// A layer's picture with its see-through parts made solid: laid over
+// itself, and that again, six times over, which is the picture 64 times.
+// What was nine tenths see-through (the wave's filling) is then a
+// thousandth see-through, and where nothing is drawn nothing comes of it
 function solidOf(name, layer) {
 
     const c = solidMasks[name] || document.createElement("canvas");
@@ -4177,9 +4209,10 @@ function solidOf(name, layer) {
 
     const mc = c.getContext("2d");
     mc.clearRect(0, 0, c.width, c.height);
+    mc.drawImage(layer.c, 0, 0);
 
-    for (let i = 0; i < 8; i++) {
-        mc.drawImage(layer.c, 0, 0);
+    for (let i = 0; i < 6; i++) {
+        mc.drawImage(c, 0, 0);
     }
 
     return c;

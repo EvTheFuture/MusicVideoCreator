@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.83 (2026-12-11)
+
+- `--fx-over-spectrum`: the stars still showed through a ring drawn from the cover's centre
+  (`--ring-from center`), whose bars come nearer and reach further than what was cut out for
+  them, and faintly through the wave's filling. The ring is cut out by the bars' own shapes with
+  their round ends, and the bars' and the wave's shapes are made fully solid.
+
 ## 0.9.82 (2026-12-11)
 
 - Stars: the round ones and the sparks have a tail, as long as `--stars-trail` says and fading
