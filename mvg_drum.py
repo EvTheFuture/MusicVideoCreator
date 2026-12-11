@@ -2363,6 +2363,22 @@ def build_parser():
                         "the last seconds, so the halo moves also where the bass never lets up. 0: by how "
                         "strong the bass is, which holds the halo at one strength through such a song")
     p.add_argument("--no-pulse", action="store_true", help="with --glow: keep the cover still on kicks")
+    p.add_argument("--pulse-size", type=float, default=1.0, metavar="TIMES",
+                   help="with --glow: how far the cover grows on a kick, 0 - 10 times (default 1, which is "
+                        "1.6 %% at the strongest kick; 3 is clearly seen)")
+    p.add_argument("--pulse-on", choices=["bass", "kicks"], default="bass",
+                   help="with --glow: what the cover's pulse follows. bass (default): every jump of the bass "
+                        "over where it has been of late, a bass note as well as a kick. kicks: the kick drum's "
+                        "beats as they are found in the music, the ones the beat lights show, and nothing "
+                        "else; the music is gone through for them once, as for the lights")
+    p.add_argument("--pulse-sensitivity", type=float, default=0.5, metavar="PART",
+                   help="with --glow: how much it takes to move the cover, 0 - 1 (default 0.5). With "
+                        "--pulse-on kicks which kicks count, as --beats-kick-sensitivity: lower only the "
+                        "clear ones, higher fainter ones too. With bass how large a jump counts: lower only "
+                        "the largest, higher smaller ones too, and each moves it further")
+    p.add_argument("--pulse-smooth", type=float, default=None, metavar="PART",
+                   help="with --glow: how slowly the cover's pulse follows, 0 a quick jump - 1 calm (default: "
+                        "as --glow-smooth)")
     p.add_argument("--glow-smooth", type=float, default=0.75,
                    help="with --glow: how slowly the halo and the cover's pulse follow the music, 0 lively - "
                         "1 calm (default 0.75)")
@@ -2986,6 +3002,9 @@ def main(argv=None):
         "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
+        "pulseSize": max(0.0, min(10.0, opts.pulse_size)), "pulseOn": opts.pulse_on,
+        "pulseSense": max(0.0, min(1.0, opts.pulse_sensitivity)),
+        "pulseSmooth": max(0.0, min(1.0, opts.glow_smooth if opts.pulse_smooth is None else opts.pulse_smooth)),
         "glowSmooth": opts.glow_smooth, "glowOpacity": max(0.0, min(3.0, opts.glow_opacity)),
         "glowSize": max(0.2, min(4.0, opts.glow_size)), "glowColor": opts.glow_color,
         "glowColors": opts.glow_colors, "glowTurn": opts.glow_turn % 360,
@@ -3039,7 +3058,10 @@ def main(argv=None):
 
     # The music's notes: kept from before, else found now (--analyse: found
     # anew, and nothing else done). The page is written again with them
-    if opts.analyse or opts.panel == "notes" or opts.beats:
+    # (the beats also where the cover pulses on the kicks found)
+    kicked = opts.glow and not opts.no_pulse and opts.pulse_on == "kicks"
+
+    if opts.analyse or opts.panel == "notes" or opts.beats or kicked:
         track = None if opts.analyse else load_analysis(folder, opts.audio)
 
         # A live view's page is not one Chromium can open as a file: the

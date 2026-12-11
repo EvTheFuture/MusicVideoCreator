@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.76 (2026-12-11)
+
+- Cover pulse: settings of its own. `--pulse-size` says how far the cover grows (it was 1.6 % at
+  most, hardly seen), `--pulse-on kicks` has it jump on the kick drum's beats as found in the
+  music where it otherwise follows the bass, `--pulse-sensitivity` says which kicks or how large
+  a jump of the bass count, and `--pulse-smooth` how quick the pulse is, apart from the halo's
+  calmness. In the GUI under "Cover stays still on kicks". Unless said the pulse is as it was.
+
 ## 0.9.75 (2026-12-11)
 
 - GUI: the buttons of a choice were cut off where their names are of unlike length ("Glow

@@ -2912,10 +2912,56 @@ const perFrame = (k) => 1 - Math.pow(1 - k, 30 / CFG.fps);
 const glowForget = perFrame(0.0083);
 const glowUp = perFrame(0.4 - 0.34 * glowSmooth);
 const glowDown = perFrame(0.22 - 0.18 * glowSmooth);
-const pulseUp = perFrame(0.7 - 0.45 * glowSmooth);
-const pulseDown = perFrame(0.3 - 0.2 * glowSmooth);
+const pulseSmooth = Math.max(0, Math.min(1, CFG.pulseSmooth));
+const pulseUp = perFrame(0.7 - 0.45 * pulseSmooth);
+const pulseDown = perFrame(0.3 - 0.2 * pulseSmooth);
+
+// What of a jump of the bass moves the cover (--pulse-sensitivity): at 0.5
+// the jump as it is; lower only what of it is over a threshold, up to four
+// fifths of the largest; higher the jump up to three times over
+const pulseOver = Math.max(0, (0.5 - CFG.pulseSense) * 1.6);
+const pulseGain = 1 + Math.max(0, CFG.pulseSense - 0.5) * 4;
 let glowLevel = 0;
 let pulseLevel = 0;
+
+// The cover's pulse on the kick drum's beats as found in the music
+// (--pulse-on kicks), 0 - 1 at this place of the song: each kick that
+// counts at the pulse's sensitivity (as a beat light's does at its kind's)
+// has the cover up within a twenty-fifth of a second, by as much as the
+// kick is strong, and lets it sink back, the slower the calmer the pulse is
+// to be. From the song's time alone, so every frame has it the same
+// whichever frames were drawn before
+function kickPulse(sec) {
+
+    if (!track) {
+        track = CFG.track || (pcm ? buildTrack() : null);
+    }
+
+    if (!track) {
+        return 0;
+    }
+
+    const sense = Math.round(CFG.pulseSense * 20);
+    const fall = 0.06 + 0.3 * pulseSmooth;
+    let most = 0;
+
+    for (let i = firstFrom(track.beats, sec - fall * 6); i < track.beats.length; i++) {
+        const beat = track.beats[i];
+
+        if (beat.t > sec) {
+            break;
+        }
+
+        if (beat.kind !== "kick" || (beat.s !== undefined && !((beat.s >> sense) & 1))) {
+            continue;
+        }
+
+        const since = sec - beat.t;
+        most = Math.max(most, (0.5 + 0.5 * (beat.v || 0)) * Math.min(1, since / 0.04) * Math.exp(-since / fall));
+    }
+
+    return most;
+}
 
 // FFT of the window around a sample: ch -1 the mix, 0 left, 1 right. The
 // bands go to out (0 - 1 before the gain), the loudest one is returned
@@ -3019,7 +3065,8 @@ function analyse(ms) {
     glowLeast = Math.min(glowEased, glowLeast + (glowEased - glowLeast) * glowForget);
     glowLevel = (1 - CFG.glowReact) * glowEased
         + CFG.glowReact * (0.1 + 0.9 * (glowEased - glowLeast) / Math.max(0.06, glowMost - glowLeast));
-    pulseLevel += (kick - pulseLevel) * (kick > pulseLevel ? pulseUp : pulseDown);
+    const felt = Math.min(1, Math.max(0, (kick * pulseGain - pulseOver) / (1 - pulseOver)));
+    pulseLevel += (felt - pulseLevel) * (felt > pulseLevel ? pulseUp : pulseDown);
 
     if (stereo) {
         loud = Math.max(loud, spectrumOf(centre, 0, rawL), spectrumOf(centre, 1, rawR));
@@ -4321,7 +4368,8 @@ window.frame = async function (ms) {
     }
 
     if (CFG.pulse) {
-        cover.style.transform = "scale(" + (1 + 0.016 * pulseLevel).toFixed(4) + ")";
+        cover.style.transform = "scale(" + (1 + 0.016 * CFG.pulseSize *
+            (CFG.pulseOn === "kicks" ? kickPulse(ms / 1000) : pulseLevel)).toFixed(4) + ")";
     }
 
     // Intro card, then the layout fading in under it
