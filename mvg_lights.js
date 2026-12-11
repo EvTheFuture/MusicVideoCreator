@@ -4,7 +4,7 @@
 // the two cannot come apart.
 //
 // The page it is in gives: CFG.beats (the lights' settings, as mvg_drum.py
-// makes them), track (the music's beats), boxed (the two boxes, or null),
+// makes them), track (the music's beats), boxed (the pairs of boxes, or null),
 // W and H (the frame's size in px) and specColor(u), a colour of the
 // cover's, [r, g, b], for 0 - 1.
 
@@ -76,12 +76,13 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             // life: as the depth has it nearing, with what is left of
             // that way at the end of its life taken out, which without
             // depth is an even pace
+            const pair = lightPair(beat);
             const ux = rand();
             const uy = rand();
-            const sx = (boxed.from[0] + boxed.from[2] * aroundPoint(ux, boxed.fromAt[0])) * W;
-            const sy = (boxed.from[1] + boxed.from[3] * aroundPoint(uy, boxed.fromAt[1])) * H;
-            const tx = (boxed.to[0] + boxed.to[2] * aroundPoint(followed(ux, rand(), boxed.follow), boxed.toAt[0])) * W;
-            const ty = (boxed.to[1] + boxed.to[3] * aroundPoint(followed(uy, rand(), boxed.follow), boxed.toAt[1])) * H;
+            const sx = (pair.from[0] + pair.from[2] * aroundPoint(ux, pair.fromAt[0])) * W;
+            const sy = (pair.from[1] + pair.from[3] * aroundPoint(uy, pair.fromAt[1])) * H;
+            const tx = (pair.to[0] + pair.to[2] * aroundPoint(followed(ux, rand(), boxed.follow), pair.toAt[0])) * W;
+            const ty = (pair.to[1] + pair.to[3] * aroundPoint(followed(uy, rand(), boxed.follow), pair.toAt[1])) * H;
             const far = 1 - 1 / (1 + life * B.depth * 25 / 6);
             const gone = far > 1e-6 ? (1 - near) / far : since / life;
             x = sx + (tx - sx) * gone;
@@ -180,6 +181,27 @@ function lightsReach(tall) {
     }
 
     return tall * widest * CFG.beats.size * 1.2;
+}
+
+// The pair of boxes a beat's light goes by: one of those that are for its
+// kind, or of all of them where none is. Which of several, from numbers of
+// its own by the beat's time and kind, so the places the lights take in
+// their boxes are the same however many pairs there are
+function lightPair(beat) {
+
+    const all = boxed.pairs && boxed.pairs.length ? boxed.pairs : [boxed];
+    const mine = all.filter(function (pair) {
+        return !pair.kinds || pair.kinds.includes(beat.kind);
+    });
+    const from = mine.length ? mine : all;
+
+    if (from.length === 1) {
+        return from[0];
+    }
+
+    const pick = rng(Math.round(beat.t * 1000) * 7 + 11 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+
+    return from[Math.floor(pick() * from.length) % from.length];
 }
 
 // A place along a box's side, 0 - 1, from an even random number: half of

@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.65, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.66, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -84,7 +84,10 @@ always the current one.
   under it, and the lyric drum over them where the video has lyrics (the drum of the lyrics
   check, at the place and width the video has it); a change of their settings, their sensitivities or the boxes shows at once.
   "Show the boxes" under the preview takes the drawing away to see the picture alone: the
-  lights keep to the boxes, shown or not. "Video live" under the preview puts the whole video
+  lights keep to the boxes, shown or not. "Add a pair" beside it gives one more start box
+  and end box, four pairs at most, and "Remove pair" takes away the pair touched last; which
+  kinds of beat a pair is for ("Pair 1 is for" and on) is under Beat lights, Where they start
+  and go, so the bass drum's lights can go one way and the snare's another. "Video live" under the preview puts the whole video
   in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the
   glow and the pulse, a moving cover, the lyrics and the beat lights, as the video has them and
   without rendering. It is the page the video's frames are drawn in, made for the settings as
@@ -632,6 +635,9 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--beats-no-boxes` | | the beat lights by `--beats-from`, `--beats-x`, `-y`, `--beats-to-x`, `-to-y` and the four `--beats-random-...`, in the area beside the cover, as before there were boxes. Without it the lights go from one box of the frame to another: each flares up at a random place in the start box and goes, over its life, all the way to a random place in the end box, anywhere in the frame and under the cover where its way crosses it. `--beats-depth` then sets how much it shrinks on the way and how early it moves most (0: at an even pace and its full size). In the GUI "Use start and end boxes", on by default, the boxes drawn on the preview, to move and size there |
 | `--beats-from-box`, `--beats-to-box` | -0.006,0.85,1.028,0.145 and 0.657,0.621,0.12,0.053 | the box the lights start in and the one they go to: `LEFT,TOP,WIDTH,HEIGHT` in parts of the frame. Any size and place: `0,0.95,1,0` is a line along the frame's bottom, `0.5,0.5,0,0` a single point, `-0.2,0,0.1,1` a strip to the left of the frame |
 | `--beats-from-point`, `--beats-to-point` | 0.5,0.5 and 0.511,0.529 | where in its box most lights start, and end: `X,Y` in parts of the box. Half of the lights are to each side of the point, and half above and below it: in the middle they are spread evenly over the box, at `0.2,0.5` half of them are in its left fifth |
+| `--beats-pairs` | 1 | how many pairs of a start box and an end box there are, 1 - 4. A light takes one of the pairs that are for its kind of beat, at random where there are several (the same in every render); a kind no pair is for takes any of them. The places the lights take in their boxes do not change with the number of pairs. In the GUI "Add a pair" and "Remove pair" under the preview: a pair's boxes carry its number, the pair touched last is drawn solid and is the one the buttons are about |
+| `--beats-box-kinds`, `--beats-2-kinds` to `--beats-4-kinds` | kick,snare,hat | the kinds of beat whose lights go by the first pair and by pairs 2 to 4: one or several of `kick`, `snare` and `hat`. `--beats-pairs 2 --beats-box-kinds kick --beats-2-kinds snare,hat` sends the bass drum one way and the rest another |
+| `--beats-2-from-box`, `--beats-2-from-point`, `--beats-2-to-box`, `--beats-2-to-point` (and `-3-`, `-4-`) | | the boxes and points of pairs 2 to 4, as `--beats-from-box` and the others of the first. Unless said the start boxes are a band along the top (2), one down the left edge (3) and one down the right (4), all going to the first pair's default end box |
 | `--beats-follow` | 0.7 | how much the place a light ends at in the end box follows the place it started at in the start box, 0 (not at all) - 1 (the very same place of the box): higher, a light from the left more likely ends to the left, one from the top at the top, without it being sure before 1. At 0.25 two of three lights from the start box's left quarter end in the end box's left half, at 0.5 nine of ten. The end box is filled the same whatever this is. In the GUI "End follows start", the arrows on the preview showing it |
 | `--analyse` | | only find the music's notes and beats anew, into `analysis.json`; otherwise they are found once, when `--panel notes` first needs them, and kept |
 | `--words` | | the words, separated by `\|`; else `words.txt` in the song folder, else genres, moods, tempo and "Instrumental" from Mureka |

@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.66 (2026-12-11)
+
+- Beat lights: several pairs of a start box and an end box, up to four (`--beats-pairs`), each for
+  all kinds of beat or only for some (`--beats-box-kinds`, `--beats-2-kinds` to `-4-kinds`): the
+  bass drum can come from the bottom and the snare from the sides. A light takes one of the pairs
+  that are for its kind. In the GUI "Add a pair" and "Remove pair" under the preview, the boxes
+  numbered, and "Swap start and end" swaps the pair touched last. One pair gives the video it gave.
+- GUI: a box being dragged stays held where the pointer goes over other things on the preview.
+
 ## 0.9.65 (2026-12-11)
 
 - Stars: where they come from and how they spread. `--stars-x` and `--stars-y` move the place

@@ -1254,6 +1254,11 @@ BEATS_FROM_BOX = (-0.006, 0.85, 1.028, 0.145)
 BEATS_TO_BOX = (0.657, 0.621, 0.12, 0.053)
 BEATS_TO_POINT = (0.511, 0.529)
 
+# The start boxes of the pairs of boxes after the first (--beats-pairs): a
+# band along the top, one down the left edge and one down the right. Each
+# goes to the first pair's end box unless said
+BEATS_MORE_FROM = {2: (-0.006, 0.005, 1.028, 0.145), 3: (0.0, 0.1, 0.08, 0.8), 4: (0.92, 0.1, 0.08, 0.8)}
+
 # The colours of their own the kinds of beat have when none are given, by
 # kind and which of its two: the kick red, the snare blue
 BEATS_COLOURS = {("kick", "1"): "#ff0000", ("snare", "1"): "#2400ff"}
@@ -1323,7 +1328,8 @@ def beats_cfg(opts):
             "x": max(-2000.0, min(2000.0, opts.beats_x)),
             "boxes": {"from": opts.beats_from_box, "fromAt": opts.beats_from_point,
                       "to": opts.beats_to_box, "toAt": opts.beats_to_point,
-                      "follow": max(0.0, min(1.0, opts.beats_follow))} if not opts.beats_no_boxes else None,
+                      "follow": max(0.0, min(1.0, opts.beats_follow)),
+                      "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
             "colours": light_colours(opts, ""),
             "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
             "sense": {kind: round(max(0.0, min(1.0, getattr(opts, "beats_%s_sensitivity" % kind))) * 20)
@@ -1333,6 +1339,23 @@ def beats_cfg(opts):
             "kindBright": {kind: max(0.0, min(3.0, getattr(opts, "beats_%s_brightness" % kind)))
                            for kind in ("kick", "snare", "hat")},
             "strength": max(0.0, min(3.0, opts.beats_strength))}
+
+
+def box_pairs(opts):
+    """The pairs of boxes the lights go by, --beats-pairs of them: each its
+    start box and point, its end box and point, and the kinds of beat it
+    is for. The first is --beats-from-box and the others of that name."""
+
+    pairs = [{"from": opts.beats_from_box, "fromAt": opts.beats_from_point, "to": opts.beats_to_box,
+              "toAt": opts.beats_to_point, "kinds": opts.beats_box_kinds}]
+
+    for n in range(2, max(1, min(4, opts.beats_pairs)) + 1):
+        mine = {what: getattr(opts, "beats_%d_%s" % (n, what))
+                for what in ("from_box", "from_point", "to_box", "to_point", "kinds")}
+        pairs.append({"from": mine["from_box"], "fromAt": mine["from_point"], "to": mine["to_box"],
+                      "toAt": mine["to_point"], "kinds": mine["kinds"]})
+
+    return pairs
 
 
 def frame_box(text):
@@ -2596,6 +2619,30 @@ def build_parser():
     p.add_argument("--beats-to-point", type=box_point, default=list(BEATS_TO_POINT), metavar="X,Y",
                    help="where in --beats-to-box most lights go, as --beats-from-point (default %s)"
                         % ",".join("%g" % v for v in BEATS_TO_POINT))
+    p.add_argument("--beats-pairs", type=int, default=1, metavar="N",
+                   help="how many pairs of a start box and an end box the lights go by, 1 - 4 (default 1). A "
+                        "light takes one of the pairs that are for its kind of beat (--beats-box-kinds and "
+                        "--beats-2-kinds to -4-kinds), at random where there are several; a kind no pair is "
+                        "for takes any of them")
+    p.add_argument("--beats-box-kinds", type=beat_kinds, default=["kick", "snare", "hat"], metavar="KINDS",
+                   help="the kinds of beat whose lights go by the first pair of boxes, one or several of kick, "
+                        "snare and hat (default: all three)")
+
+    for n in (2, 3, 4):
+        p.add_argument("--beats-%d-from-box" % n, type=frame_box, default=list(BEATS_MORE_FROM[n]), metavar="L,T,W,H",
+                       help="the start box of pair %d of --beats-pairs, as --beats-from-box (default %s)"
+                            % (n, ",".join("%g" % v for v in BEATS_MORE_FROM[n])))
+        p.add_argument("--beats-%d-from-point" % n, type=box_point, default=[0.5, 0.5], metavar="X,Y",
+                       help="where in it most lights flare up, as --beats-from-point (default 0.5,0.5)")
+        p.add_argument("--beats-%d-to-box" % n, type=frame_box, default=list(BEATS_TO_BOX), metavar="L,T,W,H",
+                       help="the end box of pair %d, as --beats-to-box (default %s)"
+                            % (n, ",".join("%g" % v for v in BEATS_TO_BOX)))
+        p.add_argument("--beats-%d-to-point" % n, type=box_point, default=list(BEATS_TO_POINT), metavar="X,Y",
+                       help="where in it most lights go, as --beats-to-point (default %s)"
+                            % ",".join("%g" % v for v in BEATS_TO_POINT))
+        p.add_argument("--beats-%d-kinds" % n, type=beat_kinds, default=["kick", "snare", "hat"], metavar="KINDS",
+                       help="the kinds of beat whose lights go by pair %d (default: all three)" % n)
+
     p.add_argument("--beats-follow", type=float, default=0.7, metavar="PART",
                    help="how much the place a light goes to in the end box follows the place it started at "
                         "in the start box, 0 - 1 (default 0.7; 0: not at all, a light from the left of the "

@@ -82,13 +82,22 @@ window.setup = function (data) {
     }
 };
 
-// The two boxes while they are being moved in the GUI, before they are
-// settings: {from, fromAt, to, toAt}
+// The boxes while they are being moved in the GUI, before they are
+// settings: a list, for each pair of them {from, fromAt, to, toAt}
 window.boxes = function (now) {
 
-    if (boxed) {
-        Object.assign(boxed, now);
+    if (!boxed) {
+        return;
     }
+
+    boxed.pairs = boxed.pairs || [];
+
+    now.forEach(function (pair, i) {
+        boxed.pairs[i] = Object.assign(boxed.pairs[i] || {}, pair);
+    });
+
+    boxed.pairs.length = now.length;
+    Object.assign(boxed, now[0]);
 };
 
 // The lights as they are at this place of the song

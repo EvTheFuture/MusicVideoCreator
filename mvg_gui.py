@@ -125,7 +125,9 @@ PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics"}
 
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
-         "beats_kinds": ["kick", "snare", "hat"]}
+         "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
+         "beats_2_kinds": ["kick", "snare", "hat"], "beats_3_kinds": ["kick", "snare", "hat"],
+         "beats_4_kinds": ["kick", "snare", "hat"]}
 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
@@ -219,8 +221,18 @@ for _dest in ("beats_kinds", "beats_color_1", "beats_color_2", "beats_opacity", 
 
 # Where they start and go: by the two boxes drawn on the preview, or by the
 # places and distances of before
-for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow"):
+for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow", "beats_pairs"):
     SHOWN[_dest] = [alt + [["beats_no_boxes", "off", None]] for alt in LIGHTS]
+
+# The pairs of boxes after the first, each where there are that many, and
+# which beats the first is for where it is not the only one
+SHOWN["beats_box_kinds"] = [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", 1]] for alt in LIGHTS]
+
+for _n in (2, 3, 4):
+
+    for _what in ("kinds", "from_box", "from_point", "to_box", "to_point"):
+        SHOWN["beats_%d_%s" % (_n, _what)] = [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1]]
+                                              for alt in LIGHTS]
 
 for _dest in ("beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
               "beats_random_to_x", "beats_random_to_y"):
@@ -263,7 +275,10 @@ PARTS.update({_dest: "Stars" for _dest in (
 PARTS.update({_dest: "Colours for all kinds" for _dest in ("beats_color_1", "beats_chance_1", "beats_color_2",
                                                            "beats_chance_2")})
 PARTS.update({_dest: "Where they start and go" for _dest in (
-    "beats_no_boxes", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow",
+    "beats_no_boxes", "beats_pairs", "beats_box_kinds", "beats_from_box", "beats_from_point", "beats_to_box",
+    "beats_to_point", "beats_2_kinds", "beats_2_from_box", "beats_2_from_point", "beats_2_to_box", "beats_2_to_point",
+    "beats_3_kinds", "beats_3_from_box", "beats_3_from_point", "beats_3_to_box", "beats_3_to_point",
+    "beats_4_kinds", "beats_4_from_box", "beats_4_from_point", "beats_4_to_box", "beats_4_to_point", "beats_follow",
     "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
     "beats_random_to_x", "beats_random_to_y")})
 
@@ -292,8 +307,11 @@ GROUPS = [
                            "beats_depth"]
                     + [name for k in ("kick", "snare", "hat") for name in LIGHT_KIND[k]]
                     + ["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2",
-                       "beats_no_boxes", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
-                       "beats_follow", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y",
+                       "beats_no_boxes", "beats_pairs", "beats_box_kinds", "beats_from_box", "beats_from_point",
+                       "beats_to_box", "beats_to_point"]
+                    + ["beats_%d_%s" % (n, what) for n in (2, 3, 4)
+                       for what in ("kinds", "from_box", "from_point", "to_box", "to_point")]
+                    + ["beats_follow", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y",
                        "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
     ("Words", panel_is("words"), ["words", "words_every"]),
     ("Opening and end", None, ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
@@ -372,6 +390,7 @@ LABELS = {
     "beats_color_1": "Colour 1", "beats_chance_1": "Colour 1, chance", "beats_color_2": "Colour 2",
     "beats_chance_2": "Colour 2, chance", "beats_opacity": "Brightness", "beats_strength": "Beat strength shows", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
+    "beats_pairs": "Pairs of boxes", "beats_box_kinds": "Pair 1 is for",
     "beats_no_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
     "beats_to_box": "End box", "beats_to_point": "End box, most at", "beats_follow": "End follows start",
     "beats_from": "Come from", "beats_random_x": "Start random, across",
@@ -411,6 +430,15 @@ LABELS = {
     "preset": "Encoder preset", "crf": "CRF", "qp": "QP", "vaapi_device": "VAAPI device",
     "chrome": "Chromium binary", "no_sandbox": "Chromium without sandbox", "gpu": "Chromium draws on the GPU",
 }
+
+# The pairs of boxes after the first: named by their number
+for _n in (2, 3, 4):
+    LABELS.update({"beats_%d_kinds" % _n: "Pair %d is for" % _n, "beats_%d_from_box" % _n: "Pair %d, start box" % _n,
+                   "beats_%d_from_point" % _n: "Pair %d, start, most at" % _n,
+                   "beats_%d_to_box" % _n: "Pair %d, end box" % _n,
+                   "beats_%d_to_point" % _n: "Pair %d, end, most at" % _n})
+
+RANGES["beats_pairs"] = (1, 4, 1)
 
 # The beat lights' own settings for each kind of beat
 for _kind in ("kick", "snare", "hat"):

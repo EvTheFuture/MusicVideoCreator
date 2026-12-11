@@ -673,6 +673,15 @@ h1, h2, h3 {
     background: rgba(229, 164, 106, 0.09);
 }
 
+/* Several pairs: the one touched last over the others, those dashed */
+.lightBox.other {
+    border-style: dashed;
+}
+
+.lightBox.picked {
+    z-index: 2;
+}
+
 .lightBox .boxName {
     position: absolute;
     left: -1.5px;
@@ -2423,8 +2432,6 @@ dialog p {
                 <div class="moveGrip" data-part="viz" hidden title="Drag the spectrum to move it, the square at its corner to make it wider and higher. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
                 <div id="boxes" hidden>
                     <canvas id="boxFlow"></canvas>
-                    <div class="lightBox" data-box="from"><span class="boxName">Lights start</span></div>
-                    <div class="lightBox" data-box="to"><span class="boxName">Lights end</span></div>
                 </div>
                 <pre id="shotError" hidden></pre>
                 <iframe id="checkView" title="The lyric drum alone, live with the song" hidden></iframe>
@@ -2442,7 +2449,9 @@ dialog p {
                 <label id="videoLabel" title="The whole video in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the glow, the lyrics and the beat lights as the video has them, seen and heard without rendering. Settings change it after a moment. Drawn by this browser at the preview's size, so how smoothly it runs is the browser's doing, not the video's"><input type="checkbox" id="videoOn"> Video live</label>
                 <label id="liveLabel" hidden title="The beat lights alone in the preview's place, moving with the song as it plays: how they go with the music, seen and heard without rendering. Drawn as in the video, at the places of the last preview; settings and the boxes change them at once. With the lyric drum over them where the video has lyrics"><input type="checkbox" id="liveOn"> Lights live</label>
                 <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
-                <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way">Swap start and end</button>
+                <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way. Of the pair touched last, where there are several">Swap start and end</button>
+                <button class="btn" type="button" id="boxesAdd" hidden title="One more pair of a start box and an end box, four at most. A light takes one of the pairs that are for its kind of beat: which kinds a pair is for is set under Beat lights, Where they start and go">Add a pair</button>
+                <button class="btn" type="button" id="boxesRemove" hidden title="Takes away the pair of boxes touched last; those after it move up a number">Remove pair</button>
                 <label><input type="checkbox" id="auto" checked> Preview after changes</label>
                 <select class="field" id="previewHeight" aria-label="Preview size">
                     <option value="540">Draft, 540p</option>
@@ -5813,10 +5822,30 @@ function schedulePreview() {
 // lights) over the preview. edit: the boxes as drawn, in parts of the
 // frame, each [left, top, width, height] with its point [x, y] in parts of
 // the box; drag: what the pointer holds
-const LB = { edit: null, drag: null };
+const LB = { edit: null, drag: null, at: 0 };
 const GRIPS = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5] };
 
-for (const el of document.querySelectorAll(".lightBox")) {
+// The settings a pair of boxes is kept in, the first pair's named as when
+// there was one pair only
+function pairDests(n) {
+
+    const lead = n === 1 ? "beats_" : "beats_" + n + "_";
+
+    return { from: lead + "from_box", fromAt: lead + "from_point", to: lead + "to_box", toAt: lead + "to_point",
+             kinds: n === 1 ? "beats_box_kinds" : lead + "kinds" };
+}
+
+// How many pairs of boxes there are, as the settings are
+function pairsCount() {
+
+    return Math.max(1, Math.min(4, Math.round(Number(valueOf("beats_pairs")) || 1)));
+}
+
+// One box of a pair to take hold of: its name, its handles and its point
+function lightBoxEl(pair, which) {
+
+    const el = h("div", { class: "lightBox", "data-pair": String(pair), "data-box": which },
+                 h("span", { class: "boxName" }));
 
     for (const grip of Object.keys(GRIPS)) {
         el.append(h("i", { class: "grip", "data-grip": grip,
@@ -5827,6 +5856,8 @@ for (const el of document.querySelectorAll(".lightBox")) {
 
     el.append(h("i", { class: "boxPoint",
                        title: "Most lights here: half of them to each side of this point. Double click: back to the middle" }));
+
+    return el;
 }
 
 // Whether the boxes decide where the lights go, as the settings are
@@ -5852,8 +5883,13 @@ function numbersOf(dest, count) {
 function showBoxes() {
 
     const on = boxesInEffect();
+    const count = on ? pairsCount() : 1;
+    LB.at = Math.min(LB.at, count - 1);
     $("boxesLabel").hidden = !on;
     $("boxesSwap").hidden = !on;
+    $("boxesAdd").hidden = !on || count >= 4;
+    $("boxesRemove").hidden = !on || count < 2;
+    $("boxesRemove").textContent = "Remove pair " + (LB.at + 1);
     $("boxes").hidden = !(on && $("boxesOn").checked);
 
     if ($("boxes").hidden) {
@@ -5861,8 +5897,25 @@ function showBoxes() {
     }
 
     if (!LB.drag) {
-        LB.edit = { from: numbersOf("beats_from_box", 4), fromAt: numbersOf("beats_from_point", 2),
-                    to: numbersOf("beats_to_box", 4), toAt: numbersOf("beats_to_point", 2) };
+        LB.edit = [];
+
+        for (let n = 1; n <= count; n++) {
+            const d = pairDests(n);
+            LB.edit.push({ from: numbersOf(d.from, 4), fromAt: numbersOf(d.fromAt, 2),
+                           to: numbersOf(d.to, 4), toAt: numbersOf(d.toAt, 2) });
+        }
+
+        // A box to take hold of for each, made when their number changes
+        if (document.querySelectorAll(".lightBox").length !== count * 2) {
+
+            for (const el of document.querySelectorAll(".lightBox")) {
+                el.remove();
+            }
+
+            for (let i = 0; i < count; i++) {
+                $("boxes").append(lightBoxEl(i, "from"), lightBoxEl(i, "to"));
+            }
+        }
     }
 
     placeBoxes();
@@ -5871,10 +5924,22 @@ function showBoxes() {
 function placeBoxes() {
 
     const high = $("monitor").clientHeight;
+    const several = LB.edit.length > 1;
+    const names = [];
 
     for (const el of document.querySelectorAll(".lightBox")) {
-        const b = LB.edit[el.dataset.box];
-        const at = LB.edit[el.dataset.box + "At"];
+        const pair = Number(el.dataset.pair);
+        const b = LB.edit[pair][el.dataset.box];
+        const at = LB.edit[pair][el.dataset.box + "At"];
+        const kinds = valueOf(pairDests(pair + 1).kinds) || [];
+        const name = el.querySelector(".boxName");
+        el.classList.toggle("picked", several && pair === LB.at);
+        el.classList.toggle("other", several && pair !== LB.at);
+
+        // Its number and the beats it is for where there are several
+        name.textContent = !several ? (el.dataset.box === "from" ? "Lights start" : "Lights end")
+            : (el.dataset.box === "from" ? "Start " : "End ") + (pair + 1)
+              + (kinds.length && kinds.length < 3 ? ": " + kinds.join(", ") : "");
         el.style.left = b[0] * 100 + "%";
         el.style.top = b[1] * 100 + "%";
         el.style.width = b[2] * 100 + "%";
@@ -5888,6 +5953,21 @@ function placeBoxes() {
         const point = el.querySelector(".boxPoint");
         point.style.left = at[0] * 100 + "%";
         point.style.top = at[1] * 100 + "%";
+
+        // Boxes at one place (the pairs' end boxes, until they are moved):
+        // their names beside each other, not on each other
+        const where = Math.round(b[0] * 200) + "," + Math.round(b[1] * 200) + "," + el.classList.contains("low");
+        let aside = 0;
+
+        for (const before of names) {
+
+            if (before.where === where) {
+                aside += before.wide + 3;
+            }
+        }
+
+        name.style.marginLeft = aside + "px";
+        names.push({ where: where, wide: name.offsetWidth });
     }
 
     drawFlow();
@@ -5946,13 +6026,16 @@ function drawFlow() {
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, wide, high);
-    const E = LB.edit;
     const follow = Math.max(0, Math.min(1, Number(valueOf("beats_follow")) || 0));
     const start = "134, 211, 166";
     const end = "229, 164, 106";
     ctx.lineWidth = 1.25;
 
-    for (let n = 1; n <= 40; n++) {
+    // As many ways in all whatever the number of pairs, a pair at a time
+    const each = Math.max(12, Math.round(40 / LB.edit.length));
+
+    for (let n = 1; n <= each * LB.edit.length; n++) {
+        const E = LB.edit[Math.floor((n - 1) / each)];
         const ax = spreadNumber(n, 2);
         const ay = spreadNumber(n, 3);
         const sx = (E.from[0] + E.from[2] * aroundPoint(ax, E.fromAt[0])) * wide;
@@ -5999,21 +6082,86 @@ function boxesCommit() {
         }).join(",");
     };
 
-    pickSet({ beats_from_box: text(LB.edit.from), beats_from_point: text(LB.edit.fromAt),
-              beats_to_box: text(LB.edit.to), beats_to_point: text(LB.edit.toAt) });
+    const values = {};
+
+    LB.edit.forEach(function (pair, i) {
+        const d = pairDests(i + 1);
+        values[d.from] = text(pair.from);
+        values[d.fromAt] = text(pair.fromAt);
+        values[d.to] = text(pair.to);
+        values[d.toAt] = text(pair.toAt);
+    });
+
+    pickSet(values);
 }
 
 // The start box where the end box is and the other way round, each with
-// its point, at once
+// its point, at once: of the pair touched last
 $("boxesSwap").addEventListener("click", function () {
 
     if (!boxesInEffect() || LB.drag) {
         return;
     }
 
-    LB.edit = { from: numbersOf("beats_to_box", 4), fromAt: numbersOf("beats_to_point", 2),
-                to: numbersOf("beats_from_box", 4), toAt: numbersOf("beats_from_point", 2) };
-    boxesCommit();
+    const d = pairDests(Math.min(LB.at, pairsCount() - 1) + 1);
+    const values = {};
+    values[d.from] = numbersOf(d.to, 4).join(",");
+    values[d.fromAt] = numbersOf(d.toAt, 2).join(",");
+    values[d.to] = numbersOf(d.from, 4).join(",");
+    values[d.toAt] = numbersOf(d.fromAt, 2).join(",");
+    pickSet(values);
+    showBoxes();
+});
+
+// One more pair: its start box where the program has it unless said, its
+// end box where that of the pair touched last is, for all kinds of beat.
+// Said in full, so nothing is left of a pair of that number taken away
+// before
+$("boxesAdd").addEventListener("click", function () {
+
+    const count = pairsCount();
+
+    if (!boxesInEffect() || LB.drag || count >= 4) {
+        return;
+    }
+
+    const from = pairDests(Math.min(LB.at, count - 1) + 1);
+    const d = pairDests(count + 1);
+    const values = { beats_pairs: count + 1 };
+    values[d.from] = null;
+    values[d.fromAt] = null;
+    values[d.to] = numbersOf(from.to, 4).join(",");
+    values[d.toAt] = numbersOf(from.toAt, 2).join(",");
+    values[d.kinds] = null;
+    LB.at = count;
+    pickSet(values);
+    showBoxes();
+});
+
+// The pair touched last taken away: those after it a number up, and the
+// last number's settings as they are unless said
+$("boxesRemove").addEventListener("click", function () {
+
+    const count = pairsCount();
+
+    if (!boxesInEffect() || LB.drag || count < 2) {
+        return;
+    }
+
+    const values = { beats_pairs: count - 1 };
+
+    for (let n = Math.min(LB.at, count - 1) + 1; n <= count; n++) {
+        const d = pairDests(n);
+        const next = n < count ? pairDests(n + 1) : null;
+
+        for (const what of Object.keys(d)) {
+            values[d[what]] = !next ? null : what === "kinds" ? valueOf(next.kinds)
+                : numbersOf(next[what], what.endsWith("At") ? 2 : 4).join(",");
+        }
+    }
+
+    LB.at = Math.max(0, Math.min(LB.at, count - 2));
+    pickSet(values);
     showBoxes();
 });
 
@@ -6035,7 +6183,16 @@ $("boxesSwap").addEventListener("click", function () {
 
         ev.preventDefault();
         const which = el.dataset.box;
-        LB.drag = { which: which, x: ev.clientX, y: ev.clientY, box: LB.edit[which].slice(),
+        const pair = Number(el.dataset.pair);
+
+        // The pair it is of is the one the buttons are about, and on top
+        if (pair !== LB.at) {
+            LB.at = pair;
+            $("boxesRemove").textContent = "Remove pair " + (pair + 1);
+            placeBoxes();
+        }
+
+        LB.drag = { which: which, pair: pair, x: ev.clientX, y: ev.clientY, box: LB.edit[pair][which].slice(),
                     was: JSON.stringify(LB.edit),
                     grip: ev.target.dataset.grip || "",
                     kind: ev.target.classList.contains("boxPoint") ? "point"
@@ -6046,7 +6203,9 @@ $("boxesSwap").addEventListener("click", function () {
         ev.target.setPointerCapture(ev.pointerId);
     });
 
-    view.addEventListener("pointermove", function (ev) {
+    // Followed on the window, so a box held stays held where the pointer
+    // goes past it, over whatever else is there
+    window.addEventListener("pointermove", function (ev) {
         const d = LB.drag;
 
         if (!d) {
@@ -6056,11 +6215,11 @@ $("boxesSwap").addEventListener("click", function () {
         const r = $("monitor").getBoundingClientRect();
         const dx = (ev.clientX - d.x) / r.width;
         const dy = (ev.clientY - d.y) / r.height;
-        const b = LB.edit[d.which];
+        const b = LB.edit[d.pair][d.which];
         const keep = 0.03;
 
         if (d.kind === "point") {
-            const at = LB.edit[d.which + "At"];
+            const at = LB.edit[d.pair][d.which + "At"];
 
             if (b[2] > 0) {
                 at[0] = Math.max(0, Math.min(1, ((ev.clientX - r.left) / r.width - b[0]) / b[2]));
@@ -6094,7 +6253,7 @@ $("boxesSwap").addEventListener("click", function () {
     });
 
     for (const what of ["pointerup", "pointercancel"]) {
-        view.addEventListener(what, function () {
+        window.addEventListener(what, function () {
 
             if (LB.drag) {
                 const moved = LB.drag.was !== JSON.stringify(LB.edit);
@@ -6112,7 +6271,8 @@ $("boxesSwap").addEventListener("click", function () {
     view.addEventListener("dblclick", function (ev) {
 
         if (ev.target.classList.contains("boxPoint")) {
-            const at = LB.edit[ev.target.closest(".lightBox").dataset.box + "At"];
+            const el = ev.target.closest(".lightBox");
+            const at = LB.edit[Number(el.dataset.pair)][el.dataset.box + "At"];
             at[0] = 0.5;
             at[1] = 0.5;
             boxesCommit();
