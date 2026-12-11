@@ -1754,7 +1754,7 @@ def open_page(cdp, opts, page):
 # the song folder, for every preview and render after: analysis.json, with
 # the audio file they are of (name, size, time) and the way they were found
 ANALYSIS = "analysis.json"
-ANALYSIS_VERSION = 9
+ANALYSIS_VERSION = 10
 
 
 def audio_key(path):
@@ -1784,13 +1784,13 @@ def load_analysis(folder, audio):
 
 def tune_notes(track, sensitivity):
     """The music notes shown, of all the analysis found (its tune, each
-    with its place r, 0 the first to be shown: the tune's notes by
-    strength, then the softer starts between them). At the sensitivity
-    0.5 the usual ones: the tune's, at most 1.6 a second. Under it fewer,
-    down to a quarter of them at 0, the strongest; over it the rest too,
-    all there are at 1. Each with its kind by how long it is until the
-    next one shown: 2 a half note from 0.9 s, 4 a quarter from 0.5 s, 8 an
-    eighth. As tuneNotes in mvg_drum.html."""
+    with its voice, line, and its place r, 0 the first to be shown: the
+    voices' notes by strength, then the softer starts between them). At
+    the sensitivity 0.5 the usual ones: the voices' notes, at most 3 a
+    second. Under it fewer, down to a quarter of them at 0, the strongest;
+    over it the rest too, all there are at 1. Each with its kind by how
+    long it is until its voice's next one shown: 2 a half note from 0.9 s,
+    4 a quarter from 0.5 s, 8 an eighth. As tuneNotes in mvg_drum.html."""
 
     part = max(0.0, min(1.0, sensitivity))
     usual = track["usual"]
@@ -1804,8 +1804,9 @@ def tune_notes(track, sensitivity):
     out = []
 
     for j, o in enumerate(kept):
-        gap = kept[j + 1]["t"] - o["t"] if j + 1 < len(kept) else 1
-        out.append({"t": o["t"], "step": o["step"], "v": o["v"], "kind": 2 if gap >= 0.9 else 4 if gap >= 0.5 else 8})
+        gap = next((q["t"] - o["t"] for q in kept[j + 1:] if q["line"] == o["line"]), 1)
+        out.append({"t": o["t"], "step": o["step"], "v": o["v"], "kind": 2 if gap >= 0.9 else 4 if gap >= 0.5 else 8,
+                    "line": o["line"]})
 
     return out
 
@@ -2337,10 +2338,10 @@ def build_parser():
                         "round its spindle as it turns, the arm's head rides up and down and in and out on it, "
                         "and the light on it sways. 0: a flat record, still but for its label")
     p.add_argument("--notes-sensitivity", type=float, default=0.5, metavar="PART",
-                   help="how many of the notes found in the music are shown, 0 - 1 (default 0.5): at 0.5 the "
-                        "tune's, at most 1.6 a second; under it fewer, the strongest, a quarter of them at 0; "
-                        "over it the softer starts between them too, all there are at 1. The music is not "
-                        "gone through again for it")
+                   help="how many of the notes found in the music are shown, 0 - 1 (default 0.5): at 0.5 the two "
+                        "voices' notes, at most 3 a second; under it fewer, the strongest, a quarter of them "
+                        "at 0; over it the softer starts between them too, all there are at 1. The music is "
+                        "not gone through again for it")
     p.add_argument("--notes-travel", type=float, default=6.0, metavar="SECONDS",
                    help="how long a music note takes along the staff (default 6)")
     p.add_argument("--notes-wave", type=float, default=0.5, metavar="STRENGTH",

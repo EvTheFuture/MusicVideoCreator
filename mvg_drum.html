@@ -1060,10 +1060,10 @@ function senseStrict(level) {
     return Math.pow(4, 1 - 2 * level / (SENSES - 1));
 }
 
-// The notes shown of a tune's (each with t, step, v and its place r): the
-// first keep of them, each with its kind by how long it is until the next
-// (2 a half note from 0.9 s, 4 a quarter from 0.5 s, 8 an eighth). The
-// same as tune_notes in mvg_drum.py
+// The notes shown of a tune's (each with t, step, v, its voice line and its
+// place r): the first keep of them, each with its kind by how long it is
+// until its voice's next (2 a half note from 0.9 s, 4 a quarter from
+// 0.5 s, 8 an eighth). The same as tune_notes in mvg_drum.py
 function tuneNotes(tune, keep) {
 
     const kept = tune.filter(function (o) {
@@ -1071,9 +1071,17 @@ function tuneNotes(tune, keep) {
     });
 
     return kept.map(function (o, j) {
-        const next = j + 1 < kept.length ? kept[j + 1].t - o.t : 1;
+        let next = 1;
 
-        return { t: o.t, step: o.step, v: o.v, kind: next >= 0.9 ? 2 : next >= 0.5 ? 4 : 8 };
+        for (let q = j + 1; q < kept.length; q++) {
+
+            if (kept[q].line === o.line) {
+                next = kept[q].t - o.t;
+                break;
+            }
+        }
+
+        return { t: o.t, step: o.step, v: o.v, kind: next >= 0.9 ? 2 : next >= 0.5 ? 4 : 8, line: o.line };
     });
 }
 
@@ -1086,7 +1094,7 @@ function staffStep(f) {
 
     const midi = 69 + 12 * Math.log2(f / 440);
     const m = Math.round(midi);
-    let step = Math.floor(m / 12) * 7 + DIATONIC[((m % 12) + 12) % 12] - (4 * 7 + 2);
+    let step = Math.floor(m / 12) * 7 + DIATONIC[((m % 12) + 12) % 12] - (5 * 7 + 2);
 
     while (step > 10) {
         step -= 7;
@@ -1206,8 +1214,6 @@ function* melodySteps(job, spec, m, k, binHz) {
     // Per moment the strength of every pitch; per pitch at the moment in
     // hand its fundamental's, its loudest harmonic's and each harmonic's
     const sal = new Float32Array(m * count);
-    const pitch = new Float32Array(m);
-    const strength = new Float32Array(m);
     const fund = new Float32Array(count);
     const loudest = new Float32Array(count);
     const parts = new Float32Array(8);
@@ -1271,9 +1277,6 @@ function* melodySteps(job, spec, m, k, binHz) {
             }
         }
 
-        let best = -1;
-        let bestS = 0;
-
         for (let ci = first; ci < count; ci++) {
             let v = sal[own + ci];
 
@@ -1299,273 +1302,279 @@ function* melodySteps(job, spec, m, k, binHz) {
             }
 
             weighed[own + ci] = v;
+        }
+    }
 
-            if (v > bestS) {
-                bestS = v;
-                best = ci;
+    // Two voices are followed, each a line of its own as below: one in
+    // the lower part of the lead's pitches (D3 to B4) and one in the upper
+    // (C5 to E6). Where two instruments play, a guitar under an electric
+    // piano, each has its notes; one line through all the pitches would
+    // stay with the stronger and never show the other
+    const voiceIn = function* (from, to, line) {
+
+        // A pitch is there where it is strong for the voice: over a quarter of
+        // its strong moments' (the 90th percentile, of the moments with sound,
+        // of the strongest pitch the voice's part has)
+        const sorted = [];
+
+        for (let j = 0; j < m; j++) {
+            let top = 0;
+
+            for (let c = from; c <= to; c++) {
+                top = Math.max(top, weighed[j * count + c]);
+            }
+
+            if (top > 0) {
+                sorted.push(top);
             }
         }
 
-        // Of a pitch and the one an octave above it, both strongly there,
-        // the upper is more often the lead: a voice or instrument on top of
-        // the chords, with a chord's tone an octave under it that has its
-        // overtones on the lead's and so most of the strength. So the upper
-        // one is taken where it has over half of the lower one's strength
-        // and is a pitch of its own
-        while (best >= 0 && best + 36 < count && !under[best + 36] &&
-               sal[own + best + 36] > 0.5 * sal[own + best] && fund[best + 36] >= 0.3 * loudest[best + 36]) {
-            best += 36;
-            bestS = sal[own + best];
+        sorted.sort(function (a, b) {
+            return a - b;
+        });
+
+        const strong = sorted.length ? sorted[Math.floor(sorted.length * 0.9)] : 1;
+        const pitch = new Float32Array(m);
+        const strength = new Float32Array(m);
+
+        // The strongest pitch of each moment, taken for itself as above, is
+        // no tune where several voices sound (a guitar's picked chords, a
+        // lead over them, the overtones of a bass): it is now the one's and
+        // now the other's tone, each a true one, an octave or two apart, and
+        // the notes leap about as if thrown. A tune is a line: so the way
+        // through the song's moments is taken that holds the most strength
+        // for the least leaping. At each moment the way is at a pitch, or at
+        // rest keeping the pitch it rested from, so a line is picked up where
+        // it was left after a gap. A moment at a pitch counts its weighed
+        // strength (against the song's strong moments'), a moment at rest a
+        // quarter of that, as much as a pitch must have to be there at all.
+        // Going on to another pitch costs: nothing a third of a semitone away
+        // (a wavering tone), else 0.3 and as much again for every semitone,
+        // 6 at most, which is also what any pitch can be reached for from the
+        // best place there is (a new line somewhere else). Beginning and
+        // ending a rest costs 0.2 together
+        const lines = to - from + 1;
+        const ways = 2 * lines;
+        const upTo = new Float32Array(ways);
+        const before = new Float32Array(ways);
+        const cameFrom = new Int16Array(m * ways);
+        const most = 6;
+        const reach = Math.min(lines - 1, 63);
+        const leap = new Float32Array(lines);
+
+        for (let d = 0; d < lines; d++) {
+            leap[d] = d <= 1 ? 0 : Math.min(most, 0.3 + 0.1 * d);
         }
-
-        if (best > first && best < count - 1) {
-            const a = sal[own + best - 1];
-            const b = sal[own + best];
-            const c = sal[own + best + 1];
-            const d = a - 2 * b + c;
-            pitch[j] = cands[best].midi + (d !== 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / d)) : 0) / 3;
-        } else {
-            pitch[j] = best >= 0 ? cands[best].midi : 0;
-        }
-
-        strength[j] = bestS;
-    }
-
-    // A pitch is there where it is strong for the song: over a quarter of
-    // its strong moments' (the 90th percentile of the moments with sound)
-    const sorted = Array.from(strength).filter(function (v) {
-        return v > 0;
-    }).sort(function (a, b) {
-        return a - b;
-    });
-    const strong = sorted.length ? sorted[Math.floor(sorted.length * 0.9)] : 1;
-
-    // The strongest pitch of each moment, taken for itself as above, is
-    // no tune where several voices sound (a guitar's picked chords, a
-    // lead over them, the overtones of a bass): it is now the one's and
-    // now the other's tone, each a true one, an octave or two apart, and
-    // the notes leap about as if thrown. A tune is a line: so the way
-    // through the song's moments is taken that holds the most strength
-    // for the least leaping. At each moment the way is at a pitch, or at
-    // rest keeping the pitch it rested from, so a line is picked up where
-    // it was left after a gap. A moment at a pitch counts its weighed
-    // strength (against the song's strong moments'), a moment at rest a
-    // quarter of that, as much as a pitch must have to be there at all.
-    // Going on to another pitch costs: nothing a third of a semitone away
-    // (a wavering tone), else 0.3 and as much again for every semitone,
-    // 6 at most, which is also what any pitch can be reached for from the
-    // best place there is (a new line somewhere else). Beginning and
-    // ending a rest costs 0.2 together
-    const lines = count - first;
-    const ways = 2 * lines;
-    const upTo = new Float32Array(ways);
-    const before = new Float32Array(ways);
-    const cameFrom = new Int16Array(m * ways);
-    const most = 6;
-    const reach = Math.min(lines - 1, 63);
-    const leap = new Float32Array(lines);
-
-    for (let d = 0; d < lines; d++) {
-        leap[d] = d <= 1 ? 0 : Math.min(most, 0.3 + 0.1 * d);
-    }
-
-    for (let j = 0; j < m; j++) {
-
-        if (j % 300 === 0) {
-            job.done += 300;
-            yield;
-        }
-
-        let top = -1e9;
-        let topAt = 0;
-
-        for (let c = 0; c < ways; c++) {
-
-            if (before[c] > top) {
-                top = before[c];
-                topAt = c;
-            }
-        }
-
-        for (let c = 0; c < lines; c++) {
-            let best = top - most - 0.2;
-            let at = topAt;
-
-            for (let c2 = Math.max(0, c - reach); c2 <= Math.min(lines - 1, c + reach); c2++) {
-                const cost = leap[Math.abs(c - c2)];
-
-                if (before[c2] - cost > best) {
-                    best = before[c2] - cost;
-                    at = c2;
-                }
-
-                if (before[lines + c2] - 0.2 - cost > best) {
-                    best = before[lines + c2] - 0.2 - cost;
-                    at = lines + c2;
-                }
-            }
-
-            upTo[c] = best + weighed[j * count + first + c] / strong;
-            cameFrom[j * ways + c] = at;
-
-            if (before[lines + c] >= before[c] - 0.2) {
-                upTo[lines + c] = before[lines + c] + 0.25;
-                cameFrom[j * ways + lines + c] = lines + c;
-            } else {
-                upTo[lines + c] = before[c] - 0.2 + 0.25;
-                cameFrom[j * ways + lines + c] = c;
-            }
-        }
-
-        before.set(upTo);
-    }
-
-    let way = 0;
-
-    for (let c = 0; c < ways; c++) {
-
-        if (before[c] > before[way]) {
-            way = c;
-        }
-    }
-
-    for (let j = m - 1; j >= 0; j--) {
-        pitch[j] = way < lines ? cands[first + way].midi : 0;
-        strength[j] = way < lines ? weighed[j * count + first + way] : 0;
-        way = cameFrom[j * ways + way];
-    }
-
-    const voiced = function (j) {
-        return strength[j] > strong * 0.25;
-    };
-
-    // The pitch at each moment, steadied: the median of its neighbours
-    const smooth = new Float32Array(m);
-    const nBuf = new Float32Array(8);
-
-    for (let j = 0; j < m; j++) {
-        let n = 0;
-
-        for (let t = Math.max(0, j - 2); t <= Math.min(m - 1, j + 2); t++) {
-
-            if (voiced(t)) {
-                nBuf[n++] = pitch[t];
-            }
-        }
-
-        smooth[j] = n ? medianOf(nBuf, n) : 0;
-    }
-
-    // How strongly the pitch p is there at moment j (its candidate and
-    // the ones a third of a semitone either side)
-    const salAt = function (p, j) {
-
-        if (j < 0 || j >= m) {
-            return 0;
-        }
-
-        const ci = Math.round((p - lowM) * 3);
-        let v = 0;
-
-        for (let c = Math.max(0, ci - 1); c <= Math.min(count - 1, ci + 1); c++) {
-            v = Math.max(v, sal[j * count + c]);
-        }
-
-        return v;
-    };
-
-    // How many of the moments from j on hold the pitch p
-    const held = function (j, p) {
-        let n = 0;
-
-        while (j + n < m && voiced(j + n) && Math.abs(smooth[j + n] - p) < 0.6) {
-            n++;
-        }
-
-        return n;
-    };
-
-    // A note starts where its pitch is held a few moments (70 ms) and is
-    // new: much stronger than a moment before (a tenth of a second, as
-    // long as the spectrum's window). Where the lead stops and the chords
-    // under it are what is heard, their pitch takes over without a note:
-    // it was there before. The same pitch struck again is a note too, as
-    // it comes back stronger. newer: by how much stronger, 1.8 times for
-    // the tune's notes
-    const hold = 3;
-    const back = 5;
-    const notesBy = function (newer) {
-
-        const notes = [];
-        let cur = 0;
-        let since = 0;
 
         for (let j = 0; j < m; j++) {
 
-            if (!voiced(j)) {
-                cur = 0;
-                continue;
+            if (j % 300 === 0) {
+                job.done += 300;
+                yield;
             }
 
-            const p = smooth[j];
-            since++;
+            let top = -1e9;
+            let topAt = 0;
 
-            if (held(j, p) < hold) {
-                continue;
+            for (let c = 0; c < ways; c++) {
+
+                if (before[c] > top) {
+                    top = before[c];
+                    topAt = c;
+                }
             }
 
-            let now = 0;
-            let before = 0;
+            for (let c = 0; c < lines; c++) {
+                let best = top - most - 0.2;
+                let at = topAt;
 
-            for (let t = j; t < j + hold; t++) {
-                now = Math.max(now, salAt(p, t));
+                for (let c2 = Math.max(0, c - reach); c2 <= Math.min(lines - 1, c + reach); c2++) {
+                    const cost = leap[Math.abs(c - c2)];
+
+                    if (before[c2] - cost > best) {
+                        best = before[c2] - cost;
+                        at = c2;
+                    }
+
+                    if (before[lines + c2] - 0.2 - cost > best) {
+                        best = before[lines + c2] - 0.2 - cost;
+                        at = lines + c2;
+                    }
+                }
+
+                upTo[c] = best + weighed[j * count + from + c] / strong;
+                cameFrom[j * ways + c] = at;
+
+                if (before[lines + c] >= before[c] - 0.2) {
+                    upTo[lines + c] = before[lines + c] + 0.25;
+                    cameFrom[j * ways + lines + c] = lines + c;
+                } else {
+                    upTo[lines + c] = before[c] - 0.2 + 0.25;
+                    cameFrom[j * ways + lines + c] = c;
+                }
             }
 
-            for (let t = j - back; t < j - back + hold; t++) {
-                before = Math.max(before, salAt(p, t));
-            }
+            before.set(upTo);
+        }
 
-            const fresh = now > newer * before;
-            const moved = !cur || Math.abs(p - cur) >= 0.6;
+        let way = 0;
 
-            if (fresh && (moved || since > hold)) {
-                notes.push({ i: j, midi: p, v: now / Math.max(1e-9, strong) });
-                since = 0;
-                cur = p;
-                j += hold - 1;
-            } else if (moved) {
-                cur = p;
+        for (let c = 0; c < ways; c++) {
+
+            if (before[c] > before[way]) {
+                way = c;
             }
         }
 
-        return notes;
+        for (let j = m - 1; j >= 0; j--) {
+            pitch[j] = way < lines ? cands[from + way].midi : 0;
+            strength[j] = way < lines ? weighed[j * count + from + way] : 0;
+            way = cameFrom[j * ways + way];
+        }
+
+        const voiced = function (j) {
+            return strength[j] > strong * 0.25;
+        };
+
+        // The pitch at each moment, steadied: the median of its neighbours
+        const smooth = new Float32Array(m);
+        const nBuf = new Float32Array(8);
+
+        for (let j = 0; j < m; j++) {
+            let n = 0;
+
+            for (let t = Math.max(0, j - 2); t <= Math.min(m - 1, j + 2); t++) {
+
+                if (voiced(t)) {
+                    nBuf[n++] = pitch[t];
+                }
+            }
+
+            smooth[j] = n ? medianOf(nBuf, n) : 0;
+        }
+
+        // How strongly the pitch p is there at moment j (its candidate and
+        // the ones a third of a semitone either side)
+        const salAt = function (p, j) {
+
+            if (j < 0 || j >= m) {
+                return 0;
+            }
+
+            const ci = Math.round((p - lowM) * 3);
+            let v = 0;
+
+            for (let c = Math.max(0, ci - 1); c <= Math.min(count - 1, ci + 1); c++) {
+                v = Math.max(v, sal[j * count + c]);
+            }
+
+            return v;
+        };
+
+        // How many of the moments from j on hold the pitch p
+        const held = function (j, p) {
+            let n = 0;
+
+            while (j + n < m && voiced(j + n) && Math.abs(smooth[j + n] - p) < 0.6) {
+                n++;
+            }
+
+            return n;
+        };
+
+        // A note starts where its pitch is held a few moments (70 ms) and is
+        // new: much stronger than a moment before (a tenth of a second, as
+        // long as the spectrum's window). Where the lead stops and the chords
+        // under it are what is heard, their pitch takes over without a note:
+        // it was there before. The same pitch struck again is a note too, as
+        // it comes back stronger. newer: by how much stronger, 1.8 times for
+        // the tune's notes
+        const hold = 3;
+        const back = 5;
+        const notesBy = function (newer) {
+
+            const notes = [];
+            let cur = 0;
+            let since = 0;
+
+            for (let j = 0; j < m; j++) {
+
+                if (!voiced(j)) {
+                    cur = 0;
+                    continue;
+                }
+
+                const p = smooth[j];
+                since++;
+
+                if (held(j, p) < hold) {
+                    continue;
+                }
+
+                let now = 0;
+                let before = 0;
+
+                for (let t = j; t < j + hold; t++) {
+                    now = Math.max(now, salAt(p, t));
+                }
+
+                for (let t = j - back; t < j - back + hold; t++) {
+                    before = Math.max(before, salAt(p, t));
+                }
+
+                const fresh = now > newer * before;
+                const moved = !cur || Math.abs(p - cur) >= 0.6;
+
+                if (fresh && (moved || since > hold)) {
+                    notes.push({ i: j, midi: p, v: now / Math.max(1e-9, strong) });
+                    since = 0;
+                    cur = p;
+                    j += hold - 1;
+                } else if (moved) {
+                    cur = p;
+                }
+            }
+
+            return notes;
+        };
+
+        // The softer starts besides, where a pitch comes back only a third
+        // stronger: shown at a higher sensitivity only. Those a quarter second
+        // or more from every note of the tune
+        // (moments are a quarter of the spectrum's window apart)
+        const notes = notesBy(1.8);
+        const soft = [];
+        const near = 0.25 * 4 * binHz;
+        let at = 0;
+
+        for (const o of notesBy(1.3)) {
+
+            while (at < notes.length && notes[at].i < o.i - near) {
+                at++;
+            }
+
+            if ((at < notes.length && Math.abs(notes[at].i - o.i) < near) ||
+                (at > 0 && Math.abs(notes[at - 1].i - o.i) < near)) {
+                continue;
+            }
+
+            o.soft = true;
+            soft.push(o);
+        }
+        const all = notes.concat(soft);
+
+        for (const o of all) {
+            o.line = line;
+        }
+
+        return all;
     };
 
-    // The softer starts besides, where a pitch comes back only a third
-    // stronger: shown at a higher sensitivity only. Those a quarter second
-    // or more from every note of the tune
-    // (moments are a quarter of the spectrum's window apart)
-    const notes = notesBy(1.8);
-    const soft = [];
-    const near = 0.25 * 4 * binHz;
-    let at = 0;
+    const split = (72 - lowM) * 3;
+    const low = yield* voiceIn(first, split - 1, 0);
+    const high = yield* voiceIn(split, count - 1, 1);
 
-    for (const o of notesBy(1.3)) {
-
-        while (at < notes.length && notes[at].i < o.i - near) {
-            at++;
-        }
-
-        if ((at < notes.length && Math.abs(notes[at].i - o.i) < near) ||
-            (at > 0 && Math.abs(notes[at - 1].i - o.i) < near)) {
-            continue;
-        }
-
-        o.soft = true;
-        soft.push(o);
-    }
-
-    return notes.concat(soft);
+    return low.concat(high);
 }
 
 // The analysis, a step at a time (yield after every 300 moments), so it can
@@ -1615,7 +1624,7 @@ function* trackSteps(job) {
     const spec = new Float32Array(m * k);
 
     // Three passes over the melody's moments: spectra, drums out, pitch
-    job.total = 4 * m;
+    job.total = 5 * m;
     job.done = 0;
 
     for (let j = 0; j < m; j++) {
@@ -1712,10 +1721,9 @@ function* trackSteps(job) {
         return Math.round(i * hopS * 1000) / 1000;
     };
 
-    // The lead's notes: no closer than a quarter second (of two closer,
-    // the stronger), and the strongest only, at most 1.6 a second, so the
-    // staff reads as a melody and not a crowd. Its moments are half a hop
-    // apart, counted here in hops
+    // Each voice's notes: no closer than 0.15 s (of two closer, the
+    // stronger), so a quick run still has its notes. Their moments are
+    // half a hop apart, counted here in hops
     const spacedOf = function (some) {
 
         const spaced = [];
@@ -1729,7 +1737,7 @@ function* trackSteps(job) {
 
             const last = spaced[spaced.length - 1];
 
-            if (last && (o.i - last.i) * hopS < 0.25) {
+            if (last && (o.i - last.i) * hopS < 0.15) {
 
                 if (o.v > last.v) {
                     spaced[spaced.length - 1] = o;
@@ -1744,39 +1752,76 @@ function* trackSteps(job) {
         return spaced;
     };
 
-    // The tune's notes, and the softer starts between them, which are
-    // for a higher sensitivity
-    const firm = spacedOf(lead.filter(function (o) {
-        return !o.soft;
-    }));
-    const soft = spacedOf(lead.filter(function (o) {
-        return o.soft;
-    }));
+    // The voices' notes, and the softer starts between them, which are
+    // for a higher sensitivity. A voice is put on the staff as a whole:
+    // by so many octaves that its middle note is at the staff's (the low
+    // voice's a little under, the high one's a little over), since the
+    // staff holds less than the lead's pitches and a line folded into it
+    // note by note leaps where it only steps
+    let firm = [];
+    let soft = [];
+
+    for (const line of [0, 1]) {
+        const mine = spacedOf(lead.filter(function (o) {
+            return !o.soft && o.line === line;
+        }));
+        const more = spacedOf(lead.filter(function (o) {
+            return o.soft && o.line === line;
+        }));
+        const pitches = mine.concat(more).map(function (o) {
+            return o.midi;
+        });
+        const lift = 12 * Math.round(((line ? 76 : 67) - partOf(pitches, 0.5)) / 12);
+
+        for (const o of mine.concat(more)) {
+            o.step = staffStep(440 * Math.pow(2, (o.midi + lift - 69) / 12));
+        }
+
+        firm = firm.concat(mine);
+        soft = soft.concat(more);
+    }
+
     const every = firm.concat(soft).sort(function (x, y) {
-        return x.i - y.i;
+        return x.i - y.i || x.line - y.line;
     });
 
     // All of them are kept (tune), each with its place among them (r, 0
-    // the first to be shown): the tune's by strength, then the softer
-    // starts by strength. How many are shown is the video's to say
-    // (--notes-sensitivity, see tune_notes in mvg_drum.py): shown of them
-    // when nothing is said, which is the tune's, at most 1.6 a second.
-    // notes is the tune as shown then
+    // the first to be shown): the voices' notes by strength, each by its
+    // place among its own voice's (among), so the same part of both voices
+    // is shown; then the softer starts likewise. How
+    // many are shown is the video's to say (--notes-sensitivity, see
+    // tune_notes in mvg_drum.py): shown of them when nothing is said,
+    // which is the voices' notes, at most 3 a second. notes is the tune
+    // as shown then
+    for (const some of [firm, soft]) {
+
+        for (const line of [0, 1]) {
+            const mine = some.filter(function (o) {
+                return o.line === line;
+            }).sort(function (x, y) {
+                return y.v - x.v || x.i - y.i;
+            });
+
+            mine.forEach(function (o, j) {
+                o.among = (j + 0.5) / mine.length;
+            });
+        }
+    }
+
     const order = every.map(function (o, j) {
         return j;
     }).sort(function (x, y) {
-        return (every[x].soft ? 1 : 0) - (every[y].soft ? 1 : 0) || every[y].v - every[x].v || x - y;
+        return (every[x].soft ? 1 : 0) - (every[y].soft ? 1 : 0) || every[x].among - every[y].among || x - y;
     });
     const tune = every.map(function (o) {
-        return { t: ms(o.i), step: staffStep(440 * Math.pow(2, (o.midi - 69) / 12)),
-                 v: Math.round(Math.min(1, o.v) * 100) / 100, r: 0 };
+        return { t: ms(o.i), step: o.step, v: Math.round(Math.min(1, o.v) * 100) / 100, r: 0, line: o.line };
     });
 
     order.forEach(function (j, r) {
         tune[j].r = r;
     });
 
-    const shown = Math.min(firm.length, Math.floor(1.6 * secs));
+    const shown = Math.min(firm.length, Math.floor(3 * secs));
     const notes = tuneNotes(tune, shown);
 
     // What each range holds between its hits: a low part of what it holds

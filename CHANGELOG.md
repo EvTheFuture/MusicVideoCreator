@@ -2,6 +2,19 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.57 (2026-12-11)
+
+- Music notes: two voices are followed where there was one line, a lower (D3 to B4) and an upper
+  (C5 to E6), each as a line of its own. One line through all pitches stayed with the stronger
+  instrument and never showed the other, a guitar under an electric piano say.
+- Music notes: more of them and quicker. Notes of a voice may be 0.15 s apart (0.25 before), and
+  at the usual sensitivity up to 3 a second are shown (1.6 before). `--notes-sensitivity` shows the
+  same part of both voices.
+- Music notes: a voice is put on the staff as a whole, by octaves, the lower voice in the staff's
+  lower half and the upper in its upper. Each note was folded into the staff for itself, so a line
+  that only stepped down past the staff's range leapt up a seventh.
+- Songs analysed before are analysed again at their next preview or video.
+
 ## 0.9.56 (2026-12-11)
 
 - The record can be moved and sized: `--vinyl-x` and `--vinyl-y` (parts of the frame's width and
