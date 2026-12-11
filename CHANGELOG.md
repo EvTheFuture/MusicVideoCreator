@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.81 (2026-12-11)
+
+- `--fx-over-spectrum`: the stars no longer show through a see-through spectrum. What it takes
+  away went by how solid the spectrum is drawn, so a spectrum of low opacity, the soft glow of
+  the ring's bars and the wave's filling let them through. It now goes by the setting alone: the
+  ring is one band as far out as its bars reach, the bars and the wave their shapes made solid.
+
 ## 0.9.80 (2026-12-11)
 
 - GUI: the stars' point could not be taken hold of where it lay on the record or the large

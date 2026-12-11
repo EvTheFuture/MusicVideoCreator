@@ -4014,7 +4014,10 @@ function depthBar(p, len, width, c) {
 }
 
 // (erase: not the ring itself but what is under it taken away by so much,
-// 0 - 1, in the ring's shape: the stars or the bokeh, --fx-over-spectrum)
+// 0 - 1: the stars or the bokeh, --fx-over-spectrum. In the ring's shape,
+// but solid: each bar as wide as its place along the edge and without its
+// see-through glow, so the bars close up to one band as far out as each
+// reaches, and what is under the ring is gone however faint the ring is)
 function drawRing(erase) {
 
     const count = ring.length;
@@ -4067,6 +4070,16 @@ function drawRing(erase) {
         const x1 = p[0] + dx * reachLen;
         const y1 = p[1] + dy * reachLen;
 
+        if (erase) {
+            g.strokeStyle = "#000";
+            g.lineWidth = width / 0.55 * 1.08;
+            g.beginPath();
+            g.moveTo(p[0], p[1]);
+            g.lineTo(x1, y1);
+            g.stroke();
+            continue;
+        }
+
         if (CFG.ringFrom === "center") {
             depthBar(p, len, width * 1.6, c);
             continue;
@@ -4084,7 +4097,7 @@ function drawRing(erase) {
         g.lineTo(x1, y1);
         g.stroke();
 
-        g.strokeStyle = rgba(lighter(c, 0.15), erase ? 1 : 0.9);
+        g.strokeStyle = rgba(lighter(c, 0.15), 0.9);
         g.lineWidth = width;
         g.beginPath();
         g.moveTo(x0, y0);
@@ -4097,10 +4110,37 @@ function drawRing(erase) {
 }
 
 // The moving background fainter where the spectrum is (--fx-over-spectrum
-// below 1): what is drawn of it so far is taken away in the very shapes
-// the spectrum has in this frame, by as much as the spectrum is there. The
-// bars and the wave by their own canvases, drawn before for that; the ring
-// by being drawn once more as a hole
+// below 1): what is drawn of it so far is taken away in the shapes the
+// spectrum has in this frame. By what the setting says alone, not by how
+// see-through the spectrum is (its opacity, the soft parts of its bars and
+// the wave's filling): through a faint spectrum the stars would show all
+// the more. The bars and the wave by their own canvases, drawn before for
+// that and made solid; the ring by being drawn once more as a hole
+const solidMasks = {};
+
+// A layer's picture with its see-through parts made nearly solid: laid
+// over itself eight times, which leaves a tenth see-through of what was
+// three quarters see-through, and nothing where nothing is drawn
+function solidOf(name, layer) {
+
+    const c = solidMasks[name] || document.createElement("canvas");
+    solidMasks[name] = c;
+
+    if (c.width !== layer.c.width || c.height !== layer.c.height) {
+        c.width = layer.c.width;
+        c.height = layer.c.height;
+    }
+
+    const mc = c.getContext("2d");
+    mc.clearRect(0, 0, c.width, c.height);
+
+    for (let i = 0; i < 8; i++) {
+        mc.drawImage(layer.c, 0, 0);
+    }
+
+    return c;
+}
+
 function fxUnderSpectrum() {
 
     const less = 1 - CFG.fxOverSpectrum;
@@ -4111,21 +4151,20 @@ function fxUnderSpectrum() {
 
     g.save();
     g.globalCompositeOperation = "destination-out";
+    g.globalAlpha = less;
 
     if (hasBars) {
-        g.globalAlpha = less * specAlpha;
-        g.drawImage(barsLayer.c, parseFloat(barsLayer.c.style.left), parseFloat(barsLayer.c.style.top));
+        g.drawImage(solidOf("bars", barsLayer), parseFloat(barsLayer.c.style.left), parseFloat(barsLayer.c.style.top));
     }
 
     if (hasWave) {
-        g.globalAlpha = less * waveAlpha;
-        g.drawImage(waveLayer.c, parseFloat(waveLayer.c.style.left), parseFloat(waveLayer.c.style.top));
+        g.drawImage(solidOf("wave", waveLayer), parseFloat(waveLayer.c.style.left), parseFloat(waveLayer.c.style.top));
     }
 
     g.restore();
 
-    if (hasRing && less * specAlpha > 0) {
-        drawRing(less * specAlpha);
+    if (hasRing) {
+        drawRing(less);
     }
 }
 

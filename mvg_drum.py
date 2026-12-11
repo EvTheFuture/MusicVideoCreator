@@ -2319,8 +2319,9 @@ def build_parser():
     p.add_argument("--fx-over-spectrum", type=float, default=1.0, metavar="PART",
                    help="effect strength where the spectrum is drawn, 0 - 1 (default 1): how much of the stars "
                         "or the bokeh shows through the ring around the cover, the bars and the wave. 1 all "
-                        "of it, as before; 0 none, the effect is cut out in the spectrum's very shape as it "
-                        "moves")
+                        "of it, as before; 0 none: the effect is cut out where the spectrum is, as it moves, "
+                        "however see-through the spectrum itself is (--spectrum-opacity), the ring as one "
+                        "band as far out as its bars reach")
     p.add_argument("--stars-count", type=int, default=360, metavar="N",
                    help="with --fx stars: how many stars there are, 10 - 3000 (default 360)")
     p.add_argument("--stars-size", type=float, default=1.0, metavar="TIMES",
