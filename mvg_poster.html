@@ -458,6 +458,77 @@ function fit(el, width, height, lines, most) {
     return lo;
 }
 
+// The title on exactly so many rows (--rows): the words broken where the
+// widest row is as narrow as it can be, and among such breaks where the
+// rows are most alike, so they are as large as that many rows let them be.
+// The breaks are then the text's own and the flow makes none. Fewer words
+// than rows: a row for each word
+function inRows(el, text, rows) {
+
+    const words = text.split(" ").filter(Boolean);
+    const count = Math.min(rows, words.length);
+    el.style.whiteSpace = "pre";
+    el.style.textWrap = "nowrap";
+
+    if (count < 2) {
+        el.textContent = words.join(" ");
+
+        return;
+    }
+
+    // How wide each run of words is, measured in the title's own type
+    const probe = document.createElement("span");
+    el.textContent = "";
+    el.style.fontSize = "100px";
+    el.append(probe);
+    const wide = function (from, to) {
+        probe.textContent = words.slice(from, to).join(" ");
+
+        return probe.getBoundingClientRect().width;
+    };
+
+    // The best breaking of the first so many words into so many rows: by
+    // its widest row, then by how unlike its rows are
+    const best = [];
+
+    for (let k = 1; k <= count; k++) {
+        best[k] = [];
+
+        for (let to = k; to <= words.length - (count - k); to++) {
+
+            if (k === 1) {
+                const w = wide(0, to);
+                best[k][to] = { widest: w, squares: w * w, at: [] };
+                continue;
+            }
+
+            for (let from = k - 1; from < to; from++) {
+                const before = best[k - 1][from];
+                const w = wide(from, to);
+                const now = { widest: Math.max(before.widest, w), squares: before.squares + w * w,
+                              at: before.at.concat(from) };
+                const had = best[k][to];
+
+                if (!had || now.widest < had.widest - 0.5 ||
+                        (now.widest < had.widest + 0.5 && now.squares < had.squares)) {
+                    best[k][to] = now;
+                }
+            }
+        }
+    }
+
+    const cuts = best[count][words.length].at.concat(words.length);
+    const lines = [];
+    let from = 0;
+
+    for (const to of cuts) {
+        lines.push(words.slice(from, to).join(" "));
+        from = to;
+    }
+
+    el.textContent = lines.join("\n");
+}
+
 // ---------------------------------------------------------------- bending
 
 // How far the arc reaches for a bend of 1: the widest line spans this
@@ -505,6 +576,12 @@ function bend(el, amount) {
     const lines = [];
 
     rects.forEach(function (r, i) {
+
+        // A break of the text's own (--rows) is no letter of a line
+        if (chars[i] === "\n") {
+            return;
+        }
+
         const last = lines[lines.length - 1];
 
         if (!last || Math.abs(r.top - last.top) > r.height * 0.5) {
@@ -811,9 +888,15 @@ function layout() {
             ") 0%, rgba(0,0,0," + (a * 0.55).toFixed(2) + ") 32%, rgba(0,0,0,0) 62%)";
     }
 
-    // At most the lines asked for, one for a single arched line
+    // At most the lines asked for, one for a single arched line; or on
+    // exactly the rows asked for, broken here and not by the flow
     if (CFG.maxLines) {
         box.lines = CFG.maxLines;
+    }
+
+    if (CFG.rows) {
+        inRows(title, title.textContent, CFG.rows);
+        box.lines = CFG.rows;
     }
 
     // The avatar keeps its room: where it would reach into the words' box,

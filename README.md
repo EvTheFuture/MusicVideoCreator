@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.66, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.67, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -422,6 +422,7 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 | `--text`, `--line`, `--caps` | other big words, a short line above them such as "Lyric video", capitals |
 | `--arch BEND` | the big words along an arc: 0 - 1 like a rainbow, the ends lower (0.4 is gentle), 0 - -1 like a smile. With `--lines 1` the title stays one arched line |
 | `--lines N` | at most this many lines of big words, 1 - 4 |
+| `--rows N` | the big words on exactly this many rows, 1 - 4: the breaks fall between the words where the rows come out most alike in width, so the words are as large as that many rows let them be. A title of fewer words has a row for each word. Without it the words take as few lines as they fit best in, `--lines` at most. In the GUI "Rows" |
 | `--text-scale PART`, `--text-x PX`, `--text-y PX` | the big words' size as part of the largest that fits (0.3 - 1), and moved right and down from their place. In the GUI "Move right" and "Move down" reach across the whole picture (1200 px either way, 700 px up or down); for the title along the bottom of a full picture `--text-position bottom` ("Words at: Bottom", with the other settings of the words) is the nearer way, as the darkening behind the words goes with it |
 | `--artist NAME`, `--no-artist` | the "by" line's name, or none |
 | `--artist-position` | where the "by" line goes: `below` or `above` the big words (default below), `avatar` beside the creator's picture, or a corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`; bottom-right is under YouTube's length badge) |

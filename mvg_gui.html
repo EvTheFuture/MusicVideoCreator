@@ -2647,6 +2647,14 @@ dialog p {
                         <button type="button" data-v="3">3</button>
                         <button type="button" data-v="4">4</button>
                     </div>
+                    <span>Rows</span>
+                    <div class="seg" data-key="rows" data-num="1" title="The words on exactly this many rows, broken where the rows come out most alike in width; Most lines then says nothing">
+                        <button type="button" data-v="0" title="As few as they fit best in, Most lines at most">Auto</button>
+                        <button type="button" data-v="1">1</button>
+                        <button type="button" data-v="2">2</button>
+                        <button type="button" data-v="3">3</button>
+                        <button type="button" data-v="4">4</button>
+                    </div>
                     <label for="posterScale">Size</label>
                     <div class="inline">
                         <input type="range" id="posterScale" data-key="textScale" min="0.3" max="1" step="0.05" data-unit="%" title="As part of the largest that fits">
@@ -3611,7 +3619,7 @@ const POSTER_HELP = /*POSTER_HELP*/{};
 
 const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false, color: "", font: "", picture: "",
                  at: 0, x: 0.5, y: 0.5, zoom: 1, dim: 0.45, textPosition: "top", align: "auto", artist: true, avatar: true,
-                 arch: 0, lines: 0, textScale: 1, textX: 0, textY: 0, artistPosition: "below", artistSize: 0,
+                 arch: 0, lines: 0, rows: 0, textScale: 1, textX: 0, textY: 0, artistPosition: "below", artistSize: 0,
                  artistX: 0, artistY: 0, avatarSize: 122, avatarPosition: "auto", ringStyle: "glow", ringColor: "",
                  ringWidth: 5, light: 315, artistName: "", artistFont: "", avatarZoom: 1, avatarX: 0, avatarY: 0,
                  avatarMirror: false, avatarBack: "", ringLight: 0.7, coverShadow: 0.6, coverShadowSize: 30,

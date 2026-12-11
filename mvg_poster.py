@@ -194,6 +194,11 @@ def build_parser():
     p.add_argument("--lines", type=int, choices=range(1, 5), default=0, metavar="N",
                    help="at most this many lines of big words, 1 - 4 (default: 2, or 3 and 4 where the layout "
                         "has room); 1 keeps the title on one line, as an arch usually wants")
+    p.add_argument("--rows", type=int, choices=range(1, 5), default=0, metavar="N",
+                   help="the big words on exactly this many rows, 1 - 4 (default: as few as they fit best in, "
+                        "--lines at most). The breaks fall between the words where the rows come out most alike "
+                        "in width, so the words are as large as that number of rows lets them be; a title of "
+                        "fewer words has a row for each word")
     p.add_argument("--text-scale", type=float, default=1.0, metavar="PART",
                    help="the big words' size as part of the largest that fits, 0.3 - 1 (default 1)")
     p.add_argument("--text-x", type=float, default=0.0, metavar="PX",
@@ -321,6 +326,7 @@ def config(opts, layout, picture, avatar, info):
         "edgeColor": opts.edge_color, "font": font, "caps": opts.caps,
         "x": opts.x, "y": opts.y, "zoom": max(1.0, min(3.0, opts.zoom)), "dim": opts.dim,
         "textPosition": opts.text_position, "align": opts.align, "badge": opts.badge, "arch": opts.arch, "maxLines": opts.lines,
+        "rows": opts.rows,
         "textScale": max(0.3, min(1.0, opts.text_scale)), "textX": opts.text_x, "textY": opts.text_y,
         "artistPosition": opts.artist_position, "artistSize": max(0.0, opts.artist_size),
         "artistX": opts.artist_x, "artistY": opts.artist_y, "avatarSize": max(30.0, min(400.0, opts.avatar_size)),

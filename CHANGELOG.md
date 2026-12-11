@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.67 (2026-12-11)
+
+- Thumbnail: `--rows` (in the GUI "Rows") puts the big words on exactly that many rows, 1 - 4,
+  where `--lines` only said how many at most. The breaks fall where the rows come out most alike
+  in width.
+
 ## 0.9.66 (2026-12-11)
 
 - Beat lights: several pairs of a start box and an end box, up to four (`--beats-pairs`), each for
