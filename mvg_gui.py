@@ -125,9 +125,14 @@ PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics"}
 
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
+         "stars_shape": ["streak", "round", "spark"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
          "beats_2_kinds": ["kick", "snare", "hat"], "beats_3_kinds": ["kick", "snare", "hat"],
          "beats_4_kinds": ["kick", "snare", "hat"]}
+
+# Of these several-of-a-kind choices one at least stays chosen: there is no
+# such thing as none of them
+AT_LEAST_ONE = {"stars_shape"}
 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
@@ -447,7 +452,7 @@ LABELS = {
     "stars_opacity": "Stars' opacity", "stars_trail": "Trail", "stars_trail_fade": "Trail fades",
     "stars_x": "Come from, to the right", "stars_y": "Come from, down", "stars_spread": "Spread",
     "stars_spread_y": "Spread, up and down", "stars_hole": "Start this far out", "stars_arc": "Fan, how wide",
-    "stars_direction": "Fan, towards", "stars_shape": "Shape", "stars_color_1": "Colour 1",
+    "stars_direction": "Fan, towards", "stars_shape": "Shapes", "stars_color_1": "Colour 1",
     "stars_color_2": "Colour 2", "stars_color_mix": "Colour 2, how many", "stars_color_random": "Colours, how mixed",
     "glow_opacity": "Glow strength", "glow_size": "Glow reach", "glow_color": "Glow colour", "glow_colors": "Glow colours",
     "glow_color_2": "Glow colour 2", "glow_color_3": "Glow colour 3", "glow_color_4": "Glow colour 4",
@@ -555,7 +560,8 @@ def make_schema():
         if isinstance(a, argparse._StoreTrueAction):
             item.update(kind="bool", default=False, invert=a.dest in INVERTED)
         elif a.dest in MULTI:
-            item.update(kind="multi", choices=MULTI[a.dest], default=list(a.default or []))
+            item.update(kind="multi", choices=MULTI[a.dest], default=list(a.default or []),
+                        least=1 if a.dest in AT_LEAST_ONE else 0)
         elif a.choices:
             item.update(kind="choice", choices=[str(c) for c in a.choices],
                         default="" if a.default is None else str(a.default), blank=BLANK.get(a.dest, "auto"),
@@ -805,6 +811,10 @@ def clean_settings(settings, preset=False):
 
             if dest == "time" and isinstance(value, list):
                 value = ["remaining" if v == "left" else v for v in value]
+
+            # Mixed, the stars' fourth shape of before: all three of them
+            if dest == "stars_shape" and isinstance(value, list) and "mixed" in value:
+                value = list(item["choices"])
 
             value = [c for c in item["choices"] if isinstance(value, list) and c in value]
         elif item["kind"] == "choice":

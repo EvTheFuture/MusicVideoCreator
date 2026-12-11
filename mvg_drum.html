@@ -3177,7 +3177,9 @@ function newStar(i, far) {
     star.z[i] = far ? 1 : 0.05 + starRnd() * 0.95;
     star.tint[i] = starRnd() < CFG.stars.mix ? 1 : 0;
     star.big[i] = Math.pow(4, (starLook() * 2 - 1) * CFG.stars.sizeRandom);
-    star.shape[i] = CFG.stars.shape === "mixed" ? Math.floor(starLook() * 3) : STAR_SHAPES.indexOf(CFG.stars.shape);
+    star.shape[i] = STAR_SHAPES.indexOf(CFG.stars.shapes.length > 1
+        ? CFG.stars.shapes[Math.floor(starLook() * CFG.stars.shapes.length) % CFG.stars.shapes.length]
+        : CFG.stars.shapes[0]);
     star.blend[i] = starLook();
 }
 

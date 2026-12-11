@@ -7542,6 +7542,12 @@ function control(item) {
                 const next = item.choices.filter(function (c) {
                     return c === choice ? !now.includes(c) : now.includes(c);
                 });
+
+                // The last one chosen stays, where there has to be one
+                if (next.length < (item.least || 0)) {
+                    return;
+                }
+
                 setValue(item.dest, next);
 
                 for (const b of seg.children) {

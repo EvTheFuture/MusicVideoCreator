@@ -1414,6 +1414,35 @@ def time_parts(text):
     return parts
 
 
+STAR_SHAPES = ("streak", "round", "spark")
+
+
+def star_shapes(text):
+    """--stars-shape: one shape or several, comma separated; mixed, the
+    word for all three from before there was a choice of several."""
+
+    shapes = []
+
+    for part in text.replace(" ", "").split(","):
+
+        if not part:
+            continue
+
+        if part == "mixed":
+            return list(STAR_SHAPES)
+
+        if part not in STAR_SHAPES:
+            raise argparse.ArgumentTypeError("%r: use streak, round, spark or several of them, like streak,round"
+                                             % part)
+
+        if part not in shapes:
+            shapes.append(part)
+
+    # In one order whatever order they are given in, so the same choice
+    # is the same stars
+    return [shape for shape in STAR_SHAPES if shape in shapes]
+
+
 def spectrum_styles(text):
     """--spectrum: one style or several, comma separated."""
 
@@ -2322,9 +2351,10 @@ def build_parser():
     p.add_argument("--stars-direction", type=float, default=90.0, metavar="DEGREES",
                    help="with a fan (--stars-arc under 360): where its middle points, in degrees: 0 to the "
                         "right, 90 up (default), 180 to the left, 270 down")
-    p.add_argument("--stars-shape", choices=["streak", "round", "spark", "mixed"], default="streak",
-                   help="what a star looks like: a streak along its way (default), a round point, a spark with "
-                        "four rays, or mixed, each star one of the three")
+    p.add_argument("--stars-shape", type=star_shapes, default=["streak"], metavar="SHAPES",
+                   help="what a star looks like: a streak along its way (default), a round point, or a spark "
+                        "with four rays; several of them comma separated, like streak,round, have each star "
+                        "one of those, at random (mixed: all three)")
     p.add_argument("--stars-color-1", type=colour, default=None, metavar="#rrggbb",
                    help="the stars' colour (default: white)")
     p.add_argument("--stars-color-2", type=colour, default=None, metavar="#rrggbb",
@@ -3018,7 +3048,7 @@ def main(argv=None):
                   "spread": max(0.2, min(4.0, opts.stars_spread)), "spreadY": max(0.1, min(3.0, opts.stars_spread_y)),
                   "hole": max(0.0, min(1.5, opts.stars_hole)), "arc": max(10.0, min(360.0, opts.stars_arc)),
                   "direction": opts.stars_direction % 360,
-                  "shape": opts.stars_shape, "colors": [opts.stars_color_1, opts.stars_color_2],
+                  "shapes": opts.stars_shape or ["streak"], "colors": [opts.stars_color_1, opts.stars_color_2],
                   "mix": max(0.0, min(1.0, opts.stars_color_mix)),
                   "colorRandom": max(0.0, min(1.0, opts.stars_color_random))},
         "spectrum": opts.spectrum, "smooth": opts.smooth, "gain": opts.gain, "fxOverText": opts.fx_over_text,

@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.77 (2026-12-11)
+
+- Stars: the shapes are chosen each for itself, any of streak, round and spark together
+  (`--stars-shape streak,round`; in the GUI a button for each under "Shapes"), where it was one
+  of them or all three. `mixed` and settings kept with it are all three as before.
+
 ## 0.9.76 (2026-12-11)
 
 - Cover pulse: settings of its own. `--pulse-size` says how far the cover grows (it was 1.6 % at
