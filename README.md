@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.74, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.75, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -505,7 +505,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--glow-smooth` | with `--glow`: 0 lively to 1 calm (default 0.75): how slowly the halo and the pulse follow the music; the halo swells in about 0.25 s and fades over about 0.5 s at the default |
 | `--glow-react` | with `--glow`: how much the halo breathes with the bass's ups and downs, 0 - 1 (default 0.7). What is shown is where the halo's strength is between the least and the most it has been in the last seconds, so it moves also through a song whose bass never lets up, where it kept to one strength. 0: by how strong the bass is, as before |
 | `--glow-opacity`, `--glow-size`, `--glow-color` | with `--glow`: how strong the halo is (0 - 3 times), how far it reaches (0.2 - 4 times) and its colour (default: the cover's strongest) |
-| `--glow-colors` | with `--glow`: the halo's colours. `one` (default): `--glow-color` all round. `cover`: each part of the halo the colour the cover has at its edge there, made vivid, so the halo carries the picture on outwards, with other colours on every side, and changes with a moving cover. `own`: several colours of one's own. In the GUI "Glow colours": One, From the cover, Several of mine |
+| `--glow-colors` | with `--glow`: the halo's colours. `one` (default): `--glow-color` all round. `cover`: each part of the halo the colour the cover has at its edge there, made vivid, so the halo carries the picture on outwards, with other colours on every side, and changes with a moving cover. `own`: several colours of one's own. In the GUI "Glow colours": One, Cover (from the cover's edges), Own (colours of one's own) |
 | `--glow-color-2`, `--glow-color-3`, `--glow-color-4`, `--glow-turn` | with `--glow-colors own`: more colours besides `--glow-color`. Those given go round the halo in turn, clockwise from the top, each running into the next: two are above and below, four above, to the right, below and to the left. `--glow-turn` turns them round, degrees |
 | `--no-pulse` | with `--glow`: the cover stays still, only the halo moves |
 | `--spectrum [bars\|wave\|ring]`, or several: `ring,wave` | `bars` under the cover (default), `wave` a mirrored glowing curve along the bottom (bass in the middle), `ring` bars radiating out of the cover's outline in stereo: the left channel on the left half (top middle round the left side to the bottom middle), the right channel on the right half, bass at the bottom middle, highs at the top middle, one gain for both so a louder channel looks louder. Several styles at once each get their own layer (wave at the back, then stars and ring, then bars); with `ring` the bars move below its reach |

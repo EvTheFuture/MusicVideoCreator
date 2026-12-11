@@ -590,7 +590,7 @@ def make_schema():
 
 # Choices shown by a name of their own where the option's word says too
 # little to someone who has not read its help
-CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "From the cover", "own": "Several of mine"},
+CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
                 "panel": {"auto": "auto (record)", "drum": "lyrics", "vinyl": "record", "visualizer": "spectrum",
                           "none": "nothing"}}
 

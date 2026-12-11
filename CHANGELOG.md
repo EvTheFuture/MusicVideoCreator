@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.75 (2026-12-11)
+
+- GUI: the buttons of a choice were cut off where their names are of unlike length ("Glow
+  colours"): each is now as wide as its name and its share of the room left, the glow's choices
+  are called One, Cover and Own, and a choice whose names do not fit side by side is a list (the
+  time stamps' "Row").
+
 ## 0.9.74 (2026-12-11)
 
 - Beat lights with gravity: the pull is now towards where a light ends all its life, so every
