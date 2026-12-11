@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.80 (2026-12-11)
+
+- GUI: the stars' point could not be taken hold of where it lay on the record or the large
+  spectrum, whose frames were over it. It is now over the other frames.
+
 ## 0.9.79 (2026-12-11)
 
 - Moving background: `--fx-over-spectrum` (in the GUI "Strength over spectrum") makes the stars

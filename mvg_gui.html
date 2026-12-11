@@ -612,8 +612,10 @@ h1, h2, h3 {
 
 /* A place with nothing to see at it (where the stars come from): a ring
    that is always there, dark under light so it shows on any picture, with
-   a point in its middle and its name over it */
+   a point in its middle and its name over it. Over the other frames, so
+   it can be taken hold of where it lies on the cover or the record */
 .moveGrip.point {
+    z-index: 3;
     border: 2px solid var(--copper);
     border-radius: 50%;
     box-shadow: 0 0 0 1.5px rgba(15, 20, 27, 0.7), inset 0 0 0 1.5px rgba(15, 20, 27, 0.7);
