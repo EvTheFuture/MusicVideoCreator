@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.78 (2026-12-11)
+
+- GUI: the place the stars come from is a clear ring named "Stars" on the preview, to drag
+  anywhere (it was a faint ring, at the cover's middle hard to see), and "Show the stars' point"
+  under the preview hides it, as "Show the boxes" does the beat lights' boxes.
+
 ## 0.9.77 (2026-12-11)
 
 - Stars: the shapes are chosen each for itself, any of streak, round and spark together

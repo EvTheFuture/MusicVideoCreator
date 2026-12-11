@@ -610,11 +610,29 @@ h1, h2, h3 {
     border-radius: 50%;
 }
 
-/* A place with nothing to see at it (where the stars come from): a small
-   ring that is always there, faint, with a point in its middle */
+/* A place with nothing to see at it (where the stars come from): a ring
+   that is always there, dark under light so it shows on any picture, with
+   a point in its middle and its name over it */
 .moveGrip.point {
-    border: 1.5px solid color-mix(in srgb, var(--copper) 55%, transparent);
+    border: 2px solid var(--copper);
     border-radius: 50%;
+    box-shadow: 0 0 0 1.5px rgba(15, 20, 27, 0.7), inset 0 0 0 1.5px rgba(15, 20, 27, 0.7);
+}
+
+.moveGrip.point .pointName {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 4px);
+    transform: translateX(-50%);
+    padding: 1px 7px 2px;
+    border-radius: 4px;
+    background: var(--copper);
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
 }
 
 .moveGrip.point::after {
@@ -2427,7 +2445,7 @@ dialog p {
                 <iframe id="liveDrum" title="The lyric drum over the beat lights, live with the song" hidden></iframe>
                 <span class="note" id="shotNote">No preview yet</span>
                 <div class="moveGrip" data-part="cover" hidden title="Drag the cover to move it; what is drawn around it goes with it. A double click puts it back"></div>
-                <div class="moveGrip point" data-part="stars" hidden title="Where the stars come from: drag it to move the place. A double click puts it back at the cover's middle"></div>
+                <div class="moveGrip point" data-part="stars" hidden title="Where the stars come from: drag it to move the place. A double click puts it back at the cover's middle"><span class="pointName">Stars</span></div>
                 <div class="moveGrip" data-part="title" hidden title="Drag the title to move it, the by-line with it. A double click puts it back"></div>
                 <div class="moveGrip" data-part="artist" hidden title="Drag the by-line to move it for itself. A double click puts it back under the title"></div>
                 <div class="moveGrip round" data-part="vinyl" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
@@ -2450,6 +2468,7 @@ dialog p {
                 <span id="lineNow"></span>
                 <label id="videoLabel" title="The whole video in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the glow, the lyrics and the beat lights as the video has them, seen and heard without rendering. Settings change it after a moment. Drawn by this browser at the preview's size, so how smoothly it runs is the browser's doing, not the video's"><input type="checkbox" id="videoOn"> Video live</label>
                 <label id="liveLabel" hidden title="The beat lights alone in the preview's place, moving with the song as it plays: how they go with the music, seen and heard without rendering. Drawn as in the video, at the places of the last preview; settings and the boxes change them at once. With the lyric drum over them where the video has lyrics"><input type="checkbox" id="liveOn"> Lights live</label>
+                <label id="starsLabel" hidden title="Draws a ring over the preview at the place the stars come from, to drag anywhere on the picture (a double click puts it back at the cover's middle). Only the drawing: the stars come from there whether it is shown or not"><input type="checkbox" id="starsOn" checked> Show the stars' point</label>
                 <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
                 <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way. Of the pair touched last, where there are several">Swap start and end</button>
                 <button class="btn" type="button" id="boxesAdd" hidden title="One more pair of a start box and an end box, four at most. A light takes one of the pairs that are for its kind of beat: which kinds a pair is for is set under Beat lights, Where they start and go">Add a pair</button>
@@ -6631,6 +6650,9 @@ $("boxesRemove").addEventListener("click", function () {
         localStorage.setItem("mvg.boxes", this.checked ? "1" : "0");
         showBoxes();
     });
+    $("starsOn").addEventListener("change", function () {
+        localStorage.setItem("mvg.starsPoint", this.checked ? "1" : "0");
+    });
 
     // The preview changes size with the window: the ways are drawn anew
     new ResizeObserver(function () {
@@ -6883,7 +6905,15 @@ function placeGrips() {
         }
 
         const held = GRIP.held && GRIP.held.part === part ? GRIP.held : null;
-        const at = held ? held.now : GRIP.wait[part] ? GRIP.wait[part].now : shown ? shown.box : null;
+        let at = held ? held.now : GRIP.wait[part] ? GRIP.wait[part].now : shown ? shown.box : null;
+
+        // The stars' point is drawn while it is asked for (Show the stars'
+        // point, offered while there are stars)
+        if (part === "stars") {
+            $("starsLabel").hidden = !at;
+            at = $("starsOn").checked ? at : null;
+        }
+
         el.hidden = !at;
 
         if (at) {
@@ -10101,6 +10131,7 @@ listen();
         $("auto").checked = localStorage.getItem("mvg.auto") !== "0";
         $("previewHeight").value = localStorage.getItem("mvg.height") || "720";
         $("boxesOn").checked = localStorage.getItem("mvg.boxes") !== "0";
+        $("starsOn").checked = localStorage.getItem("mvg.starsPoint") !== "0";
         $("liveOn").checked = localStorage.getItem("mvg.live") === "1";
         $("videoOn").checked = localStorage.getItem("mvg.video") === "1";
         $("sortSongs").value = localStorage.getItem("mvg.sort") || "title";
