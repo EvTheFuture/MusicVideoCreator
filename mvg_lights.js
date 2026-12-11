@@ -44,6 +44,12 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             continue;
         }
 
+        // Heard while the title card was still there, and the lights wait
+        // for it to go (--beats-after-intro)
+        if (beat.t < lightsFrom()) {
+            continue;
+        }
+
         // Its age, 0 - 1. A beat just a life ago is still in the list
         // when rounding puts it there, and must not be older than 1
         const age = Math.min(1, (sec - beat.t) / life);
@@ -207,6 +213,14 @@ function lightsReach(tall) {
     }
 
     return tall * widest * CFG.beats.size * 1.2;
+}
+
+// From when in the song there are lights: its start, or the end of the
+// title card where they wait for that (--beats-after-intro; CFG.intro is
+// the card's length, which a page without a card does not have)
+function lightsFrom() {
+
+    return CFG.beats.afterIntro ? CFG.intro || 0 : 0;
 }
 
 // The pair of boxes a beat's light goes by: one of those that are for its

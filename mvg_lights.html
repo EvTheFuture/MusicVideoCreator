@@ -69,6 +69,9 @@ function specColor(u) {
 window.setup = function (data) {
 
     CFG.beats = data.beats || null;
+
+    // How long the video's title card is, for lights that wait for it
+    CFG.intro = data.layout ? data.layout.intro || 0 : 0;
     track = data.track ? { beats: data.track } : null;
     layout = data.layout || null;
     stops = layout ? layout.stops : null;

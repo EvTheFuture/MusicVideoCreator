@@ -1340,7 +1340,7 @@ def beats_cfg(opts):
                          for kind in ("kick", "snare", "hat")},
             "kindBright": {kind: max(0.0, min(3.0, getattr(opts, "beats_%s_brightness" % kind)))
                            for kind in ("kick", "snare", "hat")},
-            "strength": max(0.0, min(3.0, opts.beats_strength))}
+            "strength": max(0.0, min(3.0, opts.beats_strength)), "afterIntro": opts.beats_after_intro}
 
 
 def box_pairs(opts):
@@ -2559,6 +2559,10 @@ def build_parser():
                    help="how large the beat lights are, times their own size, 0.2 - 4 (default 1.95)")
     p.add_argument("--beats-life", type=float, default=3.8, metavar="SECONDS",
                    help="how long a beat light lasts, sinking away and fading, 0.3 - 10 s (default 3.8)")
+    p.add_argument("--beats-after-intro", action="store_true",
+                   help="no beat lights over the title card: the first are those of the beats heard once the "
+                        "card is gone and the layout is there. Without it the lights go from the song's first "
+                        "beat, over the card too. Nothing changes where there is no card (--no-intro)")
     p.add_argument("--beats-depth", type=float, default=0.21, metavar="SPEED",
                    help="how fast the beat lights go into the screen towards where they go, 0 (they stay "
                         "where they flare up, only fading) - 3 (default 0.21)")

@@ -4436,7 +4436,8 @@ window.live = async function (sec) {
 window.lightsLayout = function () {
 
     const at = cover.getBoundingClientRect();
-    const out = { width: W, height: H, cover: [at.left, at.top, at.width, at.height], stops: specStops };
+    const out = { width: W, height: H, cover: [at.left, at.top, at.width, at.height], stops: specStops,
+                  intro: CFG.intro };
 
     // Where the things are that can be moved, for handles to move them
     // by: each as left, top, width and height in parts of the frame's

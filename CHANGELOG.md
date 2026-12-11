@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.71 (2026-12-11)
+
+- Beat lights: `--beats-after-intro` (in the GUI "Start after the title card") leaves the title
+  card without lights: they start with the beats heard once the card is gone. Off unless said, as
+  the lights were.
+
 ## 0.9.70 (2026-12-11)
 
 - Beat lights: gravity, for each pair of boxes by itself (`--beats-gravity`, `--beats-2-gravity`

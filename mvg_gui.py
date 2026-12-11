@@ -219,6 +219,9 @@ for _dest in ("beats_kinds", "beats_color_1", "beats_color_2", "beats_opacity", 
               "beats_depth", "beats_no_boxes"):
     SHOWN[_dest] = LIGHTS
 
+# Whether they wait for the title card to go: where there is one
+SHOWN["beats_after_intro"] = [alt + [["no_intro", "off", None]] for alt in LIGHTS]
+
 # Where they start and go: by the two boxes drawn on the preview, or by the
 # places and distances of before
 for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow", "beats_pairs",
@@ -310,9 +313,8 @@ GROUPS = [
                                                "viz_color_1", "viz_color_2", "viz_opacity"]),
     ("Music notes", NOTES, ["notes_sensitivity", "notes_travel", "notes_wave", "notes_opacity", "notes_early", "notes_pop", "notes_depth_start",
                             "notes_depth_middle", "notes_depth"]),
-    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_kinds", "beats_opacity", "beats_strength", "beats_size",
-                           "beats_life",
-                           "beats_depth"]
+    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_kinds", "beats_after_intro", "beats_opacity",
+                           "beats_strength", "beats_size", "beats_life", "beats_depth"]
                     + [name for k in ("kick", "snare", "hat") for name in LIGHT_KIND[k]]
                     + ["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2",
                        "beats_no_boxes", "beats_pairs", "beats_box_kinds", "beats_from_box", "beats_from_point",
@@ -394,7 +396,7 @@ LABELS = {
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out", "notes_early": "Notes come early",
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",
     "notes_depth": "Staff depth, end",
-    "notes_no_rhythm": "Beat lights", "beats": "Beat lights", "beats_kinds": "Lights for",
+    "notes_no_rhythm": "Beat lights", "beats": "Beat lights", "beats_kinds": "Lights for", "beats_after_intro": "Start after the title card",
     "beats_color_1": "Colour 1", "beats_chance_1": "Colour 1, chance", "beats_color_2": "Colour 2",
     "beats_chance_2": "Colour 2, chance", "beats_opacity": "Brightness", "beats_strength": "Beat strength shows", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",

@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.70, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.71, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -638,6 +638,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--beats-color-1`, `--beats-chance-1`, `--beats-color-2`, `--beats-chance-2` | none, 0.5, none, 0.5 | two colours of one's own for the beat lights (`#rrggbb`), and the chance of each light getting each, 0 - 1. What is left of 1 keeps the cover's colours: 0.5 and 0.5 shares the lights between the two, 0.25 for one alone leaves three quarters as they were; chances adding up to more than 1 are shared out as they are set. Which light gets which is the same in every render |
 | `--beats-kick-color-1`, `--beats-kick-chance-1`, `--beats-kick-color-2`, `--beats-kick-chance-2`, and the same with `snare` and `hat` in place of `kick` | kick: #ff0000, 1, none, 0.5; snare: #2400ff, 1, none, 0.5; hat: none, 1, none, 0.5 | two colours of its own for each kind of beat's lights, and the chance of each: by default every kick red and every snare blue; `auto` as a colour is none, the cover's colours. A kind with one or both of its colours set goes by these and not by `--beats-color-1` and `-2`, which are for the kinds without; what its chances leave of 1 keeps the cover's colours. `--beats-kick-color-1=#ff2020 --beats-kick-chance-1=1` makes every kick red and leaves snare and hat as they were. In the GUI under Beat lights, a kind's rows shown while it is among "Lights for" |
 | `--beats-opacity`, `--beats-size` | 0.9, 1.95 | how bright the beat lights are, 0 - 2 (above 1 their cores burn white); how large, times their own size, 0.2 - 4 |
+| `--beats-after-intro` | | no beat lights over the title card: the first are those of the beats heard once the card is gone and the layout is there. Without it the lights go from the song's first beat, over the card too. In the GUI "Start after the title card" |
 | `--beats-life`, `--beats-depth` | 3.8, 0.21 | seconds a light lasts, sinking away and fading; how fast it goes into the screen, 0 (stays where it flares up, only fading) - 3 |
 | `--beats-to-x`, `--beats-to-y` | 0.82, 0 | where the lights go: across the panel, 0 its left - 1 its right; moved down in px at 1080p (less than 0: up) |
 | `--beats-from` | places | where the lights flare up: `places` (each kind at its own place under the staff), `left` or `right` (near that edge of the panel, each at a random place, then off to where `--beats-to-x` and `--beats-to-y` send them), `sides` (each from the left or the right at random) |
