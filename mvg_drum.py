@@ -2260,7 +2260,42 @@ def build_parser():
                         "bars towards the lyrics stop short of them")
     p.add_argument("--fx-speed", type=float, default=1.0, help="speed of the effect, 1 is calm")
     p.add_argument("--fx-over-text", type=float, default=0.3, help="effect strength over the lyrics, 0 - 1")
+    p.add_argument("--stars-count", type=int, default=360, metavar="N",
+                   help="with --fx stars: how many stars there are, 10 - 3000 (default 360)")
+    p.add_argument("--stars-size", type=float, default=1.0, metavar="TIMES",
+                   help="how large the stars are, 0.2 - 6 times (default 1)")
+    p.add_argument("--stars-size-random", type=float, default=0.0, metavar="PART",
+                   help="how unlike in size the stars are, 0 (all alike, default) - 1 (from a quarter to four "
+                        "times the size)")
+    p.add_argument("--stars-opacity", type=float, default=0.75, metavar="OPACITY",
+                   help="how much the stars show, 0 - 1 (default 0.75)")
+    p.add_argument("--stars-trail", type=float, default=1.0, metavar="TIMES",
+                   help="how long a star's trail is, 0 (a point) - 30 times the way it comes in a frame "
+                        "(default 1)")
+    p.add_argument("--stars-shape", choices=["streak", "round", "spark", "mixed"], default="streak",
+                   help="what a star looks like: a streak along its way (default), a round point, a spark with "
+                        "four rays, or mixed, each star one of the three")
+    p.add_argument("--stars-color-1", type=colour, default=None, metavar="#rrggbb",
+                   help="the stars' colour (default: white)")
+    p.add_argument("--stars-color-2", type=colour, default=None, metavar="#rrggbb",
+                   help="the colour of some of the stars (default: the cover's light colour)")
+    p.add_argument("--stars-color-mix", type=float, default=0.25, metavar="PART",
+                   help="how many of the stars have the second colour, 0 - 1 (default 0.25)")
+    p.add_argument("--stars-color-random", type=float, default=0.0, metavar="PART",
+                   help="how far each star's colour may be towards the other one, 0 (the two colours only, "
+                        "default) - 1 (anything between them)")
     p.add_argument("--glow", action="store_true", help="halo behind the cover, breathing with the bass")
+    p.add_argument("--glow-opacity", type=float, default=1.0, metavar="TIMES",
+                   help="with --glow: how strong the halo is, 0 - 3 times (default 1)")
+    p.add_argument("--glow-size", type=float, default=1.0, metavar="TIMES",
+                   help="with --glow: how far the halo reaches, 0.2 - 4 times (default 1)")
+    p.add_argument("--glow-color", type=colour, default=None, metavar="#rrggbb",
+                   help="with --glow: the halo's colour (default: the cover's strongest colour)")
+    p.add_argument("--glow-react", type=float, default=0.7, metavar="PART",
+                   help="with --glow: how much the halo breathes with the bass's ups and downs, 0 - 1 (default "
+                        "0.7): the bass counts by where it is between the least and the most it has been in "
+                        "the last seconds, so the halo moves also where the bass never lets up. 0: by how "
+                        "strong the bass is, which holds the halo at one strength through such a song")
     p.add_argument("--no-pulse", action="store_true", help="with --glow: keep the cover still on kicks")
     p.add_argument("--glow-smooth", type=float, default=0.75,
                    help="with --glow: how slowly the halo and the cover's pulse follow the music, 0 lively - "
@@ -2831,7 +2866,15 @@ def main(argv=None):
         "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
-        "glowSmooth": opts.glow_smooth,
+        "glowSmooth": opts.glow_smooth, "glowOpacity": max(0.0, min(3.0, opts.glow_opacity)),
+        "glowSize": max(0.2, min(4.0, opts.glow_size)), "glowColor": opts.glow_color,
+        "glowReact": max(0.0, min(1.0, opts.glow_react)),
+        "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
+                  "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),
+                  "opacity": max(0.0, min(1.0, opts.stars_opacity)), "trail": max(0.0, min(30.0, opts.stars_trail)),
+                  "shape": opts.stars_shape, "colors": [opts.stars_color_1, opts.stars_color_2],
+                  "mix": max(0.0, min(1.0, opts.stars_color_mix)),
+                  "colorRandom": max(0.0, min(1.0, opts.stars_color_random))},
         "spectrum": opts.spectrum, "smooth": opts.smooth, "gain": opts.gain, "fxOverText": opts.fx_over_text,
         "bands": opts.bands or (64 if opts.spectrum == ["wave"] else 48), "floorDb": -70, "sampleRate": SAMPLE_RATE,
         "fitMin": max(0.3, min(1.0, opts.fit_min)), "channels": opts.channels,

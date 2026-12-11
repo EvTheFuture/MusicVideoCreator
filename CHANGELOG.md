@@ -2,6 +2,20 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.63 (2026-12-11)
+
+- The glow behind the cover breathes again. It followed how strong the bass is, eased calmly, and
+  through a song whose bass never lets up that held it at one strength, around four fifths, as if
+  it stood still. What is shown is now where its strength is between the least and the most of the
+  last seconds (`--glow-react`, "Glow breathes", 0.7 unless said; 0 is the glow of before): in such
+  a song it went between 62 and 93 of 100, now between 26 and 97.
+- The glow has more settings: its strength (`--glow-opacity`), its reach (`--glow-size`) and its
+  colour (`--glow-color`).
+- The stars have settings of their own, under "Stars" in Background effects: how many, their size
+  and how unlike in size, their opacity, the length of their trail, their shape (a streak, a round
+  point, a spark with four rays, or mixed) and two colours with how many have the second and how
+  far each may be towards the other.
+
 ## 0.9.62 (2026-12-11)
 
 - The large spectrum (`--panel visualizer`) has settings of its own, "Large spectrum" in the GUI:

@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.62, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.63, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -487,10 +487,15 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--fx bokeh` | soft out of focus lights in the cover's colours drifting up, brighter with the music |
 | `--glow` | halo behind the cover breathing with the bass, a 1-2 % pulse of the cover on kicks. The halo is the cover's own square blurred (two Gaussian passes, a short bright one and a long faint tail), so it fades out evenly all round with no edge |
 | `--glow-smooth` | with `--glow`: 0 lively to 1 calm (default 0.75): how slowly the halo and the pulse follow the music; the halo swells in about 0.25 s and fades over about 0.5 s at the default |
+| `--glow-react` | with `--glow`: how much the halo breathes with the bass's ups and downs, 0 - 1 (default 0.7). What is shown is where the halo's strength is between the least and the most it has been in the last seconds, so it moves also through a song whose bass never lets up, where it kept to one strength. 0: by how strong the bass is, as before |
+| `--glow-opacity`, `--glow-size`, `--glow-color` | with `--glow`: how strong the halo is (0 - 3 times), how far it reaches (0.2 - 4 times) and its colour (default: the cover's strongest) |
 | `--no-pulse` | with `--glow`: the cover stays still, only the halo moves |
 | `--spectrum [bars\|wave\|ring]`, or several: `ring,wave` | `bars` under the cover (default), `wave` a mirrored glowing curve along the bottom (bass in the middle), `ring` bars radiating out of the cover's outline in stereo: the left channel on the left half (top middle round the left side to the bottom middle), the right channel on the right half, bass at the bottom middle, highs at the top middle, one gain for both so a louder channel looks louder. Several styles at once each get their own layer (wave at the back, then stars and ring, then bars); with `ring` the bars move below its reach |
 | `--ring-mirror right\|left\|none` | which channel's half of the ring runs mirrored: `right` (default) bass at the bottom middle on both sides, `left` bass at the top middle on both sides, `none` both halves run the same way clockwise (left: bass at the bottom, right: bass at the top) |
 | `--fx-speed` | effect speed, 1 is calm |
+| `--stars-count`, `--stars-size`, `--stars-size-random`, `--stars-opacity` | with `--fx stars`: how many stars (10 - 3000, default 360), how large (0.2 - 6 times), how unlike in size (0 all alike - 1 from a quarter to four times) and how much they show (0 - 1, default 0.75) |
+| `--stars-trail`, `--stars-shape` | a star's trail, 0 (a point) - 30 times the way it comes in a frame (default 1), and its shape: `streak` (default), `round`, `spark` (four rays) or `mixed` |
+| `--stars-color-1`, `--stars-color-2`, `--stars-color-mix`, `--stars-color-random` | the stars' two colours (default: white and the cover's light colour), how many have the second (0 - 1, default 0.25) and how far each may be towards the other one (0 the two only - 1 anything between) |
 | `--fx-over-text` | effect strength over the lyrics, default 0.3 |
 | `--ring-from edge\|center` | ring bars straight out from the cover's edge (default), or `center`: 3D beams in perspective, from deep behind the cover's centre, at the cover's depth where they leave its edge and coming nearer the viewer further out, so they widen, stretch and brighten outwards |
 | `--ring-depth` | with `center`: strength of the perspective, 0.5 subtle to 2 strong (default 1) |

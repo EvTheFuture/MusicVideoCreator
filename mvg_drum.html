@@ -2873,6 +2873,9 @@ const frameFall = Math.pow(0.8 + 0.17 * smooth, 30 / CFG.fps);
 const blurPasses = Math.round(3 * smooth);
 let bass = 0;
 let bassSlow = 0;
+let glowEased = 0;
+let glowMost = 0;
+let glowLeast = 0;
 let mid = 0;
 let kick = 0;
 
@@ -2881,6 +2884,7 @@ let kick = 0;
 // bass note. Per frame rates at 30 fps, scaled to the frame rate
 const glowSmooth = Math.max(0, Math.min(1, CFG.glowSmooth));
 const perFrame = (k) => 1 - Math.pow(1 - k, 30 / CFG.fps);
+const glowForget = perFrame(0.0083);
 const glowUp = perFrame(0.4 - 0.34 * glowSmooth);
 const glowDown = perFrame(0.22 - 0.18 * glowSmooth);
 const pulseUp = perFrame(0.7 - 0.45 * glowSmooth);
@@ -2977,9 +2981,19 @@ function analyse(ms) {
     const hit = Math.max(0, Math.min(1, (bassNow - bassSlow) * 4));
     kick = hit > kick ? hit : kick * Math.pow(0.8, 30 / CFG.fps);
 
-    // The glow follows bass with a little kick, both eased in and out
+    // The glow follows bass with a little kick, both eased in and out.
+    // Eased so, it keeps to one strength through a song whose bass never
+    // lets up, a little up and a little down around four fifths: so
+    // (--glow-react) what is shown is where that is between the least and
+    // the most it has been of late (each forgotten over some four
+    // seconds), a tenth of the way up at the least. Where it hardly moves
+    // at all, within 0.06, the glow stays low
     const glowNow = Math.min(1, 0.8 * bass + 0.3 * kick);
-    glowLevel += (glowNow - glowLevel) * (glowNow > glowLevel ? glowUp : glowDown);
+    glowEased += (glowNow - glowEased) * (glowNow > glowEased ? glowUp : glowDown);
+    glowMost = Math.max(glowEased, glowMost - (glowMost - glowEased) * glowForget);
+    glowLeast = Math.min(glowEased, glowLeast + (glowEased - glowLeast) * glowForget);
+    glowLevel = (1 - CFG.glowReact) * glowEased
+        + CFG.glowReact * (0.1 + 0.9 * (glowEased - glowLeast) / Math.max(0.06, glowMost - glowLeast));
     pulseLevel += (kick - pulseLevel) * (kick > pulseLevel ? pulseUp : pulseDown);
 
     if (stereo) {
@@ -3065,11 +3079,18 @@ fx.height = H;
 fx.style.display = fxOn ? "block" : "none";
 const g = fx.getContext("2d");
 
-// Stars: a slow warp out of the cover, faster with the bass
-const STARS = 360;
+// Stars: a slow warp out of the cover, faster with the bass. How each one
+// looks is drawn from numbers of their own (starLook), so the stars are
+// where they were whatever is set for their looks: its size against the
+// others' (--stars-size-random), its shape where they are mixed, and
+// where its colour is between the two (--stars-color-random)
+const STARS = CFG.stars.count;
 const star = { x: new Float32Array(STARS), y: new Float32Array(STARS), z: new Float32Array(STARS),
-               tint: new Uint8Array(STARS) };
+               tint: new Uint8Array(STARS), big: new Float32Array(STARS), shape: new Uint8Array(STARS),
+               blend: new Float32Array(STARS) };
 const starRnd = rng(7);
+const starLook = rng(23);
+const STAR_SHAPES = ["streak", "round", "spark"];
 
 function newStar(i, far) {
 
@@ -3078,12 +3099,19 @@ function newStar(i, far) {
     star.x[i] = Math.cos(a) * r;
     star.y[i] = Math.sin(a) * r;
     star.z[i] = far ? 1 : 0.05 + starRnd() * 0.95;
-    star.tint[i] = starRnd() < 0.25 ? 1 : 0;
+    star.tint[i] = starRnd() < CFG.stars.mix ? 1 : 0;
+    star.big[i] = Math.pow(4, (starLook() * 2 - 1) * CFG.stars.sizeRandom);
+    star.shape[i] = CFG.stars.shape === "mixed" ? Math.floor(starLook() * 3) : STAR_SHAPES.indexOf(CFG.stars.shape);
+    star.blend[i] = starLook();
 }
 
 for (let i = 0; i < STARS; i++) {
     newStar(i, false);
 }
+
+// Their two colours: white and the cover's light one, unless given
+const starOne = CFG.stars.colors[0] || [255, 255, 255];
+const starTwo = CFG.stars.colors[1] || light;
 
 function drawStars(dt, draw) {
 
@@ -3112,15 +3140,56 @@ function drawStars(dt, draw) {
             continue;
         }
 
-        const x0 = coverCx + star.x[i] / z0 * scale;
-        const y0 = coverCy + star.y[i] / z0 * scale * 0.75;
+        // Its trail: back along its way as far as it came in this frame,
+        // times --stars-trail (0: a point)
+        const zt = Math.min(1, z1 + (z0 - z1) * CFG.stars.trail);
+        const x0 = coverCx + star.x[i] / zt * scale;
+        const y0 = coverCy + star.y[i] / zt * scale * 0.75;
         const near = 1 - z1;
-        const size = 0.5 + near * near * 2.6;
-        const alpha = Math.min(1, near * 1.4) * 0.75 * textCalm(x1);
-        const c = star.tint[i] ? light : [255, 255, 255];
+        const size = (0.5 + near * near * 2.6) * CFG.stars.size * star.big[i];
+        const alpha = Math.min(1, near * 1.4) * CFG.stars.opacity * textCalm(x1);
+
+        // One of the two colours (the second for --stars-color-mix of
+        // them), or with --stars-color-random as far towards the other as
+        // its own number says
+        const mine = star.tint[i] ? starTwo : starOne;
+        const other = star.tint[i] ? starOne : starTwo;
+        const far = star.blend[i] * CFG.stars.colorRandom;
+        const c = far > 0 ? mine.map(function (v, q) {
+            return Math.round(v + (other[q] - v) * far);
+        }) : mine;
+        const shape = star.shape[i];
         g.strokeStyle = rgba(c, alpha);
         g.lineWidth = size;
         g.lineCap = "round";
+
+        if (shape === 1) {
+            // A round one, twice as wide as a streak is thick
+            g.fillStyle = rgba(c, alpha);
+            g.beginPath();
+            g.arc(x1, y1, size, 0, Math.PI * 2);
+            g.fill();
+            continue;
+        }
+
+        if (shape === 2) {
+            // A spark: four rays, thin, and a point in their middle
+            const ray = size * 3.2;
+            g.lineWidth = Math.max(0.6, size * 0.35);
+            g.beginPath();
+            g.moveTo(x1 - ray, y1);
+            g.lineTo(x1 + ray, y1);
+            g.moveTo(x1, y1 - ray);
+            g.lineTo(x1, y1 + ray);
+            g.stroke();
+            g.lineWidth = size;
+            g.beginPath();
+            g.moveTo(x1, y1);
+            g.lineTo(x1 + 0.01, y1);
+            g.stroke();
+            continue;
+        }
+
         g.beginPath();
         g.moveTo(x0, y0);
         g.lineTo(x1 + 0.01, y1);
@@ -3192,7 +3261,8 @@ let glowPad = 0;
 
 function glowSprite(level) {
 
-    const blur = coverSize * (0.16 + 0.07 * level) * GLOW_SCALE;
+    const blur = coverSize * (0.16 + 0.07 * level) * GLOW_SCALE * CFG.glowSize;
+    const tone = CFG.glowColor || accent;
     const halfW = coverW / 2 * 0.98 * GLOW_SCALE;
     const halfH = coverH / 2 * 0.98 * GLOW_SCALE;
     const c = document.createElement("canvas");
@@ -3206,12 +3276,12 @@ function glowSprite(level) {
     // the box itself never shows when the cover pulses
     gc.shadowOffsetX = c.width * 2;
     gc.fillStyle = "#000";
-    gc.shadowColor = rgba(accent, 1);
+    gc.shadowColor = rgba(tone, 1);
     gc.shadowBlur = blur;
     gc.fillRect(midX - halfW - c.width * 2, midY - halfH, halfW * 2, halfH * 2);
 
     // A second, wider and fainter pass for a long soft tail
-    gc.shadowColor = rgba(accent, 0.45);
+    gc.shadowColor = rgba(tone, 0.45);
     gc.shadowBlur = blur * 2.6;
     gc.fillRect(midX - halfW - c.width * 2, midY - halfH, halfW * 2, halfH * 2);
 
@@ -3221,13 +3291,16 @@ function glowSprite(level) {
 if (CFG.glow) {
 
     // Room for the widest tail: a shadow reaches about 1.5 times its blur
-    glowPad = Math.ceil(coverSize * 0.23 * 2.6 * 1.6 * GLOW_SCALE);
+    glowPad = Math.ceil(coverSize * 0.23 * 2.6 * 1.6 * GLOW_SCALE * CFG.glowSize);
     glowSprites.push(glowSprite(0), glowSprite(1));
 }
 
 function drawGlow() {
 
-    const alpha = 0.42 + 0.38 * glowLevel;
+    // From faint to full with its level: the more it is to react
+    // (--glow-react), the fainter at rest; times --glow-opacity
+    const alpha = Math.min(1, ((0.42 - 0.22 * CFG.glowReact) + (0.38 + 0.22 * CFG.glowReact) * glowLevel)
+                              * CFG.glowOpacity);
     const gw = glowSprites[0].width / GLOW_SCALE;
     const gh = glowSprites[0].height / GLOW_SCALE;
     g.save();
