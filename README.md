@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.67, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.68, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -141,6 +141,9 @@ always the current one.
   A warning says when something is placed under
   YouTube's length badge. Drawn anew after each change, also
   at the size of a phone's feed with YouTube's length badge over it, to see whether it still reads.
+  The words, the by-line, the creator's picture and (in "Cover beside") the cover are dragged on
+  the large thumbnail itself, as the video's things are in the preview: a frame shows over the one
+  pointed at, and a double click puts it back. Moving one leaves the others where they are.
   "Save thumbnail" writes `poster.jpg` in the song's folder, "Save three layouts to test" one file per
   layout for YouTube Studio's thumbnail test. The settings are kept with the song.
 - **Templates** (beside the list of songs, or "Give a template" in a song's menu): keep the open
@@ -413,6 +416,7 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 | `--layout full` | the picture fills the frame, the title over it at the top (`--text-position bottom`: along the bottom, clear of the length) |
 | `--layout split` | the sharp cover on the right, the title on the left, the blurred cover behind |
 | `--cover-radius PX` | split layout: how round the cover's corners are, 0 square - 270 a circle (10) |
+| `--cover-right PX`, `--cover-down PX` | split layout: the cover moved from its place, px of 1280x720 (less than 0: left, up). The words stay where they are |
 | `--cover-shadow N`, `--cover-shadow-size PX`, `--cover-shadow-distance PX` | split layout: the cover's shadow, its darkness 0 - 1 (0.6), spread (30) and how far it falls (10), away from `--light` |
 | `--layout title` | the title alone, as large as it goes, over the blurred cover |
 | `--style bold` | solid colour, thick outline and a block shadow (default); `neon` a glowing tube, `glow` warm white in a coloured halo, `clean` white with a soft shadow |
@@ -431,6 +435,7 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 | `--artist-shadow N`, `--artist-shadow-color`, `--artist-shadow-size PX`, `--artist-shadow-distance PX` | its shadow: darkness (0.85), colour (black), softness and how far it falls away from `--light` (by default as soft as the text is large, a little straight down) |
 | `--artist-font NAME` | the "by" line's typeface (Noto Sans). The name itself is the song's creator at Mureka unless given with `--artist` |
 | `--no-avatar`, `--avatar-size PX`, `--avatar-position` | the creator's round picture: none, its size (122), its corner (`auto`: bottom left, top left when the words take the bottom) |
+| `--avatar-right PX`, `--avatar-down PX` | the creator's picture moved from its corner, px of 1280x720. The words keep the room they have with it in its corner; a by-line beside it goes with it |
 | `--avatar-zoom ZOOM`, `--avatar-x %`, `--avatar-y %`, `--avatar-mirror` | the picture in its circle: below 1 shows more of it (its edge fades into `--avatar-back #rrggbb`, by default the colour of its edges), above 1 comes closer; moved, and mirrored to face the other way |
 | `--ring-style`, `--ring-color #rrggbb`, `--ring-width PX` | the ring around it: `glow` (default), `solid`, `metal` (shaded as lit), `none`; its colour (the words' colour or the cover's) and width (5) |
 | `--ring-light STRENGTH` | a metal ring's light, 0 flat - 1 dark against bright (0.7) |

@@ -2568,6 +2568,10 @@ dialog p {
                     <div id="posterBig">
                         <img id="posterShot" alt="The thumbnail as it will be saved">
                         <span class="note" id="posterNote">No thumbnail drawn yet</span>
+                        <div class="moveGrip" data-poster="words" hidden title="Drag the words to move them, a by-line under or over them along. A double click puts them back"></div>
+                        <div class="moveGrip" data-poster="cover" hidden title="Drag the cover to move it. A double click puts it back"></div>
+                        <div class="moveGrip" data-poster="artist" hidden title="Drag the by-line to move it for itself. A double click puts it back"></div>
+                        <div class="moveGrip round" data-poster="avatar" hidden title="Drag the creator's picture to move it from its corner. A double click puts it back"></div>
                     </div>
                     <div id="posterSmall">
                         <img id="posterPhone" alt="The thumbnail at the size of a phone's feed">
@@ -2754,6 +2758,10 @@ dialog p {
                         <button type="button" data-v="top-right">Top right</button>
                         <button type="button" data-v="bottom-right" title="Under YouTube's length badge">Bottom right</button>
                     </div>
+                    <label for="posterAvRight">Moved right</label>
+                    <div class="inline"><input type="range" id="posterAvRight" data-key="avatarRight" min="-1200" max="1200" step="2" data-unit="px" title="From its corner, as far as across the whole picture; the picture itself can be dragged as well"></div>
+                    <label for="posterAvDown">Moved down</label>
+                    <div class="inline"><input type="range" id="posterAvDown" data-key="avatarDown" min="-700" max="700" step="2" data-unit="px" title="From its corner, as far as from the top to the bottom of the picture"></div>
                     <span>Ring</span>
                     <div class="seg" data-key="ringStyle">
                         <button type="button" data-v="glow" title="Its colour, glowing">Glow</button>
@@ -2798,6 +2806,10 @@ dialog p {
                     <div class="inline"><input type="range" id="posterZoom" data-key="zoom" min="1" max="3" step="0.05" data-unit="x"></div>
                     <label for="posterRadius" title="In the Cover beside layout">Cover's corners</label>
                     <div class="inline"><input type="range" id="posterRadius" data-key="coverRadius" min="0" max="280" step="1" data-unit="px" title="In the Cover beside layout: 0 square, about 270 a circle"></div>
+                    <label for="posterCoverRight" title="In the Cover beside layout">Cover moved right</label>
+                    <div class="inline"><input type="range" id="posterCoverRight" data-key="coverRight" min="-1200" max="1200" step="2" data-unit="px" title="In the Cover beside layout: from its place; the cover itself can be dragged as well"></div>
+                    <label for="posterCoverDown" title="In the Cover beside layout">Cover moved down</label>
+                    <div class="inline"><input type="range" id="posterCoverDown" data-key="coverDown" min="-700" max="700" step="2" data-unit="px" title="In the Cover beside layout: from its place"></div>
                     <label for="posterShadow" title="In the Cover beside layout">Cover's shadow</label>
                     <div class="inline"><input type="range" id="posterShadow" data-key="coverShadow" min="0" max="1" step="0.05" data-unit="%" title="In the Cover beside layout: 0 none"></div>
                     <label for="posterShadowSize" title="In the Cover beside layout">Shadow spread</label>
@@ -3622,6 +3634,7 @@ const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false,
                  arch: 0, lines: 0, rows: 0, textScale: 1, textX: 0, textY: 0, artistPosition: "below", artistSize: 0,
                  artistX: 0, artistY: 0, avatarSize: 122, avatarPosition: "auto", ringStyle: "glow", ringColor: "",
                  ringWidth: 5, light: 315, artistName: "", artistFont: "", avatarZoom: 1, avatarX: 0, avatarY: 0,
+                 avatarRight: 0, avatarDown: 0, coverRight: 0, coverDown: 0,
                  avatarMirror: false, avatarBack: "", ringLight: 0.7, coverShadow: 0.6, coverShadowSize: 30,
                  coverShadowDistance: 10, fillColor: "", edgeColor: "", titleLight: 0,
                  avatarPick: "", coverRadius: 10, artistWeight: 700, artistCaps: false, artistColor: "",
@@ -3718,6 +3731,12 @@ const POSTER_SHOWN = {
     coverShadow: function (p) {
         return p.layout === "split";
     },
+    coverRight: function (p) {
+        return p.layout === "split";
+    },
+    coverDown: function (p) {
+        return p.layout === "split";
+    },
     coverShadowSize: function (p) {
         return p.layout === "split" && p.coverShadow > 0;
     },
@@ -3736,6 +3755,7 @@ const POSTER_SHOWN = {
         return p.artist && p.artistShadow > 0;
     },
     avatarSize: AVATAR, avatarZoom: AVATAR, avatarX: AVATAR, avatarY: AVATAR, avatarMirror: AVATAR,
+    avatarRight: AVATAR, avatarDown: AVATAR,
     avatarPosition: AVATAR, ringStyle: AVATAR, ringColor: RING, ringWidth: RING,
     ringLight: function (p) {
         return p.avatar && p.ringStyle === "metal";
@@ -3989,6 +4009,13 @@ async function posterPreview() {
             S.posterUsed = {};
         }
 
+        // Where the things that can be dragged are in this picture
+        try {
+            S.posterParts = JSON.parse(res.headers.get("X-MVG-Parts") || "{}");
+        } catch (e) {
+            S.posterParts = {};
+        }
+
         posterWells();
         URL.revokeObjectURL(posterUrl);
         posterUrl = URL.createObjectURL(blob);
@@ -4013,6 +4040,150 @@ async function posterPreview() {
 }
 
 const posterSoon = later(posterPreview, 400);
+
+// ---------------------------------------------------------------- moving things on the thumbnail
+
+// The words, the by-line, the creator's picture and the cover beside the
+// words are moved on the thumbnail as the video's things are in the
+// preview: a frame over each, placed by what the picture drawn last says
+// of it (S.posterParts), is dragged, and what that comes to is set as the
+// thing's own move right and down, px of 1280x720.
+// held: the drag under way; wait: by thing, where its frame stays after a
+// drag until a picture drawn with the new settings is there
+const POSTER_MOVERS = {
+    words: { x: "textX", y: "textY" },
+    cover: { x: "coverRight", y: "coverDown" },
+    artist: { x: "artistX", y: "artistY" },
+    avatar: { x: "avatarRight", y: "avatarDown" },
+};
+const PGRIP = { held: null, wait: {} };
+
+// Where the picture shown has a thing: left, top, width and height in the
+// large thumbnail, px, or null when it is not in it
+function posterPart(part) {
+
+    const at = posterOpen() && S.posterParts && S.posterParts[part];
+
+    if (!at) {
+        return null;
+    }
+
+    const w = $("posterBig").clientWidth;
+    const h = $("posterBig").clientHeight;
+
+    return [at[0] * w, at[1] * h, at[2] * w, at[3] * h];
+}
+
+function posterGrips() {
+
+    requestAnimationFrame(posterGrips);
+
+    for (const el of document.querySelectorAll(".moveGrip[data-poster]")) {
+        const part = el.dataset.poster;
+        const shown = posterPart(part);
+        const wait = PGRIP.wait[part];
+
+        // A picture drawn after the drag is there: the frame is its again
+        if (wait && (wait.was !== S.posterParts || Date.now() > wait.until)) {
+            delete PGRIP.wait[part];
+        }
+
+        const held = PGRIP.held && PGRIP.held.part === part ? PGRIP.held : null;
+        const at = held ? held.now : PGRIP.wait[part] ? PGRIP.wait[part].now : shown;
+        el.hidden = !at;
+
+        if (at) {
+            // A little room around a text, which is hard to point at else
+            const pad = part === "artist" ? 5 : 0;
+            el.style.left = (at[0] - pad) + "px";
+            el.style.top = (at[1] - pad) + "px";
+            el.style.width = (at[2] + 2 * pad) + "px";
+            el.style.height = (at[3] + 2 * pad) + "px";
+        }
+    }
+}
+
+requestAnimationFrame(posterGrips);
+
+// Several of the thumbnail's settings at once: kept, shown, drawn anew
+function posterSetAll(values) {
+
+    Object.assign(S.poster, values);
+    showPoster();
+    remember();
+    posterSoon();
+}
+
+// Followed over the whole page while a thing is held
+function posterDrag(ev) {
+
+    const held = PGRIP.held;
+
+    if (held) {
+        held.moved = true;
+        held.now = [held.from[0] + ev.clientX - held.x, held.from[1] + ev.clientY - held.y, held.from[2], held.from[3]];
+    }
+}
+
+function posterDrop() {
+
+    const held = PGRIP.held;
+
+    if (!held) {
+        return;
+    }
+
+    PGRIP.held = null;
+    held.el.classList.remove("held");
+    window.removeEventListener("pointermove", posterDrag);
+    window.removeEventListener("pointerup", posterDrop);
+    window.removeEventListener("pointercancel", posterDrop);
+
+    if (!held.moved) {
+        return;
+    }
+
+    // The way it went, in px of a picture 720 high
+    const mover = POSTER_MOVERS[held.part];
+    const per = 720 / $("posterBig").clientHeight;
+    const values = {};
+    values[mover.x] = Math.round(Math.max(-1280, Math.min(1280, (Number(S.poster[mover.x]) || 0)
+                                                                + (held.now[0] - held.from[0]) * per)));
+    values[mover.y] = Math.round(Math.max(-720, Math.min(720, (Number(S.poster[mover.y]) || 0)
+                                                              + (held.now[1] - held.from[1]) * per)));
+    PGRIP.wait[held.part] = { now: held.now, was: S.posterParts, until: Date.now() + 15000 };
+    posterSetAll(values);
+}
+
+for (const el of document.querySelectorAll(".moveGrip[data-poster]")) {
+    el.addEventListener("pointerdown", function (ev) {
+
+        const part = this.dataset.poster;
+        const shown = posterPart(part);
+
+        if (ev.button !== 0 || !shown) {
+            return;
+        }
+
+        ev.preventDefault();
+        this.classList.add("held");
+        window.addEventListener("pointermove", posterDrag);
+        window.addEventListener("pointerup", posterDrop);
+        window.addEventListener("pointercancel", posterDrop);
+        const from = PGRIP.wait[part] ? PGRIP.wait[part].now : shown;
+        PGRIP.held = { part: part, el: this, x: ev.clientX, y: ev.clientY, from: from, now: from.slice(),
+                       moved: false };
+    });
+    el.addEventListener("dblclick", function () {
+
+        const mover = POSTER_MOVERS[this.dataset.poster];
+        const values = {};
+        values[mover.x] = 0;
+        values[mover.y] = 0;
+        delete PGRIP.wait[this.dataset.poster];
+        posterSetAll(values);
+    });
+}
 
 async function posterSave(variants) {
 
@@ -6531,7 +6702,7 @@ function placeGrips() {
 
     requestAnimationFrame(placeGrips);
 
-    for (const el of document.querySelectorAll(".moveGrip")) {
+    for (const el of document.querySelectorAll(".moveGrip[data-part]")) {
         const part = el.dataset.part;
         const shown = partShown(part);
         const wait = GRIP.wait[part];
@@ -6644,7 +6815,7 @@ function gripDrop() {
     pickSet(values);
 }
 
-for (const el of document.querySelectorAll(".moveGrip")) {
+for (const el of document.querySelectorAll(".moveGrip[data-part]")) {
     el.addEventListener("pointerdown", function (ev) {
 
         const part = this.dataset.part;

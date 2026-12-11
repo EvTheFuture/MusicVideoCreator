@@ -999,6 +999,7 @@ POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": Fal
           "artistPosition": "below", "artistSize": 0.0, "artistX": 0.0, "artistY": 0.0, "avatarSize": 122.0,
           "avatarPosition": "auto", "ringStyle": "glow", "ringColor": "", "ringWidth": 5.0, "light": 315.0,
           "artistName": "", "artistFont": "", "avatarZoom": 1.0, "avatarX": 0.0, "avatarY": 0.0,
+          "avatarRight": 0.0, "avatarDown": 0.0, "coverRight": 0.0, "coverDown": 0.0,
           "avatarMirror": False, "avatarBack": "", "ringLight": 0.7, "coverShadow": 0.6, "coverShadowSize": 30.0,
           "coverShadowDistance": 10.0, "fillColor": "", "edgeColor": "", "titleLight": 0.0,
           "avatarPick": "", "coverRadius": 10.0, "artistWeight": 700, "artistCaps": False, "artistColor": "",
@@ -1089,6 +1090,10 @@ def clean_poster(given, folder):
     number("artistX", -1280, 1280)
     number("artistY", -720, 720)
     number("avatarSize", 30, 400)
+    number("avatarRight", -1280, 1280)
+    number("avatarDown", -720, 720)
+    number("coverRight", -1280, 1280)
+    number("coverDown", -720, 720)
     number("ringWidth", 0, 40)
     number("light", 0, 359)
     number("avatarZoom", 0.4, 3)
@@ -1199,6 +1204,8 @@ def poster_command(folder, poster, badge="", layouts=None):
     cmd += ["--avatar-zoom=%g" % poster["avatarZoom"], "--avatar-x=%g" % poster["avatarX"],
             "--avatar-y=%g" % poster["avatarY"], "--ring-light=%g" % poster["ringLight"],
             "--title-light=%g" % poster["titleLight"],
+            "--avatar-right=%g" % poster["avatarRight"], "--avatar-down=%g" % poster["avatarDown"],
+            "--cover-right=%g" % poster["coverRight"], "--cover-down=%g" % poster["coverDown"],
             "--cover-radius=%g" % poster["coverRadius"], "--cover-shadow=%g" % poster["coverShadow"], "--cover-shadow-size=%g" % poster["coverShadowSize"],
             "--cover-shadow-distance=%g" % poster["coverShadowDistance"]]
 
@@ -2824,12 +2831,14 @@ class Handler(BaseHTTPRequestHandler):
         # The colours it was drawn in, the worked out ones for the page to
         # show in the colour wells left to the program
         used = re.findall(r"^colours (\{.*\})$", "".join(said), re.M)
+        parts = re.findall(r"^parts (\{.*\})$", "".join(said), re.M)
         self.send_response(200)
         self.send_header("Content-Type", "image/png")
         self.send_header("Content-Length", str(len(png)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-MVG-Seconds", "%.1f" % (time.time() - started))
         self.send_header("X-MVG-Colours", used[-1] if used else "{}")
+        self.send_header("X-MVG-Parts", parts[-1] if parts else "{}")
         self.end_headers()
         self.wfile.write(png)
 

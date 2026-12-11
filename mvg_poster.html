@@ -845,7 +845,7 @@ function layout() {
         // The cover on the right third, the words on the left two
         const size = H * 0.76;
         const cx = W - EDGE * 1.6 - size;
-        place(cover, cx, (H - size) / 2 - H * 0.02, size, size);
+        place(cover, cx + CFG.coverRight * px, (H - size) / 2 - H * 0.02 + CFG.coverDown * px, size, size);
         cover.style.borderRadius = Math.min(size / 2, CFG.coverRadius * px).toFixed(1) + "px";
 
         // Its shadow falls away from the light
@@ -965,13 +965,42 @@ function layout() {
 
     place(words, x + CFG.textX * px, y + CFG.textY * px);
 
-    if (spot) {
-        place(ring, spot.x, spot.y, spot.size, spot.size);
+    // The avatar moved from its corner (--avatar-right, --avatar-down):
+    // the words keep the room they have with it there, a by-line beside
+    // it goes with it
+    const moved = spot ? Object.assign({}, spot, { x: spot.x + CFG.avatarRight * px,
+                                                   y: spot.y + CFG.avatarDown * px }) : null;
+
+    if (moved) {
+        place(ring, moved.x, moved.y, moved.size, moved.size);
     }
 
     if (CFG.artist && byFree) {
-        placeArtist(spot);
+        placeArtist(moved);
     }
+}
+
+// Where the things that can be moved are, each as left, top, width and
+// height in parts of the frame: the block of words, the by-line, the
+// creator's picture and the cover beside the words. For a program that
+// lets them be dragged on the picture
+function partsNow() {
+
+    const part = function (el, there) {
+
+        if (!there) {
+            return null;
+        }
+
+        const r = el.getBoundingClientRect();
+
+        return r.width > 0 && r.height > 0 ? [r.left / W, r.top / H, r.width / W, r.height / H].map(function (v) {
+            return Math.round(v * 10000) / 10000;
+        }) : null;
+    };
+
+    return { words: part(words, true), artist: part(artist, !!CFG.artist), avatar: part(ring, !!CFG.avatar),
+             cover: part(cover, CFG.layout === "split") };
 }
 
 // The by-line on a place of its own: beside the avatar, or in a corner, and
@@ -1052,7 +1081,7 @@ window.ready = Promise.all([document.fonts.ready, loaded(back), loaded(cover), l
     showBadge();
 
     return { size: parseFloat(title.style.fontSize), lines: Math.round(title.getBoundingClientRect().height /
-        (parseFloat(title.style.fontSize) * 0.98)), colours: usedColours() };
+        (parseFloat(title.style.fontSize) * 0.98)), colours: usedColours(), parts: partsNow() };
 });
 </script>
 </body>

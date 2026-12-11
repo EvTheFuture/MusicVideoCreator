@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.68 (2026-12-11)
+
+- GUI, thumbnail: the words, the by-line, the creator's picture and the cover beside the words are
+  dragged on the thumbnail itself, as the video's things are in the preview; a double click puts a
+  thing back.
+- Thumbnail: `--avatar-right` and `--avatar-down` move the creator's picture from its corner,
+  `--cover-right` and `--cover-down` the cover of the split layout.
+
 ## 0.9.67 (2026-12-11)
 
 - Thumbnail: `--rows` (in the GUI "Rows") puts the big words on exactly that many rows, 1 - 4,

@@ -142,6 +142,11 @@ def build_parser():
     p.add_argument("--avatar-position", choices=CORNERS, default="auto",
                    help="its corner: auto (bottom left, top left when the words take the bottom; default), or "
                         "one named. bottom-right is under YouTube's length badge")
+    p.add_argument("--avatar-right", type=float, default=0.0, metavar="PX",
+                   help="move the creator's picture right from its corner, px of 1280x720; less than 0 moves it "
+                        "left (default 0). The words keep the room they have with it in its corner")
+    p.add_argument("--avatar-down", type=float, default=0.0, metavar="PX",
+                   help="move it down, px (less than 0: up)")
     p.add_argument("--avatar-zoom", type=float, default=1.0, metavar="ZOOM",
                    help="the picture in its circle: 1 fills it (default), less shows more of the picture with "
                         "the fill colour around it, more comes closer; 0.4 - 3")
@@ -170,6 +175,11 @@ def build_parser():
     p.add_argument("--cover-radius", type=float, default=10.0, metavar="PX",
                    help="split layout: how round the cover's corners are, px of 1280x720, 0 square - 270 a "
                         "circle (default 10)")
+    p.add_argument("--cover-right", type=float, default=0.0, metavar="PX",
+                   help="split layout: move the cover right from its place, px of 1280x720; less than 0 moves "
+                        "it left (default 0). The words stay where they are")
+    p.add_argument("--cover-down", type=float, default=0.0, metavar="PX",
+                   help="split layout: move the cover down, px (less than 0: up)")
     p.add_argument("--cover-shadow", type=unit, default=0.6, metavar="DARKNESS",
                    help="split layout: darkness of the shadow under the cover, 0 (none) - 1 (default 0.6)")
     p.add_argument("--cover-shadow-size", type=float, default=30.0, metavar="PX",
@@ -340,6 +350,8 @@ def config(opts, layout, picture, avatar, info):
                    "shadowDistance": max(0.0, min(120.0, opts.artist_shadow_distance))}, "avatarZoom": max(0.4, min(3.0, opts.avatar_zoom)),
         "avatarX": max(-100.0, min(100.0, opts.avatar_x)), "avatarY": max(-100.0, min(100.0, opts.avatar_y)),
         "coverRadius": max(0.0, opts.cover_radius),
+        "coverRight": opts.cover_right, "coverDown": opts.cover_down,
+        "avatarRight": opts.avatar_right, "avatarDown": opts.avatar_down,
         "coverShadow": {"darkness": opts.cover_shadow, "size": max(0.0, min(200.0, opts.cover_shadow_size)),
                         "distance": max(0.0, min(200.0, opts.cover_shadow_distance))},
         "avatarMirror": opts.avatar_mirror, "avatarBack": opts.avatar_back, "avatarEdge": edge_colour(avatar),
@@ -450,6 +462,7 @@ def main(argv=None):
               % (out, layout, opts.style, round(report["size"]), report["lines"], "" if report["lines"] == 1 else "s"),
               file=sys.stderr)
         print("colours " + json.dumps(report.get("colours") or {}), file=sys.stderr)
+        print("parts " + json.dumps(report.get("parts") or {}), file=sys.stderr)
 
     log.close()
 
