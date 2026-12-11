@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.68, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.69, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -144,6 +144,9 @@ always the current one.
   The words, the by-line, the creator's picture and (in "Cover beside") the cover are dragged on
   the large thumbnail itself, as the video's things are in the preview: a frame shows over the one
   pointed at, and a double click puts it back. Moving one leaves the others where they are.
+  The square at a frame's corner sizes the thing around its middle: the words (30 % to 200 % of
+  the largest that fits, on the lines they have), the by-line's text, the creator's picture and
+  the cover. A larger creator's picture takes more room from the words, as its Size always did.
   "Save thumbnail" writes `poster.jpg` in the song's folder, "Save three layouts to test" one file per
   layout for YouTube Studio's thumbnail test. The settings are kept with the song.
 - **Templates** (beside the list of songs, or "Give a template" in a song's menu): keep the open
@@ -416,6 +419,7 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 | `--layout full` | the picture fills the frame, the title over it at the top (`--text-position bottom`: along the bottom, clear of the length) |
 | `--layout split` | the sharp cover on the right, the title on the left, the blurred cover behind |
 | `--cover-radius PX` | split layout: how round the cover's corners are, 0 square - 270 a circle (10) |
+| `--cover-size PART` | split layout: the cover's side as part of the picture's height, 0.2 - 1.2 (0.76). It grows and shrinks around its middle; the words stay as they are |
 | `--cover-right PX`, `--cover-down PX` | split layout: the cover moved from its place, px of 1280x720 (less than 0: left, up). The words stay where they are |
 | `--cover-shadow N`, `--cover-shadow-size PX`, `--cover-shadow-distance PX` | split layout: the cover's shadow, its darkness 0 - 1 (0.6), spread (30) and how far it falls (10), away from `--light` |
 | `--layout title` | the title alone, as large as it goes, over the blurred cover |
@@ -427,7 +431,7 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 | `--arch BEND` | the big words along an arc: 0 - 1 like a rainbow, the ends lower (0.4 is gentle), 0 - -1 like a smile. With `--lines 1` the title stays one arched line |
 | `--lines N` | at most this many lines of big words, 1 - 4 |
 | `--rows N` | the big words on exactly this many rows, 1 - 4: the breaks fall between the words where the rows come out most alike in width, so the words are as large as that many rows let them be. A title of fewer words has a row for each word. Without it the words take as few lines as they fit best in, `--lines` at most. In the GUI "Rows" |
-| `--text-scale PART`, `--text-x PX`, `--text-y PX` | the big words' size as part of the largest that fits (0.3 - 1), and moved right and down from their place. In the GUI "Move right" and "Move down" reach across the whole picture (1200 px either way, 700 px up or down); for the title along the bottom of a full picture `--text-position bottom` ("Words at: Bottom", with the other settings of the words) is the nearer way, as the darkening behind the words goes with it |
+| `--text-scale PART`, `--text-x PX`, `--text-y PX` | the big words' size as part of the largest that fits (0.3 - 2), on the lines they have at their largest; above 1 they reach past the room the layout has for them. And moved right and down from their place, px of 1280x720. In the GUI "Move right" and "Move down" reach across the whole picture, and the words are dragged and sized on the thumbnail itself |
 | `--artist NAME`, `--no-artist` | the "by" line's name, or none |
 | `--artist-position` | where the "by" line goes: `below` or `above` the big words (default below), `avatar` beside the creator's picture, or a corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`; bottom-right is under YouTube's length badge) |
 | `--artist-size PX`, `--artist-x PX`, `--artist-y PX` | its text size, and moved from its place (over or under the big words it moves alone) |

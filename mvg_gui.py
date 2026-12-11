@@ -999,7 +999,7 @@ POSTER = {"layout": "full", "style": "bold", "text": "", "line": "", "caps": Fal
           "artistPosition": "below", "artistSize": 0.0, "artistX": 0.0, "artistY": 0.0, "avatarSize": 122.0,
           "avatarPosition": "auto", "ringStyle": "glow", "ringColor": "", "ringWidth": 5.0, "light": 315.0,
           "artistName": "", "artistFont": "", "avatarZoom": 1.0, "avatarX": 0.0, "avatarY": 0.0,
-          "avatarRight": 0.0, "avatarDown": 0.0, "coverRight": 0.0, "coverDown": 0.0,
+          "avatarRight": 0.0, "avatarDown": 0.0, "coverRight": 0.0, "coverDown": 0.0, "coverSize": 0.76,
           "avatarMirror": False, "avatarBack": "", "ringLight": 0.7, "coverShadow": 0.6, "coverShadowSize": 30.0,
           "coverShadowDistance": 10.0, "fillColor": "", "edgeColor": "", "titleLight": 0.0,
           "avatarPick": "", "coverRadius": 10.0, "artistWeight": 700, "artistCaps": False, "artistColor": "",
@@ -1083,7 +1083,8 @@ def clean_poster(given, folder):
     number("arch", -1, 1)
     number("lines", 0, 4)
     number("rows", 0, 4)
-    number("textScale", 0.3, 1)
+    number("textScale", 0.3, 2)
+    number("coverSize", 0.2, 1.2)
     number("textX", -1280, 1280)
     number("textY", -720, 720)
     number("artistSize", 0, 120)
@@ -1206,6 +1207,7 @@ def poster_command(folder, poster, badge="", layouts=None):
             "--title-light=%g" % poster["titleLight"],
             "--avatar-right=%g" % poster["avatarRight"], "--avatar-down=%g" % poster["avatarDown"],
             "--cover-right=%g" % poster["coverRight"], "--cover-down=%g" % poster["coverDown"],
+            "--cover-size=%g" % poster["coverSize"],
             "--cover-radius=%g" % poster["coverRadius"], "--cover-shadow=%g" % poster["coverShadow"], "--cover-shadow-size=%g" % poster["coverShadowSize"],
             "--cover-shadow-distance=%g" % poster["coverShadowDistance"]]
 

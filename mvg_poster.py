@@ -175,6 +175,9 @@ def build_parser():
     p.add_argument("--cover-radius", type=float, default=10.0, metavar="PX",
                    help="split layout: how round the cover's corners are, px of 1280x720, 0 square - 270 a "
                         "circle (default 10)")
+    p.add_argument("--cover-size", type=float, default=0.76, metavar="PART",
+                   help="split layout: the cover's side as part of the picture's height, 0.2 - 1.2 (default "
+                        "0.76). It grows and shrinks around its middle, the words stay as they are")
     p.add_argument("--cover-right", type=float, default=0.0, metavar="PX",
                    help="split layout: move the cover right from its place, px of 1280x720; less than 0 moves "
                         "it left (default 0). The words stay where they are")
@@ -210,7 +213,9 @@ def build_parser():
                         "in width, so the words are as large as that number of rows lets them be; a title of "
                         "fewer words has a row for each word")
     p.add_argument("--text-scale", type=float, default=1.0, metavar="PART",
-                   help="the big words' size as part of the largest that fits, 0.3 - 1 (default 1)")
+                   help="the big words' size as part of the largest that fits, 0.3 - 2 (default 1), on the "
+                        "lines they have at their largest; above 1 they are larger than the layout has room for "
+                        "and reach past it")
     p.add_argument("--text-x", type=float, default=0.0, metavar="PX",
                    help="move the words right, px of 1280x720; less than 0 moves them left (default 0)")
     p.add_argument("--text-y", type=float, default=0.0, metavar="PX",
@@ -337,7 +342,7 @@ def config(opts, layout, picture, avatar, info):
         "x": opts.x, "y": opts.y, "zoom": max(1.0, min(3.0, opts.zoom)), "dim": opts.dim,
         "textPosition": opts.text_position, "align": opts.align, "badge": opts.badge, "arch": opts.arch, "maxLines": opts.lines,
         "rows": opts.rows,
-        "textScale": max(0.3, min(1.0, opts.text_scale)), "textX": opts.text_x, "textY": opts.text_y,
+        "textScale": max(0.3, min(2.0, opts.text_scale)), "textX": opts.text_x, "textY": opts.text_y,
         "artistPosition": opts.artist_position, "artistSize": max(0.0, opts.artist_size),
         "artistX": opts.artist_x, "artistY": opts.artist_y, "avatarSize": max(30.0, min(400.0, opts.avatar_size)),
         "avatarPosition": opts.avatar_position, "ringStyle": opts.ring_style, "ringColor": opts.ring_color,
@@ -351,6 +356,7 @@ def config(opts, layout, picture, avatar, info):
         "avatarX": max(-100.0, min(100.0, opts.avatar_x)), "avatarY": max(-100.0, min(100.0, opts.avatar_y)),
         "coverRadius": max(0.0, opts.cover_radius),
         "coverRight": opts.cover_right, "coverDown": opts.cover_down,
+        "coverSize": max(0.2, min(1.2, opts.cover_size)),
         "avatarRight": opts.avatar_right, "avatarDown": opts.avatar_down,
         "coverShadow": {"darkness": opts.cover_shadow, "size": max(0.0, min(200.0, opts.cover_shadow_size)),
                         "distance": max(0.0, min(200.0, opts.cover_shadow_distance))},

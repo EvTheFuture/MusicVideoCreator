@@ -2568,10 +2568,10 @@ dialog p {
                     <div id="posterBig">
                         <img id="posterShot" alt="The thumbnail as it will be saved">
                         <span class="note" id="posterNote">No thumbnail drawn yet</span>
-                        <div class="moveGrip" data-poster="words" hidden title="Drag the words to move them, a by-line under or over them along. A double click puts them back"></div>
-                        <div class="moveGrip" data-poster="cover" hidden title="Drag the cover to move it. A double click puts it back"></div>
-                        <div class="moveGrip" data-poster="artist" hidden title="Drag the by-line to move it for itself. A double click puts it back"></div>
-                        <div class="moveGrip round" data-poster="avatar" hidden title="Drag the creator's picture to move it from its corner. A double click puts it back"></div>
+                        <div class="moveGrip" data-poster="words" hidden title="Drag the words to move them, a by-line under or over them along; the square at the corner sizes them. A double click puts them back where and as large as they are unless said"><span class="grip"></span></div>
+                        <div class="moveGrip" data-poster="cover" hidden title="Drag the cover to move it, the square at its corner to size it. A double click puts it back"><span class="grip"></span></div>
+                        <div class="moveGrip" data-poster="artist" hidden title="Drag the by-line to move it for itself, the square at its corner to size it. A double click puts it back"><span class="grip"></span></div>
+                        <div class="moveGrip round" data-poster="avatar" hidden title="Drag the creator's picture to move it from its corner, the square at its corner to size it. A double click puts it back"><span class="grip"></span></div>
                     </div>
                     <div id="posterSmall">
                         <img id="posterPhone" alt="The thumbnail at the size of a phone's feed">
@@ -2661,7 +2661,7 @@ dialog p {
                     </div>
                     <label for="posterScale">Size</label>
                     <div class="inline">
-                        <input type="range" id="posterScale" data-key="textScale" min="0.3" max="1" step="0.05" data-unit="%" title="As part of the largest that fits">
+                        <input type="range" id="posterScale" data-key="textScale" min="0.3" max="2" step="0.01" data-unit="%" title="As part of the largest that fits; above 100 % they reach past the room the layout has for them">
                     </div>
                     <span class="full">Words at</span>
                     <div class="seg full" data-key="textPosition">
@@ -2806,6 +2806,8 @@ dialog p {
                     <div class="inline"><input type="range" id="posterZoom" data-key="zoom" min="1" max="3" step="0.05" data-unit="x"></div>
                     <label for="posterRadius" title="In the Cover beside layout">Cover's corners</label>
                     <div class="inline"><input type="range" id="posterRadius" data-key="coverRadius" min="0" max="280" step="1" data-unit="px" title="In the Cover beside layout: 0 square, about 270 a circle"></div>
+                    <label for="posterCoverSize" title="In the Cover beside layout">Cover's size</label>
+                    <div class="inline"><input type="range" id="posterCoverSize" data-key="coverSize" min="0.2" max="1.2" step="0.01" data-unit="%" title="In the Cover beside layout: its side as part of the picture's height; it grows around its middle"></div>
                     <label for="posterCoverRight" title="In the Cover beside layout">Cover moved right</label>
                     <div class="inline"><input type="range" id="posterCoverRight" data-key="coverRight" min="-1200" max="1200" step="2" data-unit="px" title="In the Cover beside layout: from its place; the cover itself can be dragged as well"></div>
                     <label for="posterCoverDown" title="In the Cover beside layout">Cover moved down</label>
@@ -3634,7 +3636,7 @@ const POSTER = { layout: "full", style: "bold", text: "", line: "", caps: false,
                  arch: 0, lines: 0, rows: 0, textScale: 1, textX: 0, textY: 0, artistPosition: "below", artistSize: 0,
                  artistX: 0, artistY: 0, avatarSize: 122, avatarPosition: "auto", ringStyle: "glow", ringColor: "",
                  ringWidth: 5, light: 315, artistName: "", artistFont: "", avatarZoom: 1, avatarX: 0, avatarY: 0,
-                 avatarRight: 0, avatarDown: 0, coverRight: 0, coverDown: 0,
+                 avatarRight: 0, avatarDown: 0, coverRight: 0, coverDown: 0, coverSize: 0.76,
                  avatarMirror: false, avatarBack: "", ringLight: 0.7, coverShadow: 0.6, coverShadowSize: 30,
                  coverShadowDistance: 10, fillColor: "", edgeColor: "", titleLight: 0,
                  avatarPick: "", coverRadius: 10, artistWeight: 700, artistCaps: false, artistColor: "",
@@ -3668,7 +3670,7 @@ function sliderText(el) {
 
     // A part from 0 to 1 as per cent; a slider in per cent as it is
     if (unit === "%") {
-        return (parseFloat(el.max) <= 1 ? Math.round(v * 100) : (v > 0 && el.min < 0 ? "+" : "") + v) + " %";
+        return (parseFloat(el.step) < 1 ? Math.round(v * 100) : (v > 0 && el.min < 0 ? "+" : "") + v) + " %";
     }
 
     if (unit === "deg") {
@@ -3732,6 +3734,9 @@ const POSTER_SHOWN = {
         return p.layout === "split";
     },
     coverRight: function (p) {
+        return p.layout === "split";
+    },
+    coverSize: function (p) {
         return p.layout === "split";
     },
     coverDown: function (p) {
@@ -3986,7 +3991,15 @@ async function posterPreview() {
                                    badge: $("posterBadge").checked && S.song.length ? clock(S.song.length, 0) : "" }),
         });
 
-        if (run !== posterRun || res.status === 409) {
+        if (run !== posterRun) {
+            return;
+        }
+
+        // Stopped for another drawing though it is the newest asked for:
+        // an older asking reached the program after it. Asked for again
+        if (res.status === 409) {
+            posterSoon();
+
             return;
         }
 
@@ -4047,14 +4060,18 @@ const posterSoon = later(posterPreview, 400);
 // words are moved on the thumbnail as the video's things are in the
 // preview: a frame over each, placed by what the picture drawn last says
 // of it (S.posterParts), is dragged, and what that comes to is set as the
-// thing's own move right and down, px of 1280x720.
+// thing's own move right and down, px of 1280x720. The square at a
+// frame's corner sizes the thing around its middle: its size setting
+// (size, between least and most, in steps of step), with its move changed
+// by what keeps the middle in place, as the thing itself grows from the
+// point it is lined up by (S.posterParts.anchors).
 // held: the drag under way; wait: by thing, where its frame stays after a
 // drag until a picture drawn with the new settings is there
 const POSTER_MOVERS = {
-    words: { x: "textX", y: "textY" },
-    cover: { x: "coverRight", y: "coverDown" },
-    artist: { x: "artistX", y: "artistY" },
-    avatar: { x: "avatarRight", y: "avatarDown" },
+    words: { x: "textX", y: "textY", size: "textScale", least: 0.3, most: 2, step: 0.01 },
+    cover: { x: "coverRight", y: "coverDown", size: "coverSize", least: 0.2, most: 1.2, step: 0.01 },
+    artist: { x: "artistX", y: "artistY", size: "artistSize", least: 10, most: 120, step: 1 },
+    avatar: { x: "avatarRight", y: "avatarDown", size: "avatarSize", least: 30, most: 400, step: 1 },
 };
 const PGRIP = { held: null, wait: {} };
 
@@ -4119,8 +4136,25 @@ function posterDrag(ev) {
 
     const held = PGRIP.held;
 
-    if (held) {
-        held.moved = true;
+    if (!held) {
+        return;
+    }
+
+    held.moved = true;
+
+    if (held.sizing) {
+        // By how far the pointer is from the thing's middle, against where
+        // the square was; no further than its size can go
+        const box = $("posterBig").getBoundingClientRect();
+        const mover = POSTER_MOVERS[held.part];
+        const cx = held.from[0] + held.from[2] / 2;
+        const cy = held.from[1] + held.from[3] / 2;
+        const far = Math.hypot(ev.clientX - box.left - cx, ev.clientY - box.top - cy);
+        held.times = Math.max(mover.least / held.size, Math.min(mover.most / held.size,
+                                                                 far / Math.hypot(held.from[2] / 2, held.from[3] / 2)));
+        held.now = [cx - held.from[2] * held.times / 2, cy - held.from[3] * held.times / 2,
+                    held.from[2] * held.times, held.from[3] * held.times];
+    } else {
         held.now = [held.from[0] + ev.clientX - held.x, held.from[1] + ev.clientY - held.y, held.from[2], held.from[3]];
     }
 }
@@ -4147,10 +4181,21 @@ function posterDrop() {
     const mover = POSTER_MOVERS[held.part];
     const per = 720 / $("posterBig").clientHeight;
     const values = {};
-    values[mover.x] = Math.round(Math.max(-1280, Math.min(1280, (Number(S.poster[mover.x]) || 0)
-                                                                + (held.now[0] - held.from[0]) * per)));
-    values[mover.y] = Math.round(Math.max(-720, Math.min(720, (Number(S.poster[mover.y]) || 0)
-                                                              + (held.now[1] - held.from[1]) * per)));
+    let dx = held.now[0] - held.from[0];
+    let dy = held.now[1] - held.from[1];
+
+    if (held.sizing) {
+        // Its new size, and the move that keeps its middle where it is:
+        // by itself it grows from the point it is lined up by
+        const size = Math.round(held.size * held.times / mover.step) * mover.step;
+        const grown = size / held.size - 1;
+        values[mover.size] = Math.round(size * 1000) / 1000;
+        dx = (held.anchor[0] - 0.5) * held.from[2] * grown;
+        dy = (held.anchor[1] - 0.5) * held.from[3] * grown;
+    }
+
+    values[mover.x] = Math.round(Math.max(-1280, Math.min(1280, (Number(S.poster[mover.x]) || 0) + dx * per)));
+    values[mover.y] = Math.round(Math.max(-720, Math.min(720, (Number(S.poster[mover.y]) || 0) + dy * per)));
     PGRIP.wait[held.part] = { now: held.now, was: S.posterParts, until: Date.now() + 15000 };
     posterSetAll(values);
 }
@@ -4171,8 +4216,11 @@ for (const el of document.querySelectorAll(".moveGrip[data-poster]")) {
         window.addEventListener("pointerup", posterDrop);
         window.addEventListener("pointercancel", posterDrop);
         const from = PGRIP.wait[part] ? PGRIP.wait[part].now : shown;
+        const parts = S.posterParts;
         PGRIP.held = { part: part, el: this, x: ev.clientX, y: ev.clientY, from: from, now: from.slice(),
-                       moved: false };
+                       sizing: ev.target.classList.contains("grip") && !!(parts.sizes && parts.sizes[part]),
+                       size: parts.sizes && parts.sizes[part], times: 1,
+                       anchor: (parts.anchors && parts.anchors[part]) || [0.5, 0.5], moved: false };
     });
     el.addEventListener("dblclick", function () {
 
@@ -4180,6 +4228,7 @@ for (const el of document.querySelectorAll(".moveGrip[data-poster]")) {
         const values = {};
         values[mover.x] = 0;
         values[mover.y] = 0;
+        values[mover.size] = POSTER[mover.size];
         delete PGRIP.wait[this.dataset.poster];
         posterSetAll(values);
     });

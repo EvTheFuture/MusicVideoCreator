@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.69 (2026-12-11)
+
+- GUI, thumbnail: the square at the corner of a thing's frame sizes it around its middle: the
+  words, the by-line, the creator's picture and the cover beside the words.
+- Thumbnail: `--text-scale` goes up to 2, larger than the layout has room for, and keeps the
+  lines the words have at their largest at every size (below 1 they used to be fitted anew, which
+  could put them on fewer lines; `--rows` or `--lines` say how many there shall be).
+  `--cover-size` sizes the split layout's cover.
+- GUI, thumbnail: a drawing asked for twice at the same moment could leave the picture as it was;
+  the newest asking is now always drawn.
+
 ## 0.9.68 (2026-12-11)
 
 - GUI, thumbnail: the words, the by-line, the creator's picture and the cover beside the words are

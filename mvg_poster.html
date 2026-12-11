@@ -835,6 +835,10 @@ function avatarPlace() {
     return { x: left ? EDGE : W - EDGE - badge, y: top ? EDGE : H - EDGE - badge, size: badge, left: left, top: top };
 }
 
+// The point of each thing that stays where it is when the thing's size
+// changes, across and down its own box, 0 - 1: what it is lined up by
+const anchors = {};
+
 function layout() {
 
     const spot = CFG.avatar ? avatarPlace() : null;
@@ -843,10 +847,14 @@ function layout() {
     if (CFG.layout === "split") {
 
         // The cover on the right third, the words on the left two
+        // (its own size, --cover-size, is around the middle of the place
+        // it has unless said, which the words' room goes by)
         const size = H * 0.76;
         const cx = W - EDGE * 1.6 - size;
-        place(cover, cx + CFG.coverRight * px, (H - size) / 2 - H * 0.02 + CFG.coverDown * px, size, size);
-        cover.style.borderRadius = Math.min(size / 2, CFG.coverRadius * px).toFixed(1) + "px";
+        const side = H * CFG.coverSize;
+        place(cover, cx + (size - side) / 2 + CFG.coverRight * px,
+              (H - size) / 2 - H * 0.02 + (size - side) / 2 + CFG.coverDown * px, side, side);
+        cover.style.borderRadius = Math.min(side / 2, CFG.coverRadius * px).toFixed(1) + "px";
 
         // Its shadow falls away from the light
         const drop = CFG.coverShadow;
@@ -933,8 +941,14 @@ function layout() {
     const titleH = box.h * (1 - 0.16 * extra) - arcRoom(box.w, CFG.arch);
     let size = fit(title, box.w, titleH, box.lines, H * 0.42);
 
-    if (CFG.textScale < 1) {
-        size = fit(title, box.w, titleH, box.lines, Math.max(11, size * CFG.textScale + 0.5));
+    // Smaller or larger than that (--text-scale): the lines they fit in,
+    // made smaller or larger, the box with them so the breaks stay. Above
+    // 1 they are larger than the layout has room for and reach past it
+    if (CFG.textScale !== 1) {
+        const wide = parseFloat(title.style.width);
+        size = Math.max(11, size * CFG.textScale);
+        title.style.fontSize = size + "px";
+        title.style.width = Math.ceil(wide * CFG.textScale + 2) + "px";
     }
 
     const small = Math.max(26 * u, Math.min(size * 0.3, 64 * u));
@@ -964,6 +978,15 @@ function layout() {
     }
 
     place(words, x + CFG.textX * px, y + CFG.textY * px);
+    const across = { center: 0.5, right: 1 }[box.align] || 0;
+    const down = { center: 0.5, bottom: 1 }[box.valign] || 0;
+    anchors.words = [across, down];
+    anchors.artist = [across, down];
+    anchors.cover = [0.5, 0.5];
+
+    if (spot) {
+        anchors.avatar = [spot.left ? 0 : 1, spot.top ? 0 : 1];
+    }
 
     // The avatar moved from its corner (--avatar-right, --avatar-down):
     // the words keep the room they have with it there, a by-line beside
@@ -981,9 +1004,13 @@ function layout() {
 }
 
 // Where the things that can be moved are, each as left, top, width and
-// height in parts of the frame: the block of words, the by-line, the
-// creator's picture and the cover beside the words. For a program that
-// lets them be dragged on the picture
+// height in parts of the frame: the big words, the by-line, the
+// creator's picture and the cover beside the words. With them how large
+// each is, as its own setting says it (sizes: the words' part of what
+// fits, the by-line's text size and the picture's size in px of 1280x720,
+// the cover's side in parts of the height), and the point of each that
+// stays when its size changes (anchors). For a program that lets them be
+// dragged and sized on the picture
 function partsNow() {
 
     const part = function (el, there) {
@@ -999,8 +1026,23 @@ function partsNow() {
         }) : null;
     };
 
-    return { words: part(words, true), artist: part(artist, !!CFG.artist), avatar: part(ring, !!CFG.avatar),
-             cover: part(cover, CFG.layout === "split") };
+    // The words: the big ones with the line over them, without a by-line
+    // under or over them, which is a thing of its own
+    let big = part(title, true);
+    const over = part(line, !!CFG.line);
+
+    if (big && over) {
+        const right = Math.max(big[0] + big[2], over[0] + over[2]);
+        const bottom = Math.max(big[1] + big[3], over[1] + over[3]);
+        big = [Math.min(big[0], over[0]), Math.min(big[1], over[1])];
+        big.push(Math.round((right - big[0]) * 10000) / 10000, Math.round((bottom - big[1]) * 10000) / 10000);
+    }
+
+    return { words: big, artist: part(artist, !!CFG.artist), avatar: part(ring, !!CFG.avatar),
+             cover: part(cover, CFG.layout === "split"),
+             sizes: { words: CFG.textScale, artist: Math.round(parseFloat(artist.style.fontSize) / px * 10) / 10,
+                      avatar: CFG.avatarSize, cover: CFG.coverSize },
+             anchors: anchors };
 }
 
 // The by-line on a place of its own: beside the avatar, or in a corner, and
@@ -1023,9 +1065,11 @@ function placeArtist(spot) {
     if (where === "avatar" || corner) {
         x = spot.left ? spot.x + spot.size + gap : spot.x - gap - r.width;
         y = spot.y + (spot.size - r.height) / 2;
+        anchors.artist = [spot.left ? 0 : 1, 0.5];
     } else {
         x = where.endsWith("left") ? EDGE : W - EDGE - r.width;
         y = where.startsWith("top") ? EDGE : H - EDGE - r.height;
+        anchors.artist = [where.endsWith("left") ? 0 : 1, where.startsWith("top") ? 0 : 1];
     }
 
     place(artist, x + CFG.artistX * px, y + CFG.artistY * px);
