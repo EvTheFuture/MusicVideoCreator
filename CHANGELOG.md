@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.84 (2026-12-11)
+
+- Stars: `--stars-react` (in the GUI "Speed follows music") says how much their speed goes with
+  the music. It always did in full: faster with the bass and ahead on each kick, which long
+  trails make very plain. At 0 they fly at one even speed.
+
 ## 0.9.83 (2026-12-11)
 
 - `--fx-over-spectrum`: the stars still showed through a ring drawn from the cover's centre

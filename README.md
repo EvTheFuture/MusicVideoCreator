@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.83, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.84, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -516,6 +516,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--ring-mirror right\|left\|none` | which channel's half of the ring runs mirrored: `right` (default) bass at the bottom middle on both sides, `left` bass at the top middle on both sides, `none` both halves run the same way clockwise (left: bass at the bottom, right: bass at the top) |
 | `--fx-speed` | effect speed, 1 is calm |
 | `--stars-count`, `--stars-size`, `--stars-size-random`, `--stars-opacity` | with `--fx stars`: how many stars (10 - 3000, default 360), how large (0.2 - 6 times), how unlike in size (0 all alike - 1 from a quarter to four times) and how much they show (0 - 1, default 0.75) |
+| `--stars-react` | how much the stars' speed follows the music, 0 - 1 (default 1): they fly faster with the bass, nearly stand still where it is quiet, and jump ahead on each kick, which long trails show as trails growing and shrinking with the beat. 0: one even speed, set by `--fx-speed`, whatever the music does. In the GUI "Speed follows music" |
 | `--stars-trail`, `--stars-trail-fade`, `--stars-shape` | a star's trail, 0 (a point) - 30 times the way it comes in a frame (default 1), how much it fades towards its end, 0 (as strong all along, default) - 1 (down to nothing), and the stars' shapes: `streak` (default), `round`, `spark` (four rays), or several of them comma separated, like `streak,round`: each star is then one of those, at random (`mixed` is all three). A round star and a spark have a tail behind them, a point at its end widening to the star, as long as `--stars-trail` says and fading as `--stars-trail-fade` says; none at a trail of 0. In the GUI "Shapes", a button for each |
 | `--stars-x`, `--stars-y` | where the stars come from, moved right and down from the cover's middle, in parts of the frame's width and height (default 0, 0). In the GUI a ring named Stars marks the place in the preview and is dragged anywhere on the picture (a double click puts it back); "Show the stars' point" under the preview takes the ring away, the stars stay |
 | `--stars-spread`, `--stars-spread-y`, `--stars-hole` | how wide they spread out from there, 0.2 - 4 times (default 1); how far up and down against across, 0.1 a flat band - 3 a tall one (default 0.75); and how far out the nearest begin, 0 - 1.5 (default 0.08) |

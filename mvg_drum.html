@@ -3198,7 +3198,11 @@ const starTwo = CFG.stars.colors[1] || light;
 
 function drawStars(dt, draw) {
 
-    const speed = CFG.fxSpeed * (0.05 + 0.45 * bass + 0.25 * kick);
+    // With the music (--stars-react): faster with the bass, ahead on each
+    // kick. As far as they are not to follow it, at the even speed they
+    // have with a middling bass
+    const speed = CFG.fxSpeed * ((1 - CFG.stars.react) * 0.3
+                                 + CFG.stars.react * (0.05 + 0.45 * bass + 0.25 * kick));
     const scale = Math.max(W, H) * 0.42 * CFG.stars.spread;
     const tall = CFG.stars.spreadY;
 

@@ -2322,6 +2322,11 @@ def build_parser():
                         "of it, as before; 0 none: the effect is cut out where the spectrum is, as it moves, "
                         "however see-through the spectrum itself is (--spectrum-opacity), the ring as one "
                         "band as far out as its bars reach")
+    p.add_argument("--stars-react", type=float, default=1.0, metavar="PART",
+                   help="with --fx stars: how much the stars' speed follows the music, 0 - 1 (default 1): "
+                        "they fly faster with the bass and jump ahead on each kick, which long trails "
+                        "(--stars-trail) show as trails that grow and shrink with the beat. 0: one even "
+                        "speed, that of --fx-speed, whatever the music does")
     p.add_argument("--stars-count", type=int, default=360, metavar="N",
                    help="with --fx stars: how many stars there are, 10 - 3000 (default 360)")
     p.add_argument("--stars-size", type=float, default=1.0, metavar="TIMES",
@@ -3055,6 +3060,7 @@ def main(argv=None):
                   "spread": max(0.2, min(4.0, opts.stars_spread)), "spreadY": max(0.1, min(3.0, opts.stars_spread_y)),
                   "hole": max(0.0, min(1.5, opts.stars_hole)), "arc": max(10.0, min(360.0, opts.stars_arc)),
                   "direction": opts.stars_direction % 360,
+                  "react": max(0.0, min(1.0, opts.stars_react)),
                   "shapes": opts.stars_shape or ["streak"], "colors": [opts.stars_color_1, opts.stars_color_2],
                   "mix": max(0.0, min(1.0, opts.stars_color_mix)),
                   "colorRandom": max(0.0, min(1.0, opts.stars_color_random))},

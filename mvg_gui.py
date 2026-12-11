@@ -211,7 +211,7 @@ SHOWN = {
     "stars_spread": when([("fx", "is", "stars")]), "stars_spread_y": when([("fx", "is", "stars")]),
     "stars_hole": when([("fx", "is", "stars")]), "stars_arc": when([("fx", "is", "stars")]),
     "stars_direction": when([("fx", "is", "stars")]),
-    "stars_shape": when([("fx", "is", "stars")]),
+    "stars_shape": when([("fx", "is", "stars")]), "stars_react": when([("fx", "is", "stars")]),
     "stars_color_1": when([("fx", "is", "stars")]),
     "stars_color_2": when([("fx", "is", "stars")]),
     "stars_color_mix": when([("fx", "is", "stars")]),
@@ -301,7 +301,7 @@ for _kind in ("kick", "snare", "hat"):
     PARTS.update({_dest: _kind.capitalize() for _dest in LIGHT_KIND[_kind]})
 
 PARTS.update({_dest: "Stars" for _dest in (
-    "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
+    "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
     "stars_x", "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction",
     "stars_shape", "stars_color_1", "stars_color_2", "stars_color_mix", "stars_color_random")})
 PARTS.update({_dest: "Colours for all kinds" for _dest in ("beats_color_1", "beats_chance_1", "beats_color_2",
@@ -322,7 +322,7 @@ GROUPS = [
     ("Background", None, ["background_blur", "background_darken", "background_opacity", "background_color",
                           "background_loop", "background_fade", "still_background", "background_x", "background_y",
                           "background_zoom"]),
-    ("Background effects", None, ["fx", "fx_speed", "fx_over_text", "fx_over_spectrum", "stars_count", "stars_size", "stars_size_random",
+    ("Background effects", None, ["fx", "fx_speed", "fx_over_text", "fx_over_spectrum", "stars_react", "stars_count", "stars_size", "stars_size_random",
                                   "stars_opacity", "stars_trail", "stars_trail_fade", "stars_shape", "stars_x",
                                   "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc",
                                   "stars_direction", "stars_color_1",
@@ -378,7 +378,7 @@ RANGES = {
     "ahead": (0, 2000, 50), "fit_min": (0.3, 1, 0.05), "lyrics_offset": (-2000, 2000, 10),
     "bpm": (0, 240, 1), "intro_length": (2, 10, 0.5), "fade_in": (0, 5, 0.1), "fade_out": (0, 10, 0.1),
     "time_size": (12, 72, 1), "time_x": (-60, 900, 1), "time_y": (-1000, 1000, 1),
-    "fx_speed": (0.1, 3, 0.1), "fx_over_text": (0, 1, 0.05), "fx_over_spectrum": (0, 1, 0.05), "stars_count": (10, 3000, 10),
+    "fx_speed": (0.1, 3, 0.1), "fx_over_text": (0, 1, 0.05), "fx_over_spectrum": (0, 1, 0.05), "stars_react": (0, 1, 0.05), "stars_count": (10, 3000, 10),
     "stars_size": (0.2, 6, 0.05), "stars_size_random": (0, 1, 0.05), "stars_opacity": (0, 1, 0.05),
     "stars_trail": (0, 30, 0.5), "stars_trail_fade": (0, 1, 0.05), "stars_x": (-1, 1, 0.001),
     "stars_y": (-1, 1, 0.001), "stars_spread": (0.2, 4, 0.05), "stars_spread_y": (0.1, 3, 0.05),
@@ -453,7 +453,7 @@ LABELS = {
     "stars_opacity": "Stars' opacity", "stars_trail": "Trail", "stars_trail_fade": "Trail fades",
     "stars_x": "Come from, to the right", "stars_y": "Come from, down", "stars_spread": "Spread",
     "stars_spread_y": "Spread, up and down", "stars_hole": "Start this far out", "stars_arc": "Fan, how wide",
-    "stars_direction": "Fan, towards", "stars_shape": "Shapes", "stars_color_1": "Colour 1",
+    "stars_direction": "Fan, towards", "stars_shape": "Shapes", "stars_react": "Speed follows music", "stars_color_1": "Colour 1",
     "stars_color_2": "Colour 2", "stars_color_mix": "Colour 2, how many", "stars_color_random": "Colours, how mixed",
     "glow_opacity": "Glow strength", "glow_size": "Glow reach", "glow_color": "Glow colour", "glow_colors": "Glow colours",
     "glow_color_2": "Glow colour 2", "glow_color_3": "Glow colour 3", "glow_color_4": "Glow colour 4",
