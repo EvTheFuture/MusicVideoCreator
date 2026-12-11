@@ -2452,7 +2452,7 @@ dialog p {
                 <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way. Of the pair touched last, where there are several">Swap start and end</button>
                 <button class="btn" type="button" id="boxesAdd" hidden title="One more pair of a start box and an end box, four at most. A light takes one of the pairs that are for its kind of beat: which kinds a pair is for is set under Beat lights, Where they start and go">Add a pair</button>
                 <button class="btn" type="button" id="boxesRemove" hidden title="Takes away the pair of boxes touched last; those after it move up a number">Remove pair</button>
-                <label id="boxesGravityLabel" hidden title="The lights of the pair touched last thrown out of their start box and pulled to their end, like drops of a fountain: they slow down, turn and speed up towards where they end. How hard and in which directions they are thrown is set under Beat lights, Where they start and go"><input type="checkbox" id="boxesGravity"> Gravity</label>
+                <label id="boxesGravityLabel" hidden title="The lights of the pair touched last thrown out of their start box and pulled to their end, like drops of a fountain: they slow down, turn and speed up towards where they end. How hard and in which directions they are thrown is set under Beat lights, Where they start and go"><input type="checkbox" id="boxesGravity"> <span id="boxesGravityName">Gravity</span></label>
                 <label id="boxesGroundLabel" hidden title="The gravity of the pair touched last that of its whole end box, as the ground's: a wide end box pulls straight up or down, a tall one sideways. A light is thrown up from it and falls back, and across it keeps one pace to its place in the box: it never turns back sideways and always lands in the box. Without it each light is pulled to its own place"><input type="checkbox" id="boxesGround"> Like the ground</label>
                 <label><input type="checkbox" id="auto" checked> Preview after changes</label>
                 <select class="field" id="previewHeight" aria-label="Preview size">
@@ -5748,12 +5748,36 @@ function request() {
     };
 }
 
-const remember = later(function () {
+// What was changed is kept with the song a moment after the last change
+// (unkept: not yet), and at once when the page is left or hidden before
+// that, so closing it right after a change loses nothing
+let unkept = false;
+
+function remember() {
+
+    unkept = true;
+    rememberSoon();
+}
+
+for (const leaving of ["pagehide", "visibilitychange"]) {
+    window.addEventListener(leaving, function () {
+
+        if (unkept && S.song && (leaving === "pagehide" || document.visibilityState === "hidden")) {
+            unkept = false;
+            fetch("/api/remember", { method: "POST", keepalive: true,
+                                     headers: { "X-MVG-Key": KEY, "Content-Type": "application/json" },
+                                     body: JSON.stringify(request()) }).catch(function () {});
+        }
+    });
+}
+
+const rememberSoon = later(function () {
 
     if (!S.song) {
         return;
     }
 
+    unkept = false;
     call("/api/remember", request()).catch(fail);
 
     // The look, without what belongs to this song, starts the next new song
@@ -6122,6 +6146,7 @@ function showBoxes() {
     $("boxesRemove").hidden = !on || count < 2;
     $("boxesRemove").textContent = "Remove pair " + (LB.at + 1);
     $("boxesGravityLabel").hidden = !on;
+    $("boxesGravityName").textContent = count > 1 ? "Gravity, pair " + (LB.at + 1) : "Gravity";
     $("boxesGravity").checked = on && !!valueOf(pairDests(LB.at + 1).gravity);
     $("boxesGroundLabel").hidden = !$("boxesGravity").checked;
     $("boxesGround").checked = on && !!valueOf(pairDests(LB.at + 1).ground);
@@ -6317,13 +6342,21 @@ function drawFlow() {
                 const way = down ? Math.sign(E.to[1] + E.to[3] / 2 - E.from[1] - E.from[3] / 2) || 1
                     : Math.sign(E.to[0] + E.to[2] / 2 - E.from[0] - E.from[2] / 2) || 1;
                 const along = way * Math.min(-speed * Math.cos(turn),
-                                             Math.max(0, (down ? ty - sy : tx - sx) * way));
+                                             0.25 * Math.max(0, (down ? ty - sy : tx - sx) * way));
                 vx = down ? tx - sx : along;
                 vy = down ? along : ty - sy;
             } else {
+                // (towards its end at a quarter of the even pace at most,
+                // so the pull is that way and it falls ever faster)
                 const angle = Math.atan2(sy - ty, sx - tx) + turn;
                 vx = Math.cos(angle) * speed;
                 vy = Math.sin(angle) * speed;
+                const towards = (vx * (tx - sx) + vy * (ty - sy)) / far;
+
+                if (towards > far * 0.25) {
+                    vx -= (towards - far * 0.25) * (tx - sx) / far;
+                    vy -= (towards - far * 0.25) * (ty - sy) / far;
+                }
             }
 
             const inX = 2 * (tx - sx) - vx;
@@ -6498,6 +6531,7 @@ $("boxesRemove").addEventListener("click", function () {
         if (pair !== LB.at) {
             LB.at = pair;
             $("boxesRemove").textContent = "Remove pair " + (pair + 1);
+            $("boxesGravityName").textContent = "Gravity, pair " + (pair + 1);
             $("boxesGravity").checked = !!valueOf(pairDests(pair + 1).gravity);
             $("boxesGroundLabel").hidden = !$("boxesGravity").checked;
             $("boxesGround").checked = !!valueOf(pairDests(pair + 1).ground);

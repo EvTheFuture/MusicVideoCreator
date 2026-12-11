@@ -2675,8 +2675,8 @@ def build_parser():
                    help="the lights of the first pair of boxes thrown out of their start box and pulled to "
                         "their place in the end box, like drops of a fountain: each is shot off in a direction "
                         "of its own, slows down as the pull works against it, turns and speeds up towards "
-                        "where it ends, at the end of its life. Without it they go there straight. Each pair "
-                        "has its own (--beats-2-gravity to -4-gravity)")
+                        "where it ends, at the end of its life, ever faster as a thing that falls. Without "
+                        "it they go there straight. Each pair has its own (--beats-2-gravity to -4-gravity)")
     p.add_argument("--beats-gravity-ground", action="store_true",
                    help="with --beats-gravity: the pull is that of the whole end box, as the ground's, where "
                         "it otherwise is towards each light's own place in it. A wide end box pulls straight "

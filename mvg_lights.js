@@ -222,23 +222,38 @@ function lightsReach(tall) {
 // Pulled by the whole end box, as by the ground (--beats-gravity-ground):
 // a wide box pulls up or down, a tall one sideways, towards itself from
 // the start box. Only that way is there a throw and a pull: the light is
-// thrown away from the box (by its turn less so, or towards it), never
-// towards it faster than it gets there without a pull, so the pull never
-// has to hold it back. The other way it keeps the one pace that takes it
-// to its place, so it goes on the way it set out and lands in the box
+// thrown away from the box (by its turn less so, or towards it). The
+// other way it keeps the one pace that takes it to its place, so it goes
+// on the way it set out and lands in the box.
+// Either way the pull is towards where the light ends all its life, as
+// gravity's is, and the light ever faster on its way there: it is never
+// thrown that way at more than a quarter of the pace that has it there
+// with no pull at all (LIGHT_FALL), which leaves the pull at least three
+// quarters of what a light let go of gets
+const LIGHT_FALL = 0.25;
+
 function lightThrow(pair, dx, dy, turn, speed) {
 
     if (!pair.ground) {
         const angle = Math.atan2(-dy, -dx) + turn;
+        const far = Math.hypot(dx, dy);
+        let vx = Math.cos(angle) * speed;
+        let vy = Math.sin(angle) * speed;
+        const along = far > 0 ? (vx * dx + vy * dy) / far : 0;
 
-        return [Math.cos(angle) * speed, Math.sin(angle) * speed];
+        if (along > far * LIGHT_FALL) {
+            vx -= (along - far * LIGHT_FALL) * dx / far;
+            vy -= (along - far * LIGHT_FALL) * dy / far;
+        }
+
+        return [vx, vy];
     }
 
     const down = pair.to[2] * W >= pair.to[3] * H;
     const way = down
         ? Math.sign(pair.to[1] + pair.to[3] / 2 - pair.from[1] - pair.from[3] / 2) || 1
         : Math.sign(pair.to[0] + pair.to[2] / 2 - pair.from[0] - pair.from[2] / 2) || 1;
-    const along = way * Math.min(-speed * Math.cos(turn), Math.max(0, (down ? dy : dx) * way));
+    const along = way * Math.min(-speed * Math.cos(turn), LIGHT_FALL * Math.max(0, (down ? dy : dx) * way));
 
     return down ? [dx, along] : [along, dy];
 }

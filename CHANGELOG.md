@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.74 (2026-12-11)
+
+- Beat lights with gravity: the pull is now towards where a light ends all its life, so every
+  light gets faster on its way there, as a thing that falls. A light thrown towards its end
+  used to be held back (it came in slowing down, or went past and returned) or, with gravity
+  like the ground's, went there at an even pace.
+- GUI: what was changed is kept at once when the page is closed or hidden; closing it within a
+  moment of a change could lose that change. "Gravity" under the preview names the pair it is
+  for where there are several.
+
 ## 0.9.73 (2026-12-11)
 
 - Glow behind the cover: several colours. `--glow-colors cover` (in the GUI "Glow colours: From
