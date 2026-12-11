@@ -109,12 +109,10 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                 const u = since / life;
                 const dx = tx - sx;
                 const dy = ty - sy;
-                const angle = Math.atan2(-dy, -dx) + (shot() - 0.5) * boxed.spread * Math.PI / 180;
-                const speed = boxed.throw * H * (0.55 + 0.45 * shot());
-                const vx = Math.cos(angle) * speed;
-                const vy = Math.sin(angle) * speed;
-                x = sx + vx * u + (dx - vx) * u * u;
-                y = sy + vy * u + (dy - vy) * u * u;
+                const turn = (shot() - 0.5) * boxed.spread * Math.PI / 180;
+                const v = lightThrow(pair, dx, dy, turn, boxed.throw * H * (0.55 + 0.45 * shot()));
+                x = sx + v[0] * u + (dx - v[0]) * u * u;
+                y = sy + v[1] * u + (dy - v[1]) * u * u;
             } else {
                 x = sx + (tx - sx) * gone;
                 y = sy + (ty - sy) * gone;
@@ -213,6 +211,36 @@ function lightsReach(tall) {
     }
 
     return tall * widest * CFG.beats.size * 1.2;
+}
+
+// The speed a light with gravity is thrown off at, [across, down] in px a
+// life, for the way to its end (dx, dy), its turn from the straight throw
+// (radians) and how hard it is thrown.
+// Pulled to its own place (--beats-gravity alone): thrown straight away
+// from that place, turned by its turn; the pull then takes it there both
+// across and down.
+// Pulled by the whole end box, as by the ground (--beats-gravity-ground):
+// a wide box pulls up or down, a tall one sideways, towards itself from
+// the start box. Only that way is there a throw and a pull: the light is
+// thrown away from the box (by its turn less so, or towards it), never
+// towards it faster than it gets there without a pull, so the pull never
+// has to hold it back. The other way it keeps the one pace that takes it
+// to its place, so it goes on the way it set out and lands in the box
+function lightThrow(pair, dx, dy, turn, speed) {
+
+    if (!pair.ground) {
+        const angle = Math.atan2(-dy, -dx) + turn;
+
+        return [Math.cos(angle) * speed, Math.sin(angle) * speed];
+    }
+
+    const down = pair.to[2] * W >= pair.to[3] * H;
+    const way = down
+        ? Math.sign(pair.to[1] + pair.to[3] / 2 - pair.from[1] - pair.from[3] / 2) || 1
+        : Math.sign(pair.to[0] + pair.to[2] / 2 - pair.from[0] - pair.from[2] / 2) || 1;
+    const along = way * Math.min(-speed * Math.cos(turn), Math.max(0, (down ? dy : dx) * way));
+
+    return down ? [dx, along] : [along, dy];
 }
 
 // From when in the song there are lights: its start, or the end of the

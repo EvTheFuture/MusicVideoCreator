@@ -238,6 +238,13 @@ for _n in (2, 3, 4):
         SHOWN["beats_%d_%s" % (_n, _what)] = [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1]]
                                               for alt in LIGHTS]
 
+    SHOWN["beats_%d_gravity_ground" % _n] = [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1],
+                                                    ["beats_%d_gravity" % _n, "on", None]] for alt in LIGHTS]
+
+# Whose pull a pair's gravity is: where the pair has gravity
+SHOWN["beats_gravity_ground"] = [alt + [["beats_no_boxes", "off", None], ["beats_gravity", "on", None]]
+                                 for alt in LIGHTS]
+
 # How the lights with gravity are thrown: where a pair in use has it
 for _dest in ("beats_gravity_throw", "beats_gravity_spread"):
     SHOWN[_dest] = ([alt + [["beats_no_boxes", "off", None], ["beats_gravity", "on", None]] for alt in LIGHTS]
@@ -290,6 +297,7 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
     "beats_3_kinds", "beats_3_from_box", "beats_3_from_point", "beats_3_to_box", "beats_3_to_point",
     "beats_4_kinds", "beats_4_from_box", "beats_4_from_point", "beats_4_to_box", "beats_4_to_point", "beats_follow",
     "beats_gravity", "beats_2_gravity", "beats_3_gravity", "beats_4_gravity", "beats_gravity_throw",
+    "beats_gravity_ground", "beats_2_gravity_ground", "beats_3_gravity_ground", "beats_4_gravity_ground",
     "beats_gravity_spread", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
     "beats_random_to_x", "beats_random_to_y")})
 
@@ -318,9 +326,10 @@ GROUPS = [
                     + [name for k in ("kick", "snare", "hat") for name in LIGHT_KIND[k]]
                     + ["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2",
                        "beats_no_boxes", "beats_pairs", "beats_box_kinds", "beats_from_box", "beats_from_point",
-                       "beats_to_box", "beats_to_point", "beats_gravity"]
+                       "beats_to_box", "beats_to_point", "beats_gravity", "beats_gravity_ground"]
                     + ["beats_%d_%s" % (n, what) for n in (2, 3, 4)
-                       for what in ("kinds", "from_box", "from_point", "to_box", "to_point", "gravity")]
+                       for what in ("kinds", "from_box", "from_point", "to_box", "to_point", "gravity",
+                                    "gravity_ground")]
                     + ["beats_gravity_throw", "beats_gravity_spread", "beats_follow", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y",
                        "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
     ("Words", panel_is("words"), ["words", "words_every"]),
@@ -402,6 +411,7 @@ LABELS = {
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
     "beats_pairs": "Pairs of boxes", "beats_box_kinds": "Pair 1 is for", "beats_gravity": "Thrown, with gravity",
     "beats_gravity_throw": "Gravity, throw", "beats_gravity_spread": "Gravity, directions",
+    "beats_gravity_ground": "Gravity like the ground's",
     "beats_no_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
     "beats_to_box": "End box", "beats_to_point": "End box, most at", "beats_follow": "End follows start",
     "beats_from": "Come from", "beats_random_x": "Start random, across",
@@ -448,7 +458,8 @@ for _n in (2, 3, 4):
                    "beats_%d_from_point" % _n: "Pair %d, start, most at" % _n,
                    "beats_%d_to_box" % _n: "Pair %d, end box" % _n,
                    "beats_%d_to_point" % _n: "Pair %d, end, most at" % _n,
-                   "beats_%d_gravity" % _n: "Pair %d, with gravity" % _n})
+                   "beats_%d_gravity" % _n: "Pair %d, with gravity" % _n,
+                   "beats_%d_gravity_ground" % _n: "Pair %d, gravity like the ground's" % _n})
 
 RANGES["beats_pairs"] = (1, 4, 1)
 RANGES["beats_gravity_throw"] = (0, 3, 0.05)

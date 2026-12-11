@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.72 (2026-12-11)
+
+- Beat lights: gravity like the ground's, for each pair with gravity by itself
+  (`--beats-gravity-ground`, `--beats-2-gravity-ground` to `-4-gravity-ground`; in the GUI "Like
+  the ground" beside "Gravity"). The pull is that of the whole end box: straight up or down for a
+  wide box, sideways for a tall one. A light keeps its pace across, so it never turns back
+  sideways, and it lands at its place in the box. The gravity towards each light's own place
+  stays as it was.
+
 ## 0.9.71 (2026-12-11)
 
 - Beat lights: `--beats-after-intro` (in the GUI "Start after the title card") leaves the title

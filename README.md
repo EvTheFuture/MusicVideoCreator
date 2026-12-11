@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.71, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.72, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -89,7 +89,8 @@ always the current one.
   kinds of beat a pair is for ("Pair 1 is for" and on) is under Beat lights, Where they start
   and go, so the bass drum's lights can go one way and the snare's another. "Gravity" beside them
   has the lights of the pair touched last thrown out of their start box and pulled to their end
-  in a bow, where they otherwise go straight. "Video live" under the preview puts the whole video
+  in a bow, where they otherwise go straight. "Like the ground" then makes the pull that of
+  the whole end box: up or down for a wide box, and no light turns back sideways. "Video live" under the preview puts the whole video
   in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the
   glow and the pulse, a moving cover, the lyrics and the beat lights, as the video has them and
   without rendering. It is the page the video's frames are drawn in, made for the settings as
@@ -652,6 +653,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--beats-box-kinds`, `--beats-2-kinds` to `--beats-4-kinds` | kick,snare,hat | the kinds of beat whose lights go by the first pair and by pairs 2 to 4: one or several of `kick`, `snare` and `hat`. `--beats-pairs 2 --beats-box-kinds kick --beats-2-kinds snare,hat` sends the bass drum one way and the rest another |
 | `--beats-2-from-box`, `--beats-2-from-point`, `--beats-2-to-box`, `--beats-2-to-point` (and `-3-`, `-4-`) | | the boxes and points of pairs 2 to 4, as `--beats-from-box` and the others of the first. Unless said the start boxes are a band along the top (2), one down the left edge (3) and one down the right (4), all going to the first pair's default end box |
 | `--beats-gravity`, `--beats-2-gravity` to `--beats-4-gravity` | | the lights of the first pair of boxes, and of pairs 2 to 4, thrown and pulled: each is shot out of its start box in a direction of its own and one steady pull has it at its place in the end box when its life is over. Against the throw the pull slows it down, turns it and speeds it up towards its end, like a drop of a fountain. Each pair for itself; without it a pair's lights go straight. In the GUI "Gravity" under the preview, for the pair touched last, whose arrows then show the bows |
+| `--beats-gravity-ground`, `--beats-2-gravity-ground` to `--beats-4-gravity-ground` | | with a pair's gravity: the pull is that of the pair's whole end box, as the ground's, where it otherwise is towards each light's own place in it. A wide end box pulls straight up or down (towards itself from the start box), a tall one straight sideways. A light is thrown up from the ground and falls back to it; across it keeps the one pace that has it at its place in the box when it lands, so it never turns back sideways and always lands in the box, however hard it is thrown. A small start box over an end box along the whole bottom, wider than the frame, is a fountain whose drops fall off to both sides. In the GUI "Like the ground" beside "Gravity" |
 | `--beats-gravity-throw` | 1.5 | how hard they are thrown: the way they would go in their life at the speed they start with, in parts of the frame's height, 0 - 3; each light somewhat less, at random. 0 lets them fall from where they flare up |
 | `--beats-gravity-spread` | 360 | the directions they are thrown in, degrees: a fan this wide around the way straight away from where they end. 360 is any direction; 60 with the end box below the start box is a fountain |
 | `--beats-follow` | 0.7 | how much the place a light ends at in the end box follows the place it started at in the start box, 0 (not at all) - 1 (the very same place of the box): higher, a light from the left more likely ends to the left, one from the top at the top, without it being sure before 1. At 0.25 two of three lights from the start box's left quarter end in the end box's left half, at 0.5 nine of ten. The end box is filled the same whatever this is. In the GUI "End follows start", the arrows on the preview showing it |

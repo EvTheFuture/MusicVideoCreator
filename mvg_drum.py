@@ -1349,13 +1349,15 @@ def box_pairs(opts):
     is for. The first is --beats-from-box and the others of that name."""
 
     pairs = [{"from": opts.beats_from_box, "fromAt": opts.beats_from_point, "to": opts.beats_to_box,
-              "toAt": opts.beats_to_point, "kinds": opts.beats_box_kinds, "gravity": opts.beats_gravity}]
+              "toAt": opts.beats_to_point, "kinds": opts.beats_box_kinds, "gravity": opts.beats_gravity,
+              "ground": opts.beats_gravity_ground}]
 
     for n in range(2, max(1, min(4, opts.beats_pairs)) + 1):
         mine = {what: getattr(opts, "beats_%d_%s" % (n, what))
-                for what in ("from_box", "from_point", "to_box", "to_point", "kinds", "gravity")}
+                for what in ("from_box", "from_point", "to_box", "to_point", "kinds", "gravity", "gravity_ground")}
         pairs.append({"from": mine["from_box"], "fromAt": mine["from_point"], "to": mine["to_box"],
-                      "toAt": mine["to_point"], "kinds": mine["kinds"], "gravity": mine["gravity"]})
+                      "toAt": mine["to_point"], "kinds": mine["kinds"], "gravity": mine["gravity"],
+                      "ground": mine["gravity_ground"]})
 
     return pairs
 
@@ -2650,6 +2652,8 @@ def build_parser():
                        help="the kinds of beat whose lights go by pair %d (default: all three)" % n)
         p.add_argument("--beats-%d-gravity" % n, action="store_true",
                        help="the lights of pair %d thrown and pulled to their end, as --beats-gravity" % n)
+        p.add_argument("--beats-%d-gravity-ground" % n, action="store_true",
+                       help="pair %d's gravity that of its whole end box, as --beats-gravity-ground" % n)
 
     p.add_argument("--beats-gravity", action="store_true",
                    help="the lights of the first pair of boxes thrown out of their start box and pulled to "
@@ -2657,6 +2661,14 @@ def build_parser():
                         "of its own, slows down as the pull works against it, turns and speeds up towards "
                         "where it ends, at the end of its life. Without it they go there straight. Each pair "
                         "has its own (--beats-2-gravity to -4-gravity)")
+    p.add_argument("--beats-gravity-ground", action="store_true",
+                   help="with --beats-gravity: the pull is that of the whole end box, as the ground's, where "
+                        "it otherwise is towards each light's own place in it. A wide end box pulls straight "
+                        "up or down (towards itself from the start box), a tall one straight sideways. A light "
+                        "is thrown up from the ground and falls back to it, and across it keeps the one pace "
+                        "that has it at its place in the box when it lands: it never turns back sideways, and "
+                        "it lands in the box however hard it is thrown. Each pair has its own "
+                        "(--beats-2-gravity-ground to -4-gravity-ground)")
     p.add_argument("--beats-gravity-throw", type=float, default=1.5, metavar="PART",
                    help="how hard the lights with gravity are thrown: the way they would go in their life "
                         "at the speed they start with, in parts of the frame's height, 0 - 3 (default 1.5). "
