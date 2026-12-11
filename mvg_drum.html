@@ -1008,24 +1008,20 @@ function senseStrict(level) {
     return Math.pow(4, 1 - 2 * level / (SENSES - 1));
 }
 
-// Only the strongest starts, so there are no more than perS a second on
-// average over the song (secs long): the rest are let go
-function strongest(starts, perS, secs) {
+// The notes shown of a tune's (each with t, step, v and its place r): the
+// first keep of them, each with its kind by how long it is until the next
+// (2 a half note from 0.9 s, 4 a quarter from 0.5 s, 8 an eighth). The
+// same as tune_notes in mvg_drum.py
+function tuneNotes(tune, keep) {
 
-    const keep = Math.floor(perS * secs);
+    const kept = tune.filter(function (o) {
+        return o.r < keep;
+    });
 
-    if (starts.length <= keep) {
-        return starts;
-    }
+    return kept.map(function (o, j) {
+        const next = j + 1 < kept.length ? kept[j + 1].t - o.t : 1;
 
-    const bar = starts.map(function (o) {
-        return o.v;
-    }).sort(function (a, b) {
-        return b - a;
-    })[keep];
-
-    return starts.filter(function (o) {
-        return o.v > bar;
+        return { t: o.t, step: o.step, v: o.v, kind: next >= 0.9 ? 2 : next >= 0.5 ? 4 : 8 };
     });
 }
 
@@ -1165,6 +1161,9 @@ function* melodySteps(job, spec, m, k, binHz) {
     const parts = new Float32Array(8);
     const under = new Uint8Array(count);
 
+    // Every pitch's strength as it is weighed for the lead, at every moment
+    const weighed = new Float32Array(m * count);
+
     for (let j = 0; j < m; j++) {
 
         if (j % 300 === 0) {
@@ -1247,6 +1246,8 @@ function* melodySteps(job, spec, m, k, binHz) {
                 }
             }
 
+            weighed[own + ci] = v;
+
             if (v > bestS) {
                 bestS = v;
                 best = ci;
@@ -1286,6 +1287,102 @@ function* melodySteps(job, spec, m, k, binHz) {
         return a - b;
     });
     const strong = sorted.length ? sorted[Math.floor(sorted.length * 0.9)] : 1;
+
+    // The strongest pitch of each moment, taken for itself as above, is
+    // no tune where several voices sound (a guitar's picked chords, a
+    // lead over them, the overtones of a bass): it is now the one's and
+    // now the other's tone, each a true one, an octave or two apart, and
+    // the notes leap about as if thrown. A tune is a line: so the way
+    // through the song's moments is taken that holds the most strength
+    // for the least leaping. At each moment the way is at a pitch, or at
+    // rest keeping the pitch it rested from, so a line is picked up where
+    // it was left after a gap. A moment at a pitch counts its weighed
+    // strength (against the song's strong moments'), a moment at rest a
+    // quarter of that, as much as a pitch must have to be there at all.
+    // Going on to another pitch costs: nothing a third of a semitone away
+    // (a wavering tone), else 0.3 and as much again for every semitone,
+    // 6 at most, which is also what any pitch can be reached for from the
+    // best place there is (a new line somewhere else). Beginning and
+    // ending a rest costs 0.2 together
+    const lines = count - first;
+    const ways = 2 * lines;
+    const upTo = new Float32Array(ways);
+    const before = new Float32Array(ways);
+    const cameFrom = new Int16Array(m * ways);
+    const most = 6;
+    const reach = Math.min(lines - 1, 63);
+    const leap = new Float32Array(lines);
+
+    for (let d = 0; d < lines; d++) {
+        leap[d] = d <= 1 ? 0 : Math.min(most, 0.3 + 0.1 * d);
+    }
+
+    for (let j = 0; j < m; j++) {
+
+        if (j % 300 === 0) {
+            job.done += 300;
+            yield;
+        }
+
+        let top = -1e9;
+        let topAt = 0;
+
+        for (let c = 0; c < ways; c++) {
+
+            if (before[c] > top) {
+                top = before[c];
+                topAt = c;
+            }
+        }
+
+        for (let c = 0; c < lines; c++) {
+            let best = top - most - 0.2;
+            let at = topAt;
+
+            for (let c2 = Math.max(0, c - reach); c2 <= Math.min(lines - 1, c + reach); c2++) {
+                const cost = leap[Math.abs(c - c2)];
+
+                if (before[c2] - cost > best) {
+                    best = before[c2] - cost;
+                    at = c2;
+                }
+
+                if (before[lines + c2] - 0.2 - cost > best) {
+                    best = before[lines + c2] - 0.2 - cost;
+                    at = lines + c2;
+                }
+            }
+
+            upTo[c] = best + weighed[j * count + first + c] / strong;
+            cameFrom[j * ways + c] = at;
+
+            if (before[lines + c] >= before[c] - 0.2) {
+                upTo[lines + c] = before[lines + c] + 0.25;
+                cameFrom[j * ways + lines + c] = lines + c;
+            } else {
+                upTo[lines + c] = before[c] - 0.2 + 0.25;
+                cameFrom[j * ways + lines + c] = c;
+            }
+        }
+
+        before.set(upTo);
+    }
+
+    let way = 0;
+
+    for (let c = 0; c < ways; c++) {
+
+        if (before[c] > before[way]) {
+            way = c;
+        }
+    }
+
+    for (let j = m - 1; j >= 0; j--) {
+        pitch[j] = way < lines ? cands[first + way].midi : 0;
+        strength[j] = way < lines ? weighed[j * count + first + way] : 0;
+        way = cameFrom[j * ways + way];
+    }
+
     const voiced = function (j) {
         return strength[j] > strong * 0.25;
     };
@@ -1341,52 +1438,82 @@ function* melodySteps(job, spec, m, k, binHz) {
     // long as the spectrum's window). Where the lead stops and the chords
     // under it are what is heard, their pitch takes over without a note:
     // it was there before. The same pitch struck again is a note too, as
-    // it comes back stronger
-    const notes = [];
+    // it comes back stronger. newer: by how much stronger, 1.8 times for
+    // the tune's notes
     const hold = 3;
     const back = 5;
-    let cur = 0;
-    let since = 0;
+    const notesBy = function (newer) {
 
-    for (let j = 0; j < m; j++) {
+        const notes = [];
+        let cur = 0;
+        let since = 0;
 
-        if (!voiced(j)) {
-            cur = 0;
+        for (let j = 0; j < m; j++) {
+
+            if (!voiced(j)) {
+                cur = 0;
+                continue;
+            }
+
+            const p = smooth[j];
+            since++;
+
+            if (held(j, p) < hold) {
+                continue;
+            }
+
+            let now = 0;
+            let before = 0;
+
+            for (let t = j; t < j + hold; t++) {
+                now = Math.max(now, salAt(p, t));
+            }
+
+            for (let t = j - back; t < j - back + hold; t++) {
+                before = Math.max(before, salAt(p, t));
+            }
+
+            const fresh = now > newer * before;
+            const moved = !cur || Math.abs(p - cur) >= 0.6;
+
+            if (fresh && (moved || since > hold)) {
+                notes.push({ i: j, midi: p, v: now / Math.max(1e-9, strong) });
+                since = 0;
+                cur = p;
+                j += hold - 1;
+            } else if (moved) {
+                cur = p;
+            }
+        }
+
+        return notes;
+    };
+
+    // The softer starts besides, where a pitch comes back only a third
+    // stronger: shown at a higher sensitivity only. Those a quarter second
+    // or more from every note of the tune
+    // (moments are a quarter of the spectrum's window apart)
+    const notes = notesBy(1.8);
+    const soft = [];
+    const near = 0.25 * 4 * binHz;
+    let at = 0;
+
+    for (const o of notesBy(1.3)) {
+
+        while (at < notes.length && notes[at].i < o.i - near) {
+            at++;
+        }
+
+        if ((at < notes.length && Math.abs(notes[at].i - o.i) < near) ||
+            (at > 0 && Math.abs(notes[at - 1].i - o.i) < near)) {
             continue;
         }
 
-        const p = smooth[j];
-        since++;
-
-        if (held(j, p) < hold) {
-            continue;
-        }
-
-        let now = 0;
-        let before = 0;
-
-        for (let t = j; t < j + hold; t++) {
-            now = Math.max(now, salAt(p, t));
-        }
-
-        for (let t = j - back; t < j - back + hold; t++) {
-            before = Math.max(before, salAt(p, t));
-        }
-
-        const fresh = now > 1.8 * before;
-        const moved = !cur || Math.abs(p - cur) >= 0.6;
-
-        if (fresh && (moved || since > hold)) {
-            notes.push({ i: j, midi: p, v: now / Math.max(1e-9, strong) });
-            since = 0;
-            cur = p;
-            j += hold - 1;
-        } else if (moved) {
-            cur = p;
-        }
+        o.soft = true;
+        soft.push(o);
     }
 
-    return notes;
+    return notes.concat(soft);
 }
 
 // The analysis, a step at a time (yield after every 300 moments), so it can
@@ -1436,7 +1563,7 @@ function* trackSteps(job) {
     const spec = new Float32Array(m * k);
 
     // Three passes over the melody's moments: spectra, drums out, pitch
-    job.total = 3 * m;
+    job.total = 4 * m;
     job.done = 0;
 
     for (let j = 0; j < m; j++) {
@@ -1537,36 +1664,68 @@ function* trackSteps(job) {
     // the stronger), and the strongest only, at most 1.6 a second, so the
     // staff reads as a melody and not a crowd. Its moments are half a hop
     // apart, counted here in hops
-    const spaced = [];
+    const spacedOf = function (some) {
 
-    for (const o of lead) {
-        o.i = o.i / 2;
+        const spaced = [];
 
-        if (!heard({ i: Math.floor(o.i) })) {
-            continue;
-        }
+        for (const o of some) {
+            o.i = o.i / 2;
 
-        const last = spaced[spaced.length - 1];
-
-        if (last && (o.i - last.i) * hopS < 0.25) {
-
-            if (o.v > last.v) {
-                spaced[spaced.length - 1] = o;
+            if (!heard({ i: Math.floor(o.i) })) {
+                continue;
             }
 
-            continue;
+            const last = spaced[spaced.length - 1];
+
+            if (last && (o.i - last.i) * hopS < 0.25) {
+
+                if (o.v > last.v) {
+                    spaced[spaced.length - 1] = o;
+                }
+
+                continue;
+            }
+
+            spaced.push(o);
         }
 
-        spaced.push(o);
-    }
+        return spaced;
+    };
 
-    const tune = strongest(spaced, 1.6, secs);
-    const notes = tune.map(function (o, j) {
-        const next = j + 1 < tune.length ? (tune[j + 1].i - o.i) * hopS : 1;
-
-        return { t: ms(o.i), step: staffStep(440 * Math.pow(2, (o.midi - 69) / 12)),
-                 v: Math.round(Math.min(1, o.v) * 100) / 100, kind: next >= 0.9 ? 2 : next >= 0.5 ? 4 : 8 };
+    // The tune's notes, and the softer starts between them, which are
+    // for a higher sensitivity
+    const firm = spacedOf(lead.filter(function (o) {
+        return !o.soft;
+    }));
+    const soft = spacedOf(lead.filter(function (o) {
+        return o.soft;
+    }));
+    const every = firm.concat(soft).sort(function (x, y) {
+        return x.i - y.i;
     });
+
+    // All of them are kept (tune), each with its place among them (r, 0
+    // the first to be shown): the tune's by strength, then the softer
+    // starts by strength. How many are shown is the video's to say
+    // (--notes-sensitivity, see tune_notes in mvg_drum.py): shown of them
+    // when nothing is said, which is the tune's, at most 1.6 a second.
+    // notes is the tune as shown then
+    const order = every.map(function (o, j) {
+        return j;
+    }).sort(function (x, y) {
+        return (every[x].soft ? 1 : 0) - (every[y].soft ? 1 : 0) || every[y].v - every[x].v || x - y;
+    });
+    const tune = every.map(function (o) {
+        return { t: ms(o.i), step: staffStep(440 * Math.pow(2, (o.midi - 69) / 12)),
+                 v: Math.round(Math.min(1, o.v) * 100) / 100, r: 0 };
+    });
+
+    order.forEach(function (j, r) {
+        tune[j].r = r;
+    });
+
+    const shown = Math.min(firm.length, Math.floor(1.6 * secs));
+    const notes = tuneNotes(tune, shown);
 
     // What each range holds between its hits: a low part of what it holds
     // (30 of 100 moments hold less) over a second either way, so the hits
@@ -1799,7 +1958,7 @@ function* trackSteps(job) {
     });
 
     job.done = n;
-    job.result = { notes: notes, beats: beats };
+    job.result = { notes: notes, beats: beats, tune: tune, usual: shown };
 }
 
 // All at once, for a page given no analysis

@@ -2,6 +2,21 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.54 (2026-12-11)
+
+- Music notes: the tune is followed as a line. The strongest pitch of each moment was taken for
+  itself, so where several voices sound (a guitar's picked chords, a lead over them, a bass's
+  overtones) the notes were now the one's and now the other's, true tones an octave or two apart,
+  and looked thrown at the staff. Now the way through the song is taken that holds the most of the
+  pitches' strength for the least leaping, resting where nothing stands out and picking a line up
+  where it was left. In a song of picked guitar over glitchy bass the steps from note to note went
+  from 7 semitones in the middle (a third of them an octave or more) to 2 (one in 25); on made-up
+  songs with a known tune, 69 of 100 notes found are the tune's, where 31 were.
+- `--notes-sensitivity` ("Notes sensitivity" under Music notes): how many of the notes found are
+  shown, from a quarter of the usual ones, the strongest, to the softer starts between them as
+  well. It changes at once, without the music being gone through again.
+- Songs analysed before are analysed again at their next preview or video.
+
 ## 0.9.53 (2026-12-10)
 
 - GUI: "Video live" under the preview: the whole video in the preview's place, moving with the

@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.53, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.54, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -591,8 +591,9 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--fps` | 30 | |
 | `--lyric-size` | height / 22 | the text size in px: the lyrics, the title (1.6 times), the creator's name and the words under the title; Text size in the GUI |
 | `--no-lyrics` | | no lyrics in the video, also for a song with timed lyrics: drawn as an instrumental, under the title what `--panel` says (auto: the record). In the GUI the Lyrics switch in Title and lyrics, shown for a song with timed lyrics |
-| `--panel` | auto | what is under the title and the creator where no lyrics are shown (an instrumental, or `--no-lyrics`): `vinyl` (a record turning with the cover as its label, its arm moving in as the song goes, its sheen brighter with the music), `visualizer` (a large spectrum, mirrored, in the cover's colours), `notes` (the lead's notes flowing along a five line staff that waves like a flag, found by pitch with the drums taken out; under it the beats as lights going into the screen, as large and bright as the beat is strong), `words` (lines fading in one after another) or `none`; auto: the record. A song with timed lyrics shows them on the drum whatever this says, unless `--no-lyrics` |
+| `--panel` | auto | what is under the title and the creator where no lyrics are shown (an instrumental, or `--no-lyrics`): `vinyl` (a record turning with the cover as its label, its arm moving in as the song goes, its sheen brighter with the music), `visualizer` (a large spectrum, mirrored, in the cover's colours), `notes` (the lead's notes flowing along a five line staff that waves like a flag, found by pitch with the drums taken out, as a line through the song: the way that holds the most of the pitches' strength for the least leaping, so the notes stay with one voice where several sound and do not jump between a picked chord's tones; under it the beats as lights going into the screen, as large and bright as the beat is strong), `words` (lines fading in one after another) or `none`; auto: the record. A song with timed lyrics shows them on the drum whatever this says, unless `--no-lyrics` |
 | `--vinyl-rpm` | 33.3 | how fast the record turns |
+| `--notes-sensitivity` | 0.5 | how many of the notes found are shown, 0 - 1: at 0.5 the tune's, at most 1.6 a second; under it fewer, the strongest, a quarter of them at 0; over it the softer starts between them too, all there are at 1. Changing it does not go through the music again |
 | `--notes-travel`, `--notes-wave` | 6, 0.5 | seconds a note takes along the staff; how much the staff waves, 0 - 1 |
 | `--notes-opacity`, `--notes-pop` | 0.9, 0.5 | how much the notes and the staff show (opacity); how far a note comes out of the staff when heard; each 0 - 1 |
 | `--notes-depth-start`, `--notes-depth-middle`, `--notes-depth` | 0, 0.1, 0.4 | how far into the screen the staff is at its start (left), its middle and its end (right), each 0 (at the screen) - 2; at 1 a fifth of its size. It bends along a smooth curve through the three, seen in perspective: 0, 0.25, 1 bends the end away strongly, 1, 0, 1 has both ends far and the middle near, 0, 1, 0 the middle sinking away. The end's depth also sets how fast the beat lights go in |

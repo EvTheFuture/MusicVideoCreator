@@ -1754,7 +1754,7 @@ def open_page(cdp, opts, page):
 # the song folder, for every preview and render after: analysis.json, with
 # the audio file they are of (name, size, time) and the way they were found
 ANALYSIS = "analysis.json"
-ANALYSIS_VERSION = 8
+ANALYSIS_VERSION = 9
 
 
 def audio_key(path):
@@ -1778,7 +1778,36 @@ def load_analysis(folder, audio):
     if not isinstance(kept, dict) or kept.get("version") != ANALYSIS_VERSION or kept.get("audio") != audio_key(audio):
         return None
 
-    return {"notes": kept.get("notes") or [], "beats": kept.get("beats") or []}
+    return {"notes": kept.get("notes") or [], "beats": kept.get("beats") or [], "tune": kept.get("tune") or [],
+            "usual": kept.get("usual") or 0}
+
+
+def tune_notes(track, sensitivity):
+    """The music notes shown, of all the analysis found (its tune, each
+    with its place r, 0 the first to be shown: the tune's notes by
+    strength, then the softer starts between them). At the sensitivity
+    0.5 the usual ones: the tune's, at most 1.6 a second. Under it fewer,
+    down to a quarter of them at 0, the strongest; over it the rest too,
+    all there are at 1. Each with its kind by how long it is until the
+    next one shown: 2 a half note from 0.9 s, 4 a quarter from 0.5 s, 8 an
+    eighth. As tuneNotes in mvg_drum.html."""
+
+    part = max(0.0, min(1.0, sensitivity))
+    usual = track["usual"]
+
+    if part <= 0.5:
+        keep = round(usual * 4 ** (2 * part - 1))
+    else:
+        keep = round(usual + (len(track["tune"]) - usual) * (2 * part - 1))
+
+    kept = [o for o in track["tune"] if o["r"] < keep]
+    out = []
+
+    for j, o in enumerate(kept):
+        gap = kept[j + 1]["t"] - o["t"] if j + 1 < len(kept) else 1
+        out.append({"t": o["t"], "step": o["step"], "v": o["v"], "kind": 2 if gap >= 0.9 else 4 if gap >= 0.5 else 8})
+
+    return out
 
 
 def analyse(opts, work, page, procs, folder):
@@ -2296,6 +2325,11 @@ def build_parser():
                         "whatever this says, unless --no-lyrics")
     p.add_argument("--vinyl-rpm", type=float, default=33.3, metavar="RPM",
                    help="how fast the record turns, turns a minute (default 33.3)")
+    p.add_argument("--notes-sensitivity", type=float, default=0.5, metavar="PART",
+                   help="how many of the notes found in the music are shown, 0 - 1 (default 0.5): at 0.5 the "
+                        "tune's, at most 1.6 a second; under it fewer, the strongest, a quarter of them at 0; "
+                        "over it the softer starts between them too, all there are at 1. The music is not "
+                        "gone through again for it")
     p.add_argument("--notes-travel", type=float, default=6.0, metavar="SECONDS",
                    help="how long a music note takes along the staff (default 6)")
     p.add_argument("--notes-wave", type=float, default=0.5, metavar="STRENGTH",
@@ -2793,7 +2827,7 @@ def main(argv=None):
         if opts.analyse:
             return
 
-        cfg["track"] = track
+        cfg["track"] = {"notes": tune_notes(track, opts.notes_sensitivity), "beats": track["beats"]}
 
         with open(page, "w", encoding="utf-8") as fh:
             fh.write(page_html(template, lyrics_js, cfg))
