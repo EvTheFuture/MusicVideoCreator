@@ -2275,6 +2275,26 @@ def build_parser():
     p.add_argument("--stars-trail-fade", type=float, default=0.0, metavar="PART",
                    help="how much a star's trail fades towards its end, 0 (as strong as the star all along, "
                         "default) - 1 (down to nothing at its end)")
+    p.add_argument("--stars-x", type=float, default=0.0, metavar="PART",
+                   help="where the stars come from, moved right from the cover's middle, in parts of the "
+                        "frame's width, negative to the left (default 0)")
+    p.add_argument("--stars-y", type=float, default=0.0, metavar="PART",
+                   help="where the stars come from, moved down from the cover's middle, in parts of the "
+                        "frame's height, negative up (default 0)")
+    p.add_argument("--stars-spread", type=float, default=1.0, metavar="TIMES",
+                   help="how wide the stars spread out from there, 0.2 (a narrow stream of them near it) - 4 "
+                        "times (default 1)")
+    p.add_argument("--stars-spread-y", type=float, default=0.75, metavar="TIMES",
+                   help="how far they spread up and down against across, 0.1 (a flat band) - 3 (a tall one), "
+                        "default 0.75")
+    p.add_argument("--stars-hole", type=float, default=0.08, metavar="PART",
+                   help="how far out from where they come the nearest stars begin, 0 - 1.5 (default 0.08): a "
+                        "hole in the field's middle")
+    p.add_argument("--stars-arc", type=float, default=360.0, metavar="DEGREES",
+                   help="the stars go out all around (360, default) or in a fan this wide, 10 - 360 degrees")
+    p.add_argument("--stars-direction", type=float, default=90.0, metavar="DEGREES",
+                   help="with a fan (--stars-arc under 360): where its middle points, in degrees: 0 to the "
+                        "right, 90 up (default), 180 to the left, 270 down")
     p.add_argument("--stars-shape", choices=["streak", "round", "spark", "mixed"], default="streak",
                    help="what a star looks like: a streak along its way (default), a round point, a spark with "
                         "four rays, or mixed, each star one of the three")
@@ -2876,6 +2896,10 @@ def main(argv=None):
                   "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),
                   "opacity": max(0.0, min(1.0, opts.stars_opacity)), "trail": max(0.0, min(30.0, opts.stars_trail)),
                   "trailFade": max(0.0, min(1.0, opts.stars_trail_fade)),
+                  "x": max(-2.0, min(2.0, opts.stars_x)), "y": max(-2.0, min(2.0, opts.stars_y)),
+                  "spread": max(0.2, min(4.0, opts.stars_spread)), "spreadY": max(0.1, min(3.0, opts.stars_spread_y)),
+                  "hole": max(0.0, min(1.5, opts.stars_hole)), "arc": max(10.0, min(360.0, opts.stars_arc)),
+                  "direction": opts.stars_direction % 360,
                   "shape": opts.stars_shape, "colors": [opts.stars_color_1, opts.stars_color_2],
                   "mix": max(0.0, min(1.0, opts.stars_color_mix)),
                   "colorRandom": max(0.0, min(1.0, opts.stars_color_random))},

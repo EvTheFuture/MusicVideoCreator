@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.65 (2026-12-11)
+
+- Stars: where they come from and how they spread. `--stars-x` and `--stars-y` move the place
+  from the cover's middle (in the GUI a small ring marks it in the preview, to drag);
+  `--stars-spread` and `--stars-spread-y` say how wide and how tall they spread, `--stars-hole` how
+  far out the nearest begin, and `--stars-arc` with `--stars-direction` send them out in a fan
+  where they went all around.
+- GUI: "Swap start and end" beside "Show the boxes" puts the beat lights' start box where the end
+  box is and the other way round, each with its point, at once.
+- GUI: "Background effects" comes right after "Background".
+
 ## 0.9.64 (2026-12-11)
 
 - Stars: a trail can fade towards its end (`--stars-trail-fade`, "Trail fades", 0 as strong all

@@ -3094,10 +3094,14 @@ const STAR_SHAPES = ["streak", "round", "spark"];
 
 function newStar(i, far) {
 
-    const a = starRnd() * Math.PI * 2;
-    const r = 0.08 + Math.sqrt(starRnd()) * 1.1;
+    // Out all around, or (--stars-arc) in a fan about --stars-direction,
+    // which counts from the right, up first; from --stars-hole out
+    const around = starRnd();
+    const whole = CFG.stars.arc >= 360;
+    const a = whole ? around * Math.PI * 2 : (CFG.stars.direction + (around - 0.5) * CFG.stars.arc) * Math.PI / 180;
+    const r = CFG.stars.hole + Math.sqrt(starRnd()) * 1.1;
     star.x[i] = Math.cos(a) * r;
-    star.y[i] = Math.sin(a) * r;
+    star.y[i] = (whole ? 1 : -1) * Math.sin(a) * r;
     star.z[i] = far ? 1 : 0.05 + starRnd() * 0.95;
     star.tint[i] = starRnd() < CFG.stars.mix ? 1 : 0;
     star.big[i] = Math.pow(4, (starLook() * 2 - 1) * CFG.stars.sizeRandom);
@@ -3109,6 +3113,11 @@ for (let i = 0; i < STARS; i++) {
     newStar(i, false);
 }
 
+// Where they come from: the cover's middle, moved by --stars-x and
+// --stars-y, parts of the frame's width and height
+const starsX = coverCx + CFG.stars.x * W;
+const starsY = coverCy + CFG.stars.y * H;
+
 // Their two colours: white and the cover's light one, unless given
 const starOne = CFG.stars.colors[0] || [255, 255, 255];
 const starTwo = CFG.stars.colors[1] || light;
@@ -3116,7 +3125,8 @@ const starTwo = CFG.stars.colors[1] || light;
 function drawStars(dt, draw) {
 
     const speed = CFG.fxSpeed * (0.05 + 0.45 * bass + 0.25 * kick);
-    const scale = Math.max(W, H) * 0.42;
+    const scale = Math.max(W, H) * 0.42 * CFG.stars.spread;
+    const tall = CFG.stars.spreadY;
 
     for (let i = 0; i < STARS; i++) {
         const z0 = star.z[i];
@@ -3128,8 +3138,8 @@ function drawStars(dt, draw) {
         }
 
         star.z[i] = z1;
-        const x1 = coverCx + star.x[i] / z1 * scale;
-        const y1 = coverCy + star.y[i] / z1 * scale * 0.75;
+        const x1 = starsX + star.x[i] / z1 * scale;
+        const y1 = starsY + star.y[i] / z1 * scale * tall;
 
         if (x1 < -20 || x1 > W + 20 || y1 < -20 || y1 > H + 20) {
             newStar(i, true);
@@ -3143,8 +3153,8 @@ function drawStars(dt, draw) {
         // Its trail: back along its way as far as it came in this frame,
         // times --stars-trail (0: a point)
         const zt = Math.min(1, z1 + (z0 - z1) * CFG.stars.trail);
-        const x0 = coverCx + star.x[i] / zt * scale;
-        const y0 = coverCy + star.y[i] / zt * scale * 0.75;
+        const x0 = starsX + star.x[i] / zt * scale;
+        const y0 = starsY + star.y[i] / zt * scale * tall;
         const near = 1 - z1;
         const size = (0.5 + near * near * 2.6) * CFG.stars.size * star.big[i];
         const alpha = Math.min(1, near * 1.4) * CFG.stars.opacity * textCalm(x1);
@@ -4419,6 +4429,12 @@ window.lightsLayout = function () {
 
     if (CFG.title) {
         out.parts.title = held(titleEl);
+    }
+
+    // Where the stars come from: a small square about the place
+    if (CFG.fx === "stars") {
+        const half = H * 0.022;
+        out.parts.stars = [(starsX - half) / W, (starsY - half) / H, 2 * half / W, 2 * half / H];
     }
 
     // The large spectrum, with its width and height as they are set

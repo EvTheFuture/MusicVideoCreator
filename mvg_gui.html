@@ -610,6 +610,25 @@ h1, h2, h3 {
     border-radius: 50%;
 }
 
+/* A place with nothing to see at it (where the stars come from): a small
+   ring that is always there, faint, with a point in its middle */
+.moveGrip.point {
+    border: 1.5px solid color-mix(in srgb, var(--copper) 55%, transparent);
+    border-radius: 50%;
+}
+
+.moveGrip.point::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4px;
+    height: 4px;
+    margin: -2px 0 0 -2px;
+    border-radius: 50%;
+    background: var(--copper);
+}
+
 .moveGrip:hover, .moveGrip.held {
     border-color: var(--copper);
 }
@@ -2397,6 +2416,7 @@ dialog p {
                 <iframe id="liveDrum" title="The lyric drum over the beat lights, live with the song" hidden></iframe>
                 <span class="note" id="shotNote">No preview yet</span>
                 <div class="moveGrip" data-part="cover" hidden title="Drag the cover to move it; what is drawn around it goes with it. A double click puts it back"></div>
+                <div class="moveGrip point" data-part="stars" hidden title="Where the stars come from: drag it to move the place. A double click puts it back at the cover's middle"></div>
                 <div class="moveGrip" data-part="title" hidden title="Drag the title to move it, the by-line with it. A double click puts it back"></div>
                 <div class="moveGrip" data-part="artist" hidden title="Drag the by-line to move it for itself. A double click puts it back under the title"></div>
                 <div class="moveGrip round" data-part="vinyl" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
@@ -2422,6 +2442,7 @@ dialog p {
                 <label id="videoLabel" title="The whole video in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the glow, the lyrics and the beat lights as the video has them, seen and heard without rendering. Settings change it after a moment. Drawn by this browser at the preview's size, so how smoothly it runs is the browser's doing, not the video's"><input type="checkbox" id="videoOn"> Video live</label>
                 <label id="liveLabel" hidden title="The beat lights alone in the preview's place, moving with the song as it plays: how they go with the music, seen and heard without rendering. Drawn as in the video, at the places of the last preview; settings and the boxes change them at once. With the lyric drum over them where the video has lyrics"><input type="checkbox" id="liveOn"> Lights live</label>
                 <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
+                <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way">Swap start and end</button>
                 <label><input type="checkbox" id="auto" checked> Preview after changes</label>
                 <select class="field" id="previewHeight" aria-label="Preview size">
                     <option value="540">Draft, 540p</option>
@@ -5832,6 +5853,7 @@ function showBoxes() {
 
     const on = boxesInEffect();
     $("boxesLabel").hidden = !on;
+    $("boxesSwap").hidden = !on;
     $("boxes").hidden = !(on && $("boxesOn").checked);
 
     if ($("boxes").hidden) {
@@ -5980,6 +6002,20 @@ function boxesCommit() {
     pickSet({ beats_from_box: text(LB.edit.from), beats_from_point: text(LB.edit.fromAt),
               beats_to_box: text(LB.edit.to), beats_to_point: text(LB.edit.toAt) });
 }
+
+// The start box where the end box is and the other way round, each with
+// its point, at once
+$("boxesSwap").addEventListener("click", function () {
+
+    if (!boxesInEffect() || LB.drag) {
+        return;
+    }
+
+    LB.edit = { from: numbersOf("beats_to_box", 4), fromAt: numbersOf("beats_to_point", 2),
+                to: numbersOf("beats_from_box", 4), toAt: numbersOf("beats_from_point", 2) };
+    boxesCommit();
+    showBoxes();
+});
 
 // Drag a box (or its name) to move it, an edge or a corner to size it, its
 // point to say where most lights are. Any size, down to none: a line or a
@@ -6278,6 +6314,7 @@ $("liveOn").addEventListener("change", function () {
 // drag until a picture drawn with the new settings is there
 const MOVERS = {
     cover: { x: "cover_right", y: "cover_down", per: "part" },
+    stars: { x: "stars_x", y: "stars_y", per: "part" },
     title: { x: "title_x", y: "title_y", per: "px" },
     artist: { x: "artist_x", y: "artist_y", per: "px" },
     vinyl: { x: "vinyl_x", y: "vinyl_y", per: "part", size: "vinyl_size" },
