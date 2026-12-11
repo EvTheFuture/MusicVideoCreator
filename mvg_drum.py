@@ -1329,6 +1329,8 @@ def beats_cfg(opts):
             "boxes": {"from": opts.beats_from_box, "fromAt": opts.beats_from_point,
                       "to": opts.beats_to_box, "toAt": opts.beats_to_point,
                       "follow": max(0.0, min(1.0, opts.beats_follow)),
+                      "throw": max(0.0, min(3.0, opts.beats_gravity_throw)),
+                      "spread": max(0.0, min(360.0, opts.beats_gravity_spread)),
                       "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
             "colours": light_colours(opts, ""),
             "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
@@ -1347,13 +1349,13 @@ def box_pairs(opts):
     is for. The first is --beats-from-box and the others of that name."""
 
     pairs = [{"from": opts.beats_from_box, "fromAt": opts.beats_from_point, "to": opts.beats_to_box,
-              "toAt": opts.beats_to_point, "kinds": opts.beats_box_kinds}]
+              "toAt": opts.beats_to_point, "kinds": opts.beats_box_kinds, "gravity": opts.beats_gravity}]
 
     for n in range(2, max(1, min(4, opts.beats_pairs)) + 1):
         mine = {what: getattr(opts, "beats_%d_%s" % (n, what))
-                for what in ("from_box", "from_point", "to_box", "to_point", "kinds")}
+                for what in ("from_box", "from_point", "to_box", "to_point", "kinds", "gravity")}
         pairs.append({"from": mine["from_box"], "fromAt": mine["from_point"], "to": mine["to_box"],
-                      "toAt": mine["to_point"], "kinds": mine["kinds"]})
+                      "toAt": mine["to_point"], "kinds": mine["kinds"], "gravity": mine["gravity"]})
 
     return pairs
 
@@ -2642,7 +2644,23 @@ def build_parser():
                             % ",".join("%g" % v for v in BEATS_TO_POINT))
         p.add_argument("--beats-%d-kinds" % n, type=beat_kinds, default=["kick", "snare", "hat"], metavar="KINDS",
                        help="the kinds of beat whose lights go by pair %d (default: all three)" % n)
+        p.add_argument("--beats-%d-gravity" % n, action="store_true",
+                       help="the lights of pair %d thrown and pulled to their end, as --beats-gravity" % n)
 
+    p.add_argument("--beats-gravity", action="store_true",
+                   help="the lights of the first pair of boxes thrown out of their start box and pulled to "
+                        "their place in the end box, like drops of a fountain: each is shot off in a direction "
+                        "of its own, slows down as the pull works against it, turns and speeds up towards "
+                        "where it ends, at the end of its life. Without it they go there straight. Each pair "
+                        "has its own (--beats-2-gravity to -4-gravity)")
+    p.add_argument("--beats-gravity-throw", type=float, default=1.5, metavar="PART",
+                   help="how hard the lights with gravity are thrown: the way they would go in their life "
+                        "at the speed they start with, in parts of the frame's height, 0 - 3 (default 1.5). "
+                        "Each light somewhat less, at random; 0 lets them fall from where they flare up")
+    p.add_argument("--beats-gravity-spread", type=float, default=360.0, metavar="DEGREES",
+                   help="the directions they are thrown in: a fan this wide around the way straight away "
+                        "from where they end, 0 - 360 (default 360: any direction). 60 is a fountain, shot "
+                        "upwards when the end box is below the start box")
     p.add_argument("--beats-follow", type=float, default=0.7, metavar="PART",
                    help="how much the place a light goes to in the end box follows the place it started at "
                         "in the start box, 0 - 1 (default 0.7; 0: not at all, a light from the left of the "

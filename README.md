@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.69, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.70, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -87,7 +87,9 @@ always the current one.
   lights keep to the boxes, shown or not. "Add a pair" beside it gives one more start box
   and end box, four pairs at most, and "Remove pair" takes away the pair touched last; which
   kinds of beat a pair is for ("Pair 1 is for" and on) is under Beat lights, Where they start
-  and go, so the bass drum's lights can go one way and the snare's another. "Video live" under the preview puts the whole video
+  and go, so the bass drum's lights can go one way and the snare's another. "Gravity" beside them
+  has the lights of the pair touched last thrown out of their start box and pulled to their end
+  in a bow, where they otherwise go straight. "Video live" under the preview puts the whole video
   in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the
   glow and the pulse, a moving cover, the lyrics and the beat lights, as the video has them and
   without rendering. It is the page the video's frames are drawn in, made for the settings as
@@ -431,7 +433,7 @@ What it is made to follow, from YouTube's own tips and thumbnail designers:
 | `--arch BEND` | the big words along an arc: 0 - 1 like a rainbow, the ends lower (0.4 is gentle), 0 - -1 like a smile. With `--lines 1` the title stays one arched line |
 | `--lines N` | at most this many lines of big words, 1 - 4 |
 | `--rows N` | the big words on exactly this many rows, 1 - 4: the breaks fall between the words where the rows come out most alike in width, so the words are as large as that many rows let them be. A title of fewer words has a row for each word. Without it the words take as few lines as they fit best in, `--lines` at most. In the GUI "Rows" |
-| `--text-scale PART`, `--text-x PX`, `--text-y PX` | the big words' size as part of the largest that fits (0.3 - 2), on the lines they have at their largest; above 1 they reach past the room the layout has for them. And moved right and down from their place, px of 1280x720. In the GUI "Move right" and "Move down" reach across the whole picture, and the words are dragged and sized on the thumbnail itself |
+| `--text-scale PART`, `--text-x PX`, `--text-y PX` | the big words' size as part of the largest that fits (0.3 - 2), on the lines they have at their largest; above 1 they reach past the room the layout has for them. And moved right and down from their place, px of 1280x720. In the GUI "Move right" and "Move down" reach across the whole picture (1200 px either way, 700 px up or down), and the words are dragged and sized on the thumbnail itself; for the title along the bottom of a full picture `--text-position bottom` ("Words at: Bottom", with the other settings of the words) is the nearer way, as the darkening behind the words goes with it |
 | `--artist NAME`, `--no-artist` | the "by" line's name, or none |
 | `--artist-position` | where the "by" line goes: `below` or `above` the big words (default below), `avatar` beside the creator's picture, or a corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`; bottom-right is under YouTube's length badge) |
 | `--artist-size PX`, `--artist-x PX`, `--artist-y PX` | its text size, and moved from its place (over or under the big words it moves alone) |
@@ -648,6 +650,9 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--beats-pairs` | 1 | how many pairs of a start box and an end box there are, 1 - 4. A light takes one of the pairs that are for its kind of beat, at random where there are several (the same in every render); a kind no pair is for takes any of them. The places the lights take in their boxes do not change with the number of pairs. In the GUI "Add a pair" and "Remove pair" under the preview: a pair's boxes carry its number, the pair touched last is drawn solid and is the one the buttons are about |
 | `--beats-box-kinds`, `--beats-2-kinds` to `--beats-4-kinds` | kick,snare,hat | the kinds of beat whose lights go by the first pair and by pairs 2 to 4: one or several of `kick`, `snare` and `hat`. `--beats-pairs 2 --beats-box-kinds kick --beats-2-kinds snare,hat` sends the bass drum one way and the rest another |
 | `--beats-2-from-box`, `--beats-2-from-point`, `--beats-2-to-box`, `--beats-2-to-point` (and `-3-`, `-4-`) | | the boxes and points of pairs 2 to 4, as `--beats-from-box` and the others of the first. Unless said the start boxes are a band along the top (2), one down the left edge (3) and one down the right (4), all going to the first pair's default end box |
+| `--beats-gravity`, `--beats-2-gravity` to `--beats-4-gravity` | | the lights of the first pair of boxes, and of pairs 2 to 4, thrown and pulled: each is shot out of its start box in a direction of its own and one steady pull has it at its place in the end box when its life is over. Against the throw the pull slows it down, turns it and speeds it up towards its end, like a drop of a fountain. Each pair for itself; without it a pair's lights go straight. In the GUI "Gravity" under the preview, for the pair touched last, whose arrows then show the bows |
+| `--beats-gravity-throw` | 1.5 | how hard they are thrown: the way they would go in their life at the speed they start with, in parts of the frame's height, 0 - 3; each light somewhat less, at random. 0 lets them fall from where they flare up |
+| `--beats-gravity-spread` | 360 | the directions they are thrown in, degrees: a fan this wide around the way straight away from where they end. 360 is any direction; 60 with the end box below the start box is a fountain |
 | `--beats-follow` | 0.7 | how much the place a light ends at in the end box follows the place it started at in the start box, 0 (not at all) - 1 (the very same place of the box): higher, a light from the left more likely ends to the left, one from the top at the top, without it being sure before 1. At 0.25 two of three lights from the start box's left quarter end in the end box's left half, at 0.5 nine of ten. The end box is filled the same whatever this is. In the GUI "End follows start", the arrows on the preview showing it |
 | `--analyse` | | only find the music's notes and beats anew, into `analysis.json`; otherwise they are found once, when `--panel notes` first needs them, and kept |
 | `--words` | | the words, separated by `\|`; else `words.txt` in the song folder, else genres, moods, tempo and "Instrumental" from Mureka |

@@ -221,7 +221,8 @@ for _dest in ("beats_kinds", "beats_color_1", "beats_color_2", "beats_opacity", 
 
 # Where they start and go: by the two boxes drawn on the preview, or by the
 # places and distances of before
-for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow", "beats_pairs"):
+for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow", "beats_pairs",
+              "beats_gravity"):
     SHOWN[_dest] = [alt + [["beats_no_boxes", "off", None]] for alt in LIGHTS]
 
 # The pairs of boxes after the first, each where there are that many, and
@@ -230,9 +231,15 @@ SHOWN["beats_box_kinds"] = [alt + [["beats_no_boxes", "off", None], ["beats_pair
 
 for _n in (2, 3, 4):
 
-    for _what in ("kinds", "from_box", "from_point", "to_box", "to_point"):
+    for _what in ("kinds", "from_box", "from_point", "to_box", "to_point", "gravity"):
         SHOWN["beats_%d_%s" % (_n, _what)] = [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1]]
                                               for alt in LIGHTS]
+
+# How the lights with gravity are thrown: where a pair in use has it
+for _dest in ("beats_gravity_throw", "beats_gravity_spread"):
+    SHOWN[_dest] = ([alt + [["beats_no_boxes", "off", None], ["beats_gravity", "on", None]] for alt in LIGHTS]
+                    + [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1],
+                              ["beats_%d_gravity" % _n, "on", None]] for _n in (2, 3, 4) for alt in LIGHTS])
 
 for _dest in ("beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
               "beats_random_to_x", "beats_random_to_y"):
@@ -279,7 +286,8 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
     "beats_to_point", "beats_2_kinds", "beats_2_from_box", "beats_2_from_point", "beats_2_to_box", "beats_2_to_point",
     "beats_3_kinds", "beats_3_from_box", "beats_3_from_point", "beats_3_to_box", "beats_3_to_point",
     "beats_4_kinds", "beats_4_from_box", "beats_4_from_point", "beats_4_to_box", "beats_4_to_point", "beats_follow",
-    "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
+    "beats_gravity", "beats_2_gravity", "beats_3_gravity", "beats_4_gravity", "beats_gravity_throw",
+    "beats_gravity_spread", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
     "beats_random_to_x", "beats_random_to_y")})
 
 GROUPS = [
@@ -308,10 +316,10 @@ GROUPS = [
                     + [name for k in ("kick", "snare", "hat") for name in LIGHT_KIND[k]]
                     + ["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2",
                        "beats_no_boxes", "beats_pairs", "beats_box_kinds", "beats_from_box", "beats_from_point",
-                       "beats_to_box", "beats_to_point"]
+                       "beats_to_box", "beats_to_point", "beats_gravity"]
                     + ["beats_%d_%s" % (n, what) for n in (2, 3, 4)
-                       for what in ("kinds", "from_box", "from_point", "to_box", "to_point")]
-                    + ["beats_follow", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y",
+                       for what in ("kinds", "from_box", "from_point", "to_box", "to_point", "gravity")]
+                    + ["beats_gravity_throw", "beats_gravity_spread", "beats_follow", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y",
                        "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
     ("Words", panel_is("words"), ["words", "words_every"]),
     ("Opening and end", None, ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
@@ -390,7 +398,8 @@ LABELS = {
     "beats_color_1": "Colour 1", "beats_chance_1": "Colour 1, chance", "beats_color_2": "Colour 2",
     "beats_chance_2": "Colour 2, chance", "beats_opacity": "Brightness", "beats_strength": "Beat strength shows", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
-    "beats_pairs": "Pairs of boxes", "beats_box_kinds": "Pair 1 is for",
+    "beats_pairs": "Pairs of boxes", "beats_box_kinds": "Pair 1 is for", "beats_gravity": "Thrown, with gravity",
+    "beats_gravity_throw": "Gravity, throw", "beats_gravity_spread": "Gravity, directions",
     "beats_no_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
     "beats_to_box": "End box", "beats_to_point": "End box, most at", "beats_follow": "End follows start",
     "beats_from": "Come from", "beats_random_x": "Start random, across",
@@ -436,9 +445,12 @@ for _n in (2, 3, 4):
     LABELS.update({"beats_%d_kinds" % _n: "Pair %d is for" % _n, "beats_%d_from_box" % _n: "Pair %d, start box" % _n,
                    "beats_%d_from_point" % _n: "Pair %d, start, most at" % _n,
                    "beats_%d_to_box" % _n: "Pair %d, end box" % _n,
-                   "beats_%d_to_point" % _n: "Pair %d, end, most at" % _n})
+                   "beats_%d_to_point" % _n: "Pair %d, end, most at" % _n,
+                   "beats_%d_gravity" % _n: "Pair %d, with gravity" % _n})
 
 RANGES["beats_pairs"] = (1, 4, 1)
+RANGES["beats_gravity_throw"] = (0, 3, 0.05)
+RANGES["beats_gravity_spread"] = (0, 360, 5)
 
 # The beat lights' own settings for each kind of beat
 for _kind in ("kick", "snare", "hat"):
@@ -455,7 +467,7 @@ UNITS = {
     "cover_fade": "s", "background_fade": "s", "background_blur": "px", "cover_shadow_size": "px", "cover_shadow_y": "px", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
-    "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
+    "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
     "beats_size": "x", "beats_kick_brightness": "x", "beats_snare_brightness": "x", "beats_hat_brightness": "x",
     "beats_kick_size": "x", "beats_snare_size": "x", "beats_hat_size": "x", "beats_life": "s", "beats_to_y": "px", "beats_y": "px", "beats_x": "px", "beats_random_x": "px",
     "beats_random_y": "px", "beats_random_to_x": "px", "beats_random_to_y": "px",

@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.70 (2026-12-11)
+
+- Beat lights: gravity, for each pair of boxes by itself (`--beats-gravity`, `--beats-2-gravity`
+  to `-4-gravity`; in the GUI "Gravity" under the preview, for the pair touched last). The lights
+  are thrown out of their start box in directions of their own and pulled to their place in the
+  end box: they slow down, turn and speed up towards it, like drops of a fountain.
+  `--beats-gravity-throw` says how hard they are thrown, `--beats-gravity-spread` in which
+  directions. The arrows on the preview show the bows.
+
 ## 0.9.69 (2026-12-11)
 
 - GUI, thumbnail: the square at the corner of a thing's frame sizes it around its middle: the

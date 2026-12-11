@@ -1028,13 +1028,22 @@ const lb = lightsBox.getContext("2d");
 let boxArea = null;
 
 if (boxed) {
-    const reach = lightsReach(staffTall) + 2;
+    let reach = lightsReach(staffTall) + 2;
 
     // All the boxes of all the pairs, with the lights' reach around them
     const every = [];
+    let thrown = false;
 
     for (const pair of boxed.pairs && boxed.pairs.length ? boxed.pairs : [boxed]) {
         every.push(pair.from, pair.to);
+        thrown = thrown || !!pair.gravity;
+    }
+
+    // Lights thrown (--beats-gravity) leave the way between their boxes:
+    // by a quarter of the throw at most, which is how far a thrown light
+    // is from where it would be on the straight way
+    if (thrown) {
+        reach += boxed.throw * H / 4;
     }
 
     const x0 = Math.max(0, Math.floor(Math.min.apply(null, every.map(function (b) {

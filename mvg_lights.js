@@ -17,9 +17,11 @@
 // (--beats-life). The kick the largest, in the cover's deep colour, the
 // snare and the hi-hat smaller and lighter, each from a place of its
 // own (all moved by --beats-y); any of them can be left out
-// (--beats-kinds). Sizes and brightness by --beats-size and
-// --beats-opacity, each kind's own (--beats-kick-size, --beats-kick-brightness
-// and the like), and by how strong each beat is
+// (--beats-kinds). Between two boxes they go straight, or thrown and pulled
+// to their end where their pair has gravity (--beats-gravity). Sizes and
+// brightness by --beats-size and --beats-opacity, each kind's own
+// (--beats-kick-size, --beats-kick-brightness and the like), and by how
+// strong each beat is
 function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
     const B = CFG.beats;
@@ -85,8 +87,32 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             const ty = (pair.to[1] + pair.to[3] * aroundPoint(followed(uy, rand(), boxed.follow), pair.toAt[1])) * H;
             const far = 1 - 1 / (1 + life * B.depth * 25 / 6);
             const gone = far > 1e-6 ? (1 - near) / far : since / life;
-            x = sx + (tx - sx) * gone;
-            y = sy + (ty - sy) * gone;
+
+            if (pair.gravity) {
+
+                // Thrown and pulled (--beats-gravity): off at a speed and
+                // in a direction of its own, with one steady pull all its
+                // life, the one that has it at its place in the end box
+                // when the life is over. Against the throw it slows the
+                // light down, turns it and speeds it up towards its end,
+                // as a drop thrown upwards. At an even pace in time: the
+                // pull makes the speed. Numbers of its own, so the places
+                // are those it has without gravity
+                const shot = rng(Math.round(beat.t * 1000) * 5 + 17 +
+                                 (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+                const u = since / life;
+                const dx = tx - sx;
+                const dy = ty - sy;
+                const angle = Math.atan2(-dy, -dx) + (shot() - 0.5) * boxed.spread * Math.PI / 180;
+                const speed = boxed.throw * H * (0.55 + 0.45 * shot());
+                const vx = Math.cos(angle) * speed;
+                const vy = Math.sin(angle) * speed;
+                x = sx + vx * u + (dx - vx) * u * u;
+                y = sy + vy * u + (dy - vy) * u * u;
+            } else {
+                x = sx + (tx - sx) * gone;
+                y = sy + (ty - sy) * gone;
+            }
         } else {
             const side = B.from === "sides" ? (rand() < 0.5 ? "left" : "right") : B.from;
             const rx = rand();

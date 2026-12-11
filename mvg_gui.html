@@ -2452,6 +2452,7 @@ dialog p {
                 <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way. Of the pair touched last, where there are several">Swap start and end</button>
                 <button class="btn" type="button" id="boxesAdd" hidden title="One more pair of a start box and an end box, four at most. A light takes one of the pairs that are for its kind of beat: which kinds a pair is for is set under Beat lights, Where they start and go">Add a pair</button>
                 <button class="btn" type="button" id="boxesRemove" hidden title="Takes away the pair of boxes touched last; those after it move up a number">Remove pair</button>
+                <label id="boxesGravityLabel" hidden title="The lights of the pair touched last thrown out of their start box and pulled to their end, like drops of a fountain: they slow down, turn and speed up towards where they end. How hard and in which directions they are thrown is set under Beat lights, Where they start and go"><input type="checkbox" id="boxesGravity"> Gravity</label>
                 <label><input type="checkbox" id="auto" checked> Preview after changes</label>
                 <select class="field" id="previewHeight" aria-label="Preview size">
                     <option value="540">Draft, 540p</option>
@@ -6060,7 +6061,7 @@ function pairDests(n) {
     const lead = n === 1 ? "beats_" : "beats_" + n + "_";
 
     return { from: lead + "from_box", fromAt: lead + "from_point", to: lead + "to_box", toAt: lead + "to_point",
-             kinds: n === 1 ? "beats_box_kinds" : lead + "kinds" };
+             kinds: n === 1 ? "beats_box_kinds" : lead + "kinds", gravity: lead + "gravity" };
 }
 
 // How many pairs of boxes there are, as the settings are
@@ -6118,6 +6119,8 @@ function showBoxes() {
     $("boxesAdd").hidden = !on || count >= 4;
     $("boxesRemove").hidden = !on || count < 2;
     $("boxesRemove").textContent = "Remove pair " + (LB.at + 1);
+    $("boxesGravityLabel").hidden = !on;
+    $("boxesGravity").checked = on && !!valueOf(pairDests(LB.at + 1).gravity);
     $("boxes").hidden = !(on && $("boxesOn").checked);
 
     if ($("boxes").hidden) {
@@ -6261,9 +6264,12 @@ function drawFlow() {
 
     // As many ways in all whatever the number of pairs, a pair at a time
     const each = Math.max(12, Math.round(40 / LB.edit.length));
+    const hard = Math.max(0, Math.min(3, Number(valueOf("beats_gravity_throw")) || 0)) * high;
+    const fan = Math.max(0, Math.min(360, Number(valueOf("beats_gravity_spread")) || 0)) * Math.PI / 180;
 
     for (let n = 1; n <= each * LB.edit.length; n++) {
         const E = LB.edit[Math.floor((n - 1) / each)];
+        const thrown = !!valueOf(pairDests(Math.floor((n - 1) / each) + 1).gravity);
         const ax = spreadNumber(n, 2);
         const ay = spreadNumber(n, 3);
         const sx = (E.from[0] + E.from[2] * aroundPoint(ax, E.fromAt[0])) * wide;
@@ -6286,12 +6292,33 @@ function drawFlow() {
         ctx.strokeStyle = line;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
-        ctx.lineTo(tx, ty);
+        let ux = (tx - sx) / far;
+        let uy = (ty - sy) / far;
+
+        if (thrown) {
+            // A pair with gravity: the bow a light thrown this way goes
+            // in, which is a curve through the point half its throw from
+            // where it starts; it comes in along the bow's end
+            const angle = Math.atan2(sy - ty, sx - tx) + (spreadNumber(n, 11) - 0.5) * fan;
+            const speed = hard * (0.55 + 0.45 * spreadNumber(n, 13));
+            const vx = Math.cos(angle) * speed;
+            const vy = Math.sin(angle) * speed;
+            const inX = 2 * (tx - sx) - vx;
+            const inY = 2 * (ty - sy) - vy;
+            const inFar = Math.hypot(inX, inY);
+            ctx.quadraticCurveTo(sx + vx / 2, sy + vy / 2, tx, ty);
+
+            if (inFar > 1e-6) {
+                ux = inX / inFar;
+                uy = inY / inFar;
+            }
+        } else {
+            ctx.lineTo(tx, ty);
+        }
+
         ctx.stroke();
 
         // The arrow's head, pointing the way the light goes
-        const ux = (tx - sx) / far;
-        const uy = (ty - sy) / far;
         ctx.fillStyle = "rgba(" + end + ", 0.95)";
         ctx.beginPath();
         ctx.moveTo(tx, ty);
@@ -6361,7 +6388,22 @@ $("boxesAdd").addEventListener("click", function () {
     values[d.to] = numbersOf(from.to, 4).join(",");
     values[d.toAt] = numbersOf(from.toAt, 2).join(",");
     values[d.kinds] = null;
+    values[d.gravity] = null;
     LB.at = count;
+    pickSet(values);
+    showBoxes();
+});
+
+// Gravity for the pair touched last: its lights thrown and pulled to
+// their end, or straight there
+$("boxesGravity").addEventListener("change", function () {
+
+    if (!boxesInEffect()) {
+        return;
+    }
+
+    const values = {};
+    values[pairDests(Math.min(LB.at, pairsCount() - 1) + 1).gravity] = this.checked ? true : null;
     pickSet(values);
     showBoxes();
 });
@@ -6383,7 +6425,7 @@ $("boxesRemove").addEventListener("click", function () {
         const next = n < count ? pairDests(n + 1) : null;
 
         for (const what of Object.keys(d)) {
-            values[d[what]] = !next ? null : what === "kinds" ? valueOf(next.kinds)
+            values[d[what]] = !next ? null : what === "kinds" || what === "gravity" ? valueOf(next[what])
                 : numbersOf(next[what], what.endsWith("At") ? 2 : 4).join(",");
         }
     }
@@ -6417,6 +6459,7 @@ $("boxesRemove").addEventListener("click", function () {
         if (pair !== LB.at) {
             LB.at = pair;
             $("boxesRemove").textContent = "Remove pair " + (pair + 1);
+            $("boxesGravity").checked = !!valueOf(pairDests(pair + 1).gravity);
             placeBoxes();
         }
 
