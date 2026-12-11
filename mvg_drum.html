@@ -229,11 +229,17 @@ const H = CFG.height;
 const coverW = CFG.coverW;
 const coverH = CFG.coverH;
 const coverSize = Math.round(Math.sqrt(coverW * coverH));
-const coverX = Math.round(W * 0.06);
-const coverY = Math.round((H - coverH) / 2);
+
+// The cover is at the left, in the middle of the frame's height, unless
+// moved (--cover-right and --cover-down, parts of the frame's width and
+// height): what is drawn around it goes with it, what is beside it (the
+// title, the lyrics) stays where the cover's own place puts it
+const coverAtX = Math.round(W * 0.06);
+const coverX = coverAtX + Math.round((CFG.coverRight || 0) * W);
+const coverY = Math.round((H - coverH) / 2) + Math.round((CFG.coverDown || 0) * H);
 const coverCx = coverX + coverW / 2;
 const coverCy = coverY + coverH / 2;
-const panelX = coverX + coverW + Math.round(W * 0.05);
+const panelX = coverAtX + coverW + Math.round(W * 0.05);
 const panelW = W - panelX - Math.round(W * 0.04);
 
 function place(el, x, y, w, h) {
@@ -315,12 +321,14 @@ if (!CFG.artist && !CFG.avatar) {
 // at 1080p and grown with the frame. Moved where they are drawn only, so
 // what is under them keeps its place, and the title card's words still
 // slide to where they are now
-if (CFG.titleX || CFG.titleY) {
+// --artist-x and --artist-y: the by-line moved besides, for itself
+if (CFG.titleX || CFG.titleY || CFG.artistX || CFG.artistY) {
 
     for (const el of [titleEl, artistEl]) {
+        const more = el === artistEl ? [CFG.artistX || 0, CFG.artistY || 0] : [0, 0];
         el.style.position = "relative";
-        el.style.left = (CFG.titleX * H / 1080).toFixed(1) + "px";
-        el.style.top = (CFG.titleY * H / 1080).toFixed(1) + "px";
+        el.style.left = ((CFG.titleX + more[0]) * H / 1080).toFixed(1) + "px";
+        el.style.top = ((CFG.titleY + more[1]) * H / 1080).toFixed(1) + "px";
     }
 }
 
@@ -873,7 +881,7 @@ const staffBelow = (function () {
 // as the frame goes, to the left over the gap to the cover. The canvas
 // reaches that far, with margins taking it back, and is drawn on moved by
 // the left part, so the staff and the notes are where they were
-const staffLeft = lit && !boxed ? panelX - (coverX + coverW) : 0;
+const staffLeft = lit && !boxed ? panelX - (coverAtX + coverW) : 0;
 const staffRight = lit && !boxed ? W - (panelX + panelW) : 0;
 
 // The beat lights without the notes (--beats): a canvas of their own, as
@@ -4188,12 +4196,30 @@ window.live = async function (sec) {
 // without lights
 window.lightsLayout = function () {
 
-    if (!lit && CFG.panel !== "vinyl") {
-        return null;
-    }
-
     const at = cover.getBoundingClientRect();
     const out = { width: W, height: H, cover: [at.left, at.top, at.width, at.height], stops: specStops };
+
+    // Where the things are that can be moved, for handles to move them
+    // by: each as left, top, width and height in parts of the frame's
+    // width and height. A text by what it holds, not by the room it has
+    const held = function (el) {
+
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const r = range.getBoundingClientRect();
+
+        return [r.left / W, r.top / H, r.width / W, r.height / H];
+    };
+
+    out.parts = { cover: [at.left / W, at.top / H, at.width / W, at.height / H] };
+
+    if (CFG.title) {
+        out.parts.title = held(titleEl);
+    }
+
+    if (artistEl.getBoundingClientRect().height > 0) {
+        out.parts.artist = held(artistEl);
+    }
 
     // The record: its middle and how far out it reaches, in parts of the
     // frame's width and height, and its size as it is set, for a handle

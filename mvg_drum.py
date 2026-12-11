@@ -2124,6 +2124,13 @@ def build_parser():
                    help="enlarge the picture before the cover is cut from it, 1 (default: as much of it as the "
                         "shape takes) to 8; a smaller part of it then is the cover, and there is room to move "
                         "it both ways")
+    p.add_argument("--cover-right", type=float, default=0.0, metavar="PART",
+                   help="the cover moved right from its place at the left, in parts of the frame's width: 0.1 a "
+                        "tenth of it, negative to the left (default 0). What is drawn around it (the bars, the "
+                        "ring, the glow) goes with it; the title and the lyrics stay")
+    p.add_argument("--cover-down", type=float, default=0.0, metavar="PART",
+                   help="the cover moved down from the middle, in parts of the frame's height, negative up "
+                        "(default 0)")
     p.add_argument("--cover-width", type=float, default=0.44,
                    help="the widest the cover gets, as part of the frame's width (default 0.44); a wide cover "
                         "is as large as fits this and --cover-size")
@@ -2312,6 +2319,11 @@ def build_parser():
     p.add_argument("--title-y", type=float, default=0.0, metavar="PX",
                    help="move the title and the by-line down, px at 1080p; less than 0 moves them up, such as "
                         "to line the title up with the cover's top (default 0)")
+    p.add_argument("--artist-x", type=float, default=0.0, metavar="PX",
+                   help="move the by-line (the creator's picture and name) to the right for itself, px at 1080p, "
+                        "besides what --title-x moves it with the title (default 0)")
+    p.add_argument("--artist-y", type=float, default=0.0, metavar="PX",
+                   help="move the by-line down for itself, px at 1080p (default 0)")
     p.add_argument("--size", default="1920x1080")
     p.add_argument("--fps", type=int, default=30)
     p.add_argument("--lyric-size", type=int, default=0,
@@ -2806,7 +2818,9 @@ def main(argv=None):
         "waveHeight": max(20.0, opts.wave_height),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
         "avatarMirror": opts.avatar_mirror,
-        "titleX": max(-1000.0, min(1000.0, opts.title_x)), "titleY": max(-1000.0, min(1000.0, opts.title_y)),
+        "titleX": max(-2000.0, min(2000.0, opts.title_x)), "titleY": max(-2000.0, min(2000.0, opts.title_y)),
+        "artistX": max(-2000.0, min(2000.0, opts.artist_x)), "artistY": max(-2000.0, min(2000.0, opts.artist_y)),
+        "coverRight": max(-2.0, min(2.0, opts.cover_right)), "coverDown": max(-2.0, min(2.0, opts.cover_down)),
         "coverShadow": {"darkness": max(0.0, min(1.0, opts.cover_shadow)),
                         "size": max(0.0, opts.cover_shadow_size), "y": opts.cover_shadow_y},
         "bgOpacity": max(0.0, min(1.0, opts.background_opacity)), "bgColor": opts.background_color or [0, 0, 0],

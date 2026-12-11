@@ -593,23 +593,28 @@ h1, h2, h3 {
     touch-action: none;
 }
 
-/* The record's place in the preview, to move and size it by: a ring
-   around it that shows when pointed at, and a square at its corner */
-#recordGrip {
+/* What can be moved in the preview (the cover, the title, the by-line,
+   the record): a frame over each that shows when pointed at, to drag it
+   by; the record's with a square at its corner to size it */
+.moveGrip {
     position: absolute;
     box-sizing: border-box;
     border: 1.5px dashed transparent;
-    border-radius: 50%;
+    border-radius: 4px;
     cursor: move;
     touch-action: none;
     user-select: none;
 }
 
-#recordGrip:hover, #recordGrip.held {
+.moveGrip.round {
+    border-radius: 50%;
+}
+
+.moveGrip:hover, .moveGrip.held {
     border-color: var(--copper);
 }
 
-#recordGrip .grip {
+.moveGrip .grip {
     position: absolute;
     right: 0;
     bottom: 0;
@@ -622,7 +627,7 @@ h1, h2, h3 {
     opacity: 0;
 }
 
-#recordGrip:hover .grip, #recordGrip.held .grip {
+.moveGrip:hover .grip, .moveGrip.held .grip {
     opacity: 1;
 }
 
@@ -2385,12 +2390,15 @@ dialog p {
                 <iframe id="lightsView" title="The beat lights alone, live with the song" hidden></iframe>
                 <iframe id="liveDrum" title="The lyric drum over the beat lights, live with the song" hidden></iframe>
                 <span class="note" id="shotNote">No preview yet</span>
+                <div class="moveGrip" data-part="cover" hidden title="Drag the cover to move it; what is drawn around it goes with it. A double click puts it back"></div>
+                <div class="moveGrip" data-part="title" hidden title="Drag the title to move it, the by-line with it. A double click puts it back"></div>
+                <div class="moveGrip" data-part="artist" hidden title="Drag the by-line to move it for itself. A double click puts it back under the title"></div>
+                <div class="moveGrip round" data-part="vinyl" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
                 <div id="boxes" hidden>
                     <canvas id="boxFlow"></canvas>
                     <div class="lightBox" data-box="from"><span class="boxName">Lights start</span></div>
                     <div class="lightBox" data-box="to"><span class="boxName">Lights end</span></div>
                 </div>
-                <div id="recordGrip" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
                 <pre id="shotError" hidden></pre>
                 <iframe id="checkView" title="The lyric drum alone, live with the song" hidden></iframe>
             </div>
@@ -6250,24 +6258,34 @@ $("liveOn").addEventListener("change", function () {
     liveAsk();
 });
 
-// ---------------------------------------------------------------- the record's place
+// ---------------------------------------------------------------- moving things in the preview
 
-// The record (Instead of lyrics: vinyl) is moved and sized in the preview:
-// a ring over it, placed by what the picture shown says of the record
-// (its middle and reach, in the layout that comes with a preview or that
-// the live video tells), is dragged, or its corner's square pulled. What
-// that comes to is set as Record moved right, Record moved down and Record
-// size. held: the drag under way; wait: where the ring stays after one,
-// until a picture drawn with the new settings is there
-const REC = { held: null, wait: null };
+// The cover, the title, the by-line and the record (Instead of lyrics:
+// vinyl) are moved in the preview: a frame over each, placed by what the
+// picture shown says of it (the layout that comes with a preview, or that
+// the live video tells), is dragged; the record's corner square sizes it.
+// What that comes to is set as the thing's settings: x and y, in parts of
+// the frame (per: "part") or px of a frame 1080 high (per: "px"), and size.
+// held: the drag under way; wait: by thing, where its frame stays after a
+// drag until a picture drawn with the new settings is there
+const MOVERS = {
+    cover: { x: "cover_right", y: "cover_down", per: "part" },
+    title: { x: "title_x", y: "title_y", per: "px" },
+    artist: { x: "artist_x", y: "artist_y", per: "px" },
+    vinyl: { x: "vinyl_x", y: "vinyl_y", per: "part", size: "vinyl_size" }
+};
+const GRIP = { held: null, wait: {} };
 
-function recordOn() {
+// What the picture shown says of a thing: its left, top, width and height
+// in the preview, px (and the record's size as set), null when it is not
+// there or cannot be moved now
+function partShown(part) {
 
-    return !!S.song && !!S.byDest.vinyl_size && ruleHolds(S.byDest.vinyl_size.when) && !checking();
-}
+    const mover = MOVERS[part];
 
-// What the picture shown says of the record, null when nothing
-function recordShown() {
+    if (!S.song || checking() || !S.byDest[mover.x] || !ruleHolds(S.byDest[mover.x].when)) {
+        return null;
+    }
 
     let layout = live.layout;
 
@@ -6280,112 +6298,156 @@ function recordShown() {
         }
     }
 
-    return layout && layout.vinyl ? layout.vinyl : null;
-}
-
-function placeRecord() {
-
-    requestAnimationFrame(placeRecord);
-    const el = $("recordGrip");
-    const shown = recordOn() ? recordShown() : null;
-
-    // A picture with the settings of the drag is there: the ring is its
-    if (REC.wait && (!shown || JSON.stringify(shown) !== REC.wait.was)) {
-        REC.wait = null;
-    }
-
-    const at = REC.held ? REC.held.now : REC.wait ? REC.wait.now : shown;
-    el.hidden = !at;
-
-    if (!at) {
-        return;
-    }
-
     const w = $("monitor").clientWidth;
     const h = $("monitor").clientHeight;
-    el.style.left = (at.cx * w - at.r * h) + "px";
-    el.style.top = (at.cy * h - at.r * h) + "px";
-    el.style.width = el.style.height = 2 * at.r * h + "px";
-}
 
-requestAnimationFrame(placeRecord);
+    if (part === "vinyl") {
+        const v = layout && layout.vinyl;
 
-$("recordGrip").addEventListener("pointerdown", function (ev) {
-
-    const shown = recordShown();
-
-    if (ev.button !== 0 || !shown) {
-        return;
+        return v ? { box: [v.cx * w - v.r * h, v.cy * h - v.r * h, 2 * v.r * h, 2 * v.r * h], size: v.size } : null;
     }
 
-    ev.preventDefault();
-    this.classList.add("held");
-    window.addEventListener("pointermove", recordDrag);
-    window.addEventListener("pointerup", recordDrop);
-    window.addEventListener("pointercancel", recordDrop);
-    const at = REC.wait ? REC.wait.now : shown;
-    REC.held = { size: ev.target.classList.contains("grip"), x: ev.clientX, y: ev.clientY, from: at,
-                 now: Object.assign({}, at), was: JSON.stringify(shown), moved: false };
-});
+    const at = layout && layout.parts && layout.parts[part];
 
-// The pointer is followed over the whole page while the record is held:
-// sizing takes it off the ring at once
-function recordDrag(ev) {
+    return at && at[2] > 0 && at[3] > 0 ? { box: [at[0] * w, at[1] * h, at[2] * w, at[3] * h], size: 1 } : null;
+}
 
-    const held = REC.held;
+function placeGrips() {
+
+    requestAnimationFrame(placeGrips);
+
+    for (const el of document.querySelectorAll(".moveGrip")) {
+        const part = el.dataset.part;
+        const shown = partShown(part);
+        const wait = GRIP.wait[part];
+
+        // A picture with the settings of the drag is there: the frame is
+        // its again
+        if (wait && (!shown || JSON.stringify(shown) !== wait.was || Date.now() > wait.until)) {
+            delete GRIP.wait[part];
+        }
+
+        const held = GRIP.held && GRIP.held.part === part ? GRIP.held : null;
+        const at = held ? held.now : GRIP.wait[part] ? GRIP.wait[part].now : shown ? shown.box : null;
+        el.hidden = !at;
+
+        if (at) {
+            // A little room around a text, which is hard to point at else
+            const pad = part === "title" || part === "artist" ? 6 : 0;
+            el.style.left = (at[0] - pad) + "px";
+            el.style.top = (at[1] - pad) + "px";
+            el.style.width = (at[2] + 2 * pad) + "px";
+            el.style.height = (at[3] + 2 * pad) + "px";
+        }
+    }
+}
+
+requestAnimationFrame(placeGrips);
+
+// The pointer is followed over the whole page while a thing is held:
+// sizing takes it off the frame at once
+function gripDrag(ev) {
+
+    const held = GRIP.held;
 
     if (!held) {
         return;
     }
 
-    const box = $("monitor").getBoundingClientRect();
     held.moved = true;
 
-    if (held.size) {
-        // By how far the pointer is from the record's middle, against
-        // where the square was: the middle stays where it is
-        const far = Math.hypot(ev.clientX - box.left - held.from.cx * box.width,
-                               ev.clientY - box.top - held.from.cy * box.height);
-        const times = Math.max(0.3 / held.from.size, Math.min(3 / held.from.size,
-                                                             far / (held.from.r * box.height * Math.SQRT2)));
-        held.now.r = held.from.r * times;
-        held.now.size = held.from.size * times;
+    if (held.sizing) {
+        // By how far the pointer is from the thing's middle, against where
+        // the square was: the middle stays where it is
+        const box = $("monitor").getBoundingClientRect();
+        const cx = held.from[0] + held.from[2] / 2;
+        const cy = held.from[1] + held.from[3] / 2;
+        const far = Math.hypot(ev.clientX - box.left - cx, ev.clientY - box.top - cy);
+        held.times = Math.max(0.3 / held.size, Math.min(3 / held.size, far / (held.from[2] / 2 * Math.SQRT2)));
+        const side = held.from[2] * held.times;
+        held.now = [cx - side / 2, cy - side / 2, side, side];
     } else {
-        held.now.cx = held.from.cx + (ev.clientX - held.x) / box.width;
-        held.now.cy = held.from.cy + (ev.clientY - held.y) / box.height;
+        held.now = [held.from[0] + ev.clientX - held.x, held.from[1] + ev.clientY - held.y, held.from[2], held.from[3]];
     }
 }
 
-function recordDrop(ev) {
+function gripDrop() {
 
-    const held = REC.held;
+    const held = GRIP.held;
 
     if (!held) {
         return;
     }
 
-    REC.held = null;
-    $("recordGrip").classList.remove("held");
-    window.removeEventListener("pointermove", recordDrag);
-    window.removeEventListener("pointerup", recordDrop);
-    window.removeEventListener("pointercancel", recordDrop);
+    GRIP.held = null;
+    held.el.classList.remove("held");
+    window.removeEventListener("pointermove", gripDrag);
+    window.removeEventListener("pointerup", gripDrop);
+    window.removeEventListener("pointercancel", gripDrop);
 
     if (!held.moved) {
         return;
     }
 
-    const x = (Number(S.settings.vinyl_x) || 0) + held.now.cx - held.from.cx;
-    const y = (Number(S.settings.vinyl_y) || 0) + held.now.cy - held.from.cy;
-    REC.wait = { now: held.now, was: held.was };
-    pickSet({ vinyl_size: Math.round(held.now.size * 100) / 100,
-              vinyl_x: Math.round(Math.max(-1, Math.min(1, x)) * 1000) / 1000,
-              vinyl_y: Math.round(Math.max(-1, Math.min(1, y)) * 1000) / 1000 });
+    const mover = MOVERS[held.part];
+    const w = $("monitor").clientWidth;
+    const h = $("monitor").clientHeight;
+    const dx = held.now[0] + held.now[2] / 2 - held.from[0] - held.from[2] / 2;
+    const dy = held.now[1] + held.now[3] / 2 - held.from[1] - held.from[3] / 2;
+    const values = {};
+
+    if (mover.per === "part") {
+        values[mover.x] = Math.round(Math.max(-1, Math.min(1, (Number(S.settings[mover.x]) || 0) + dx / w)) * 1000) / 1000;
+        values[mover.y] = Math.round(Math.max(-1, Math.min(1, (Number(S.settings[mover.y]) || 0) + dy / h)) * 1000) / 1000;
+    } else {
+        values[mover.x] = Math.round((Number(S.settings[mover.x]) || 0) + dx * 1080 / h);
+        values[mover.y] = Math.round((Number(S.settings[mover.y]) || 0) + dy * 1080 / h);
+    }
+
+    if (held.sizing) {
+        values[mover.size] = Math.round(held.size * held.times * 100) / 100;
+    }
+
+    // (or, when the picture does not change for them, after a while)
+    GRIP.wait[held.part] = { now: held.now, was: held.was, until: Date.now() + 15000 };
+    pickSet(values);
 }
 
-$("recordGrip").addEventListener("dblclick", function () {
-    REC.wait = null;
-    pickSet({ vinyl_size: null, vinyl_x: null, vinyl_y: null });
-});
+for (const el of document.querySelectorAll(".moveGrip")) {
+    el.addEventListener("pointerdown", function (ev) {
+
+        const part = this.dataset.part;
+        const shown = partShown(part);
+
+        if (ev.button !== 0 || !shown) {
+            return;
+        }
+
+        ev.preventDefault();
+        this.classList.add("held");
+        window.addEventListener("pointermove", gripDrag);
+        window.addEventListener("pointerup", gripDrop);
+        window.addEventListener("pointercancel", gripDrop);
+        const from = GRIP.wait[part] ? GRIP.wait[part].now : shown.box;
+        GRIP.held = { part: part, el: this, sizing: ev.target.classList.contains("grip"), x: ev.clientX, y: ev.clientY,
+                      from: from, now: from.slice(), size: shown.size, times: 1, was: JSON.stringify(shown),
+                      moved: false };
+    });
+    el.addEventListener("dblclick", function () {
+
+        const mover = MOVERS[this.dataset.part];
+        const values = {};
+        values[mover.x] = null;
+        values[mover.y] = null;
+
+        if (mover.size) {
+            values[mover.size] = null;
+        }
+
+        delete GRIP.wait[this.dataset.part];
+        pickSet(values);
+    });
+}
 
 // ---------------------------------------------------------------- video live
 

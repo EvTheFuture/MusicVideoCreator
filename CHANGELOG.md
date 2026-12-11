@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.60 (2026-12-11)
+
+- GUI: the cover, the title and the by-line are dragged in the preview, as the record is: a frame
+  shows over each when it is pointed at, and a double click puts it back. The title takes the
+  by-line with it, the by-line moves for itself.
+- `--cover-right` and `--cover-down` move the cover (parts of the frame; the bars, the ring and the
+  glow go with it), `--artist-x` and `--artist-y` the by-line for itself (px at 1080p). "Title, to
+  the right" and "Title, down" reach across the whole frame.
+
 ## 0.9.59 (2026-12-11)
 
 - Music notes: every moment at which tones start clearly has a note. A voice's line stays where
