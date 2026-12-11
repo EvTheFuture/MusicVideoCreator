@@ -2338,6 +2338,29 @@ def build_parser():
                         "whatever this says, unless --no-lyrics")
     p.add_argument("--vinyl-rpm", type=float, default=33.3, metavar="RPM",
                    help="how fast the record turns, turns a minute (default 33.3)")
+    p.add_argument("--viz-width", type=float, default=1.0, metavar="TIMES",
+                   help="how wide the large spectrum (--panel visualizer) is, 0.2 - 3 times its place's width "
+                        "(default 1); it grows about its middle. How many bars it has is --bands")
+    p.add_argument("--viz-height", type=float, default=1.0, metavar="TIMES",
+                   help="how high the large spectrum is, 0.2 - 3 times a third of the frame's height (default 1)")
+    p.add_argument("--viz-x", type=float, default=0.0, metavar="PART",
+                   help="the large spectrum moved right, in parts of the frame's width, negative to the left "
+                        "(default 0)")
+    p.add_argument("--viz-y", type=float, default=0.0, metavar="PART",
+                   help="the large spectrum moved down, in parts of the frame's height, negative up (default 0)")
+    p.add_argument("--viz-color-1", type=colour, default=None, metavar="#rrggbb",
+                   help="the colour of the large spectrum's bars at its low end (default: the cover's colours); "
+                        "with --viz-color-2 the bars go from the one to the other")
+    p.add_argument("--viz-color-2", type=colour, default=None, metavar="#rrggbb",
+                   help="the colour of the large spectrum's bars at its high end")
+    p.add_argument("--viz-opacity", type=float, default=1.0, metavar="OPACITY",
+                   help="how much the large spectrum shows, 0 - 1 (default 1)")
+    p.add_argument("--viz-bar", type=float, default=0.62, metavar="PART",
+                   help="how much of its room a bar of the large spectrum fills, 0.1 (thin, wide apart) - 1 "
+                        "(side by side), default 0.62")
+    p.add_argument("--viz-style", choices=["mirror", "up"], default="mirror",
+                   help="the large spectrum's bars mirrored above and below a middle line (default) or "
+                        "standing up from its lower edge")
     p.add_argument("--vinyl-size", type=float, default=1.0, metavar="TIMES",
                    help="how large the record is, 0.3 - 3 times what its place under the title gives it (default 1)")
     p.add_argument("--vinyl-x", type=float, default=0.0, metavar="PART",
@@ -2791,6 +2814,10 @@ def main(argv=None):
         "cover": loop["cover"] + first if loop else url(still), "loop": loop, "bgLoop": back,
         "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": shown, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)),
+        "vizWidth": max(0.2, min(3.0, opts.viz_width)), "vizHeight": max(0.2, min(3.0, opts.viz_height)),
+        "vizX": max(-2.0, min(2.0, opts.viz_x)), "vizY": max(-2.0, min(2.0, opts.viz_y)),
+        "vizColors": [opts.viz_color_1, opts.viz_color_2], "vizOpacity": max(0.0, min(1.0, opts.viz_opacity)),
+        "vizBar": max(0.1, min(1.0, opts.viz_bar)), "vizStyle": opts.viz_style,
         "vinylWarp": max(0.0, min(1.0, opts.vinyl_warp)), "vinylSize": max(0.3, min(3.0, opts.vinyl_size)),
         "vinylX": max(-2.0, min(2.0, opts.vinyl_x)), "vinylY": max(-2.0, min(2.0, opts.vinyl_y)), "words": words,
         "wordsEvery": max(1.0, opts.words_every), "notesTravel": max(1.0, min(30.0, opts.notes_travel)),

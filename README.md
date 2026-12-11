@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.61, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.62, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -595,6 +595,9 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--vinyl-rpm` | 33.3 | how fast the record turns |
 | `--cover-right`, `--cover-down` | 0, 0 | the cover moved from its place at the left, in parts of the frame's width and height (negative: left, up). What is drawn around it (the bars, the ring, the glow) goes with it; the title and the lyrics stay. In the GUI the cover is dragged in the preview |
 | `--artist-x`, `--artist-y` | 0, 0 | the by-line moved for itself, px at 1080p, besides what `--title-x` and `--title-y` move it with the title. In the GUI the title (with the by-line) and the by-line are dragged in the preview; a double click puts a thing back |
+| `--viz-style`, `--viz-bar` | mirror, 0.62 | the large spectrum (`--panel visualizer`): its bars mirrored above and below a middle line, or `up` from its lower edge; how much of its room a bar fills, 0.1 - 1. How many bars it has is `--bands` |
+| `--viz-width`, `--viz-height`, `--viz-x`, `--viz-y` | 1, 1, 0, 0 | its size, 0.2 - 3 times its place's width and a third of the frame's height (about its middle), and how far it is moved right and down, in parts of the frame. In the GUI it is dragged in the preview and made wider and higher by the square at its corner; a double click puts it back |
+| `--viz-color-1`, `--viz-color-2`, `--viz-opacity` | the cover's, 1 | the bars' colour at the spectrum's low and high end, going from the one to the other (one alone: all bars), and how much it shows, 0 - 1 |
 | `--vinyl-size`, `--vinyl-x`, `--vinyl-y` | 1, 0, 0 | the record's size, 0.3 - 3 times what its place under the title gives it (it grows about its middle, the title stays where it is), and how far it is moved right and down, in parts of the frame's width and height (negative: left, up). In the GUI the record is dragged in the preview and sized by the square at its corner; a double click puts it back |
 | `--vinyl-warp` | 0.5 | how far the record is from flat and from true, 0 - 1: it goes a little round its spindle as it turns, the arm's head rides up and down and in and out on it, a gleam goes round with it and the light on it sways. 0: a flat record, still but for its label |
 | `--notes-sensitivity` | 0.5 | how many of the notes found are shown, 0 - 1: at 0.5 the two voices' notes, at most 4 a second; under it fewer, the strongest of each voice, a quarter of them at 0; over it the softer starts between them too, all there are at 1. Changing it does not go through the music again |

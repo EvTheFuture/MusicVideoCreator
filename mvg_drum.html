@@ -838,39 +838,82 @@ function drawVinyl(sec) {
 const viz = document.getElementById("viz");
 const zg = viz.getContext("2d");
 
+// As wide as its place and a third of the frame high, times --viz-width
+// and --viz-height, and moved from there by --viz-x and --viz-y (parts of
+// the frame's width and height). Of another size it takes the room it
+// has unless said and grows about its middle
 if (CFG.panel === "visualizer") {
+    const wide = panelW;
+    const high = Math.round(H * 0.34);
     viz.style.display = "block";
-    viz.width = panelW;
-    viz.height = Math.round(H * 0.34);
+    viz.width = Math.max(8, Math.round(wide * CFG.vizWidth));
+    viz.height = Math.max(8, Math.round(high * CFG.vizHeight));
+    viz.style.position = "relative";
+    viz.style.left = Math.round(CFG.vizX * W) + "px";
+    viz.style.top = Math.round(CFG.vizY * H) + "px";
+    viz.style.marginLeft = -Math.floor((viz.width - wide) / 2) + "px";
+    viz.style.marginRight = -Math.ceil((viz.width - wide) / 2) + "px";
+    viz.style.marginTop = -Math.floor((viz.height - high) / 2) + "px";
+    viz.style.marginBottom = -Math.ceil((viz.height - high) / 2) + "px";
+    viz.style.opacity = CFG.vizOpacity;
+}
+
+// A bar's colour by where it is along the spectrum, 0 - 1: the cover's
+// colours, or from --viz-color-1 to --viz-color-2 where they are given
+// (one alone: all of it)
+function vizColor(u) {
+
+    const one = CFG.vizColors[0];
+    const two = CFG.vizColors[1];
+
+    if (!one && !two) {
+        return specColor(u);
+    }
+
+    const from = one || two;
+    const to = two || one;
+
+    return from.map(function (v, i) {
+        return Math.round(v + (to[i] - v) * u);
+    });
 }
 
 function drawViz() {
 
     zg.clearRect(0, 0, viz.width, viz.height);
     const slot = viz.width / BANDS;
-    const bw = Math.max(2, slot * 0.62);
-    const mid0 = viz.height / 2;
-    const reach = mid0 * 0.92;
+    const bw = Math.max(2, slot * CFG.vizBar);
+
+    // Mirrored about a middle line, or (--viz-style up) standing on the
+    // place's lower edge
+    const up = CFG.vizStyle === "up";
+    const mid0 = up ? viz.height - 2 : viz.height / 2;
+    const reach = (up ? viz.height - 2 : mid0) * 0.92;
     zg.globalCompositeOperation = "lighter";
 
     for (let b = 0; b < BANDS; b++) {
-        const c = specColor(b / (BANDS - 1));
+        const c = vizColor(BANDS > 1 ? b / (BANDS - 1) : 0);
         const h = Math.max(2, barHeight(level[b]) * reach);
         const x = b * slot + (slot - bw) / 2;
         const r = bw / 2;
+        const below = up ? 0 : h;
 
         zg.fillStyle = rgba(c, 0.14);
         zg.beginPath();
-        zg.roundRect(x - bw * 0.4, mid0 - h - 4, bw * 1.8, h * 2 + 8, r * 1.4);
+        zg.roundRect(x - bw * 0.4, mid0 - h - 4, bw * 1.8, h + below + 8, r * 1.4);
         zg.fill();
 
-        const grad = zg.createLinearGradient(0, mid0 - h, 0, mid0 + h);
+        const grad = zg.createLinearGradient(0, mid0 - h, 0, mid0 + below);
         grad.addColorStop(0, rgba(lighter(c, 0.3), 0.95));
-        grad.addColorStop(0.5, rgba(c, 0.7));
-        grad.addColorStop(1, rgba(lighter(c, 0.3), 0.95));
+        grad.addColorStop(up ? 1 : 0.5, rgba(c, 0.7));
+
+        if (!up) {
+            grad.addColorStop(1, rgba(lighter(c, 0.3), 0.95));
+        }
+
         zg.fillStyle = grad;
         zg.beginPath();
-        zg.roundRect(x, mid0 - h, bw, h * 2, r);
+        zg.roundRect(x, mid0 - h, bw, h + below, r);
         zg.fill();
     }
 
@@ -4294,6 +4337,13 @@ window.lightsLayout = function () {
 
     if (CFG.title) {
         out.parts.title = held(titleEl);
+    }
+
+    // The large spectrum, with its width and height as they are set
+    if (CFG.panel === "visualizer") {
+        const z = viz.getBoundingClientRect();
+        out.parts.viz = [z.left / W, z.top / H, z.width / W, z.height / H];
+        out.vizSize = [CFG.vizWidth, CFG.vizHeight];
     }
 
     if (artistEl.getBoundingClientRect().height > 0) {

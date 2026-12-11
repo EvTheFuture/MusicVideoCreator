@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.62 (2026-12-11)
+
+- The large spectrum (`--panel visualizer`) has settings of its own, "Large spectrum" in the GUI:
+  its bars mirrored or standing up (`--viz-style`), a bar's width (`--viz-bar`), its colours from
+  the low end to the high (`--viz-color-1`, `--viz-color-2`, the cover's unless said), its opacity
+  (`--viz-opacity`), its size (`--viz-width`, `--viz-height`) and place (`--viz-x`, `--viz-y`).
+  How many bars it has is "Bands" (`--bands`), as before.
+- GUI: the large spectrum is dragged in the preview, and made wider and higher, each for itself, by
+  the square at its corner; a double click puts it back.
+
 ## 0.9.61 (2026-12-11)
 
 - The record's grooves are the song's. The ring the arm's head is at when a part of the song plays

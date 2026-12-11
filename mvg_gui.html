@@ -2394,6 +2394,7 @@ dialog p {
                 <div class="moveGrip" data-part="title" hidden title="Drag the title to move it, the by-line with it. A double click puts it back"></div>
                 <div class="moveGrip" data-part="artist" hidden title="Drag the by-line to move it for itself. A double click puts it back under the title"></div>
                 <div class="moveGrip round" data-part="vinyl" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
+                <div class="moveGrip" data-part="viz" hidden title="Drag the spectrum to move it, the square at its corner to make it wider and higher. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
                 <div id="boxes" hidden>
                     <canvas id="boxFlow"></canvas>
                     <div class="lightBox" data-box="from"><span class="boxName">Lights start</span></div>
@@ -6265,14 +6266,16 @@ $("liveOn").addEventListener("change", function () {
 // picture shown says of it (the layout that comes with a preview, or that
 // the live video tells), is dragged; the record's corner square sizes it.
 // What that comes to is set as the thing's settings: x and y, in parts of
-// the frame (per: "part") or px of a frame 1080 high (per: "px"), and size.
+// the frame (per: "part") or px of a frame 1080 high (per: "px"), and size
+// (the large spectrum's as its width and height).
 // held: the drag under way; wait: by thing, where its frame stays after a
 // drag until a picture drawn with the new settings is there
 const MOVERS = {
     cover: { x: "cover_right", y: "cover_down", per: "part" },
     title: { x: "title_x", y: "title_y", per: "px" },
     artist: { x: "artist_x", y: "artist_y", per: "px" },
-    vinyl: { x: "vinyl_x", y: "vinyl_y", per: "part", size: "vinyl_size" }
+    vinyl: { x: "vinyl_x", y: "vinyl_y", per: "part", size: "vinyl_size" },
+    viz: { x: "viz_x", y: "viz_y", per: "part", wide: "viz_width", high: "viz_height" }
 };
 const GRIP = { held: null, wait: {} };
 
@@ -6309,7 +6312,8 @@ function partShown(part) {
 
     const at = layout && layout.parts && layout.parts[part];
 
-    return at && at[2] > 0 && at[3] > 0 ? { box: [at[0] * w, at[1] * h, at[2] * w, at[3] * h], size: 1 } : null;
+    return at && at[2] > 0 && at[3] > 0 ? { box: [at[0] * w, at[1] * h, at[2] * w, at[3] * h], size: 1,
+                                            sizes: part === "viz" ? layout.vizSize : null } : null;
 }
 
 function placeGrips() {
@@ -6356,7 +6360,20 @@ function gripDrag(ev) {
 
     held.moved = true;
 
-    if (held.sizing) {
+    if (held.sizing && held.sizes) {
+        // Wider and higher each for itself, by how far the pointer is from
+        // the thing's middle across and up and down: the middle stays
+        const box = $("monitor").getBoundingClientRect();
+        const cx = held.from[0] + held.from[2] / 2;
+        const cy = held.from[1] + held.from[3] / 2;
+        const within = function (times, was) {
+            return Math.max(0.2 / was, Math.min(3 / was, times));
+        };
+        held.across = within(Math.abs(ev.clientX - box.left - cx) / (held.from[2] / 2), held.sizes[0]);
+        held.down = within(Math.abs(ev.clientY - box.top - cy) / (held.from[3] / 2), held.sizes[1]);
+        held.now = [cx - held.from[2] * held.across / 2, cy - held.from[3] * held.down / 2,
+                    held.from[2] * held.across, held.from[3] * held.down];
+    } else if (held.sizing) {
         // By how far the pointer is from the thing's middle, against where
         // the square was: the middle stays where it is
         const box = $("monitor").getBoundingClientRect();
@@ -6404,7 +6421,10 @@ function gripDrop() {
         values[mover.y] = Math.round((Number(S.settings[mover.y]) || 0) + dy * 1080 / h);
     }
 
-    if (held.sizing) {
+    if (held.sizing && held.sizes) {
+        values[mover.wide] = Math.round(held.sizes[0] * held.across * 100) / 100;
+        values[mover.high] = Math.round(held.sizes[1] * held.down * 100) / 100;
+    } else if (held.sizing) {
         values[mover.size] = Math.round(held.size * held.times * 100) / 100;
     }
 
@@ -6430,8 +6450,8 @@ for (const el of document.querySelectorAll(".moveGrip")) {
         window.addEventListener("pointercancel", gripDrop);
         const from = GRIP.wait[part] ? GRIP.wait[part].now : shown.box;
         GRIP.held = { part: part, el: this, sizing: ev.target.classList.contains("grip"), x: ev.clientX, y: ev.clientY,
-                      from: from, now: from.slice(), size: shown.size, times: 1, was: JSON.stringify(shown),
-                      moved: false };
+                      from: from, now: from.slice(), size: shown.size, times: 1, sizes: shown.sizes, across: 1,
+                      down: 1, was: JSON.stringify(shown), moved: false };
     });
     el.addEventListener("dblclick", function () {
 
@@ -6440,8 +6460,11 @@ for (const el of document.querySelectorAll(".moveGrip")) {
         values[mover.x] = null;
         values[mover.y] = null;
 
-        if (mover.size) {
-            values[mover.size] = null;
+        for (const key of ["size", "wide", "high"]) {
+
+            if (mover[key]) {
+                values[mover[key]] = null;
+            }
         }
 
         delete GRIP.wait[this.dataset.part];
