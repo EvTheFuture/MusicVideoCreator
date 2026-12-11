@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.64 (2026-12-11)
+
+- Stars: a trail can fade towards its end (`--stars-trail-fade`, "Trail fades", 0 as strong all
+  along - 1 down to nothing).
+- GUI: a choice of several longer words is a list, where its buttons side by side went past the
+  panel's edge (the stars' shape; also where the beat lights start, with the boxes off). Buttons
+  side by side no longer get wider than their row.
+
 ## 0.9.63 (2026-12-11)
 
 - The glow behind the cover breathes again. It followed how strong the bass is, eased calmly, and

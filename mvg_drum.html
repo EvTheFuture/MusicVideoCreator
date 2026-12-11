@@ -3190,6 +3190,15 @@ function drawStars(dt, draw) {
             continue;
         }
 
+        // The trail fades towards its end (--stars-trail-fade): all of
+        // it as strong as the star at 0, down to nothing at its end at 1
+        if (CFG.stars.trailFade > 0 && (x0 !== x1 || y0 !== y1)) {
+            const fading = g.createLinearGradient(x0, y0, x1, y1);
+            fading.addColorStop(0, rgba(c, alpha * (1 - CFG.stars.trailFade)));
+            fading.addColorStop(1, rgba(c, alpha));
+            g.strokeStyle = fading;
+        }
+
         g.beginPath();
         g.moveTo(x0, y0);
         g.lineTo(x1 + 0.01, y1);

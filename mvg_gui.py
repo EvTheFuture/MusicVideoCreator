@@ -189,6 +189,7 @@ SHOWN = {
     "stars_size_random": when([("fx", "is", "stars")]),
     "stars_opacity": when([("fx", "is", "stars")]),
     "stars_trail": when([("fx", "is", "stars")]),
+    "stars_trail_fade": when([("fx", "is", "stars")]),
     "stars_shape": when([("fx", "is", "stars")]),
     "stars_color_1": when([("fx", "is", "stars")]),
     "stars_color_2": when([("fx", "is", "stars")]),
@@ -252,8 +253,8 @@ for _kind in ("kick", "snare", "hat"):
     PARTS.update({_dest: _kind.capitalize() for _dest in LIGHT_KIND[_kind]})
 
 PARTS.update({_dest: "Stars" for _dest in (
-    "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_shape", "stars_color_1",
-    "stars_color_2", "stars_color_mix", "stars_color_random")})
+    "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
+    "stars_shape", "stars_color_1", "stars_color_2", "stars_color_mix", "stars_color_random")})
 PARTS.update({_dest: "Colours for all kinds" for _dest in ("beats_color_1", "beats_chance_1", "beats_color_2",
                                                            "beats_chance_2")})
 PARTS.update({_dest: "Where they start and go" for _dest in (
@@ -293,8 +294,8 @@ GROUPS = [
     ("Total time", when([("time", "has", "total")]), ["total_position", "total_align", "total_x", "total_y",
                                                        "total_size"]),
     ("Background effects", None, ["fx", "fx_speed", "fx_over_text", "stars_count", "stars_size", "stars_size_random",
-                                  "stars_opacity", "stars_trail", "stars_shape", "stars_color_1", "stars_color_2",
-                                  "stars_color_mix", "stars_color_random", "glow", "glow_react", "glow_smooth",
+                                  "stars_opacity", "stars_trail", "stars_trail_fade", "stars_shape", "stars_color_1",
+                                  "stars_color_2", "stars_color_mix", "stars_color_random", "glow", "glow_react", "glow_smooth",
                                   "glow_opacity", "glow_size", "glow_color", "no_pulse"]),
     ("Spectrum", None, ["spectrum", "spectrum_opacity", "spectrum_color", "bands", "gain", "smooth"]),
     ("Ring", when([("spectrum", "has", "ring")]), ["ring_from", "ring_mirror", "ring_length", "ring_rest",
@@ -318,7 +319,7 @@ RANGES = {
     "time_size": (12, 72, 1), "time_x": (-60, 900, 1), "time_y": (-1000, 1000, 1),
     "fx_speed": (0.1, 3, 0.1), "fx_over_text": (0, 1, 0.05), "stars_count": (10, 3000, 10),
     "stars_size": (0.2, 6, 0.05), "stars_size_random": (0, 1, 0.05), "stars_opacity": (0, 1, 0.05),
-    "stars_trail": (0, 30, 0.5), "stars_color_mix": (0, 1, 0.05), "stars_color_random": (0, 1, 0.05),
+    "stars_trail": (0, 30, 0.5), "stars_trail_fade": (0, 1, 0.05), "stars_color_mix": (0, 1, 0.05), "stars_color_random": (0, 1, 0.05),
     "glow_opacity": (0, 3, 0.05), "glow_size": (0.2, 4, 0.05), "glow_react": (0, 1, 0.05),
     "glow_smooth": (0, 1, 0.05), "spectrum_opacity": (0, 1, 0.05), "bands": (8, 128, 1), "gain": (0.2, 2, 0.05),
     "smooth": (0, 1, 0.05), "ring_length": (5, 240, 1), "ring_rest": (0, 40, 1), "ring_offset": (0, 80, 1),
@@ -382,7 +383,7 @@ LABELS = {
     "time_size": "Text size", "time_x": "Ends in from the sides", "time_y": "All down",
     "fx": "Moving background", "fx_speed": "Speed", "fx_over_text": "Strength over lyrics",
     "stars_count": "Stars", "stars_size": "Stars' size", "stars_size_random": "Size, how unlike",
-    "stars_opacity": "Stars' opacity", "stars_trail": "Trail", "stars_shape": "Shape", "stars_color_1": "Colour 1",
+    "stars_opacity": "Stars' opacity", "stars_trail": "Trail", "stars_trail_fade": "Trail fades", "stars_shape": "Shape", "stars_color_1": "Colour 1",
     "stars_color_2": "Colour 2", "stars_color_mix": "Colour 2, how many", "stars_color_random": "Colours, how mixed",
     "glow_opacity": "Glow strength", "glow_size": "Glow reach", "glow_color": "Glow colour",
     "glow_react": "Glow breathes",

@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.63, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.64, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -494,7 +494,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--ring-mirror right\|left\|none` | which channel's half of the ring runs mirrored: `right` (default) bass at the bottom middle on both sides, `left` bass at the top middle on both sides, `none` both halves run the same way clockwise (left: bass at the bottom, right: bass at the top) |
 | `--fx-speed` | effect speed, 1 is calm |
 | `--stars-count`, `--stars-size`, `--stars-size-random`, `--stars-opacity` | with `--fx stars`: how many stars (10 - 3000, default 360), how large (0.2 - 6 times), how unlike in size (0 all alike - 1 from a quarter to four times) and how much they show (0 - 1, default 0.75) |
-| `--stars-trail`, `--stars-shape` | a star's trail, 0 (a point) - 30 times the way it comes in a frame (default 1), and its shape: `streak` (default), `round`, `spark` (four rays) or `mixed` |
+| `--stars-trail`, `--stars-trail-fade`, `--stars-shape` | a star's trail, 0 (a point) - 30 times the way it comes in a frame (default 1), how much it fades towards its end, 0 (as strong all along, default) - 1 (down to nothing), and the star's shape: `streak` (default), `round`, `spark` (four rays) or `mixed` |
 | `--stars-color-1`, `--stars-color-2`, `--stars-color-mix`, `--stars-color-random` | the stars' two colours (default: white and the cover's light colour), how many have the second (0 - 1, default 0.25) and how far each may be towards the other one (0 the two only - 1 anything between) |
 | `--fx-over-text` | effect strength over the lyrics, default 0.3 |
 | `--ring-from edge\|center` | ring bars straight out from the cover's edge (default), or `center`: 3D beams in perspective, from deep behind the cover's centre, at the cover's depth where they leave its edge and coming nearer the viewer further out, so they widen, stretch and brighten outwards |

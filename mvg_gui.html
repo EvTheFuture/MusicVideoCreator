@@ -2152,9 +2152,11 @@ dialog p {
     flex: none;
 }
 
+/* Never wider than its row: a word that has no room is cut short */
 .seg {
     display: flex;
     flex: 1;
+    min-width: 0;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     overflow: hidden;
@@ -2162,6 +2164,10 @@ dialog p {
 
 .seg button {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     padding: 4px 6px;
     background: var(--ink);
     border: 0;
@@ -7005,8 +7011,11 @@ function control(item) {
     if (item.kind === "choice") {
         const choices = item.default === "" ? [""].concat(item.choices) : item.choices;
 
-        // A few short choices side by side, more of them in a list
-        if (choices.join("").length <= 22 && choices.length <= 5) {
+        // A few short choices side by side, more of them in a list: each
+        // button takes its word and some room around it, and a setting's
+        // row has not much (less still in a part that folds, which is
+        // set in), so four words of five letters and more are a list
+        if (choices.join("").length + 3 * choices.length <= 30 && choices.length <= 5) {
             const seg = h("div", { class: "seg" });
 
             for (const choice of choices) {

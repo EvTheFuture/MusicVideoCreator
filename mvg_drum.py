@@ -2272,6 +2272,9 @@ def build_parser():
     p.add_argument("--stars-trail", type=float, default=1.0, metavar="TIMES",
                    help="how long a star's trail is, 0 (a point) - 30 times the way it comes in a frame "
                         "(default 1)")
+    p.add_argument("--stars-trail-fade", type=float, default=0.0, metavar="PART",
+                   help="how much a star's trail fades towards its end, 0 (as strong as the star all along, "
+                        "default) - 1 (down to nothing at its end)")
     p.add_argument("--stars-shape", choices=["streak", "round", "spark", "mixed"], default="streak",
                    help="what a star looks like: a streak along its way (default), a round point, a spark with "
                         "four rays, or mixed, each star one of the three")
@@ -2872,6 +2875,7 @@ def main(argv=None):
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
                   "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),
                   "opacity": max(0.0, min(1.0, opts.stars_opacity)), "trail": max(0.0, min(30.0, opts.stars_trail)),
+                  "trailFade": max(0.0, min(1.0, opts.stars_trail_fade)),
                   "shape": opts.stars_shape, "colors": [opts.stars_color_1, opts.stars_color_2],
                   "mix": max(0.0, min(1.0, opts.stars_color_mix)),
                   "colorRandom": max(0.0, min(1.0, opts.stars_color_random))},
