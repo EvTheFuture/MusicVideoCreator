@@ -3303,10 +3303,10 @@ const GLOW_SCALE = 0.5;
 const glowSprites = [];
 let glowPad = 0;
 
-function glowSprite(level) {
+function glowSprite(level, own) {
 
     const blur = coverSize * (0.16 + 0.07 * level) * GLOW_SCALE * CFG.glowSize;
-    const tone = CFG.glowColor || accent;
+    const tone = own || CFG.glowColor || accent;
     const halfW = coverW / 2 * 0.98 * GLOW_SCALE;
     const halfH = coverH / 2 * 0.98 * GLOW_SCALE;
     const c = document.createElement("canvas");
@@ -3339,21 +3339,129 @@ if (CFG.glow) {
     glowSprites.push(glowSprite(0), glowSprite(1));
 }
 
+// A halo of several colours (--glow-colors cover, or own with more than
+// one colour): the two halos drawn in white are only its shape, and the
+// colours are laid into that shape from a picture of them, small as it has
+// no detail and enlarged softly.
+// cover: each place the colour the cover has at its edge nearest to it,
+// made vivid as the ring's colours are and evened out along the edge. Made
+// anew when a moving cover shows another picture.
+// own: the halo's colour and those given besides (--glow-color-2 to -4),
+// round the halo's middle clockwise from the top (turned by --glow-turn),
+// each running into the next
+const glowOwn = [CFG.glowColor || accent].concat(CFG.glowMore);
+const glowMany = CFG.glow && (CFG.glowColors === "cover" || (CFG.glowColors === "own" && glowOwn.length > 1));
+const glowShapes = [];
+const glowTinted = [];
+let glowEdge = null;
+
+function glowField(wide, high) {
+
+    const c = document.createElement("canvas");
+    const fc = c.getContext("2d");
+
+    if (CFG.glowColors === "own") {
+        c.width = wide;
+        c.height = high;
+        const round = fc.createConicGradient((CFG.glowTurn - 90) * Math.PI / 180, wide / 2, high / 2);
+        const n = glowOwn.length;
+
+        for (let i = 0; i <= n; i++) {
+            round.addColorStop(i / n, rgba(glowOwn[i % n], 1));
+        }
+
+        fc.fillStyle = round;
+        fc.fillRect(0, 0, wide, high);
+
+        return c;
+    }
+
+    // A twelfth of the halo's size: a cell for about every 24 px of the
+    // frame, each the colour at its middle
+    const cell = 12;
+    c.width = Math.max(4, Math.ceil(wide / cell));
+    c.height = Math.max(4, Math.ceil(high / cell));
+    const data = fc.createImageData(c.width, c.height);
+
+    for (let j = 0; j < c.height; j++) {
+
+        for (let i = 0; i < c.width; i++) {
+            const x = coverCx + ((i + 0.5) * wide / c.width - wide / 2) / GLOW_SCALE;
+            const y = coverCy + ((j + 0.5) * high / c.height - high / 2) / GLOW_SCALE;
+            const sum = [0, 0, 0];
+
+            // Five places along the edge, a seventh of the cover's side
+            // apart in all, each made vivid as the ring's colours are: the
+            // halo is soft, and a small spot of another colour at the edge
+            // does not colour a whole part of it
+            for (let k = -2; k <= 2; k++) {
+                const one = vivid(edgeColour(x + k * coverW / 28, y + k * coverH / 28));
+                sum[0] += one[0];
+                sum[1] += one[1];
+                sum[2] += one[2];
+            }
+
+            const tone = [sum[0] / 5, sum[1] / 5, sum[2] / 5];
+            const at = (j * c.width + i) * 4;
+            data.data[at] = tone[0];
+            data.data[at + 1] = tone[1];
+            data.data[at + 2] = tone[2];
+            data.data[at + 3] = 255;
+        }
+    }
+
+    fc.putImageData(data, 0, 0);
+
+    return c;
+}
+
+function glowTint() {
+
+    if (!glowShapes.length) {
+        glowShapes.push(glowSprite(0, [255, 255, 255]), glowSprite(1, [255, 255, 255]));
+    }
+
+    const field = glowField(glowShapes[0].width, glowShapes[0].height);
+
+    glowShapes.forEach(function (shape, i) {
+        const c = glowTinted[i] || document.createElement("canvas");
+        c.width = shape.width;
+        c.height = shape.height;
+        const tc = c.getContext("2d");
+        tc.drawImage(shape, 0, 0);
+        tc.globalCompositeOperation = "source-in";
+        tc.imageSmoothingEnabled = true;
+        tc.imageSmoothingQuality = "high";
+        tc.drawImage(field, 0, 0, c.width, c.height);
+        glowTinted[i] = c;
+    });
+
+    glowEdge = edge;
+}
+
 function drawGlow() {
 
     // From faint to full with its level: the more it is to react
     // (--glow-react), the fainter at rest; times --glow-opacity
     const alpha = Math.min(1, ((0.42 - 0.22 * CFG.glowReact) + (0.38 + 0.22 * CFG.glowReact) * glowLevel)
                               * CFG.glowOpacity);
-    const gw = glowSprites[0].width / GLOW_SCALE;
-    const gh = glowSprites[0].height / GLOW_SCALE;
+
+    // Of several colours: coloured when first drawn, and for the cover's
+    // colours again when the cover's edges are another picture's
+    if (glowMany && (!glowTinted.length || (CFG.glowColors === "cover" && glowEdge !== edge))) {
+        glowTint();
+    }
+
+    const sprites = glowMany ? glowTinted : glowSprites;
+    const gw = sprites[0].width / GLOW_SCALE;
+    const gh = sprites[0].height / GLOW_SCALE;
     g.save();
     g.globalCompositeOperation = "screen";
     g.imageSmoothingQuality = "low";
     g.globalAlpha = alpha * (1 - glowLevel);
-    g.drawImage(glowSprites[0], coverCx - gw / 2, coverCy - gh / 2, gw, gh);
+    g.drawImage(sprites[0], coverCx - gw / 2, coverCy - gh / 2, gw, gh);
     g.globalAlpha = alpha * glowLevel;
-    g.drawImage(glowSprites[1], coverCx - gw / 2, coverCy - gh / 2, gw, gh);
+    g.drawImage(sprites[1], coverCx - gw / 2, coverCy - gh / 2, gw, gh);
     g.restore();
 }
 

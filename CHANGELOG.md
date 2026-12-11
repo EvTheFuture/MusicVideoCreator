@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.73 (2026-12-11)
+
+- Glow behind the cover: several colours. `--glow-colors cover` (in the GUI "Glow colours: From
+  the cover") gives each part of the halo the colour the cover has at its edge there, by itself
+  and following a moving cover; `--glow-colors own` takes up to four colours of one's own
+  (`--glow-color`, `--glow-color-2` to `-4`) round the halo, turned by `--glow-turn`. One colour
+  all round stays what it is unless said.
+
 ## 0.9.72 (2026-12-11)
 
 - Beat lights: gravity like the ground's, for each pair with gravity by itself

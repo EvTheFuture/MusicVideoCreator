@@ -2341,6 +2341,22 @@ def build_parser():
                    help="with --glow: how far the halo reaches, 0.2 - 4 times (default 1)")
     p.add_argument("--glow-color", type=colour, default=None, metavar="#rrggbb",
                    help="with --glow: the halo's colour (default: the cover's strongest colour)")
+    p.add_argument("--glow-colors", choices=["one", "cover", "own"], default="one",
+                   help="with --glow: the halo's colours. one (default): --glow-color all round. cover: each "
+                        "part of the halo the colour the cover has at its edge there, made vivid, so the "
+                        "halo carries the picture on outwards and changes with a moving cover. own: "
+                        "--glow-color and --glow-color-2 to -4 around the halo, running into each other")
+    p.add_argument("--glow-color-2", type=colour, default=None, metavar="#rrggbb",
+                   help="with --glow-colors own: the halo's second colour. The colours given go round the "
+                        "halo in turn, clockwise from the top (--glow-turn): two are above and below, four "
+                        "above, to the right, below and to the left")
+    p.add_argument("--glow-color-3", type=colour, default=None, metavar="#rrggbb",
+                   help="with --glow-colors own: its third colour")
+    p.add_argument("--glow-color-4", type=colour, default=None, metavar="#rrggbb",
+                   help="with --glow-colors own: its fourth colour")
+    p.add_argument("--glow-turn", type=float, default=0.0, metavar="DEGREES",
+                   help="with --glow-colors own: the colours turned round the halo, clockwise, 0 - 360 "
+                        "(default 0: the first at the top)")
     p.add_argument("--glow-react", type=float, default=0.7, metavar="PART",
                    help="with --glow: how much the halo breathes with the bass's ups and downs, 0 - 1 (default "
                         "0.7): the bass counts by where it is between the least and the most it has been in "
@@ -2972,6 +2988,8 @@ def main(argv=None):
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
         "glowSmooth": opts.glow_smooth, "glowOpacity": max(0.0, min(3.0, opts.glow_opacity)),
         "glowSize": max(0.2, min(4.0, opts.glow_size)), "glowColor": opts.glow_color,
+        "glowColors": opts.glow_colors, "glowTurn": opts.glow_turn % 360,
+        "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)),
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
                   "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),

@@ -185,7 +185,12 @@ SHOWN = {
     "fx_speed": when([("fx", "not", "none")]), "fx_over_text": when([("fx", "not", "none")]),
     "glow_smooth": when([("glow", "on", None)]), "no_pulse": when([("glow", "on", None)]),
     "glow_opacity": when([("glow", "on", None)]), "glow_size": when([("glow", "on", None)]),
-    "glow_color": when([("glow", "on", None)]), "glow_react": when([("glow", "on", None)]),
+    "glow_color": when([("glow", "on", None), ("glow_colors", "not", "cover")]),
+    "glow_react": when([("glow", "on", None)]), "glow_colors": when([("glow", "on", None)]),
+    "glow_color_2": when([("glow", "on", None), ("glow_colors", "is", "own")]),
+    "glow_color_3": when([("glow", "on", None), ("glow_colors", "is", "own")]),
+    "glow_color_4": when([("glow", "on", None), ("glow_colors", "is", "own")]),
+    "glow_turn": when([("glow", "on", None), ("glow_colors", "is", "own")]),
     "stars_count": when([("fx", "is", "stars")]),
     "stars_size": when([("fx", "is", "stars")]),
     "stars_size_random": when([("fx", "is", "stars")]),
@@ -312,7 +317,8 @@ GROUPS = [
                                   "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc",
                                   "stars_direction", "stars_color_1",
                                   "stars_color_2", "stars_color_mix", "stars_color_random", "glow", "glow_react", "glow_smooth",
-                                  "glow_opacity", "glow_size", "glow_color", "no_pulse"]),
+                                  "glow_opacity", "glow_size", "glow_colors", "glow_color", "glow_color_2", "glow_color_3",
+                                  "glow_color_4", "glow_turn", "no_pulse"]),
     ("Title and lyrics", None, ["title", "artist", "title_x", "title_y", "artist_x", "artist_y", "avatar_mirror", "no_lyrics", "lyric_size",
                                 "font", "panel",
                                 "drum", "ahead", "fit_min", "keep_semicolons", "lyrics_offset", "bpm"]),
@@ -366,7 +372,7 @@ RANGES = {
     "stars_trail": (0, 30, 0.5), "stars_trail_fade": (0, 1, 0.05), "stars_x": (-1, 1, 0.001),
     "stars_y": (-1, 1, 0.001), "stars_spread": (0.2, 4, 0.05), "stars_spread_y": (0.1, 3, 0.05),
     "stars_hole": (0, 1.5, 0.01), "stars_arc": (10, 360, 5), "stars_direction": (0, 360, 5), "stars_color_mix": (0, 1, 0.05), "stars_color_random": (0, 1, 0.05),
-    "glow_opacity": (0, 3, 0.05), "glow_size": (0.2, 4, 0.05), "glow_react": (0, 1, 0.05),
+    "glow_opacity": (0, 3, 0.05), "glow_size": (0.2, 4, 0.05), "glow_react": (0, 1, 0.05), "glow_turn": (0, 360, 5),
     "glow_smooth": (0, 1, 0.05), "spectrum_opacity": (0, 1, 0.05), "bands": (8, 128, 1), "gain": (0.2, 2, 0.05),
     "smooth": (0, 1, 0.05), "ring_length": (5, 240, 1), "ring_rest": (0, 40, 1), "ring_offset": (0, 80, 1),
     "ring_depth": (0.5, 2, 0.05), "ring_shadow": (0, 1, 0.05), "wave_height": (20, 500, 2),
@@ -437,7 +443,9 @@ LABELS = {
     "stars_spread_y": "Spread, up and down", "stars_hole": "Start this far out", "stars_arc": "Fan, how wide",
     "stars_direction": "Fan, towards", "stars_shape": "Shape", "stars_color_1": "Colour 1",
     "stars_color_2": "Colour 2", "stars_color_mix": "Colour 2, how many", "stars_color_random": "Colours, how mixed",
-    "glow_opacity": "Glow strength", "glow_size": "Glow reach", "glow_color": "Glow colour",
+    "glow_opacity": "Glow strength", "glow_size": "Glow reach", "glow_color": "Glow colour", "glow_colors": "Glow colours",
+    "glow_color_2": "Glow colour 2", "glow_color_3": "Glow colour 3", "glow_color_4": "Glow colour 4",
+    "glow_turn": "Glow colours turned",
     "glow_react": "Glow breathes",
     "glow": "Glow behind the cover", "glow_smooth": "Glow calmness", "no_pulse": "Cover stays still on kicks",
     "spectrum": "Styles", "spectrum_opacity": "Bar and ring opacity", "spectrum_color": "Colours", "bands": "Bands",
@@ -480,7 +488,7 @@ UNITS = {
     "cover_fade": "s", "background_fade": "s", "background_blur": "px", "cover_shadow_size": "px", "cover_shadow_y": "px", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
-    "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
+    "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "glow_turn": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
     "beats_size": "x", "beats_kick_brightness": "x", "beats_snare_brightness": "x", "beats_hat_brightness": "x",
     "beats_kick_size": "x", "beats_snare_size": "x", "beats_hat_size": "x", "beats_life": "s", "beats_to_y": "px", "beats_y": "px", "beats_x": "px", "beats_random_x": "px",
     "beats_random_y": "px", "beats_random_to_x": "px", "beats_random_to_y": "px",
@@ -582,7 +590,8 @@ def make_schema():
 
 # Choices shown by a name of their own where the option's word says too
 # little to someone who has not read its help
-CHOICE_NAMES = {"panel": {"auto": "auto (record)", "drum": "lyrics", "vinyl": "record", "visualizer": "spectrum",
+CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "From the cover", "own": "Several of mine"},
+                "panel": {"auto": "auto (record)", "drum": "lyrics", "vinyl": "record", "visualizer": "spectrum",
                           "none": "nothing"}}
 
 # What the choice of leaving a choice open is called, where auto says too
