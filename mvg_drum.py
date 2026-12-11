@@ -2325,6 +2325,10 @@ def build_parser():
                         "whatever this says, unless --no-lyrics")
     p.add_argument("--vinyl-rpm", type=float, default=33.3, metavar="RPM",
                    help="how fast the record turns, turns a minute (default 33.3)")
+    p.add_argument("--vinyl-warp", type=float, default=0.5, metavar="STRENGTH",
+                   help="how far the record is from flat and from true, 0 - 1 (default 0.5): it goes a little "
+                        "round its spindle as it turns, the arm's head rides up and down and in and out on it, "
+                        "and the light on it sways. 0: a flat record, still but for its label")
     p.add_argument("--notes-sensitivity", type=float, default=0.5, metavar="PART",
                    help="how many of the notes found in the music are shown, 0 - 1 (default 0.5): at 0.5 the "
                         "tune's, at most 1.6 a second; under it fewer, the strongest, a quarter of them at 0; "
@@ -2762,7 +2766,8 @@ def main(argv=None):
         "bg": back["dir"] + first if back else loop["bg"] + first if loop and loop["bg"] else url(bg),
         "cover": loop["cover"] + first if loop else url(still), "loop": loop, "bgLoop": back,
         "avatar": url(opts.avatar), "pcm": url(pcm),
-        "rows": shown, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)), "words": words,
+        "rows": shown, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)),
+        "vinylWarp": max(0.0, min(1.0, opts.vinyl_warp)), "words": words,
         "wordsEvery": max(1.0, opts.words_every), "notesTravel": max(1.0, min(30.0, opts.notes_travel)),
         "notesWave": max(0.0, min(1.0, opts.notes_wave)), "notesOpacity": max(0.0, min(1.0, opts.notes_opacity)),
         "notesPop": max(0.0, min(1.0, opts.notes_pop)), "notesDepth": max(0.0, min(2.0, opts.notes_depth)),

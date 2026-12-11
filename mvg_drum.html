@@ -585,6 +585,15 @@ function drawVinyl(sec) {
     const loud = Math.min(1, 0.55 * bass + 0.35 * mid + 0.4 * kick);
     vg.clearRect(0, 0, vinyl.width, vinyl.height);
 
+    // No record is quite flat, nor its hole quite in its middle
+    // (--vinyl-warp, 1 here at its usual 0.5). So the disc goes a little
+    // round the spindle as it turns, the head rides up and down on it,
+    // once a turn and a little twice, and the light on it sways
+    const warp = CFG.vinylWarp * 2;
+    const rise = warp * (0.6 * Math.sin(turn + 1.1) + 0.4 * Math.sin(2 * turn + 0.4));
+    const dcx = cx + warp * vinylR * 0.008 * Math.cos(turn);
+    const dcy = cy + warp * vinylR * 0.008 * Math.sin(turn);
+
     // Its shadow, then the disc
     vg.save();
     vg.shadowColor = "rgba(0, 0, 0, 0.6)";
@@ -592,14 +601,15 @@ function drawVinyl(sec) {
     vg.shadowOffsetY = vinylR * 0.035;
     vg.fillStyle = "#0c0c0f";
     vg.beginPath();
-    vg.arc(cx, cy, vinylR, 0, Math.PI * 2);
+    vg.arc(dcx, dcy, vinylR, 0, Math.PI * 2);
     vg.fill();
     vg.restore();
-    vg.drawImage(grooves, cx - vinylR, cy - vinylR);
+    vg.drawImage(grooves, dcx - vinylR, dcy - vinylR);
 
     // The sheen stays where the light is while the disc turns under it,
-    // brighter with the music
-    const sheen = vg.createConicGradient(-Math.PI / 4, cx, cy);
+    // brighter with the music, swaying as the warp passes under the light
+    const sheen = vg.createConicGradient(-Math.PI / 4 + warp * (0.09 * Math.sin(turn + 0.3) + 0.04 * Math.sin(2 * turn)),
+                                         dcx, dcy);
     const a = (0.07 + 0.22 * loud).toFixed(3);
     sheen.addColorStop(0, "rgba(255, 255, 255, 0)");
     sheen.addColorStop(0.06, "rgba(255, 255, 255, " + a + ")");
@@ -608,19 +618,36 @@ function drawVinyl(sec) {
     sheen.addColorStop(0.56, "rgba(255, 255, 255, " + a + ")");
     sheen.addColorStop(0.63, "rgba(255, 255, 255, 0)");
     sheen.addColorStop(1, "rgba(255, 255, 255, 0)");
+    // What the warp itself catches of the light goes round with the disc:
+    // a wide faint gleam where it rises and a lesser one across from it
+    const gleam = vg.createConicGradient(turn, dcx, dcy);
+    const g = warp * (0.035 + 0.05 * loud);
+    gleam.addColorStop(0, "rgba(255, 255, 255, 0)");
+    gleam.addColorStop(0.1, "rgba(255, 255, 255, " + g.toFixed(3) + ")");
+    gleam.addColorStop(0.24, "rgba(255, 255, 255, 0)");
+    gleam.addColorStop(0.55, "rgba(255, 255, 255, 0)");
+    gleam.addColorStop(0.63, "rgba(255, 255, 255, " + (g * 0.6).toFixed(3) + ")");
+    gleam.addColorStop(0.72, "rgba(255, 255, 255, 0)");
+    gleam.addColorStop(1, "rgba(255, 255, 255, 0)");
     vg.save();
     vg.beginPath();
-    vg.arc(cx, cy, vinylR * 0.98, 0, Math.PI * 2);
-    vg.arc(cx, cy, vinylR * 0.35, 0, Math.PI * 2, true);
+    vg.arc(dcx, dcy, vinylR * 0.98, 0, Math.PI * 2);
+    vg.arc(dcx, dcy, vinylR * 0.35, 0, Math.PI * 2, true);
     vg.clip();
     vg.fillStyle = sheen;
-    vg.fillRect(cx - vinylR, cy - vinylR, vinylR * 2, vinylR * 2);
+    vg.fillRect(dcx - vinylR, dcy - vinylR, vinylR * 2, vinylR * 2);
+
+    if (g > 0) {
+        vg.fillStyle = gleam;
+        vg.fillRect(dcx - vinylR, dcy - vinylR, vinylR * 2, vinylR * 2);
+    }
+
     vg.restore();
 
     // The label, the cover, turning with the disc
     const lr = vinylR * 0.34;
     vg.save();
-    vg.translate(cx, cy);
+    vg.translate(dcx, dcy);
     vg.rotate(turn);
     vg.beginPath();
     vg.arc(0, 0, lr, 0, Math.PI * 2);
@@ -638,7 +665,7 @@ function drawVinyl(sec) {
     vg.strokeStyle = "rgba(0, 0, 0, 0.45)";
     vg.lineWidth = Math.max(1, vinylR * 0.012);
     vg.beginPath();
-    vg.arc(cx, cy, lr, 0, Math.PI * 2);
+    vg.arc(dcx, dcy, lr, 0, Math.PI * 2);
     vg.stroke();
 
     // The spindle
@@ -654,21 +681,27 @@ function drawVinyl(sec) {
     const px = cx + vinylR * 1.32;
     const py = cy - vinylR * 0.78;
     // The head is where the arm, of one length, meets that groove: the
-    // lower of the two points both circles share
-    const reach = Math.hypot(px - cx, py - cy);
+    // lower of the two points both circles share. The groove goes round
+    // the disc's middle, not the spindle, so the arm swings in and out a
+    // little with every turn
+    const reach = Math.hypot(px - dcx, py - dcy);
     const arm = vinylR * 1.35;
     const along = (groove * groove - arm * arm + reach * reach) / (2 * reach);
     const off = Math.sqrt(Math.max(0, groove * groove - along * along));
-    const ux = (px - cx) / reach;
-    const uy = (py - cy) / reach;
-    const hx = cx + ux * along - uy * off;
-    const hy = cy + uy * along + ux * off;
+    const ux = (px - dcx) / reach;
+    const uy = (py - dcy) / reach;
+    const hx = dcx + ux * along - uy * off;
+    const hy = dcy + uy * along + ux * off;
+
+    // The arm's shadow on the disc: further from the head the higher the
+    // warp lifts it, nothing more at the pivot, which stays where it is
+    const lift = 1 + 0.9 * rise;
     vg.lineCap = "round";
     vg.strokeStyle = "rgba(0, 0, 0, 0.35)";
     vg.lineWidth = vinylR * 0.05;
     vg.beginPath();
     vg.moveTo(px + vinylR * 0.02, py + vinylR * 0.04);
-    vg.lineTo(hx + vinylR * 0.02, hy + vinylR * 0.04);
+    vg.lineTo(hx + vinylR * 0.02 * lift, hy + vinylR * 0.04 * lift);
     vg.stroke();
     vg.strokeStyle = "#c9ced4";
     vg.lineWidth = vinylR * 0.032;
@@ -681,8 +714,11 @@ function drawVinyl(sec) {
     vg.save();
     vg.translate(hx, hy);
     vg.rotate(Math.atan2(hy - py, hx - px));
+
+    // Nearer the eye, the head is a little larger
+    const near = 1 + 0.07 * rise;
     vg.fillStyle = "#e3e6ea";
-    vg.fillRect(-vinylR * 0.07, -vinylR * 0.045, vinylR * 0.14, vinylR * 0.09);
+    vg.fillRect(-vinylR * 0.07 * near, -vinylR * 0.045 * near, vinylR * 0.14 * near, vinylR * 0.09 * near);
     vg.restore();
     vg.fillStyle = "#9aa1a9";
     vg.beginPath();

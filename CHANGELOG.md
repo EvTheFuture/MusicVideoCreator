@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.55 (2026-12-11)
+
+- The record (`--panel vinyl`) is no longer flat and true: it goes a little round its spindle as
+  it turns, the arm's head rides up and down on it and swings in and out with every turn, a faint
+  gleam goes round with the disc and the light on it sways. `--vinyl-warp` ("Record warp", 0 - 1,
+  0.5 unless said) says how much; 0 is the record of before, still but for its label.
+- GUI: the option the live view is made with (`--live`) is no setting: it was listed under
+  Advanced since 0.9.53.
+
 ## 0.9.54 (2026-12-11)
 
 - Music notes: the tune is followed as a line. The strongest pitch of each moment was taken for
