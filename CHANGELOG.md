@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.82 (2026-12-11)
+
+- Stars: the round ones and the sparks have a tail, as long as `--stars-trail` says and fading
+  as `--stars-trail-fade` says, where only the streaks had one. A trail of 0 gives them without
+  a tail, as they were.
+
 ## 0.9.81 (2026-12-11)
 
 - `--fx-over-spectrum`: the stars no longer show through a see-through spectrum. What it takes

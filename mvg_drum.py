@@ -2360,7 +2360,8 @@ def build_parser():
     p.add_argument("--stars-shape", type=star_shapes, default=["streak"], metavar="SHAPES",
                    help="what a star looks like: a streak along its way (default), a round point, or a spark "
                         "with four rays; several of them comma separated, like streak,round, have each star "
-                        "one of those, at random (mixed: all three)")
+                        "one of those, at random (mixed: all three). A round star and a spark have a tail "
+                        "behind them as long as --stars-trail says, none at 0")
     p.add_argument("--stars-color-1", type=colour, default=None, metavar="#rrggbb",
                    help="the stars' colour (default: white)")
     p.add_argument("--stars-color-2", type=colour, default=None, metavar="#rrggbb",

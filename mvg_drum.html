@@ -3247,8 +3247,46 @@ function drawStars(dt, draw) {
         g.lineWidth = size;
         g.lineCap = "round";
 
+        // The tail of a round star or a spark: from its trail's end, a
+        // point, widening to the star, so the star is the tail's head.
+        // Fading towards its end as a streak's trail does. One shape with
+        // the head it is given (half: half the head's width, round: the
+        // head's front rounded off, which makes it the round star itself)
+        const way = Math.hypot(x1 - x0, y1 - y0);
+        const tail = function (half, round) {
+
+            const turn = Math.atan2(y1 - y0, x1 - x0);
+            g.fillStyle = rgba(c, alpha);
+
+            if (CFG.stars.trailFade > 0) {
+                const fading = g.createLinearGradient(x0, y0, x1, y1);
+                fading.addColorStop(0, rgba(c, alpha * (1 - CFG.stars.trailFade)));
+                fading.addColorStop(1, rgba(c, alpha));
+                g.fillStyle = fading;
+            }
+
+            g.beginPath();
+            g.moveTo(x0, y0);
+
+            if (round) {
+                g.arc(x1, y1, half, turn - Math.PI / 2, turn + Math.PI / 2);
+            } else {
+                g.lineTo(x1 + Math.sin(turn) * half, y1 - Math.cos(turn) * half);
+                g.lineTo(x1 - Math.sin(turn) * half, y1 + Math.cos(turn) * half);
+            }
+
+            g.closePath();
+            g.fill();
+        };
+
         if (shape === 1) {
-            // A round one, twice as wide as a streak is thick
+            // A round one, twice as wide as a streak is thick; with its
+            // tail where it has come further than itself, else the disc
+            if (way > size) {
+                tail(size, true);
+                continue;
+            }
+
             g.fillStyle = rgba(c, alpha);
             g.beginPath();
             g.arc(x1, y1, size, 0, Math.PI * 2);
@@ -3257,8 +3295,14 @@ function drawStars(dt, draw) {
         }
 
         if (shape === 2) {
-            // A spark: four rays, thin, and a point in their middle
+            // A spark: four rays, thin, and a point in their middle, its
+            // tail behind it
             const ray = size * 3.2;
+
+            if (way > size) {
+                tail(size * 0.5, false);
+            }
+
             g.lineWidth = Math.max(0.6, size * 0.35);
             g.beginPath();
             g.moveTo(x1 - ray, y1);
