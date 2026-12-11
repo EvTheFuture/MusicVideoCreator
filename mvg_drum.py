@@ -2316,6 +2316,11 @@ def build_parser():
                         "bars towards the lyrics stop short of them")
     p.add_argument("--fx-speed", type=float, default=1.0, help="speed of the effect, 1 is calm")
     p.add_argument("--fx-over-text", type=float, default=0.3, help="effect strength over the lyrics, 0 - 1")
+    p.add_argument("--fx-over-spectrum", type=float, default=1.0, metavar="PART",
+                   help="effect strength where the spectrum is drawn, 0 - 1 (default 1): how much of the stars "
+                        "or the bokeh shows through the ring around the cover, the bars and the wave. 1 all "
+                        "of it, as before; 0 none, the effect is cut out in the spectrum's very shape as it "
+                        "moves")
     p.add_argument("--stars-count", type=int, default=360, metavar="N",
                    help="with --fx stars: how many stars there are, 10 - 3000 (default 360)")
     p.add_argument("--stars-size", type=float, default=1.0, metavar="TIMES",
@@ -3052,6 +3057,7 @@ def main(argv=None):
                   "mix": max(0.0, min(1.0, opts.stars_color_mix)),
                   "colorRandom": max(0.0, min(1.0, opts.stars_color_random))},
         "spectrum": opts.spectrum, "smooth": opts.smooth, "gain": opts.gain, "fxOverText": opts.fx_over_text,
+        "fxOverSpectrum": max(0.0, min(1.0, opts.fx_over_spectrum)),
         "bands": opts.bands or (64 if opts.spectrum == ["wave"] else 48), "floorDb": -70, "sampleRate": SAMPLE_RATE,
         "fitMin": max(0.3, min(1.0, opts.fit_min)), "channels": opts.channels,
         "ringMirror": opts.ring_mirror, "specOpacity": opts.spectrum_opacity,

@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.79 (2026-12-11)
+
+- Moving background: `--fx-over-spectrum` (in the GUI "Strength over spectrum") makes the stars
+  or the bokeh fainter where the spectrum is: under the ring around the cover, the bars and the
+  wave, in their shape as they move. 1, the default, shows them through it as before.
+
 ## 0.9.78 (2026-12-11)
 
 - GUI: the place the stars come from is a clear ring named "Stars" on the preview, to drag

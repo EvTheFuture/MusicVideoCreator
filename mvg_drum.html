@@ -4013,12 +4013,14 @@ function depthBar(p, len, width, c) {
     g.fill();
 }
 
-function drawRing() {
+// (erase: not the ring itself but what is under it taken away by so much,
+// 0 - 1, in the ring's shape: the stars or the bokeh, --fx-over-spectrum)
+function drawRing(erase) {
 
     const count = ring.length;
     const reach = ringReach;
-    g.globalAlpha = specAlpha;
-    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = erase || specAlpha;
+    g.globalCompositeOperation = erase ? "destination-out" : "lighter";
     g.lineCap = "round";
 
     for (let i = 0; i < count; i++) {
@@ -4082,7 +4084,7 @@ function drawRing() {
         g.lineTo(x1, y1);
         g.stroke();
 
-        g.strokeStyle = rgba(lighter(c, 0.15), 0.9);
+        g.strokeStyle = rgba(lighter(c, 0.15), erase ? 1 : 0.9);
         g.lineWidth = width;
         g.beginPath();
         g.moveTo(x0, y0);
@@ -4092,6 +4094,39 @@ function drawRing() {
 
     g.globalAlpha = 1;
     g.globalCompositeOperation = "source-over";
+}
+
+// The moving background fainter where the spectrum is (--fx-over-spectrum
+// below 1): what is drawn of it so far is taken away in the very shapes
+// the spectrum has in this frame, by as much as the spectrum is there. The
+// bars and the wave by their own canvases, drawn before for that; the ring
+// by being drawn once more as a hole
+function fxUnderSpectrum() {
+
+    const less = 1 - CFG.fxOverSpectrum;
+
+    if (less <= 0) {
+        return;
+    }
+
+    g.save();
+    g.globalCompositeOperation = "destination-out";
+
+    if (hasBars) {
+        g.globalAlpha = less * specAlpha;
+        g.drawImage(barsLayer.c, parseFloat(barsLayer.c.style.left), parseFloat(barsLayer.c.style.top));
+    }
+
+    if (hasWave) {
+        g.globalAlpha = less * waveAlpha;
+        g.drawImage(waveLayer.c, parseFloat(waveLayer.c.style.left), parseFloat(waveLayer.c.style.top));
+    }
+
+    g.restore();
+
+    if (hasRing && less * specAlpha > 0) {
+        drawRing(less * specAlpha);
+    }
 }
 
 function drawSpectrum() {
@@ -4347,6 +4382,14 @@ window.frame = async function (ms) {
         await showLoop(ms);
     }
 
+    // The bars and the wave first where the moving background is to be
+    // fainter under them, which goes by what they look like in this frame
+    const under = CFG.fx !== "none" && CFG.fxOverSpectrum < 1;
+
+    if (under && (hasBars || hasWave)) {
+        drawSpectrum();
+    }
+
     if (fxOn) {
         g.clearRect(0, 0, W, H);
 
@@ -4354,6 +4397,10 @@ window.frame = async function (ms) {
             drawBokeh(ms / 1000);
         } else if (CFG.fx === "stars") {
             drawStars(dt, true);
+        }
+
+        if (under) {
+            fxUnderSpectrum();
         }
 
         if (CFG.glow) {
@@ -4365,7 +4412,7 @@ window.frame = async function (ms) {
         }
     }
 
-    if (hasBars || hasWave) {
+    if (!under && (hasBars || hasWave)) {
         drawSpectrum();
     }
 

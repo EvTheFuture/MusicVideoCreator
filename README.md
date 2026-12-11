@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.78, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.79, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -522,6 +522,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--stars-arc`, `--stars-direction` | out all around (360, default) or in a fan this many degrees wide, and where the fan's middle points: 0 to the right, 90 up (default), 180 to the left, 270 down |
 | `--stars-color-1`, `--stars-color-2`, `--stars-color-mix`, `--stars-color-random` | the stars' two colours (default: white and the cover's light colour), how many have the second (0 - 1, default 0.25) and how far each may be towards the other one (0 the two only - 1 anything between) |
 | `--fx-over-text` | effect strength over the lyrics, default 0.3 |
+| `--fx-over-spectrum` | effect strength where the spectrum is drawn, 0 - 1 (default 1): how much of the stars or the bokeh shows through the ring around the cover, the bars and the wave. Below 1 the effect is cut out in the spectrum's very shape as it moves, all of it at 0. In the GUI "Strength over spectrum" |
 | `--ring-from edge\|center` | ring bars straight out from the cover's edge (default), or `center`: 3D beams in perspective, from deep behind the cover's centre, at the cover's depth where they leave its edge and coming nearer the viewer further out, so they widen, stretch and brighten outwards |
 | `--ring-depth` | with `center`: strength of the perspective, 0.5 subtle to 2 strong (default 1) |
 | `--ring-rest` | px at 1080p (default 5): how far a silent bar's tip sticks out past the cover's edge, so in silence the ring just peeks out from behind the cover; 0 hides silent bars completely. The bars start behind the cover, which hides their root |
