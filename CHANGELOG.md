@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.59 (2026-12-11)
+
+- Music notes: every moment at which tones start clearly has a note. A voice's line stays where
+  it is strongest, so a tone starting plainly somewhere else had none and the staff stood still
+  while something was heard. Where neither voice has a note at such a moment, the strongest of
+  the tones starting is one. In a song of picked guitar and electric piano three in four clear
+  starts now have a note within 0.08 s at the usual sensitivity, where half had.
+- Music notes: up to 4 a second are shown at the usual sensitivity (3 before).
+- Songs analysed before are analysed again at their next preview or video.
+
 ## 0.9.58 (2026-12-11)
 
 - Music notes: a note is on the staff before it is heard, a second unless said (`--notes-early`,

@@ -1568,14 +1568,119 @@ function* melodySteps(job, spec, m, k, binHz) {
             o.line = line;
         }
 
-        return all;
+        return { notes: all, strong: strong };
     };
 
     const split = (72 - lowM) * 3;
     const low = yield* voiceIn(first, split - 1, 0);
     const high = yield* voiceIn(split, count - 1, 1);
+    const found = low.notes.concat(high.notes);
 
-    return low.concat(high);
+    // A line stays where it is strongest, and a tone that starts clearly
+    // somewhere else has no note then: nothing moves on the staff where
+    // something is plainly heard. So every moment at which tones start
+    // clearly has a note, a voice's or else one of its own here, at the
+    // strongest of the tones starting. A tone starts where its pitch
+    // stands out among its neighbours, is there at all (a quarter of the
+    // song's strong moments' pitch) and is 1.8 times what it was a tenth
+    // of a second before; clearly, where those starting together hold half
+    // of what a strong moment's pitch does. Moments 0.12 s apart at least
+    const tops = [];
+
+    for (let j = 0; j < m; j++) {
+        let top = 0;
+
+        for (let c = first; c < count; c++) {
+            top = Math.max(top, sal[j * count + c]);
+        }
+
+        if (top > 0) {
+            tops.push(top);
+        }
+    }
+
+    tops.sort(function (a, b) {
+        return a - b;
+    });
+
+    const usual = tops.length ? tops[Math.floor(tops.length * 0.9)] : 1;
+    const taken = new Uint8Array(m + 12);
+
+    for (const o of found) {
+
+        if (!o.soft) {
+
+            for (let j = Math.max(0, o.i - 5); j <= o.i + 5; j++) {
+                taken[j] = 1;
+            }
+        }
+    }
+
+    const wideAt = function (j, c) {
+
+        if (j < 0 || j >= m) {
+            return 0;
+        }
+
+        return Math.max(sal[j * count + c], c > first ? sal[j * count + c - 1] : 0,
+                        c < count - 1 ? sal[j * count + c + 1] : 0);
+    };
+
+    let last = -9;
+
+    for (let j = 5; j < m - 2; j++) {
+        let sum = 0;
+        let best = -1;
+        let bestV = 0;
+
+        for (let c = first; c < count; c++) {
+            const v = sal[j * count + c];
+
+            if (v <= 0.25 * usual) {
+                continue;
+            }
+
+            let peak = true;
+
+            for (let q = Math.max(first, c - 3); q <= Math.min(count - 1, c + 3); q++) {
+
+                if (sal[j * count + q] > v) {
+                    peak = false;
+                    break;
+                }
+            }
+
+            if (!peak) {
+                continue;
+            }
+
+            const now = Math.max(wideAt(j, c), wideAt(j + 1, c), wideAt(j + 2, c));
+            const before = Math.max(wideAt(j - 5, c), wideAt(j - 4, c), wideAt(j - 3, c));
+
+            if (now > 1.8 * before) {
+                sum += v;
+
+                // The one of them least an overtone of something else
+                if (weighed[j * count + c] > bestV) {
+                    bestV = weighed[j * count + c];
+                    best = c;
+                }
+            }
+        }
+
+        if (sum > 0.5 * usual && best >= 0) {
+
+            if (j - last >= 5 && !taken[j]) {
+                const line = best >= split ? 1 : 0;
+                found.push({ i: j, midi: cands[best].midi, v: sal[j * count + best] / (line ? high.strong : low.strong),
+                             line: line });
+            }
+
+            last = j;
+        }
+    }
+
+    return found;
 }
 
 // The analysis, a step at a time (yield after every 300 moments), so it can
@@ -1765,6 +1870,8 @@ function* trackSteps(job) {
     for (const line of [0, 1]) {
         const mine = spacedOf(lead.filter(function (o) {
             return !o.soft && o.line === line;
+        }).sort(function (x, y) {
+            return x.i - y.i;
         }));
         const more = spacedOf(lead.filter(function (o) {
             return o.soft && o.line === line;
@@ -1792,7 +1899,7 @@ function* trackSteps(job) {
     // is shown; then the softer starts likewise. How
     // many are shown is the video's to say (--notes-sensitivity, see
     // tune_notes in mvg_drum.py): shown of them when nothing is said,
-    // which is the voices' notes, at most 3 a second. notes is the tune
+    // which is the voices' notes, at most 4 a second. notes is the tune
     // as shown then
     for (const some of [firm, soft]) {
 
@@ -1822,7 +1929,7 @@ function* trackSteps(job) {
         tune[j].r = r;
     });
 
-    const shown = Math.min(firm.length, Math.floor(3 * secs));
+    const shown = Math.min(firm.length, Math.floor(4 * secs));
     const notes = tuneNotes(tune, shown);
 
     // What each range holds between its hits: a low part of what it holds

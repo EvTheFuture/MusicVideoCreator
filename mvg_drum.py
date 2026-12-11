@@ -1754,7 +1754,7 @@ def open_page(cdp, opts, page):
 # the song folder, for every preview and render after: analysis.json, with
 # the audio file they are of (name, size, time) and the way they were found
 ANALYSIS = "analysis.json"
-ANALYSIS_VERSION = 10
+ANALYSIS_VERSION = 11
 
 
 def audio_key(path):
@@ -1786,7 +1786,7 @@ def tune_notes(track, sensitivity):
     """The music notes shown, of all the analysis found (its tune, each
     with its voice, line, and its place r, 0 the first to be shown: the
     voices' notes by strength, then the softer starts between them). At
-    the sensitivity 0.5 the usual ones: the voices' notes, at most 3 a
+    the sensitivity 0.5 the usual ones: the voices' notes, at most 4 a
     second. Under it fewer, down to a quarter of them at 0, the strongest;
     over it the rest too, all there are at 1. Each with its kind by how
     long it is until its voice's next one shown: 2 a half note from 0.9 s,
@@ -2339,7 +2339,7 @@ def build_parser():
                         "and the light on it sways. 0: a flat record, still but for its label")
     p.add_argument("--notes-sensitivity", type=float, default=0.5, metavar="PART",
                    help="how many of the notes found in the music are shown, 0 - 1 (default 0.5): at 0.5 the two "
-                        "voices' notes, at most 3 a second; under it fewer, the strongest, a quarter of them "
+                        "voices' notes, at most 4 a second; under it fewer, the strongest, a quarter of them "
                         "at 0; over it the softer starts between them too, all there are at 1. The music is "
                         "not gone through again for it")
     p.add_argument("--notes-travel", type=float, default=6.0, metavar="SECONDS",
