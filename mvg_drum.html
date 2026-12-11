@@ -531,14 +531,30 @@ function slideTo(o, p) {
 // right. Its grooves are drawn once, they look the same however it turns
 const vinyl = document.getElementById("vinyl");
 const vg = vinyl.getContext("2d");
-const vinylR = Math.round(Math.min(panelW * 0.36, H * 0.25));
+
+// As large as its place lets it be (vinylAs), times --vinyl-size, and moved
+// from there by --vinyl-x and --vinyl-y, parts of the frame's width and
+// height
+const vinylAs = Math.round(Math.min(panelW * 0.36, H * 0.25));
+const vinylR = Math.round(vinylAs * (CFG.vinylSize || 1));
 const vinylPad = Math.round(vinylR * 0.12);
 let grooves = null;
 
 if (CFG.panel === "vinyl") {
     vinyl.style.display = "block";
+    vinyl.style.position = "relative";
+    vinyl.style.left = Math.round((CFG.vinylX || 0) * W) + "px";
+    vinyl.style.top = Math.round((CFG.vinylY || 0) * H) + "px";
     vinyl.width = Math.round(vinylR * 2.55 + vinylPad * 2);
     vinyl.height = Math.round(vinylR * 2 + vinylPad * 2);
+
+    // Of another size it takes the room it has unless said, and grows or
+    // shrinks about its middle: what is around it stays where it is
+    const padAs = Math.round(vinylAs * 0.12);
+    const before = vinylPad + vinylR - padAs - vinylAs;
+    vinyl.style.marginLeft = vinyl.style.marginTop = -before + "px";
+    vinyl.style.marginRight = -(vinyl.width - Math.round(vinylAs * 2.55 + padAs * 2) - before) + "px";
+    vinyl.style.marginBottom = -(vinyl.height - Math.round(vinylAs * 2 + padAs * 2) - before) + "px";
     grooves = document.createElement("canvas");
     grooves.width = grooves.height = vinylR * 2;
     const gg = grooves.getContext("2d");
@@ -4015,12 +4031,25 @@ window.live = async function (sec) {
 // without lights
 window.lightsLayout = function () {
 
-    if (!lit) {
+    if (!lit && CFG.panel !== "vinyl") {
         return null;
     }
 
     const at = cover.getBoundingClientRect();
     const out = { width: W, height: H, cover: [at.left, at.top, at.width, at.height], stops: specStops };
+
+    // The record: its middle and how far out it reaches, in parts of the
+    // frame's width and height, and its size as it is set, for a handle
+    // to move and size it by
+    if (CFG.panel === "vinyl") {
+        const v = vinyl.getBoundingClientRect();
+        out.vinyl = { cx: (v.left + vinylPad + vinylR) / W, cy: (v.top + vinylPad + vinylR) / H, r: vinylR / H,
+                      size: CFG.vinylSize || 1 };
+    }
+
+    if (!lit) {
+        return out;
+    }
 
     // The lyric drum where there is one: its middle in parts of the frame
     // and its width as in a frame 720 high, for the drum to be shown with

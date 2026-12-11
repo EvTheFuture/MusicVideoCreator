@@ -2325,6 +2325,13 @@ def build_parser():
                         "whatever this says, unless --no-lyrics")
     p.add_argument("--vinyl-rpm", type=float, default=33.3, metavar="RPM",
                    help="how fast the record turns, turns a minute (default 33.3)")
+    p.add_argument("--vinyl-size", type=float, default=1.0, metavar="TIMES",
+                   help="how large the record is, 0.3 - 3 times what its place under the title gives it (default 1)")
+    p.add_argument("--vinyl-x", type=float, default=0.0, metavar="PART",
+                   help="the record moved right, in parts of the frame's width: 0.1 a tenth of it, negative to "
+                        "the left (default 0)")
+    p.add_argument("--vinyl-y", type=float, default=0.0, metavar="PART",
+                   help="the record moved down, in parts of the frame's height, negative up (default 0)")
     p.add_argument("--vinyl-warp", type=float, default=0.5, metavar="STRENGTH",
                    help="how far the record is from flat and from true, 0 - 1 (default 0.5): it goes a little "
                         "round its spindle as it turns, the arm's head rides up and down and in and out on it, "
@@ -2767,7 +2774,8 @@ def main(argv=None):
         "cover": loop["cover"] + first if loop else url(still), "loop": loop, "bgLoop": back,
         "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": shown, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)),
-        "vinylWarp": max(0.0, min(1.0, opts.vinyl_warp)), "words": words,
+        "vinylWarp": max(0.0, min(1.0, opts.vinyl_warp)), "vinylSize": max(0.3, min(3.0, opts.vinyl_size)),
+        "vinylX": max(-2.0, min(2.0, opts.vinyl_x)), "vinylY": max(-2.0, min(2.0, opts.vinyl_y)), "words": words,
         "wordsEvery": max(1.0, opts.words_every), "notesTravel": max(1.0, min(30.0, opts.notes_travel)),
         "notesWave": max(0.0, min(1.0, opts.notes_wave)), "notesOpacity": max(0.0, min(1.0, opts.notes_opacity)),
         "notesPop": max(0.0, min(1.0, opts.notes_pop)), "notesDepth": max(0.0, min(2.0, opts.notes_depth)),

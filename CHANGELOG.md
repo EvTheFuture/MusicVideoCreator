@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.56 (2026-12-11)
+
+- The record can be moved and sized: `--vinyl-x` and `--vinyl-y` (parts of the frame's width and
+  height) and `--vinyl-size` (0.3 - 3 times its usual size, about its middle). In the GUI it is
+  dragged in the preview, and sized by the square at its corner, which show when the record is
+  pointed at; a double click puts it back. The same as "Record moved right", "Record moved down"
+  and "Record size" under Record.
+
 ## 0.9.55 (2026-12-11)
 
 - The record (`--panel vinyl`) is no longer flat and true: it goes a little round its spindle as

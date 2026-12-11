@@ -593,6 +593,39 @@ h1, h2, h3 {
     touch-action: none;
 }
 
+/* The record's place in the preview, to move and size it by: a ring
+   around it that shows when pointed at, and a square at its corner */
+#recordGrip {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1.5px dashed transparent;
+    border-radius: 50%;
+    cursor: move;
+    touch-action: none;
+    user-select: none;
+}
+
+#recordGrip:hover, #recordGrip.held {
+    border-color: var(--copper);
+}
+
+#recordGrip .grip {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 13px;
+    height: 13px;
+    border: 1.5px solid var(--copper);
+    border-radius: 2px;
+    background: var(--ink);
+    cursor: nwse-resize;
+    opacity: 0;
+}
+
+#recordGrip:hover .grip, #recordGrip.held .grip {
+    opacity: 1;
+}
+
 #boxFlow {
     position: absolute;
     inset: 0;
@@ -2357,6 +2390,7 @@ dialog p {
                     <div class="lightBox" data-box="from"><span class="boxName">Lights start</span></div>
                     <div class="lightBox" data-box="to"><span class="boxName">Lights end</span></div>
                 </div>
+                <div id="recordGrip" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
                 <pre id="shotError" hidden></pre>
                 <iframe id="checkView" title="The lyric drum alone, live with the song" hidden></iframe>
             </div>
@@ -6214,6 +6248,143 @@ $("liveOn").addEventListener("change", function () {
     localStorage.setItem("mvg.live", this.checked ? "1" : "0");
     live.data = null;
     liveAsk();
+});
+
+// ---------------------------------------------------------------- the record's place
+
+// The record (Instead of lyrics: vinyl) is moved and sized in the preview:
+// a ring over it, placed by what the picture shown says of the record
+// (its middle and reach, in the layout that comes with a preview or that
+// the live video tells), is dragged, or its corner's square pulled. What
+// that comes to is set as Record moved right, Record moved down and Record
+// size. held: the drag under way; wait: where the ring stays after one,
+// until a picture drawn with the new settings is there
+const REC = { held: null, wait: null };
+
+function recordOn() {
+
+    return !!S.song && !!S.byDest.vinyl_size && ruleHolds(S.byDest.vinyl_size.when) && !checking();
+}
+
+// What the picture shown says of the record, null when nothing
+function recordShown() {
+
+    let layout = live.layout;
+
+    if (videoShown()) {
+
+        try {
+            layout = vlive.view.contentWindow.lightsLayout();
+        } catch (err) {
+            layout = null;
+        }
+    }
+
+    return layout && layout.vinyl ? layout.vinyl : null;
+}
+
+function placeRecord() {
+
+    requestAnimationFrame(placeRecord);
+    const el = $("recordGrip");
+    const shown = recordOn() ? recordShown() : null;
+
+    // A picture with the settings of the drag is there: the ring is its
+    if (REC.wait && (!shown || JSON.stringify(shown) !== REC.wait.was)) {
+        REC.wait = null;
+    }
+
+    const at = REC.held ? REC.held.now : REC.wait ? REC.wait.now : shown;
+    el.hidden = !at;
+
+    if (!at) {
+        return;
+    }
+
+    const w = $("monitor").clientWidth;
+    const h = $("monitor").clientHeight;
+    el.style.left = (at.cx * w - at.r * h) + "px";
+    el.style.top = (at.cy * h - at.r * h) + "px";
+    el.style.width = el.style.height = 2 * at.r * h + "px";
+}
+
+requestAnimationFrame(placeRecord);
+
+$("recordGrip").addEventListener("pointerdown", function (ev) {
+
+    const shown = recordShown();
+
+    if (ev.button !== 0 || !shown) {
+        return;
+    }
+
+    ev.preventDefault();
+    this.classList.add("held");
+    window.addEventListener("pointermove", recordDrag);
+    window.addEventListener("pointerup", recordDrop);
+    window.addEventListener("pointercancel", recordDrop);
+    const at = REC.wait ? REC.wait.now : shown;
+    REC.held = { size: ev.target.classList.contains("grip"), x: ev.clientX, y: ev.clientY, from: at,
+                 now: Object.assign({}, at), was: JSON.stringify(shown), moved: false };
+});
+
+// The pointer is followed over the whole page while the record is held:
+// sizing takes it off the ring at once
+function recordDrag(ev) {
+
+    const held = REC.held;
+
+    if (!held) {
+        return;
+    }
+
+    const box = $("monitor").getBoundingClientRect();
+    held.moved = true;
+
+    if (held.size) {
+        // By how far the pointer is from the record's middle, against
+        // where the square was: the middle stays where it is
+        const far = Math.hypot(ev.clientX - box.left - held.from.cx * box.width,
+                               ev.clientY - box.top - held.from.cy * box.height);
+        const times = Math.max(0.3 / held.from.size, Math.min(3 / held.from.size,
+                                                             far / (held.from.r * box.height * Math.SQRT2)));
+        held.now.r = held.from.r * times;
+        held.now.size = held.from.size * times;
+    } else {
+        held.now.cx = held.from.cx + (ev.clientX - held.x) / box.width;
+        held.now.cy = held.from.cy + (ev.clientY - held.y) / box.height;
+    }
+}
+
+function recordDrop(ev) {
+
+    const held = REC.held;
+
+    if (!held) {
+        return;
+    }
+
+    REC.held = null;
+    $("recordGrip").classList.remove("held");
+    window.removeEventListener("pointermove", recordDrag);
+    window.removeEventListener("pointerup", recordDrop);
+    window.removeEventListener("pointercancel", recordDrop);
+
+    if (!held.moved) {
+        return;
+    }
+
+    const x = (Number(S.settings.vinyl_x) || 0) + held.now.cx - held.from.cx;
+    const y = (Number(S.settings.vinyl_y) || 0) + held.now.cy - held.from.cy;
+    REC.wait = { now: held.now, was: held.was };
+    pickSet({ vinyl_size: Math.round(held.now.size * 100) / 100,
+              vinyl_x: Math.round(Math.max(-1, Math.min(1, x)) * 1000) / 1000,
+              vinyl_y: Math.round(Math.max(-1, Math.min(1, y)) * 1000) / 1000 });
+}
+
+$("recordGrip").addEventListener("dblclick", function () {
+    REC.wait = null;
+    pickSet({ vinyl_size: null, vinyl_x: null, vinyl_y: null });
 });
 
 // ---------------------------------------------------------------- video live

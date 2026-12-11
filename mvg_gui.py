@@ -255,7 +255,7 @@ GROUPS = [
     ("Title and lyrics", None, ["title", "artist", "title_x", "title_y", "avatar_mirror", "no_lyrics", "lyric_size",
                                 "font", "panel",
                                 "drum", "ahead", "fit_min", "keep_semicolons", "lyrics_offset", "bpm"]),
-    ("Record", panel_is("vinyl"), ["vinyl_rpm", "vinyl_warp"]),
+    ("Record", panel_is("vinyl"), ["vinyl_rpm", "vinyl_warp", "vinyl_size", "vinyl_x", "vinyl_y"]),
     ("Music notes", NOTES, ["notes_sensitivity", "notes_travel", "notes_wave", "notes_opacity", "notes_pop", "notes_depth_start",
                             "notes_depth_middle", "notes_depth"]),
     ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_kinds", "beats_opacity", "beats_strength", "beats_size",
@@ -302,7 +302,8 @@ RANGES = {
     "ring_depth": (0.5, 2, 0.05), "ring_shadow": (0, 1, 0.05), "wave_height": (20, 500, 2),
     "wave_opacity": (0, 1, 0.05), "wave_progress": (0, 1, 0.05), "wave_head_width": (0.5, 40, 0.5),
     "wave_head_opacity": (0, 1, 0.05), "wave_head_height": (4, 400, 2), "fps": (12, 60, 1), "jobs": (1, 32, 1),
-    "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "vinyl_warp": (0, 1, 0.05), "notes_travel": (2, 20, 0.5), "notes_sensitivity": (0, 1, 0.05),
+    "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "vinyl_warp": (0, 1, 0.05), "vinyl_size": (0.3, 3, 0.01),
+    "vinyl_x": (-1, 1, 0.001), "vinyl_y": (-1, 1, 0.001), "notes_travel": (2, 20, 0.5), "notes_sensitivity": (0, 1, 0.05),
     "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5), "notes_opacity": (0, 1, 0.05), "notes_pop": (0, 1, 0.05),
     "title_x": (-600, 600, 2), "title_y": (-500, 500, 2),
     "beats_chance_1": (0, 1, 0.05), "beats_chance_2": (0, 1, 0.05),
@@ -323,7 +324,8 @@ RANGES = {
 # Names shown where the option's own name says too little
 LABELS = {
     "cover_aspect": "Aspect ratio", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
-    "panel": "Instead of lyrics", "vinyl_rpm": "Record speed", "vinyl_warp": "Record warp", "notes_sensitivity": "Notes sensitivity", "notes_travel": "Notes take", "notes_wave": "Staff waves",
+    "panel": "Instead of lyrics", "vinyl_rpm": "Record speed", "vinyl_warp": "Record warp", "vinyl_size": "Record size",
+    "vinyl_x": "Record moved right", "vinyl_y": "Record moved down", "notes_sensitivity": "Notes sensitivity", "notes_travel": "Notes take", "notes_wave": "Staff waves",
     "title_x": "Title, to the right", "title_y": "Title, down", "no_lyrics": "Lyrics",
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out",
     "notes_depth_start": "Staff depth, start", "notes_depth_middle": "Staff depth, middle",

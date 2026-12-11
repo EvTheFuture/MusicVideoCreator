@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.55, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.56, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -593,6 +593,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--no-lyrics` | | no lyrics in the video, also for a song with timed lyrics: drawn as an instrumental, under the title what `--panel` says (auto: the record). In the GUI the Lyrics switch in Title and lyrics, shown for a song with timed lyrics |
 | `--panel` | auto | what is under the title and the creator where no lyrics are shown (an instrumental, or `--no-lyrics`): `vinyl` (a record turning with the cover as its label, its arm moving in as the song goes, its sheen brighter with the music), `visualizer` (a large spectrum, mirrored, in the cover's colours), `notes` (the lead's notes flowing along a five line staff that waves like a flag, found by pitch with the drums taken out, as a line through the song: the way that holds the most of the pitches' strength for the least leaping, so the notes stay with one voice where several sound and do not jump between a picked chord's tones; under it the beats as lights going into the screen, as large and bright as the beat is strong), `words` (lines fading in one after another) or `none`; auto: the record. A song with timed lyrics shows them on the drum whatever this says, unless `--no-lyrics` |
 | `--vinyl-rpm` | 33.3 | how fast the record turns |
+| `--vinyl-size`, `--vinyl-x`, `--vinyl-y` | 1, 0, 0 | the record's size, 0.3 - 3 times what its place under the title gives it (it grows about its middle, the title stays where it is), and how far it is moved right and down, in parts of the frame's width and height (negative: left, up). In the GUI the record is dragged in the preview and sized by the square at its corner; a double click puts it back |
 | `--vinyl-warp` | 0.5 | how far the record is from flat and from true, 0 - 1: it goes a little round its spindle as it turns, the arm's head rides up and down and in and out on it, a gleam goes round with it and the light on it sways. 0: a flat record, still but for its label |
 | `--notes-sensitivity` | 0.5 | how many of the notes found are shown, 0 - 1: at 0.5 the tune's, at most 1.6 a second; under it fewer, the strongest, a quarter of them at 0; over it the softer starts between them too, all there are at 1. Changing it does not go through the music again |
 | `--notes-travel`, `--notes-wave` | 6, 0.5 | seconds a note takes along the staff; how much the staff waves, 0 - 1 |
