@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.61 (2026-12-11)
+
+- The record's grooves are the song's. The ring the arm's head is at when a part of the song plays
+  is as light as that part is loud and bright in sound: full parts with much in the high pitches
+  have the fine grey rings the whole record had, quiet parts are nearly black, as the bands
+  between a record's tracks are. They were the same rings for every song, with dark bands at
+  random.
+
 ## 0.9.60 (2026-12-11)
 
 - GUI: the cover, the title and the by-line are dragged in the preview, as the record is: a frame
