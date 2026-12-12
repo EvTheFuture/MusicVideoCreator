@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.92 (2026-12-12)
+
+- GUI, Loop: the two edges of the part marked on the timeline are taken hold of and moved. The
+  part is drawn over the timeline's sections, where they hid all but a strip of it.
+
 ## 0.9.91 (2026-12-12)
 
 - GUI: what is under the preview is in rows by what it is for, each with its name: the player

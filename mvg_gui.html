@@ -877,6 +877,7 @@ h1, h2, h3 {
     position: absolute;
     top: 0;
     bottom: 0;
+    z-index: 2;
     border-left: 2px solid var(--copper);
     border-right: 2px solid var(--copper);
     background: rgba(229, 164, 106, 0.1);
@@ -887,10 +888,42 @@ h1, h2, h3 {
     background: rgba(229, 164, 106, 0.28);
 }
 
+/* Its two edges, to take hold of and move: wider than the lines they are */
+.loopEdge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 12px;
+    cursor: ew-resize;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.loopEdge[data-edge="from"] {
+    left: -7px;
+}
+
+.loopEdge[data-edge="to"] {
+    right: -7px;
+}
+
+.loopEdge::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 3px;
+    width: 6px;
+    height: 16px;
+    margin-top: -8px;
+    border-radius: 3px;
+    background: var(--copper);
+}
+
 #playhead {
     position: absolute;
     top: 0;
     bottom: 0;
+    z-index: 3;
     width: 2px;
     margin-left: -1px;
     background: #fff;
@@ -2576,35 +2609,48 @@ dialog p {
                 <iframe id="checkView" title="The lyric drum alone, live with the song" hidden></iframe>
             </div>
             <div id="timeline" title="Click or drag to move the playhead. The left and right arrow keys move it half a second. Shift and drag: the part of the song to play over and over (Loop)">
-                <div id="loopRange" hidden></div>
+                <div id="loopRange" hidden><i class="loopEdge" data-edge="from" title="Drag: where the part to play over and over starts"></i><i class="loopEdge" data-edge="to" title="Drag: where it ends"></i></div>
                 <div id="playhead"></div>
             </div>
 
             <div id="transport">
-                <button class="btn" id="play">Play</button>
-                <button class="btn quiet" id="prevLine" title="To the lyric line before">Line before</button>
-                <button class="btn quiet" id="nextLine" title="To the next lyric line">Next line</button>
-                <span class="num" id="clock"></span>
-                <label title="Playing starts over when it comes to the end: of the song, or of the part of it marked on the timeline. Mark a part by dragging over the timeline with Shift held, or with the I and O keys, which put its start and its end where the playhead is"><input type="checkbox" id="loopOn"> Loop</label>
-                <button class="btn quiet" type="button" id="loopClear" hidden title="The part of the song that is played over and over. Click: no part marked, Loop is the whole song again"></button>
-                <span id="lineNow"></span>
-                <label id="videoLabel" title="The whole video in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the glow, the lyrics and the beat lights as the video has them, seen and heard without rendering. Settings change it after a moment. Drawn by this browser at the preview's size, so how smoothly it runs is the browser's doing, not the video's"><input type="checkbox" id="videoOn"> Video live</label>
-                <label id="liveLabel" hidden title="The beat lights alone in the preview's place, moving with the song as it plays: how they go with the music, seen and heard without rendering. Drawn as in the video, at the places of the last preview; settings and the boxes change them at once. With the lyric drum over them where the video has lyrics"><input type="checkbox" id="liveOn"> Lights live</label>
-                <label id="snapLabel" title="What is dragged in the preview lines up with the other things and the picture: its edges and middle go to edges and middles that are near, any of them to any, and a line shows what met what. Shift held while dragging: not for this once"><input type="checkbox" id="snapOn" checked> Snap</label>
-                <label id="starsLabel" hidden title="Draws a ring over the preview at the place the stars come from, to drag anywhere on the picture (a double click puts it back at the cover's middle). Only the drawing: the stars come from there whether it is shown or not"><input type="checkbox" id="starsOn" checked> Show the stars' point</label>
-                <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
-                <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way. Of the pair touched last, where there are several">Swap start and end</button>
-                <button class="btn" type="button" id="boxesAdd" hidden title="One more pair of a start box and an end box, four at most. A light takes one of the pairs that are for its kind of beat: which kinds a pair is for is set under Beat lights, Where they start and go">Add a pair</button>
-                <button class="btn" type="button" id="boxesRemove" hidden title="Takes away the pair of boxes touched last; those after it move up a number">Remove pair</button>
-                <label id="boxesGravityLabel" hidden title="The lights of the pair touched last thrown out of their start box and pulled to their end, like drops of a fountain: they slow down, turn and speed up towards where they end. How hard and in which directions they are thrown is set under Beat lights, Where they start and go"><input type="checkbox" id="boxesGravity"> <span id="boxesGravityName">Gravity</span></label>
-                <label id="boxesGroundLabel" hidden title="The gravity of the pair touched last that of its whole end box, as the ground's: a wide end box pulls straight up or down, a tall one sideways. A light is thrown up from it and falls back, and across it keeps one pace to its place in the box: it never turns back sideways and always lands in the box. Without it each light is pulled to its own place"><input type="checkbox" id="boxesGround"> Like the ground</label>
-                <label><input type="checkbox" id="auto" checked> Preview after changes</label>
-                <select class="field" id="previewHeight" aria-label="Preview size">
-                    <option value="540">Draft, 540p</option>
-                    <option value="720" selected>Good, 720p</option>
-                    <option value="1080">Full, 1080p</option>
-                </select>
-                <button class="btn" id="refresh">Preview now</button>
+                <div class="barRow player">
+                    <button class="btn" id="play">Play</button>
+                    <button class="btn quiet" id="prevLine" title="To the lyric line before">Line before</button>
+                    <button class="btn quiet" id="nextLine" title="To the next lyric line">Next line</button>
+                    <span class="num" id="clock"></span>
+                    <label title="Playing starts over when it comes to the end: of the song, or of the part of it marked on the timeline. Mark a part by dragging over the timeline with Shift held, or with the I and O keys, which put its start and its end where the playhead is"><input type="checkbox" id="loopOn"> Loop</label>
+                    <button class="btn quiet" type="button" id="loopClear" hidden title="The part of the song that is played over and over. Click: no part marked, Loop is the whole song again"></button>
+                    <span id="lineNow"></span>
+                </div>
+                <div class="barRow">
+                    <span class="barName">Preview</span>
+                    <label id="videoLabel" title="The whole video in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the glow, the lyrics and the beat lights as the video has them, seen and heard without rendering. Settings change it after a moment. Drawn by this browser at the preview's size, so how smoothly it runs is the browser's doing, not the video's"><input type="checkbox" id="videoOn"> Video live</label>
+                    <label id="liveLabel" hidden title="The beat lights alone in the preview's place, moving with the song as it plays: how they go with the music, seen and heard without rendering. Drawn as in the video, at the places of the last preview; settings and the boxes change them at once. With the lyric drum over them where the video has lyrics"><input type="checkbox" id="liveOn"> Lights live</label>
+                    <span class="barRule"></span>
+                    <label><input type="checkbox" id="auto" checked> Preview after changes</label>
+                    <select class="field" id="previewHeight" aria-label="Preview size">
+                        <option value="540">Draft, 540p</option>
+                        <option value="720" selected>Good, 720p</option>
+                        <option value="1080">Full, 1080p</option>
+                    </select>
+                    <button class="btn" id="refresh">Preview now</button>
+                </div>
+                <div class="barRow">
+                    <span class="barName">On the picture</span>
+                    <label id="snapLabel" title="What is dragged in the preview lines up with the other things and the picture: its edges and middle go to edges and middles that are near, any of them to any, and a line shows what met what. Shift held while dragging: not for this once"><input type="checkbox" id="snapOn" checked> Snap</label>
+                    <label id="starsLabel" hidden title="Draws a ring over the preview at the place the stars come from, to drag anywhere on the picture (a double click puts it back at the cover's middle). Only the drawing: the stars come from there whether it is shown or not"><input type="checkbox" id="starsOn" checked> Show the stars' point</label>
+                    <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
+                </div>
+                <div class="barRow" id="boxesRow" hidden>
+                    <span class="barName">Light boxes</span>
+                    <label id="boxesGravityLabel" hidden title="The lights of the pair touched last thrown out of their start box and pulled to their end, like drops of a fountain: they slow down, turn and speed up towards where they end. How hard and in which directions they are thrown is set under Beat lights, Where they start and go"><input type="checkbox" id="boxesGravity"> <span id="boxesGravityName">Gravity</span></label>
+                    <label id="boxesGroundLabel" hidden title="The gravity of the pair touched last that of its whole end box, as the ground's: a wide end box pulls straight up or down, a tall one sideways. A light is thrown up from it and falls back, and across it keeps one pace to its place in the box: it never turns back sideways and always lands in the box. Without it each light is pulled to its own place"><input type="checkbox" id="boxesGround"> Like the ground</label>
+                    <span class="barRule"></span>
+                    <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way. Of the pair touched last, where there are several">Swap start and end</button>
+                    <button class="btn" type="button" id="boxesAdd" hidden title="One more pair of a start box and an end box, four at most. A light takes one of the pairs that are for its kind of beat: which kinds a pair is for is set under Beat lights, Where they start and go">Add a pair</button>
+                    <button class="btn" type="button" id="boxesRemove" hidden title="Takes away the pair of boxes touched last; those after it move up a number">Remove pair</button>
+                </div>
             </div>
             <audio id="player" preload="metadata"></audio>
 
@@ -10068,6 +10114,51 @@ $("loopOn").addEventListener("change", function () {
     localStorage.setItem("mvg.loop", this.checked ? "1" : "0");
     showLoop();
 });
+
+// An edge of the part taken hold of and moved: the part's start no
+// further than a fifth of a second before its end, and the other way
+// round. The playhead stays where it is
+for (const edge of document.querySelectorAll(".loopEdge")) {
+    let held = false;
+    const move = function (ev) {
+
+        if (!held || LOOP.from === null) {
+            return;
+        }
+
+        const r = $("timeline").getBoundingClientRect();
+        const sec = Math.max(0, Math.min(S.song.length, (ev.clientX - r.left) / r.width * S.song.length));
+
+        if (edge.dataset.edge === "from") {
+            LOOP.from = Math.min(sec, LOOP.to - 0.2);
+        } else {
+            LOOP.to = Math.max(sec, LOOP.from + 0.2);
+        }
+
+        showLoop();
+    };
+    const drop = function () {
+        held = false;
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", drop);
+        window.removeEventListener("pointercancel", drop);
+    };
+
+    edge.addEventListener("pointerdown", function (ev) {
+
+        if (ev.button !== 0) {
+            return;
+        }
+
+        // Not the timeline's: the playhead is not put here
+        ev.preventDefault();
+        ev.stopPropagation();
+        held = true;
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", drop);
+        window.addEventListener("pointercancel", drop);
+    });
+}
 
 $("loopClear").addEventListener("click", function () {
     LOOP.from = LOOP.to = null;
