@@ -871,6 +871,22 @@ h1, h2, h3 {
     pointer-events: none;
 }
 
+/* The part of the song that is played over and over (Loop): a band over
+   the timeline, brighter while Loop is on */
+#loopRange {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 2px solid var(--copper);
+    border-right: 2px solid var(--copper);
+    background: rgba(229, 164, 106, 0.1);
+    pointer-events: none;
+}
+
+#loopRange.on {
+    background: rgba(229, 164, 106, 0.28);
+}
+
 #playhead {
     position: absolute;
     top: 0;
@@ -2505,7 +2521,8 @@ dialog p {
                 <pre id="shotError" hidden></pre>
                 <iframe id="checkView" title="The lyric drum alone, live with the song" hidden></iframe>
             </div>
-            <div id="timeline" title="Click or drag to move the playhead. The left and right arrow keys move it half a second">
+            <div id="timeline" title="Click or drag to move the playhead. The left and right arrow keys move it half a second. Shift and drag: the part of the song to play over and over (Loop)">
+                <div id="loopRange" hidden></div>
                 <div id="playhead"></div>
             </div>
 
@@ -2514,6 +2531,8 @@ dialog p {
                 <button class="btn quiet" id="prevLine" title="To the lyric line before">Line before</button>
                 <button class="btn quiet" id="nextLine" title="To the next lyric line">Next line</button>
                 <span class="num" id="clock"></span>
+                <label title="Playing starts over when it comes to the end: of the song, or of the part of it marked on the timeline. Mark a part by dragging over the timeline with Shift held, or with the I and O keys, which put its start and its end where the playhead is"><input type="checkbox" id="loopOn"> Loop</label>
+                <button class="btn quiet" type="button" id="loopClear" hidden title="The part of the song that is played over and over. Click: no part marked, Loop is the whole song again"></button>
                 <span id="lineNow"></span>
                 <label id="videoLabel" title="The whole video in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the glow, the lyrics and the beat lights as the video has them, seen and heard without rendering. Settings change it after a moment. Drawn by this browser at the preview's size, so how smoothly it runs is the browser's doing, not the video's"><input type="checkbox" id="videoOn"> Video live</label>
                 <label id="liveLabel" hidden title="The beat lights alone in the preview's place, moving with the song as it plays: how they go with the music, seen and heard without rendering. Drawn as in the video, at the places of the last preview; settings and the boxes change them at once. With the lyric drum over them where the video has lyrics"><input type="checkbox" id="liveOn"> Lights live</label>
@@ -5775,6 +5794,13 @@ async function openSong(id) {
         const first = !S.song || S.song.id !== id;
         $("player").pause();
         S.song = song;
+
+        // Another song has no part marked to play over and over
+        if (first) {
+            LOOP.from = LOOP.to = null;
+        }
+
+        showLoop();
 
         // A song opened for the first time starts from the last settings used
         S.settings = song.saved ? song.settings : Object.assign({}, S.last);
@@ -9881,7 +9907,10 @@ $("play").addEventListener("click", function () {
     const player = $("player");
 
     if (player.paused) {
-        player.currentTime = S.time;
+        // (with a part to play over and over and the playhead outside it:
+        // from the part's start)
+        const span = loopSpan();
+        player.currentTime = span && (S.time < span[0] || S.time >= span[1] - 0.03) ? span[0] : S.time;
         player.play().catch(fail);
     } else {
         player.pause();
@@ -9903,6 +9932,93 @@ $("player").addEventListener("play", function () {
     }
 });
 
+// ---------------------------------------------------------------- playing over and over
+
+// Loop: playing starts over when it comes to its end. That is the end of
+// the song, or of the part marked on the timeline (LOOP.from to LOOP.to,
+// seconds; null: none marked), which a song opened has none of. Looked at
+// on every screen frame while the song plays, so the turn is on time: the
+// player itself tells its place only a few times a second
+const LOOP = { from: null, to: null };
+
+// The part that is played over and over as it is now: [start, end], or
+// null where Loop is off
+function loopSpan() {
+
+    const total = S.song ? S.song.length : 0;
+
+    if (!$("loopOn").checked || !total) {
+        return null;
+    }
+
+    const player = $("player");
+    const end = isFinite(player.duration) && player.duration > 0 ? Math.min(total, player.duration) : total;
+
+    return LOOP.from !== null ? [LOOP.from, Math.min(LOOP.to, end)] : [0, end];
+}
+
+function showLoop() {
+
+    const total = S.song ? S.song.length : 0;
+    const band = $("loopRange");
+    const marked = LOOP.from !== null && total > 0;
+    band.hidden = !marked;
+    $("loopClear").hidden = !marked;
+
+    if (marked) {
+        band.style.left = (LOOP.from / total * 100) + "%";
+        band.style.width = ((LOOP.to - LOOP.from) / total * 100) + "%";
+        band.classList.toggle("on", $("loopOn").checked);
+        $("loopClear").textContent = "";
+        $("loopClear").append(clock(LOOP.from, 1), " to ", clock(LOOP.to, 1), " \u00d7");
+    }
+}
+
+// A part marked: from one place to another, whichever is first; too short
+// to be meant (a fifth of a second) is none. Marking one turns Loop on
+function loopMark(a, b) {
+
+    const total = S.song ? S.song.length : 0;
+    const from = Math.max(0, Math.min(a, b));
+    const to = Math.min(total, Math.max(a, b));
+
+    if (to - from < 0.2) {
+        LOOP.from = LOOP.to = null;
+    } else {
+        LOOP.from = from;
+        LOOP.to = to;
+        $("loopOn").checked = true;
+        localStorage.setItem("mvg.loop", "1");
+    }
+
+    showLoop();
+}
+
+function loopTick() {
+
+    requestAnimationFrame(loopTick);
+    const span = S.playing ? loopSpan() : null;
+    const player = $("player");
+
+    // At the end, or out of the part (the playhead was put elsewhere):
+    // on from the part's start
+    if (span && (player.currentTime >= span[1] - 0.03 || player.currentTime < span[0] - 0.05)) {
+        player.currentTime = span[0];
+    }
+}
+
+requestAnimationFrame(loopTick);
+
+$("loopOn").addEventListener("change", function () {
+    localStorage.setItem("mvg.loop", this.checked ? "1" : "0");
+    showLoop();
+});
+
+$("loopClear").addEventListener("click", function () {
+    LOOP.from = LOOP.to = null;
+    showLoop();
+});
+
 $("player").addEventListener("timeupdate", function () {
 
     if (S.playing) {
@@ -9913,6 +10029,16 @@ $("player").addEventListener("timeupdate", function () {
 
 for (const what of ["pause", "ended"]) {
     $("player").addEventListener(what, function () {
+
+        // The end of the song with Loop on, before the look at every
+        // screen frame saw it coming: on from the start
+        if (what === "ended" && loopSpan()) {
+            this.currentTime = loopSpan()[0];
+            this.play().catch(fail);
+
+            return;
+        }
+
         check.stopAt = null;
         S.playing = false;
         $("play").textContent = "Play";
@@ -10161,22 +10287,56 @@ $("auto").addEventListener("change", function () {
         return (ev.clientX - r.left) / r.width * (S.song ? S.song.length : 0);
     };
 
+    // With Shift held: the part to play over and over is marked, from
+    // where the pointer went down to where it is; the playhead stays
+    let marking = null;
+
     box.addEventListener("pointerdown", function (ev) {
+
+        if (!S.song) {
+            return;
+        }
+
+        // (held by the timeline where the browser lets it be; where not,
+        // the pointer is followed while it is over the timeline)
+        try {
+            box.setPointerCapture(ev.pointerId);
+        } catch (err) {
+            down = false;
+        }
+
+        if (ev.shiftKey) {
+            marking = at(ev);
+
+            return;
+        }
+
         down = true;
-        box.setPointerCapture(ev.pointerId);
         S.time = Math.max(0, at(ev));
         showTime();
     });
     box.addEventListener("pointermove", function (ev) {
 
-        if (down) {
+        if (marking !== null) {
+            loopMark(marking, at(ev));
+        } else if (down) {
             S.time = Math.max(0, Math.min(S.song.length, at(ev)));
             showTime();
         }
     });
     box.addEventListener("pointerup", function (ev) {
+
+        if (marking !== null) {
+            loopMark(marking, at(ev));
+            marking = null;
+        } else if (down) {
+            down = false;
+            seek(at(ev));
+        }
+    });
+    box.addEventListener("pointercancel", function () {
+        marking = null;
         down = false;
-        seek(at(ev));
     });
 }());
 
@@ -10518,6 +10678,23 @@ document.addEventListener("keydown", function (ev) {
         return;
     }
 
+    // I and O: the part to play over and over starts, or ends, where the
+    // playhead is (as in a film cutting program); the other end stays, or
+    // is the song's start or end
+    if ((ev.key === "i" || ev.key === "o") && S.song && !typing && !ev.ctrlKey && !ev.metaKey && !ev.altKey
+        && !ev.target.isContentEditable && !document.querySelector("dialog[open]")) {
+        ev.preventDefault();
+        const now = S.playing ? $("player").currentTime : S.time;
+
+        if (ev.key === "i") {
+            loopMark(now, LOOP.to !== null && LOOP.to > now ? LOOP.to : S.song.length);
+        } else {
+            loopMark(LOOP.from !== null && LOOP.from < now ? LOOP.from : 0, now);
+        }
+
+        return;
+    }
+
     if (ev.key === " " && S.song && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "BUTTON" && tag !== "SELECT") {
 
         // A rendered video has the key for itself: the one in focus, or on
@@ -10602,6 +10779,7 @@ listen();
         $("boxesOn").checked = localStorage.getItem("mvg.boxes") !== "0";
         $("starsOn").checked = localStorage.getItem("mvg.starsPoint") !== "0";
         $("snapOn").checked = localStorage.getItem("mvg.snap") !== "0";
+        $("loopOn").checked = localStorage.getItem("mvg.loop") === "1";
         $("snapOnPoster").checked = $("snapOn").checked;
         $("liveOn").checked = localStorage.getItem("mvg.live") === "1";
         $("videoOn").checked = localStorage.getItem("mvg.video") === "1";

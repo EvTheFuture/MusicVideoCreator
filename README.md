@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.89, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.90, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -159,6 +159,12 @@ always the current one.
   sizing by the corner square, and for the beat lights' boxes and their edges. "Snap" under the
   preview turns it off; Shift held while dragging leaves it out for that once. Dragging the
   title takes the by-line with it, frame and all; the by-line's own frame moves it alone.
+- Loop: with "Loop" beside the player's clock on, playing starts over when it comes to the end
+  of the song, and goes on until it is paused: for watching the live video or the lights while
+  settings are tried. A part of the song is played over and over instead when one is marked:
+  drag over the timeline with Shift held, or press I and O to put the part's start and end
+  where the playhead is. The part shows as a band on the timeline and as its times beside Loop,
+  where a click takes it away again. Marking a part turns Loop on.
   "Save thumbnail" writes `poster.jpg` in the song's folder, "Save three layouts to test" one file per
   layout for YouTube Studio's thumbnail test. The settings are kept with the song.
 - **Templates** (beside the list of songs, or "Give a template" in a song's menu): keep the open

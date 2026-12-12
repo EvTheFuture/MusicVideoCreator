@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.90 (2026-12-12)
+
+- GUI: Loop. Playing starts over at the end of the song, or of a part of it marked on the
+  timeline (Shift and drag, or the I and O keys at the playhead), and so goes on while settings
+  are tried in the live video or with the lights live.
+
 ## 0.9.89 (2026-12-12)
 
 - Cover pulse: `--pulse` has the cover pulse on kicks without a glow too; it came only with the
