@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.87 (2026-12-12)
+
+- GUI: snapping. What is dragged in the preview or on the thumbnail lines up with the other
+  things and the picture: edges and middles go to edges and middles that are near, any to any,
+  and a line with marks and words shows what met what. For moving, for sizing, and for the beat
+  lights' boxes and their edges. "Snap" turns it off, Shift while dragging leaves it out once.
+- GUI: while the title is dragged the by-line's frame goes with it, as the by-line does.
+- GUI: a place set by dragging is kept to a ten thousandth of the frame (it was a thousandth,
+  two pixels of a 1080p video), so what lines up in the preview lines up in the video.
+
 ## 0.9.86 (2026-12-12)
 
 - Beat lights: `--beats-life-distance` (in the GUI "Life by distance") lets a light live by how

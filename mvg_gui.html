@@ -621,6 +621,52 @@ h1, h2, h3 {
     box-shadow: 0 0 0 1.5px rgba(15, 20, 27, 0.7), inset 0 0 0 1.5px rgba(15, 20, 27, 0.7);
 }
 
+/* Where things line up while one is dragged (see snapping): the line, a
+   mark on each thing on it, and what met what */
+.snapLines {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.snapLine {
+    position: absolute;
+    background: #ff5fd2;
+    box-shadow: 0 0 0 0.5px rgba(15, 20, 27, 0.55);
+}
+
+.snapLine.x {
+    width: 1px;
+}
+
+.snapLine.y {
+    height: 1px;
+}
+
+.snapDot {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    margin: -3.5px 0 0 -3.5px;
+    transform: rotate(45deg);
+    background: #ff5fd2;
+    box-shadow: 0 0 0 1px rgba(15, 20, 27, 0.55);
+}
+
+.snapName {
+    position: absolute;
+    padding: 1px 6px 2px;
+    border-radius: 4px;
+    background: #ff5fd2;
+    color: #10151c;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
 .moveGrip.point .pointName {
     position: absolute;
     left: 50%;
@@ -2452,6 +2498,7 @@ dialog p {
                 <div class="moveGrip" data-part="artist" hidden title="Drag the by-line to move it for itself. A double click puts it back under the title"></div>
                 <div class="moveGrip round" data-part="vinyl" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
                 <div class="moveGrip" data-part="viz" hidden title="Drag the spectrum to move it, the square at its corner to make it wider and higher. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
+                <div class="snapLines" id="snapVideo"></div>
                 <div id="boxes" hidden>
                     <canvas id="boxFlow"></canvas>
                 </div>
@@ -2470,6 +2517,7 @@ dialog p {
                 <span id="lineNow"></span>
                 <label id="videoLabel" title="The whole video in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the glow, the lyrics and the beat lights as the video has them, seen and heard without rendering. Settings change it after a moment. Drawn by this browser at the preview's size, so how smoothly it runs is the browser's doing, not the video's"><input type="checkbox" id="videoOn"> Video live</label>
                 <label id="liveLabel" hidden title="The beat lights alone in the preview's place, moving with the song as it plays: how they go with the music, seen and heard without rendering. Drawn as in the video, at the places of the last preview; settings and the boxes change them at once. With the lyric drum over them where the video has lyrics"><input type="checkbox" id="liveOn"> Lights live</label>
+                <label id="snapLabel" title="What is dragged in the preview lines up with the other things and the picture: its edges and middle go to edges and middles that are near, any of them to any, and a line shows what met what. Shift held while dragging: not for this once"><input type="checkbox" id="snapOn" checked> Snap</label>
                 <label id="starsLabel" hidden title="Draws a ring over the preview at the place the stars come from, to drag anywhere on the picture (a double click puts it back at the cover's middle). Only the drawing: the stars come from there whether it is shown or not"><input type="checkbox" id="starsOn" checked> Show the stars' point</label>
                 <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
                 <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way. Of the pair touched last, where there are several">Swap start and end</button>
@@ -2593,6 +2641,7 @@ dialog p {
                     <div id="posterBig">
                         <img id="posterShot" alt="The thumbnail as it will be saved">
                         <span class="note" id="posterNote">No thumbnail drawn yet</span>
+                        <div class="snapLines" id="snapPoster"></div>
                         <div class="moveGrip" data-poster="words" hidden title="Drag the words to move them, a by-line under or over them along; the square at the corner sizes them. A double click puts them back where and as large as they are unless said"><span class="grip"></span></div>
                         <div class="moveGrip" data-poster="cover" hidden title="Drag the cover to move it, the square at its corner to size it. A double click puts it back"><span class="grip"></span></div>
                         <div class="moveGrip" data-poster="artist" hidden title="Drag the by-line to move it for itself, the square at its corner to size it. A double click puts it back"><span class="grip"></span></div>
@@ -2602,6 +2651,7 @@ dialog p {
                         <img id="posterPhone" alt="The thumbnail at the size of a phone's feed">
                         <span class="dim">As small as in a phone's feed: still readable?</span>
                         <label><input type="checkbox" id="posterBadge" checked> Show YouTube's length badge</label>
+                        <label title="What is dragged on the thumbnail lines up with the other things and the picture: edges and middles go to edges and middles that are near, and a line shows what met what. Shift held while dragging: not for this once"><input type="checkbox" id="snapOnPoster" checked> Snap when dragging</label>
                         <button class="btn" type="button" id="posterPickTop" title="Drag a frame over the picture: the part of it the thumbnail shows">Choose the part shown</button>
                     </div>
                 </div>
@@ -4099,6 +4149,25 @@ const POSTER_MOVERS = {
     avatar: { x: "avatarRight", y: "avatarDown", size: "avatarSize", least: 30, most: 400, step: 1 },
 };
 const PGRIP = { held: null, wait: {} };
+const POSTER_NAMES = { words: "the words", cover: "the cover", artist: "the by-line",
+                       avatar: "the creator's picture" };
+
+// What a thing dragged on the thumbnail can line up with: the picture and
+// the other things on it
+function snapTargetsPoster(except) {
+
+    const out = [{ name: "the picture", box: [0, 0, $("posterBig").clientWidth, $("posterBig").clientHeight] }];
+
+    for (const part of Object.keys(POSTER_MOVERS)) {
+        const shown = part === except ? null : posterPart(part);
+
+        if (shown) {
+            out.push({ name: POSTER_NAMES[part], box: PGRIP.wait[part] ? PGRIP.wait[part].now : shown });
+        }
+    }
+
+    return out;
+}
 
 // Where the picture shown has a thing: left, top, width and height in the
 // large thumbnail, px, or null when it is not in it
@@ -4166,6 +4235,8 @@ function posterDrag(ev) {
     }
 
     held.moved = true;
+    const targets = snapWanted(ev) ? snapTargetsPoster(held.part) : null;
+    let guides = [];
 
     if (held.sizing) {
         // By how far the pointer is from the thing's middle, against where
@@ -4175,13 +4246,33 @@ function posterDrag(ev) {
         const cx = held.from[0] + held.from[2] / 2;
         const cy = held.from[1] + held.from[3] / 2;
         const far = Math.hypot(ev.clientX - box.left - cx, ev.clientY - box.top - cy);
-        held.times = Math.max(mover.least / held.size, Math.min(mover.most / held.size,
-                                                                 far / Math.hypot(held.from[2] / 2, held.from[3] / 2)));
+        const within = function (times) {
+            return Math.max(mover.least / held.size, Math.min(mover.most / held.size, times));
+        };
+        held.times = within(far / Math.hypot(held.from[2] / 2, held.from[3] / 2));
+
+        if (targets) {
+            const snapped = snapTimes(held.from, held.times, targets, ["x", "y"]);
+
+            if (within(snapped.times) === snapped.times) {
+                held.times = snapped.times;
+                guides = snapped.guides;
+            }
+        }
+
         held.now = [cx - held.from[2] * held.times / 2, cy - held.from[3] * held.times / 2,
                     held.from[2] * held.times, held.from[3] * held.times];
     } else {
         held.now = [held.from[0] + ev.clientX - held.x, held.from[1] + ev.clientY - held.y, held.from[2], held.from[3]];
+
+        if (targets) {
+            const snapped = snapMove(held.now, targets);
+            held.now = snapped.box;
+            guides = snapped.guides;
+        }
     }
+
+    snapShow("poster", guides);
 }
 
 function posterDrop() {
@@ -4194,6 +4285,7 @@ function posterDrop() {
 
     PGRIP.held = null;
     held.el.classList.remove("held");
+    snapShow("poster", []);
     window.removeEventListener("pointermove", posterDrag);
     window.removeEventListener("pointerup", posterDrop);
     window.removeEventListener("pointercancel", posterDrop);
@@ -6587,6 +6679,10 @@ $("boxesRemove").addEventListener("click", function () {
         const b = LB.edit[d.pair][d.which];
         const keep = 0.03;
 
+        // What the box can line up with: all but itself
+        const targets = d.kind !== "point" && snapWanted(ev) ? snapTargetsVideo([d.pair + ":" + d.which]) : null;
+        let guides = [];
+
         if (d.kind === "point") {
             const at = LB.edit[d.pair][d.which + "At"];
 
@@ -6598,8 +6694,18 @@ $("boxesRemove").addEventListener("click", function () {
                 at[1] = Math.max(0, Math.min(1, ((ev.clientY - r.top) / r.height - b[1]) / b[3]));
             }
         } else if (d.kind === "move") {
-            b[0] = Math.max(keep - b[2], Math.min(1 - keep, d.box[0] + dx));
-            b[1] = Math.max(keep - b[3], Math.min(1 - keep, d.box[1] + dy));
+            b[0] = d.box[0] + dx;
+            b[1] = d.box[1] + dy;
+
+            if (targets) {
+                const snapped = snapMove([b[0] * r.width, b[1] * r.height, b[2] * r.width, b[3] * r.height], targets);
+                b[0] = snapped.box[0] / r.width;
+                b[1] = snapped.box[1] / r.height;
+                guides = snapped.guides;
+            }
+
+            b[0] = Math.max(keep - b[2], Math.min(1 - keep, b[0]));
+            b[1] = Math.max(keep - b[3], Math.min(1 - keep, b[1]));
         } else {
 
             // An edge goes no further than the one across from it
@@ -6616,8 +6722,52 @@ $("boxesRemove").addEventListener("click", function () {
             } else if (d.grip.includes("s")) {
                 b[3] = Math.max(0, d.box[3] + dy);
             }
+
+            // The edges that are moved, each to a line near it
+            if (targets) {
+                const px = function () {
+                    return [b[0] * r.width, b[1] * r.height, b[2] * r.width, b[3] * r.height];
+                };
+                const right = d.box[0] + d.box[2];
+                const bottom = d.box[1] + d.box[3];
+
+                if (d.grip.includes("w")) {
+                    const hit = snapEdge(b[0] * r.width, "left edge", "x", targets, px());
+
+                    if (hit && hit.at / r.width <= right) {
+                        b[0] = hit.at / r.width;
+                        b[2] = right - b[0];
+                        guides.push(hit.guide);
+                    }
+                } else if (d.grip.includes("e")) {
+                    const hit = snapEdge((b[0] + b[2]) * r.width, "right edge", "x", targets, px());
+
+                    if (hit && hit.at / r.width >= b[0]) {
+                        b[2] = hit.at / r.width - b[0];
+                        guides.push(hit.guide);
+                    }
+                }
+
+                if (d.grip.includes("n")) {
+                    const hit = snapEdge(b[1] * r.height, "top", "y", targets, px());
+
+                    if (hit && hit.at / r.height <= bottom) {
+                        b[1] = hit.at / r.height;
+                        b[3] = bottom - b[1];
+                        guides.push(hit.guide);
+                    }
+                } else if (d.grip.includes("s")) {
+                    const hit = snapEdge((b[1] + b[3]) * r.height, "bottom", "y", targets, px());
+
+                    if (hit && hit.at / r.height >= b[1]) {
+                        b[3] = hit.at / r.height - b[1];
+                        guides.push(hit.guide);
+                    }
+                }
+            }
         }
 
+        snapShow("video", guides);
         placeBoxes();
     });
 
@@ -6627,6 +6777,7 @@ $("boxesRemove").addEventListener("click", function () {
             if (LB.drag) {
                 const moved = LB.drag.was !== JSON.stringify(LB.edit);
                 LB.drag = null;
+                snapShow("video", []);
 
                 // A click alone changes nothing
                 if (moved) {
@@ -6655,6 +6806,15 @@ $("boxesRemove").addEventListener("click", function () {
     $("starsOn").addEventListener("change", function () {
         localStorage.setItem("mvg.starsPoint", this.checked ? "1" : "0");
     });
+
+    // Snapping is one choice, offered at the preview and at the thumbnail
+    for (const id of ["snapOn", "snapOnPoster"]) {
+        $(id).addEventListener("change", function () {
+            localStorage.setItem("mvg.snap", this.checked ? "1" : "0");
+            $("snapOn").checked = this.checked;
+            $("snapOnPoster").checked = this.checked;
+        });
+    }
 
     // The preview changes size with the window: the ways are drawn anew
     new ResizeObserver(function () {
@@ -6833,6 +6993,215 @@ $("liveOn").addEventListener("change", function () {
     liveAsk();
 });
 
+// ---------------------------------------------------------------- snapping
+
+// What is dragged in a picture (the preview's things and the lights'
+// boxes, the thumbnail's things) lines up with what else is there: when
+// its left edge, middle or right edge comes within SNAP_REACH px of the
+// left edge, middle or right edge of another thing or of the picture
+// itself, it goes there, and so up and down with tops, middles and
+// bottoms. Any of the three with any of the three, so a left edge can be
+// put at a right edge. A line is drawn where things line up, through all
+// of them, with a mark on each and what met what in words.
+// A thing is given as its name and box (left, top, width, height, px in
+// its picture); a place without a size, as the stars' point, has its
+// middle only (point). Snap under the picture turns it off, as does Shift
+// held while dragging
+const SNAP_REACH = 7;
+
+function snapWanted(ev) {
+
+    return $("snapOn").checked && !ev.shiftKey;
+}
+
+// The lines a box can line up by, across (x) and up and down (y)
+function snapLinesOf(box, point) {
+
+    const x = [{ at: box[0] + box[2] / 2, name: "middle" }];
+    const y = [{ at: box[1] + box[3] / 2, name: "middle" }];
+
+    if (!point) {
+        x.push({ at: box[0], name: "left edge" }, { at: box[0] + box[2], name: "right edge" });
+        y.push({ at: box[1], name: "top" }, { at: box[1] + box[3], name: "bottom" });
+    }
+
+    return { x: x, y: y };
+}
+
+// The nearest line of the other things to one of these lines (mine),
+// within reach: how far it is (d), which met which and whose it is. Of two
+// as near, an edge with the same edge or a middle with a middle
+function snapNearest(mine, targets, axis) {
+
+    let best = null;
+
+    for (const target of targets) {
+
+        for (const theirs of snapLinesOf(target.box, target.point)[axis]) {
+
+            for (const one of mine) {
+                const d = theirs.at - one.at;
+                const same = one.name === theirs.name;
+
+                if (Math.abs(d) <= SNAP_REACH && (!best || Math.abs(d) < Math.abs(best.d) - 0.25 ||
+                                                   (Math.abs(d) < Math.abs(best.d) + 0.25 && same && !best.same))) {
+                    best = { d: d, mine: one, theirs: theirs, target: target, same: same };
+                }
+            }
+        }
+    }
+
+    return best;
+}
+
+// The line to draw for a meeting: where it is, from where to where it
+// runs (over the thing dragged, as it then lies, and every thing that has
+// a line there), the marks on it and its words
+function snapGuide(axis, hit, box, targets) {
+
+    const at = hit.theirs.at;
+    const o = axis === "x" ? 1 : 0;
+    let from = box[o];
+    let to = box[o] + box[o + 2];
+    const dots = [box[o] + box[o + 2] / 2];
+
+    for (const target of targets) {
+        const there = snapLinesOf(target.box, target.point)[axis].some(function (line) {
+            return Math.abs(line.at - at) < 0.6;
+        });
+
+        if (there) {
+            from = Math.min(from, target.box[o]);
+            to = Math.max(to, target.box[o] + target.box[o + 2]);
+            dots.push(target.box[o] + target.box[o + 2] / 2);
+        }
+    }
+
+    return { axis: axis, at: at, from: from, to: to, dots: dots,
+             name: hit.mine.name.charAt(0).toUpperCase() + hit.mine.name.slice(1) + " to " + hit.theirs.name
+                   + " of " + hit.target.name };
+}
+
+// A box being moved: where it goes when it lines up, and the lines for it
+function snapMove(box, targets, point) {
+
+    const out = box.slice();
+    const hits = {};
+
+    for (const axis of ["x", "y"]) {
+        hits[axis] = snapNearest(snapLinesOf(box, point)[axis], targets, axis);
+
+        if (hits[axis]) {
+            out[axis === "x" ? 0 : 1] += hits[axis].d;
+        }
+    }
+
+    return { box: out, guides: ["x", "y"].filter(function (axis) {
+        return hits[axis];
+    }).map(function (axis) {
+        return snapGuide(axis, hits[axis], out, targets);
+    }) };
+}
+
+// One edge being moved (a box made wider or higher by it): where the edge
+// goes, and the line for it; null when nothing is near
+function snapEdge(at, name, axis, targets, box) {
+
+    const hit = snapNearest([{ at: at, name: name }], targets, axis);
+
+    return hit ? { at: hit.theirs.at, guide: snapGuide(axis, hit, box, targets) } : null;
+}
+
+// A box being sized around its middle (from: as it was, times: how many
+// times that across and down): the times at which one of its edges lines
+// up, on the axes given, and the lines for it
+function snapTimes(from, times, targets, axes) {
+
+    const cx = from[0] + from[2] / 2;
+    const cy = from[1] + from[3] / 2;
+    let best = null;
+
+    for (const axis of axes) {
+        const mid = axis === "x" ? cx : cy;
+        const half = (axis === "x" ? from[2] : from[3]) / 2;
+
+        if (half <= 0) {
+            continue;
+        }
+
+        for (const target of targets) {
+
+            for (const theirs of snapLinesOf(target.box, target.point)[axis]) {
+                const t = Math.abs(theirs.at - mid) / half;
+                const off = Math.abs(t - times) * half;
+
+                if (t > 0 && off <= SNAP_REACH && (!best || off < best.off)) {
+                    const name = axis === "x" ? (theirs.at < mid ? "left edge" : "right edge")
+                        : (theirs.at < mid ? "top" : "bottom");
+                    best = { off: off, times: t, axis: axis,
+                             hit: { mine: { name: name }, theirs: theirs, target: target } };
+                }
+            }
+        }
+    }
+
+    if (!best) {
+        return { times: times, guides: [] };
+    }
+
+    const box = [cx - from[2] * best.times / 2, cy - from[3] * best.times / 2, from[2] * best.times,
+                 from[3] * best.times];
+
+    return { times: best.times, guides: [snapGuide(best.axis, best.hit, box, targets)] };
+}
+
+// The lines drawn over a picture (video: the preview, poster: the
+// thumbnail), or none
+function snapShow(space, guides) {
+
+    const view = $(space === "poster" ? "snapPoster" : "snapVideo");
+    const wide = view.clientWidth;
+    const high = view.clientHeight;
+    view.replaceChildren();
+
+    for (const guide of guides || []) {
+        const x = guide.axis === "x";
+        const line = h("div", { class: "snapLine " + guide.axis });
+        line.style.left = (x ? guide.at : guide.from) + "px";
+        line.style.top = (x ? guide.from : guide.at) + "px";
+        line.style[x ? "height" : "width"] = Math.max(1, guide.to - guide.from) + "px";
+        view.append(line);
+
+        for (const dot of guide.dots) {
+            const mark = h("div", { class: "snapDot" });
+            mark.style.left = (x ? guide.at : dot) + "px";
+            mark.style.top = (x ? dot : guide.at) + "px";
+            view.append(mark);
+        }
+
+        // Its words at the line's end, off the things on it where there
+        // is room: over the top of an upright line, or under its foot;
+        // after the right end of a level one, or before its left end
+        const name = h("div", { class: "snapName" }, guide.name);
+        view.append(name);
+        const nw = name.offsetWidth;
+        const nh = name.offsetHeight;
+        let nx;
+        let ny;
+
+        if (x) {
+            nx = guide.at - nw / 2;
+            ny = guide.from - nh - 6 >= 2 ? guide.from - nh - 6 : guide.to + 6;
+        } else {
+            nx = guide.to + 8 + nw <= wide - 2 ? guide.to + 8 : guide.from - nw - 8;
+            ny = guide.at - nh / 2;
+        }
+
+        name.style.left = Math.max(2, Math.min(wide - nw - 2, nx)) + "px";
+        name.style.top = Math.max(2, Math.min(high - nh - 2, ny)) + "px";
+    }
+}
+
 // ---------------------------------------------------------------- moving things in the preview
 
 // The cover, the title, the by-line and the record (Instead of lyrics:
@@ -6853,6 +7222,45 @@ const MOVERS = {
     viz: { x: "viz_x", y: "viz_y", per: "part", wide: "viz_width", high: "viz_height" }
 };
 const GRIP = { held: null, wait: {} };
+const MOVER_NAMES = { cover: "the cover", stars: "the stars' point", title: "the title", artist: "the by-line",
+                     vinyl: "the record", viz: "the spectrum" };
+
+// What a thing dragged in the preview can line up with: the picture
+// itself, the things that can be moved and the lights' boxes while they
+// are drawn. All but those named (a thing itself, or "pair:box" of the
+// lights' boxes, as "0:from")
+function snapTargetsVideo(except) {
+
+    const wide = $("monitor").clientWidth;
+    const high = $("monitor").clientHeight;
+    const out = [{ name: "the picture", box: [0, 0, wide, high] }];
+
+    for (const part of Object.keys(MOVERS)) {
+        const shown = except.includes(part) || (part === "stars" && !$("starsOn").checked) ? null : partShown(part);
+
+        if (shown) {
+            out.push({ name: MOVER_NAMES[part], box: GRIP.wait[part] ? GRIP.wait[part].now : shown.box,
+                       point: part === "stars" });
+        }
+    }
+
+    if (!$("boxes").hidden && LB.edit) {
+        LB.edit.forEach(function (pair, i) {
+
+            for (const which of ["from", "to"]) {
+
+                if (!except.includes(i + ":" + which)) {
+                    const b = pair[which];
+                    out.push({ name: "the lights' " + (which === "from" ? "start" : "end") + " box"
+                                     + (LB.edit.length > 1 ? " " + (i + 1) : ""),
+                               box: [b[0] * wide, b[1] * high, b[2] * wide, b[3] * high] });
+                }
+            }
+        });
+    }
+
+    return out;
+}
 
 // What the picture shown says of a thing: its left, top, width and height
 // in the preview, px (and the record's size as set), null when it is not
@@ -6909,6 +7317,19 @@ function placeGrips() {
         const held = GRIP.held && GRIP.held.part === part ? GRIP.held : null;
         let at = held ? held.now : GRIP.wait[part] ? GRIP.wait[part].now : shown ? shown.box : null;
 
+        // The by-line goes with the title: its frame too, while the title
+        // is dragged and until the picture with the title's new place is
+        // there
+        const lead = part === "artist" && at && !held && !GRIP.wait.artist
+            ? (GRIP.held && GRIP.held.part === "title" && !GRIP.held.sizing ? GRIP.held : GRIP.wait.title) : null;
+
+        if (lead) {
+            at = [at[0] + lead.now[0] - lead.from[0], at[1] + lead.now[1] - lead.from[1], at[2], at[3]];
+            el.classList.toggle("held", lead === GRIP.held);
+        } else if (part === "artist" && !held) {
+            el.classList.remove("held");
+        }
+
         // The stars' point is drawn while it is asked for (Show the stars'
         // point, offered while there are stars)
         if (part === "stars") {
@@ -6943,6 +7364,12 @@ function gripDrag(ev) {
 
     held.moved = true;
 
+    // What it can line up with: not itself, nor the by-line when it is
+    // the title, which takes the by-line along
+    const targets = snapWanted(ev) ? snapTargetsVideo(held.part === "title" ? ["title", "artist"] : [held.part])
+        : null;
+    let guides = [];
+
     if (held.sizing && held.sizes) {
         // Wider and higher each for itself, by how far the pointer is from
         // the thing's middle across and up and down: the middle stays
@@ -6954,6 +7381,16 @@ function gripDrag(ev) {
         };
         held.across = within(Math.abs(ev.clientX - box.left - cx) / (held.from[2] / 2), held.sizes[0]);
         held.down = within(Math.abs(ev.clientY - box.top - cy) / (held.from[3] / 2), held.sizes[1]);
+
+        if (targets) {
+            const across = snapTimes(held.from, held.across, targets, ["x"]);
+            const down = snapTimes(held.from, held.down, targets, ["y"]);
+            held.across = within(across.times, held.sizes[0]);
+            held.down = within(down.times, held.sizes[1]);
+            guides = (held.across === across.times ? across.guides : [])
+                .concat(held.down === down.times ? down.guides : []);
+        }
+
         held.now = [cx - held.from[2] * held.across / 2, cy - held.from[3] * held.down / 2,
                     held.from[2] * held.across, held.from[3] * held.down];
     } else if (held.sizing) {
@@ -6963,12 +7400,33 @@ function gripDrag(ev) {
         const cx = held.from[0] + held.from[2] / 2;
         const cy = held.from[1] + held.from[3] / 2;
         const far = Math.hypot(ev.clientX - box.left - cx, ev.clientY - box.top - cy);
-        held.times = Math.max(0.3 / held.size, Math.min(3 / held.size, far / (held.from[2] / 2 * Math.SQRT2)));
+        const within = function (times) {
+            return Math.max(0.3 / held.size, Math.min(3 / held.size, times));
+        };
+        held.times = within(far / (held.from[2] / 2 * Math.SQRT2));
+
+        if (targets) {
+            const snapped = snapTimes(held.from, held.times, targets, ["x", "y"]);
+
+            if (within(snapped.times) === snapped.times) {
+                held.times = snapped.times;
+                guides = snapped.guides;
+            }
+        }
+
         const side = held.from[2] * held.times;
         held.now = [cx - side / 2, cy - side / 2, side, side];
     } else {
         held.now = [held.from[0] + ev.clientX - held.x, held.from[1] + ev.clientY - held.y, held.from[2], held.from[3]];
+
+        if (targets) {
+            const snapped = snapMove(held.now, targets, held.part === "stars");
+            held.now = snapped.box;
+            guides = snapped.guides;
+        }
     }
+
+    snapShow("video", guides);
 }
 
 function gripDrop() {
@@ -6981,6 +7439,7 @@ function gripDrop() {
 
     GRIP.held = null;
     held.el.classList.remove("held");
+    snapShow("video", []);
     window.removeEventListener("pointermove", gripDrag);
     window.removeEventListener("pointerup", gripDrop);
     window.removeEventListener("pointercancel", gripDrop);
@@ -6997,8 +7456,12 @@ function gripDrop() {
     const values = {};
 
     if (mover.per === "part") {
-        values[mover.x] = Math.round(Math.max(-1, Math.min(1, (Number(S.settings[mover.x]) || 0) + dx / w)) * 1000) / 1000;
-        values[mover.y] = Math.round(Math.max(-1, Math.min(1, (Number(S.settings[mover.y]) || 0) + dy / h)) * 1000) / 1000;
+        // (to a ten thousandth of the frame, a fifth of a pixel of the
+        // video, so what was lined up in the preview is in the video)
+        values[mover.x] = Math.round(Math.max(-1, Math.min(1, (Number(S.settings[mover.x]) || 0) + dx / w)) * 10000)
+                          / 10000;
+        values[mover.y] = Math.round(Math.max(-1, Math.min(1, (Number(S.settings[mover.y]) || 0) + dy / h)) * 10000)
+                          / 10000;
     } else {
         values[mover.x] = Math.round((Number(S.settings[mover.x]) || 0) + dx * 1080 / h);
         values[mover.y] = Math.round((Number(S.settings[mover.y]) || 0) + dy * 1080 / h);
@@ -7012,7 +7475,7 @@ function gripDrop() {
     }
 
     // (or, when the picture does not change for them, after a while)
-    GRIP.wait[held.part] = { now: held.now, was: held.was, until: Date.now() + 15000 };
+    GRIP.wait[held.part] = { now: held.now, from: held.from, was: held.was, until: Date.now() + 15000 };
     pickSet(values);
 }
 
@@ -10134,6 +10597,8 @@ listen();
         $("previewHeight").value = localStorage.getItem("mvg.height") || "720";
         $("boxesOn").checked = localStorage.getItem("mvg.boxes") !== "0";
         $("starsOn").checked = localStorage.getItem("mvg.starsPoint") !== "0";
+        $("snapOn").checked = localStorage.getItem("mvg.snap") !== "0";
+        $("snapOnPoster").checked = $("snapOn").checked;
         $("liveOn").checked = localStorage.getItem("mvg.live") === "1";
         $("videoOn").checked = localStorage.getItem("mvg.video") === "1";
         $("sortSongs").value = localStorage.getItem("mvg.sort") || "title";

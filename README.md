@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.86, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.87, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -150,6 +150,15 @@ always the current one.
   The square at a frame's corner sizes the thing around its middle: the words (30 % to 200 % of
   the largest that fits, on the lines they have), the by-line's text, the creator's picture and
   the cover. A larger creator's picture takes more room from the words, as its Size always did.
+- Snapping: what is dragged in the preview or on the thumbnail lines up with what else is there.
+  When its left edge, middle or right edge comes within a few pixels of the left edge, middle or
+  right edge of another thing, or of the picture itself, it goes there, and so up and down with
+  tops, middles and bottoms: any of the three with any of the three, so a left edge can sit at a
+  right edge. A line shows where things line up, through all of them, with a mark on each and
+  what met what in words ("Left edge to left edge of the title"). It holds for moving, for
+  sizing by the corner square, and for the beat lights' boxes and their edges. "Snap" under the
+  preview turns it off; Shift held while dragging leaves it out for that once. Dragging the
+  title takes the by-line with it, frame and all; the by-line's own frame moves it alone.
   "Save thumbnail" writes `poster.jpg` in the song's folder, "Save three layouts to test" one file per
   layout for YouTube Studio's thumbnail test. The settings are kept with the song.
 - **Templates** (beside the list of songs, or "Give a template" in a song's menu): keep the open
