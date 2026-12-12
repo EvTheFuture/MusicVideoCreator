@@ -7848,7 +7848,11 @@ function ruleHolds(rule) {
                 v = S.byDest[key].default;
             }
 
-            const is = Array.isArray(want) ? want.includes(String(v)) : String(v) === String(want);
+            // (of several things at once, as what is there instead of
+            // lyrics: whether the one asked about is among them)
+            const is = Array.isArray(v) ? (Array.isArray(want) ? want : [want]).some(function (one) {
+                return v.includes(String(one));
+            }) : Array.isArray(want) ? want.includes(String(v)) : String(v) === String(want);
 
             if (test === "is") {
                 return is;
@@ -7875,16 +7879,16 @@ function ruleHolds(rule) {
 
 // The panel under the title as the video will have it, as mvg_drum.py
 // chooses it: the drum wherever lyrics are shown (timed, and Lyrics on),
-// else the one chosen instead of lyrics, auto being the record
+// else what is chosen instead of lyrics, one thing or several, or none
 function panelNow() {
 
-    const chosen = valueOf("panel") || "auto";
+    const chosen = valueOf("panel") || [];
 
     if (S.lines && S.lines.length && !valueOf("no_lyrics")) {
-        return "drum";
+        return ["drum"];
     }
 
-    return chosen === "auto" ? "vinyl" : chosen === "drum" ? "none" : chosen;
+    return chosen.length ? chosen : ["none"];
 }
 
 function showTimeline() {
@@ -8031,7 +8035,7 @@ function control(item) {
         const seg = h("div", { class: "seg" });
 
         for (const choice of item.choices) {
-            seg.append(h("button", { type: "button", text: choice,
+            seg.append(h("button", { type: "button", text: choiceName(item, choice) || choice, "data-v": choice,
                                      "aria-pressed": value.includes(choice) ? "true" : "false", onclick: function () {
                 const now = valueOf(item.dest);
                 const next = item.choices.filter(function (c) {
@@ -8046,7 +8050,7 @@ function control(item) {
                 setValue(item.dest, next);
 
                 for (const b of seg.children) {
-                    b.setAttribute("aria-pressed", next.includes(b.textContent) ? "true" : "false");
+                    b.setAttribute("aria-pressed", next.includes(b.dataset.v) ? "true" : "false");
                 }
             } }));
         }

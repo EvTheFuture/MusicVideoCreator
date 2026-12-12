@@ -136,6 +136,25 @@ body {
     display: none;
 }
 
+/* What is there instead of lyrics (--panel). One thing: as if it stood in
+   the panel itself. Several (.several): all in the one place under the
+   title, over each other, their middles at one height; the record and the
+   large spectrum are moved and sized from there */
+#instead {
+    display: contents;
+}
+
+#instead.several {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    align-items: center;
+}
+
+#instead.several > * {
+    grid-area: 1 / 1;
+}
+
 #words {
     font-weight: 600;
     line-height: 1.3;
@@ -199,10 +218,12 @@ body {
     <div id="artist"><img id="avatar"><span id="artistName"></span></div>
     <div id="lightsAt"><canvas id="lights"></canvas></div>
     <div id="roll" class="lyricRoll"></div>
-    <canvas id="vinyl"></canvas>
-    <canvas id="viz"></canvas>
-    <canvas id="staff"></canvas>
-    <div id="words"></div>
+    <div id="instead">
+        <canvas id="vinyl"></canvas>
+        <canvas id="viz"></canvas>
+        <canvas id="staff"></canvas>
+        <div id="words"></div>
+    </div>
 </div>
 <div id="time"></div>
 <div id="intro">
@@ -257,6 +278,16 @@ const coverCx = coverX + coverW / 2;
 const coverCy = coverY + coverH / 2;
 const panelX = coverAtX + coverW + Math.round(W * 0.05);
 const panelW = W - panelX - Math.round(W * 0.04);
+
+// What is there instead of lyrics (--panel): any of the record (vinyl),
+// the large spectrum (visualizer), the notes and the words, one or several
+// together (see #instead)
+function panelHas(kind) {
+
+    return CFG.panels.includes(kind);
+}
+
+document.getElementById("instead").classList.toggle("several", CFG.panels.length > 1);
 
 function place(el, x, y, w, h) {
 
@@ -577,7 +608,7 @@ const vinylR = Math.round(vinylAs * (CFG.vinylSize || 1));
 const vinylPad = Math.round(vinylR * 0.12);
 let grooves = null;
 
-if (CFG.panel === "vinyl") {
+if (panelHas("vinyl")) {
     vinyl.style.display = "block";
     vinyl.style.position = "relative";
     vinyl.style.left = Math.round((CFG.vinylX || 0) * W) + "px";
@@ -871,7 +902,7 @@ const zg = viz.getContext("2d");
 // and --viz-height, and moved from there by --viz-x and --viz-y (parts of
 // the frame's width and height). Of another size it takes the room it
 // has unless said and grows about its middle
-if (CFG.panel === "visualizer") {
+if (panelHas("visualizer")) {
     const wide = panelW;
     const high = Math.round(H * 0.34);
     viz.style.display = "block";
@@ -953,7 +984,7 @@ function drawViz() {
 const wordsEl = document.getElementById("words");
 let wordsShown = -1;
 
-if (CFG.panel === "words") {
+if (panelHas("words")) {
     wordsEl.style.display = "block";
     wordsEl.style.fontSize = Math.round(CFG.lyricSize * 1.1) + "px";
     wordsEl.style.minHeight = (Math.round(CFG.lyricSize * 1.1) * 2.6) + "px";
@@ -1001,7 +1032,7 @@ let track = null;
 // bottom) instead of cut off at the panel's edge. No further than they
 // reach: every pixel of a canvas is cleared, kept and laid over the page
 // for each frame, also the empty ones
-const lit = CFG.panel === "notes" ? CFG.notesRhythm : !!CFG.beatsOn;
+const lit = panelHas("notes") ? CFG.notesRhythm : !!CFG.beatsOn;
 
 // The lights from one box of the frame to another (--beats-boxes) are
 // drawn on a canvas of their own under the cover, not in the panel
@@ -1102,7 +1133,7 @@ if (boxed) {
     }
 }
 
-if (CFG.panel === "notes") {
+if (panelHas("notes")) {
     staff.style.display = "block";
     staff.width = staffLeft + panelW + staffRight;
     staff.height = staffH + staffBelow;
@@ -2703,13 +2734,19 @@ function drawBeats(sec) {
 
 function drawPanel(sec) {
 
-    if (CFG.panel === "vinyl") {
+    if (panelHas("vinyl")) {
         drawVinyl(sec);
-    } else if (CFG.panel === "visualizer") {
+    }
+
+    if (panelHas("visualizer")) {
         drawViz();
-    } else if (CFG.panel === "notes") {
+    }
+
+    if (panelHas("notes")) {
         drawStaff(sec);
-    } else if (CFG.panel === "words") {
+    }
+
+    if (panelHas("words")) {
         drawWords(sec);
     }
 }
@@ -3174,7 +3211,7 @@ function textCalm(x) {
 }
 
 const fx = document.getElementById("fx");
-const fxOn = CFG.fx !== "none" || CFG.glow || hasRing;
+const fxOn = CFG.fx.length > 0 || CFG.glow || hasRing;
 fx.width = W;
 fx.height = H;
 fx.style.display = fxOn ? "block" : "none";
@@ -4542,7 +4579,7 @@ window.frame = async function (ms) {
 
     // The bars and the wave first where the moving background is to be
     // fainter under them, which goes by what they look like in this frame
-    const under = CFG.fx !== "none" && CFG.fxOverSpectrum < 1;
+    const under = CFG.fx.length > 0 && CFG.fxOverSpectrum < 1;
 
     if (under && (hasBars || hasWave)) {
         drawSpectrum();
@@ -4551,9 +4588,12 @@ window.frame = async function (ms) {
     if (fxOn) {
         g.clearRect(0, 0, W, H);
 
-        if (CFG.fx === "bokeh") {
+        // (both together: the stars over the bokeh)
+        if (CFG.fx.includes("bokeh")) {
             drawBokeh(ms / 1000);
-        } else if (CFG.fx === "stars") {
+        }
+
+        if (CFG.fx.includes("stars")) {
             drawStars(dt, true);
         }
 
@@ -4721,7 +4761,7 @@ window.warm = async function (i0, drawn) {
         if (i < full) {
             const dt = step(ms);
 
-            if (CFG.fx === "stars") {
+            if (CFG.fx.includes("stars")) {
                 drawStars(dt, false);
             }
         } else {
@@ -4779,7 +4819,7 @@ window.live = async function (sec) {
         for (let j = from; j < i; j++) {
             const dt = step(frameMs(j));
 
-            if (CFG.fx === "stars") {
+            if (CFG.fx.includes("stars")) {
                 drawStars(dt, false);
             }
         }
@@ -4826,13 +4866,13 @@ window.lightsLayout = function () {
     }
 
     // Where the stars come from: a small square about the place
-    if (CFG.fx === "stars") {
+    if (CFG.fx.includes("stars")) {
         const half = H * 0.022;
         out.parts.stars = [(starsX - half) / W, (starsY - half) / H, 2 * half / W, 2 * half / H];
     }
 
     // The large spectrum, with its width and height as they are set
-    if (CFG.panel === "visualizer") {
+    if (panelHas("visualizer")) {
         const z = viz.getBoundingClientRect();
         out.parts.viz = [z.left / W, z.top / H, z.width / W, z.height / H];
         out.vizSize = [CFG.vizWidth, CFG.vizHeight];
@@ -4845,7 +4885,7 @@ window.lightsLayout = function () {
     // The record: its middle and how far out it reaches, in parts of the
     // frame's width and height, and its size as it is set, for a handle
     // to move and size it by
-    if (CFG.panel === "vinyl") {
+    if (panelHas("vinyl")) {
         const v = vinyl.getBoundingClientRect();
         out.vinyl = { cx: (v.left + vinylPad + vinylR) / W, cy: (v.top + vinylPad + vinylR) / H, r: vinylR / H,
                       size: CFG.vinylSize || 1 };
@@ -4864,7 +4904,7 @@ window.lightsLayout = function () {
     }
 
     if (!boxed) {
-        const r = (CFG.panel === "notes" ? staff : lights).getBoundingClientRect();
+        const r = (panelHas("notes") ? staff : lights).getBoundingClientRect();
         out.area = { x: r.left + staffLeft, y: r.top, w: panelW, h: staffH, tall: staffTall, rhythmAt: staffRhythmAt,
                      clip: [r.left, r.top, r.width, r.height] };
     }

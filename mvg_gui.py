@@ -125,7 +125,8 @@ PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics"}
 
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
-         "stars_shape": ["streak", "round", "spark"],
+         "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh"],
+         "panel": ["vinyl", "visualizer", "notes", "words"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
          "beats_2_kinds": ["kick", "snare", "hat"], "beats_3_kinds": ["kick", "snare", "hat"],
          "beats_4_kinds": ["kick", "snare", "hat"]}
@@ -187,8 +188,8 @@ SHOWN = {
     "panel": when([("@lyrics", "off", None)], [("no_lyrics", "on", None)]),
     "intro": when([("no_intro", "off", None)]), "intro_length": when([("no_intro", "off", None)]),
     "time_position": TIME, "time_size": TIME, "time_x": TIME, "time_y": TIME,
-    "fx_speed": when([("fx", "not", "none")]), "fx_over_text": when([("fx", "not", "none")]),
-    "fx_over_spectrum": when([("fx", "not", "none"), ("spectrum", "any", None)]),
+    "fx_speed": when([("fx", "any", None)]), "fx_over_text": when([("fx", "any", None)]),
+    "fx_over_spectrum": when([("fx", "any", None), ("spectrum", "any", None)]),
     "glow_smooth": when([("glow", "on", None)]), "no_pulse": when([("glow", "on", None)]),
     "pulse_size": when([("glow", "on", None), ("no_pulse", "off", None)]),
     "pulse_on": when([("glow", "on", None), ("no_pulse", "off", None)]),
@@ -201,21 +202,21 @@ SHOWN = {
     "glow_color_3": when([("glow", "on", None), ("glow_colors", "is", "own")]),
     "glow_color_4": when([("glow", "on", None), ("glow_colors", "is", "own")]),
     "glow_turn": when([("glow", "on", None), ("glow_colors", "is", "own")]),
-    "stars_count": when([("fx", "is", "stars")]),
-    "stars_size": when([("fx", "is", "stars")]),
-    "stars_size_random": when([("fx", "is", "stars")]),
-    "stars_opacity": when([("fx", "is", "stars")]),
-    "stars_trail": when([("fx", "is", "stars")]),
-    "stars_trail_fade": when([("fx", "is", "stars")]),
-    "stars_x": when([("fx", "is", "stars")]), "stars_y": when([("fx", "is", "stars")]),
-    "stars_spread": when([("fx", "is", "stars")]), "stars_spread_y": when([("fx", "is", "stars")]),
-    "stars_hole": when([("fx", "is", "stars")]), "stars_arc": when([("fx", "is", "stars")]),
-    "stars_direction": when([("fx", "is", "stars")]),
-    "stars_shape": when([("fx", "is", "stars")]), "stars_react": when([("fx", "is", "stars")]),
-    "stars_color_1": when([("fx", "is", "stars")]),
-    "stars_color_2": when([("fx", "is", "stars")]),
-    "stars_color_mix": when([("fx", "is", "stars")]),
-    "stars_color_random": when([("fx", "is", "stars")]),
+    "stars_count": when([("fx", "has", "stars")]),
+    "stars_size": when([("fx", "has", "stars")]),
+    "stars_size_random": when([("fx", "has", "stars")]),
+    "stars_opacity": when([("fx", "has", "stars")]),
+    "stars_trail": when([("fx", "has", "stars")]),
+    "stars_trail_fade": when([("fx", "has", "stars")]),
+    "stars_x": when([("fx", "has", "stars")]), "stars_y": when([("fx", "has", "stars")]),
+    "stars_spread": when([("fx", "has", "stars")]), "stars_spread_y": when([("fx", "has", "stars")]),
+    "stars_hole": when([("fx", "has", "stars")]), "stars_arc": when([("fx", "has", "stars")]),
+    "stars_direction": when([("fx", "has", "stars")]),
+    "stars_shape": when([("fx", "has", "stars")]), "stars_react": when([("fx", "has", "stars")]),
+    "stars_color_1": when([("fx", "has", "stars")]),
+    "stars_color_2": when([("fx", "has", "stars")]),
+    "stars_color_mix": when([("fx", "has", "stars")]),
+    "stars_color_random": when([("fx", "has", "stars")]),
     "spectrum_opacity": when([("spectrum", "any", None)]),
     "spectrum_color": when([("spectrum", "has", "bars")], [("spectrum", "has", "ring")]),
     "bands": when([("spectrum", "any", None)], [("@panel", "is", "visualizer")]),
@@ -524,7 +525,7 @@ BUILTIN = {
     "Plain": {},
     "Ring and glow": {"glow": True, "spectrum": ["ring"]},
     "Wave with progress and time": {"spectrum": ["wave"], "wave_progress": 0.35, "time": ["elapsed", "remaining"]},
-    "Full show": {"glow": True, "fx": "stars", "spectrum": ["ring", "wave"], "wave_progress": 0.35,
+    "Full show": {"glow": True, "fx": ["stars"], "spectrum": ["ring", "wave"], "wave_progress": 0.35,
                   "time": ["elapsed", "remaining"], "ring_from": "center"},
 }
 
@@ -565,7 +566,7 @@ def make_schema():
             item.update(kind="bool", default=False, invert=a.dest in INVERTED)
         elif a.dest in MULTI:
             item.update(kind="multi", choices=MULTI[a.dest], default=list(a.default or []),
-                        least=1 if a.dest in AT_LEAST_ONE else 0)
+                        least=1 if a.dest in AT_LEAST_ONE else 0, names=CHOICE_NAMES.get(a.dest, {}))
         elif a.choices:
             item.update(kind="choice", choices=[str(c) for c in a.choices],
                         default="" if a.default is None else str(a.default), blank=BLANK.get(a.dest, "auto"),
@@ -610,8 +611,7 @@ def make_schema():
 # little to someone who has not read its help
 CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
                 "pulse_on": {"bass": "Bass", "kicks": "Kick drum"},
-                "panel": {"auto": "auto (record)", "drum": "lyrics", "vinyl": "record", "visualizer": "spectrum",
-                          "none": "nothing"}}
+                "panel": {"vinyl": "record", "visualizer": "spectrum"}}
 
 # What the choice of leaving a choice open is called, where auto says too
 # little
@@ -663,7 +663,7 @@ def as_before(settings):
     out = dict(settings or {})
     boxes = bool(out.pop("beats_boxes", False))
 
-    if not (out.get("beats") or out.get("panel") == "notes"):
+    if not (out.get("beats") or "notes" in (out.get("panel") or "")):
         return out
 
     for key, value in LIGHTS_BEFORE.items():
@@ -815,6 +815,13 @@ def clean_settings(settings, preset=False):
 
             if dest == "time" and isinstance(value, list):
                 value = ["remaining" if v == "left" else v for v in value]
+
+            # What was one of several words before it was any of them: the
+            # moving background (none: none of them) and what is there
+            # instead of lyrics (auto: the record, which is what it is
+            # unless said; lyrics and nothing: none of them)
+            if dest == "panel" and value == ["auto"]:
+                continue
 
             # Mixed, the stars' fourth shape of before: all three of them
             if dest == "stars_shape" and isinstance(value, list) and "mixed" in value:

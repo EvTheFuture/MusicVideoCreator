@@ -858,7 +858,7 @@ def prepare(opts, work):
 
     pcm = ""
 
-    if opts.fx != "none" or opts.glow or opts.spectrum or opts.panel in ("vinyl", "visualizer", "notes") or \
+    if opts.fx or opts.glow or opts.spectrum or set(opts.panels) & {"vinyl", "visualizer", "notes"} or \
             opts.analyse or opts.beats:
         # Two channels, interleaved, for the ring's left and right halves
         pcm = os.path.join(work, "audio.f32")
@@ -1416,6 +1416,50 @@ def time_parts(text):
 
 
 STAR_SHAPES = ("streak", "round", "spark")
+FX_KINDS = ("bokeh", "stars")
+PANEL_KINDS = ("vinyl", "visualizer", "notes", "words")
+
+
+def fx_kinds(text):
+    """--fx: none, one moving background or several, comma separated."""
+
+    kinds = []
+
+    for part in text.replace(" ", "").split(","):
+
+        if not part or part == "none":
+            continue
+
+        if part not in FX_KINDS:
+            raise argparse.ArgumentTypeError("%r: use none, stars, bokeh, or both as stars,bokeh" % part)
+
+        kinds.append(part)
+
+    return [kind for kind in FX_KINDS if kind in kinds]
+
+
+def panel_kinds(text):
+    """--panel: what is there instead of lyrics, one thing or several,
+    comma separated. auto is the record; none, and drum (lyrics, which are
+    not there to show), nothing."""
+
+    kinds = []
+
+    for part in text.replace(" ", "").split(","):
+
+        if not part or part in ("none", "drum"):
+            continue
+
+        if part == "auto":
+            part = "vinyl"
+
+        if part not in PANEL_KINDS:
+            raise argparse.ArgumentTypeError("%r: use auto, vinyl, visualizer, notes, words, none, or several "
+                                             "like vinyl,notes" % part)
+
+        kinds.append(part)
+
+    return [kind for kind in PANEL_KINDS if kind in kinds]
 
 
 def star_shapes(text):
@@ -2267,8 +2311,9 @@ def build_parser():
                         "is fetched again, keeping lyrics.txt and the files there")
     p.add_argument("--still-cover", action="store_true",
                    help="the cover picture, even when the folder has a cover video or Mureka's moving cover")
-    p.add_argument("--fx", choices=["none", "stars", "bokeh"], default="none",
-                   help="moving background behind the cover")
+    p.add_argument("--fx", type=fx_kinds, default=[], metavar="KINDS",
+                   help="moving background behind the cover: none (default), stars, bokeh, or both together as "
+                        "stars,bokeh, the stars over the bokeh")
     p.add_argument("--spectrum-opacity", type=float, default=0.7,
                    help="opacity of the bars and the ring, 0 - 1, lower is more subtle (default 0.7)")
     p.add_argument("--wave-height", type=float, default=236,
@@ -2489,13 +2534,15 @@ def build_parser():
     p.add_argument("--lyric-size", type=int, default=0,
                    help="the size of the text, px: the lyrics', the title's (1.6 times) and the creator's name's "
                         "(0.85 times) and of the words under the title; default height / 22")
-    p.add_argument("--panel", choices=["auto", "drum", "vinyl", "visualizer", "notes", "words", "none"],
-                   default="auto",
+    p.add_argument("--panel", type=panel_kinds, default=["vinyl"], metavar="KINDS",
                    help="what is under the title and the creator where no lyrics are shown (an instrumental, or "
-                        "--no-lyrics): a spinning record with the cover as its label, a large spectrum, music notes "
-                        "flowing along a staff that waves like a flag, words fading in one after another, or "
-                        "nothing; auto (default): the record. A song with timed lyrics shows them on the drum, "
-                        "whatever this says, unless --no-lyrics")
+                        "--no-lyrics): vinyl, a spinning record with the cover as its label; visualizer, a large "
+                        "spectrum; notes, music notes flowing along a staff that waves like a flag; words, words "
+                        "fading in one after another; none, nothing; auto (default): the record. Several comma "
+                        "separated, like vinyl,notes, are there together, in the one place under the title, "
+                        "over each other: the record and the large spectrum are then moved and sized to where "
+                        "they shall be (--vinyl-x and the like). A song with timed lyrics shows them on the "
+                        "drum, whatever this says, unless --no-lyrics")
     p.add_argument("--vinyl-rpm", type=float, default=33.3, metavar="RPM",
                    help="how fast the record turns, turns a minute (default 33.3)")
     p.add_argument("--viz-width", type=float, default=1.0, metavar="TIMES",
@@ -2906,7 +2953,7 @@ def main(argv=None):
         opts.background_video = media_info(opts.background)[2]
     opts.lyric_size = opts.lyric_size or round(opts.height / 22)
     opts.output = opts.output or os.path.join(folder, "snapshot.png" if snap else slug(title) + ".mp4")
-    effects = [x for x in (opts.fx != "none" and opts.fx, opts.glow and "glow",
+    effects = [x for x in ("+".join(opts.fx), opts.glow and "glow",
                            opts.spectrum and "+".join(opts.spectrum) + " spectrum") if x]
     print("song %s by %s, tempo %s, effects: %s" % (title, opts.artist or "?", opts.bpm or "none",
                                                      ", ".join(effects) or "none"), file=sys.stderr)
@@ -2928,14 +2975,11 @@ def main(argv=None):
     shown = [] if opts.no_lyrics else rows
 
     # Lyrics shown are on the drum; --panel is what is there without them
-    if shown:
-        opts.panel = "drum"
-    elif opts.panel == "auto":
-        opts.panel = "vinyl"
-    elif opts.panel == "drum":
-        opts.panel = "none"
-
-    words = song_words(opts, folder, rows) if opts.panel == "words" else []
+    # (panels: all that is there instead of lyrics; panel: the drum, the
+    # first of them or none)
+    opts.panels = [] if shown else list(opts.panel)
+    opts.panel = "drum" if shown else opts.panels[0] if opts.panels else "none"
+    words = song_words(opts, folder, rows) if "words" in opts.panels else []
 
     with open(find_lyrics_js(opts.lyrics_js), encoding="utf-8") as fh:
         lyrics_js = fh.read()
@@ -3033,7 +3077,7 @@ def main(argv=None):
         "bg": back["dir"] + first if back else loop["bg"] + first if loop and loop["bg"] else url(bg),
         "cover": loop["cover"] + first if loop else url(still), "loop": loop, "bgLoop": back,
         "avatar": url(opts.avatar), "pcm": url(pcm),
-        "rows": shown, "panel": opts.panel, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)),
+        "rows": shown, "panel": opts.panel, "panels": opts.panels, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)),
         "vizWidth": max(0.2, min(3.0, opts.viz_width)), "vizHeight": max(0.2, min(3.0, opts.viz_height)),
         "vizX": max(-2.0, min(2.0, opts.viz_x)), "vizY": max(-2.0, min(2.0, opts.viz_y)),
         "vizColors": [opts.viz_color_1, opts.viz_color_2], "vizOpacity": max(0.0, min(1.0, opts.viz_opacity)),
@@ -3046,7 +3090,7 @@ def main(argv=None):
         "notesDepth": max(0.0, min(2.0, opts.notes_depth)),
         "notesDepthStart": max(0.0, min(2.0, opts.notes_depth_start)),
         "notesDepthMiddle": max(0.0, min(2.0, opts.notes_depth_middle)),
-        "notesRhythm": not opts.notes_no_rhythm, "beatsOn": opts.beats and opts.panel != "notes",
+        "notesRhythm": not opts.notes_no_rhythm, "beatsOn": opts.beats and "notes" not in opts.panels,
         "beats": beats_cfg(opts),
         "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
@@ -3112,7 +3156,7 @@ def main(argv=None):
     # (the beats also where the cover pulses on the kicks found)
     kicked = opts.glow and not opts.no_pulse and opts.pulse_on == "kicks"
 
-    if opts.analyse or opts.panel == "notes" or opts.beats or kicked:
+    if opts.analyse or "notes" in opts.panels or opts.beats or kicked:
         track = None if opts.analyse else load_analysis(folder, opts.audio)
 
         # A live view's page is not one Chromium can open as a file: the

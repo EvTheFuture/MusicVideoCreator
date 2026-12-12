@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.88 (2026-12-12)
+
+- Several things at once: `--fx stars,bokeh` has both moving backgrounds together, and `--panel`
+  takes several of the record, the large spectrum, the notes and the words (`vinyl,notes`), all
+  in the place under the title, to be moved and sized apart. In the GUI "Moving background" and
+  "Instead of lyrics" have a button for each. One of each is as it was; settings kept with the
+  old single words carry over.
+
 ## 0.9.87 (2026-12-12)
 
 - GUI: snapping. What is dragged in the preview or on the thumbnail lines up with the other
