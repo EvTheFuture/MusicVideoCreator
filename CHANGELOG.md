@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.85 (2026-12-12)
+
+- Glow behind the cover: the cover's shadows no longer lie over it. They darkened the halo, most
+  under the cover's lower edge, as if the light there were put out. The halo is now light added
+  over the shadows, which darken the spectrum and the background as before. Videos with a glow
+  look a little different for it; those without one are as they were.
+
 ## 0.9.84 (2026-12-11)
 
 - Stars: `--stars-react` (in the GUI "Speed follows music") says how much their speed goes with

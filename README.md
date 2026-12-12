@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.84, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.85, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -501,7 +501,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 |---|---|
 | `--fx stars` | slow warp of stars out from behind the cover, a little faster with the bass |
 | `--fx bokeh` | soft out of focus lights in the cover's colours drifting up, brighter with the music |
-| `--glow` | halo behind the cover breathing with the bass, a 1-2 % pulse of the cover on kicks. The halo is the cover's own square blurred (two Gaussian passes, a short bright one and a long faint tail), so it fades out evenly all round with no edge |
+| `--glow` | halo behind the cover breathing with the bass, a 1-2 % pulse of the cover on kicks. The halo is the cover's own square blurred (two Gaussian passes, a short bright one and a long faint tail), so it fades out evenly all round with no edge. It is light added over what is behind the cover, the cover's shadows included: the shadows darken the spectrum and the background, not the halo |
 | `--glow-smooth` | with `--glow`: 0 lively to 1 calm (default 0.75): how slowly the halo and the pulse follow the music; the halo swells in about 0.25 s and fades over about 0.5 s at the default |
 | `--glow-react` | with `--glow`: how much the halo breathes with the bass's ups and downs, 0 - 1 (default 0.7). What is shown is where the halo's strength is between the least and the most it has been in the last seconds, so it moves also through a song whose bass never lets up, where it kept to one strength. 0: by how strong the bass is, as before |
 | `--glow-opacity`, `--glow-size`, `--glow-color` | with `--glow`: how strong the halo is (0 - 3 times), how far it reaches (0.2 - 4 times) and its colour (default: the cover's strongest) |

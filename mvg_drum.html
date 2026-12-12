@@ -23,8 +23,22 @@ body {
     color: #fff;
 }
 
-#bg, #wave, #fx, #bars, #lightsBox, #cover, #panel, #time, #intro, #fade {
+#bg, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #panel, #time, #intro, #fade {
     position: absolute;
+}
+
+/* With a glow behind the cover (--glow): the cover's shadows by themselves
+   (an empty box where the cover is, casting them) and over them the glow,
+   as light added to what is under it. The shadows so darken the spectrum
+   and what else is under the cover but not the glow, which is light from
+   behind the cover and would look put out where a shadow lay over it */
+#coverShade, #glow {
+    display: none;
+    pointer-events: none;
+}
+
+#glow {
+    mix-blend-mode: screen;
 }
 
 /* The beat lights going from one box of the frame to another
@@ -177,6 +191,8 @@ body {
 <canvas id="fx"></canvas>
 <canvas id="bars"></canvas>
 <canvas id="lightsBox"></canvas>
+<div id="coverShade"></div>
+<canvas id="glow"></canvas>
 <img id="cover">
 <div id="panel">
     <div id="title"></div>
@@ -283,7 +299,20 @@ const coverDrop = CFG.coverShadow.darkness > 0
     ? "0 " + (CFG.coverShadow.y * H / 1080).toFixed(1) + "px " + (CFG.coverShadow.size * H / 1080).toFixed(1)
       + "px rgba(0, 0, 0, " + CFG.coverShadow.darkness + ")"
     : "";
-cover.style.boxShadow = coverDrop;
+
+// What casts the cover's shadows: the cover itself, or with a glow the
+// empty box under the glow (see #coverShade), which is where the cover is
+// and moves as it does
+const coverShade = CFG.glow ? document.getElementById("coverShade") : cover;
+
+if (CFG.glow) {
+    coverShade.style.display = "block";
+    coverShade.style.borderRadius = cover.style.borderRadius;
+    coverShade.style.willChange = "transform";
+    place(coverShade, coverX, coverY, coverW, coverH);
+}
+
+coverShade.style.boxShadow = coverDrop;
 
 const panel = document.getElementById("panel");
 place(panel, panelX, 0, panelW);
@@ -3398,6 +3427,8 @@ function drawBokeh(t) {
 // blends the two by the glow's level
 const GLOW_SCALE = 0.5;
 const glowSprites = [];
+const glowLayer = document.getElementById("glow");
+const glowG = glowLayer.getContext("2d");
 let glowPad = 0;
 
 function glowSprite(level, own) {
@@ -3434,6 +3465,14 @@ if (CFG.glow) {
     // Room for the widest tail: a shadow reaches about 1.5 times its blur
     glowPad = Math.ceil(coverSize * 0.23 * 2.6 * 1.6 * GLOW_SCALE * CFG.glowSize);
     glowSprites.push(glowSprite(0), glowSprite(1));
+
+    // Its own canvas over the cover's shadows (see #glow): as large as
+    // the halo, at the halo's half size and shown at its full one
+    glowLayer.width = glowSprites[0].width;
+    glowLayer.height = glowSprites[0].height;
+    glowLayer.style.display = "block";
+    place(glowLayer, coverCx - glowLayer.width / GLOW_SCALE / 2, coverCy - glowLayer.height / GLOW_SCALE / 2,
+          glowLayer.width / GLOW_SCALE, glowLayer.height / GLOW_SCALE);
 }
 
 // A halo of several colours (--glow-colors cover, or own with more than
@@ -3549,17 +3588,16 @@ function drawGlow() {
         glowTint();
     }
 
+    // The calm halo and the full one, the one lighting up the other, on
+    // the glow's own canvas, which lights up what is under it in turn
     const sprites = glowMany ? glowTinted : glowSprites;
-    const gw = sprites[0].width / GLOW_SCALE;
-    const gh = sprites[0].height / GLOW_SCALE;
-    g.save();
-    g.globalCompositeOperation = "screen";
-    g.imageSmoothingQuality = "low";
-    g.globalAlpha = alpha * (1 - glowLevel);
-    g.drawImage(sprites[0], coverCx - gw / 2, coverCy - gh / 2, gw, gh);
-    g.globalAlpha = alpha * glowLevel;
-    g.drawImage(sprites[1], coverCx - gw / 2, coverCy - gh / 2, gw, gh);
-    g.restore();
+    glowG.clearRect(0, 0, glowLayer.width, glowLayer.height);
+    glowG.globalCompositeOperation = "source-over";
+    glowG.globalAlpha = alpha * (1 - glowLevel);
+    glowG.drawImage(sprites[0], 0, 0);
+    glowG.globalCompositeOperation = "screen";
+    glowG.globalAlpha = alpha * glowLevel;
+    glowG.drawImage(sprites[1], 0, 0);
 }
 
 // ---------------------------------------------------------------- spectrum
@@ -3967,8 +4005,8 @@ if (hasRing) {
     // A soft shadow all round the cover darkens the bars where they come
     // out from under it, so they look tucked in behind
     const sh = Math.round(coverSize * 0.05);
-    cover.style.boxShadow = "0 0 " + sh + "px " + Math.round(sh * 0.4) + "px rgba(0, 0, 0, " + CFG.ringShadow + ")"
-                          + (coverDrop ? ", " + coverDrop : "");
+    coverShade.style.boxShadow = "0 0 " + sh + "px " + Math.round(sh * 0.4) + "px rgba(0, 0, 0, " + CFG.ringShadow
+                               + ")" + (coverDrop ? ", " + coverDrop : "");
 
     // As many bars as keep their spacing on any shape of cover: 4 per band
     // round a square one, more round a wide or tall one
@@ -4539,6 +4577,7 @@ window.frame = async function (ms) {
     if (CFG.pulse) {
         cover.style.transform = "scale(" + (1 + 0.016 * CFG.pulseSize *
             (CFG.pulseOn === "kicks" ? kickPulse(ms / 1000) : pulseLevel)).toFixed(4) + ")";
+        coverShade.style.transform = cover.style.transform;
     }
 
     // Intro card, then the layout fading in under it
@@ -4573,6 +4612,10 @@ window.frame = async function (ms) {
 
         if (!mainParts.length) {
             mainParts.push(fx, waveLayer.c, barsLayer.c, cover, panel, timeEl);
+
+            if (CFG.glow) {
+                mainParts.push(coverShade, glowLayer);
+            }
         }
 
         for (const el of mainParts) {
