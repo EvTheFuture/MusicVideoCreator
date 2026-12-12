@@ -50,9 +50,6 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             continue;
         }
 
-        // Its age, 0 - 1. A beat just a life ago is still in the list
-        // when rounding puts it there, and must not be older than 1
-        const age = Math.min(1, (sec - beat.t) / life);
         const k = kinds[beat.kind];
 
         // How strong the beat is, 0 - 1, as far as that is to show
@@ -70,29 +67,56 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         // worker and render, as it comes from its time and kind
         const rand = rng(Math.round(beat.t * 1000) * 3 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
 
+        // Between two boxes: from a place in one to a place in the other,
+        // each drawn at random around its box's point. And how long this
+        // light lives: all --beats-life, or by how far it has to go
+        // (--beats-life-distance), the pair's longest way all of it and a
+        // shorter way less, down to a fifth, so the lights go at more of
+        // one speed and a light with a short way is not left hanging there
+        let mine = life;
+        let pair = null;
+        let sx = 0;
+        let sy = 0;
+        let tx = 0;
+        let ty = 0;
+
+        if (boxed) {
+            pair = lightPair(beat);
+            const ux = rand();
+            const uy = rand();
+            sx = (pair.from[0] + pair.from[2] * aroundPoint(ux, pair.fromAt[0])) * W;
+            sy = (pair.from[1] + pair.from[3] * aroundPoint(uy, pair.fromAt[1])) * H;
+            tx = (pair.to[0] + pair.to[2] * aroundPoint(followed(ux, rand(), boxed.follow), pair.toAt[0])) * W;
+            ty = (pair.to[1] + pair.to[3] * aroundPoint(followed(uy, rand(), boxed.follow), pair.toAt[1])) * H;
+
+            if (boxed.byWay > 0) {
+                const part = Math.max(0.2, Math.min(1, Math.hypot(tx - sx, ty - sy) / pairReach(pair)));
+                mine = life * (1 - boxed.byWay + boxed.byWay * part);
+
+                if (sec - beat.t >= mine) {
+                    continue;
+                }
+            }
+        }
+
+        // Its age, 0 - 1. A beat just a life ago is still in the list
+        // when rounding puts it there, and must not be older than 1
+        const age = Math.min(1, (sec - beat.t) / mine);
+
         // How near it still is, by the seconds since it flared up, so a
         // longer life lets it go further in at the same speed
-        const since = Math.min(sec - beat.t, life);
+        const since = Math.min(sec - beat.t, mine);
         const near = 1 / (1 + since * B.depth * 25 / 6);
         let x;
         let y;
 
         if (boxed) {
 
-            // From a place in one box to a place in the other, each drawn
-            // at random around its box's point. All of the way in its
-            // life: as the depth has it nearing, with what is left of
-            // that way at the end of its life taken out, which without
-            // depth is an even pace
-            const pair = lightPair(beat);
-            const ux = rand();
-            const uy = rand();
-            const sx = (pair.from[0] + pair.from[2] * aroundPoint(ux, pair.fromAt[0])) * W;
-            const sy = (pair.from[1] + pair.from[3] * aroundPoint(uy, pair.fromAt[1])) * H;
-            const tx = (pair.to[0] + pair.to[2] * aroundPoint(followed(ux, rand(), boxed.follow), pair.toAt[0])) * W;
-            const ty = (pair.to[1] + pair.to[3] * aroundPoint(followed(uy, rand(), boxed.follow), pair.toAt[1])) * H;
-            const far = 1 - 1 / (1 + life * B.depth * 25 / 6);
-            const gone = far > 1e-6 ? (1 - near) / far : since / life;
+            // All of the way in its life: as the depth has it nearing, with
+            // what is left of that way at the end of its life taken out,
+            // which without depth is an even pace
+            const far = 1 - 1 / (1 + mine * B.depth * 25 / 6);
+            const gone = far > 1e-6 ? (1 - near) / far : since / mine;
 
             if (pair.gravity) {
 
@@ -106,7 +130,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                 // are those it has without gravity
                 const shot = rng(Math.round(beat.t * 1000) * 5 + 17 +
                                  (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
-                const u = since / life;
+                const u = since / mine;
                 const dx = tx - sx;
                 const dy = ty - sy;
                 const turn = (shot() - 0.5) * boxed.spread * Math.PI / 180;
@@ -211,6 +235,29 @@ function lightsReach(tall) {
     }
 
     return tall * widest * CFG.beats.size * 1.2;
+}
+
+// The longest way a light of a pair of boxes can have, px: between the
+// two corners of its boxes that are furthest from each other
+function pairReach(pair) {
+
+    let most = 1;
+
+    for (const a of [0, 1]) {
+
+        for (const b of [0, 1]) {
+
+            for (const c of [0, 1]) {
+
+                for (const d of [0, 1]) {
+                    most = Math.max(most, Math.hypot((pair.to[0] + pair.to[2] * c - pair.from[0] - pair.from[2] * a) * W,
+                                                     (pair.to[1] + pair.to[3] * d - pair.from[1] - pair.from[3] * b) * H));
+                }
+            }
+        }
+    }
+
+    return most;
 }
 
 // The speed a light with gravity is thrown off at, [across, down] in px a

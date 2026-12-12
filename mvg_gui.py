@@ -240,7 +240,7 @@ SHOWN["beats_after_intro"] = [alt + [["no_intro", "off", None]] for alt in LIGHT
 # Where they start and go: by the two boxes drawn on the preview, or by the
 # places and distances of before
 for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow", "beats_pairs",
-              "beats_gravity"):
+              "beats_gravity", "beats_life_distance"):
     SHOWN[_dest] = [alt + [["beats_no_boxes", "off", None]] for alt in LIGHTS]
 
 # The pairs of boxes after the first, each where there are that many, and
@@ -311,6 +311,7 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
     "beats_to_point", "beats_2_kinds", "beats_2_from_box", "beats_2_from_point", "beats_2_to_box", "beats_2_to_point",
     "beats_3_kinds", "beats_3_from_box", "beats_3_from_point", "beats_3_to_box", "beats_3_to_point",
     "beats_4_kinds", "beats_4_from_box", "beats_4_from_point", "beats_4_to_box", "beats_4_to_point", "beats_follow",
+    "beats_life_distance",
     "beats_gravity", "beats_2_gravity", "beats_3_gravity", "beats_4_gravity", "beats_gravity_throw",
     "beats_gravity_ground", "beats_2_gravity_ground", "beats_3_gravity_ground", "beats_4_gravity_ground",
     "beats_gravity_spread", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
@@ -347,7 +348,7 @@ GROUPS = [
                     + ["beats_%d_%s" % (n, what) for n in (2, 3, 4)
                        for what in ("kinds", "from_box", "from_point", "to_box", "to_point", "gravity",
                                     "gravity_ground")]
-                    + ["beats_gravity_throw", "beats_gravity_spread", "beats_follow", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y",
+                    + ["beats_gravity_throw", "beats_gravity_spread", "beats_follow", "beats_life_distance", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y",
                        "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
     ("Words", panel_is("words"), ["words", "words_every"]),
     ("Opening and end", None, ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
@@ -428,6 +429,7 @@ LABELS = {
     "beats_chance_2": "Colour 2, chance", "beats_opacity": "Brightness", "beats_strength": "Beat strength shows", "beats_size": "Size", "beats_life": "Each lasts", "beats_depth": "Speed into the screen",
     "beats_to_x": "Go towards, across", "beats_to_y": "Go towards, down", "beats_x": "Start, to the right", "beats_y": "Start, down",
     "beats_pairs": "Pairs of boxes", "beats_box_kinds": "Pair 1 is for", "beats_gravity": "Thrown, with gravity",
+    "beats_life_distance": "Life by distance",
     "beats_gravity_throw": "Gravity, throw", "beats_gravity_spread": "Gravity, directions",
     "beats_gravity_ground": "Gravity like the ground's",
     "beats_no_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
@@ -485,6 +487,7 @@ for _n in (2, 3, 4):
 
 RANGES["beats_pairs"] = (1, 4, 1)
 RANGES["beats_gravity_throw"] = (0, 3, 0.05)
+RANGES["beats_life_distance"] = (0, 1, 0.05)
 RANGES["beats_gravity_spread"] = (0, 360, 5)
 
 # The beat lights' own settings for each kind of beat

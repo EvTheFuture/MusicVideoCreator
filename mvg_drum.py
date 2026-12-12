@@ -1329,6 +1329,7 @@ def beats_cfg(opts):
             "boxes": {"from": opts.beats_from_box, "fromAt": opts.beats_from_point,
                       "to": opts.beats_to_box, "toAt": opts.beats_to_point,
                       "follow": max(0.0, min(1.0, opts.beats_follow)),
+                      "byWay": max(0.0, min(1.0, opts.beats_life_distance)),
                       "throw": max(0.0, min(3.0, opts.beats_gravity_throw)),
                       "spread": max(0.0, min(360.0, opts.beats_gravity_spread)),
                       "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
@@ -2729,6 +2730,12 @@ def build_parser():
         p.add_argument("--beats-%d-gravity-ground" % n, action="store_true",
                        help="pair %d's gravity that of its whole end box, as --beats-gravity-ground" % n)
 
+    p.add_argument("--beats-life-distance", type=float, default=0.0, metavar="PART",
+                   help="how much a light's life goes by how far it has to go between its boxes, 0 - 1 "
+                        "(default 0: every light lives --beats-life). At 1 a light with the longest way its "
+                        "pair of boxes has lives --beats-life, one with half that way half as long, none "
+                        "less than a fifth: the lights go at about one speed, and one with a short way does "
+                        "not hang about. In between, part of each")
     p.add_argument("--beats-gravity", action="store_true",
                    help="the lights of the first pair of boxes thrown out of their start box and pulled to "
                         "their place in the end box, like drops of a fountain: each is shot off in a direction "

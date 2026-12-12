@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.86 (2026-12-12)
+
+- Beat lights: `--beats-life-distance` (in the GUI "Life by distance") lets a light live by how
+  far it has to go between its boxes: a short way a short life, the pair's longest way all of
+  `--beats-life`. Off unless said, where every light lives the same.
+
 ## 0.9.85 (2026-12-12)
 
 - Glow behind the cover: the cover's shadows no longer lie over it. They darkened the halo, most
