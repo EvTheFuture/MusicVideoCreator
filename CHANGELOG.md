@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.89 (2026-12-12)
+
+- Cover pulse: `--pulse` has the cover pulse on kicks without a glow too; it came only with the
+  glow. In the GUI its settings are a part of their own, "Cover pulse" under Background effects,
+  always there, with the switch "Cover pulses on kicks" (it read "Cover stays still on kicks"
+  and showed only with the glow on).
+
 ## 0.9.88 (2026-12-12)
 
 - Several things at once: `--fx stars,bokeh` has both moving backgrounds together, and `--panel`

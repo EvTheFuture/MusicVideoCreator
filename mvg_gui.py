@@ -164,7 +164,7 @@ LYRICS = panel_is("drum")
 
 # Switches shown the other way round: on for what the option turns off,
 # where that reads more plainly (Lyrics on, rather than No lyrics off)
-INVERTED = {"no_lyrics", "notes_no_rhythm", "beats_no_boxes"}
+INVERTED = {"no_lyrics", "notes_no_rhythm", "beats_no_boxes", "no_pulse"}
 NOTES = panel_is("notes")
 # The beat lights: with the music notes unless switched off there, with
 # anything else under the title when switched on
@@ -172,6 +172,10 @@ LIGHTS = when([("@panel", "is", "notes"), ("notes_no_rhythm", "off", None)],
               [("@panel", "not", "notes"), ("beats", "on", None)])
 TIME = when([("time", "any", None)])
 HEAD = when([("wave_progress", "gt", 0), ("no_wave_head", "off", None)])
+
+# The cover's pulse: with the glow unless turned off there, without it when
+# turned on (one switch shown, the one of the two that says it)
+PULSING = when([("glow", "on", None), ("no_pulse", "off", None)], [("glow", "off", None), ("pulse", "on", None)])
 
 SHOWN = {
     "cover_shadow_size": when([("cover_shadow", "gt", 0)]), "cover_shadow_y": when([("cover_shadow", "gt", 0)]),
@@ -191,10 +195,8 @@ SHOWN = {
     "fx_speed": when([("fx", "any", None)]), "fx_over_text": when([("fx", "any", None)]),
     "fx_over_spectrum": when([("fx", "any", None), ("spectrum", "any", None)]),
     "glow_smooth": when([("glow", "on", None)]), "no_pulse": when([("glow", "on", None)]),
-    "pulse_size": when([("glow", "on", None), ("no_pulse", "off", None)]),
-    "pulse_on": when([("glow", "on", None), ("no_pulse", "off", None)]),
-    "pulse_sensitivity": when([("glow", "on", None), ("no_pulse", "off", None)]),
-    "pulse_smooth": when([("glow", "on", None), ("no_pulse", "off", None)]),
+    "pulse": when([("glow", "off", None)]),
+    "pulse_size": PULSING, "pulse_on": PULSING, "pulse_sensitivity": PULSING, "pulse_smooth": PULSING,
     "glow_opacity": when([("glow", "on", None)]), "glow_size": when([("glow", "on", None)]),
     "glow_color": when([("glow", "on", None), ("glow_colors", "not", "cover")]),
     "glow_react": when([("glow", "on", None)]), "glow_colors": when([("glow", "on", None)]),
@@ -301,6 +303,8 @@ PARTS = {}
 for _kind in ("kick", "snare", "hat"):
     PARTS.update({_dest: _kind.capitalize() for _dest in LIGHT_KIND[_kind]})
 
+PARTS.update({_dest: "Cover pulse" for _dest in ("no_pulse", "pulse", "pulse_size", "pulse_on", "pulse_sensitivity",
+                                                "pulse_smooth")})
 PARTS.update({_dest: "Stars" for _dest in (
     "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
     "stars_x", "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction",
@@ -330,7 +334,7 @@ GROUPS = [
                                   "stars_direction", "stars_color_1",
                                   "stars_color_2", "stars_color_mix", "stars_color_random", "glow", "glow_react", "glow_smooth",
                                   "glow_opacity", "glow_size", "glow_colors", "glow_color", "glow_color_2", "glow_color_3",
-                                  "glow_color_4", "glow_turn", "no_pulse", "pulse_size", "pulse_on",
+                                  "glow_color_4", "glow_turn", "no_pulse", "pulse", "pulse_size", "pulse_on",
                                   "pulse_sensitivity", "pulse_smooth"]),
     ("Title and lyrics", None, ["title", "artist", "title_x", "title_y", "artist_x", "artist_y", "avatar_mirror", "no_lyrics", "lyric_size",
                                 "font", "panel",
@@ -462,9 +466,8 @@ LABELS = {
     "glow_color_2": "Glow colour 2", "glow_color_3": "Glow colour 3", "glow_color_4": "Glow colour 4",
     "glow_turn": "Glow colours turned",
     "glow_react": "Glow breathes",
-    "glow": "Glow behind the cover", "glow_smooth": "Glow calmness", "no_pulse": "Cover stays still on kicks", "pulse_size": "Cover pulse, strength",
-    "pulse_on": "Cover pulse, follows", "pulse_sensitivity": "Cover pulse, sensitivity",
-    "pulse_smooth": "Cover pulse, calmness",
+    "glow": "Glow behind the cover", "glow_smooth": "Glow calmness", "no_pulse": "Cover pulses on kicks", "pulse": "Cover pulses on kicks", "pulse_size": "Strength",
+    "pulse_on": "Follows", "pulse_sensitivity": "Sensitivity", "pulse_smooth": "Calmness",
     "spectrum": "Styles", "spectrum_opacity": "Bar and ring opacity", "spectrum_color": "Colours", "bands": "Bands",
     "gain": "Height", "smooth": "Calmness", "ring_from": "Bars come from", "ring_mirror": "Mirrored half",
     "ring_length": "Length", "ring_rest": "Silent bars peek out", "ring_offset": "Distance from the cover",

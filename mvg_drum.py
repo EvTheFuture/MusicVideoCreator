@@ -859,7 +859,7 @@ def prepare(opts, work):
     pcm = ""
 
     if opts.fx or opts.glow or opts.spectrum or set(opts.panels) & {"vinyl", "visualizer", "notes"} or \
-            opts.analyse or opts.beats:
+            opts.analyse or opts.beats or opts.pulse:
         # Two channels, interleaved, for the ring's left and right halves
         pcm = os.path.join(work, "audio.f32")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.audio, "-ac", str(opts.channels),
@@ -1460,6 +1460,13 @@ def panel_kinds(text):
         kinds.append(part)
 
     return [kind for kind in PANEL_KINDS if kind in kinds]
+
+
+def pulsing(opts):
+    """Whether the cover pulses on kicks: with the glow unless that is
+    turned off (--no-pulse), without it when asked for (--pulse)."""
+
+    return (opts.glow and not opts.no_pulse) or (opts.pulse and not opts.glow)
 
 
 def star_shapes(text):
@@ -2451,6 +2458,9 @@ def build_parser():
                         "the last seconds, so the halo moves also where the bass never lets up. 0: by how "
                         "strong the bass is, which holds the halo at one strength through such a song")
     p.add_argument("--no-pulse", action="store_true", help="with --glow: keep the cover still on kicks")
+    p.add_argument("--pulse", action="store_true",
+                   help="the cover pulses on kicks without --glow as well (with --glow it does unless "
+                        "--no-pulse). How far, on what and how quickly is --pulse-size and the others")
     p.add_argument("--pulse-size", type=float, default=1.0, metavar="TIMES",
                    help="with --glow: how far the cover grows on a kick, 0 - 10 times (default 1, which is "
                         "1.6 %% at the strongest kick; 3 is clearly seen)")
@@ -3094,7 +3104,7 @@ def main(argv=None):
         "beats": beats_cfg(opts),
         "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
-        "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": opts.glow and not opts.no_pulse,
+        "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": pulsing(opts),
         "pulseSize": max(0.0, min(10.0, opts.pulse_size)), "pulseOn": opts.pulse_on,
         "pulseSense": max(0.0, min(1.0, opts.pulse_sensitivity)),
         "pulseSmooth": max(0.0, min(1.0, opts.glow_smooth if opts.pulse_smooth is None else opts.pulse_smooth)),
@@ -3154,7 +3164,7 @@ def main(argv=None):
     # The music's notes: kept from before, else found now (--analyse: found
     # anew, and nothing else done). The page is written again with them
     # (the beats also where the cover pulses on the kicks found)
-    kicked = opts.glow and not opts.no_pulse and opts.pulse_on == "kicks"
+    kicked = pulsing(opts) and opts.pulse_on == "kicks"
 
     if opts.analyse or "notes" in opts.panels or opts.beats or kicked:
         track = None if opts.analyse else load_analysis(folder, opts.audio)

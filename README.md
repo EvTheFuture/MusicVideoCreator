@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.88, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.89, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -518,6 +518,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--glow-colors` | with `--glow`: the halo's colours. `one` (default): `--glow-color` all round. `cover`: each part of the halo the colour the cover has at its edge there, made vivid, so the halo carries the picture on outwards, with other colours on every side, and changes with a moving cover. `own`: several colours of one's own. In the GUI "Glow colours": One, Cover (from the cover's edges), Own (colours of one's own) |
 | `--glow-color-2`, `--glow-color-3`, `--glow-color-4`, `--glow-turn` | with `--glow-colors own`: more colours besides `--glow-color`. Those given go round the halo in turn, clockwise from the top, each running into the next: two are above and below, four above, to the right, below and to the left. `--glow-turn` turns them round, degrees |
 | `--no-pulse` | with `--glow`: the cover stays still, only the halo moves |
+| `--pulse` | the cover pulses on kicks without `--glow` as well. In the GUI the pulse is the part "Cover pulse" under Background effects, with one switch, "Cover pulses on kicks": on with the glow unless turned off, off without it unless turned on |
 | `--pulse-size` | with `--glow`: how far the cover grows on a kick, 0 - 10 times (default 1: 1.6 % at the strongest kick; 3 is clearly seen) |
 | `--pulse-on` | with `--glow`: what the cover's pulse follows. `bass` (default): every jump of the bass over where it has been of late; in a song whose bass never lets up the cover then rather stays a little larger than it pulses. `kicks`: the kick drum's beats as found in the music, the ones the beat lights show: a clear jump on each kick and nothing between. The music is gone through for them once (kept in `analysis.json`). In the GUI "Cover pulse, follows": Bass, Kick drum |
 | `--pulse-sensitivity` | with `--glow`: 0 - 1 (default 0.5). With `--pulse-on kicks` which kicks count, as `--beats-kick-sensitivity`: lower only the clear ones. With `bass` how large a jump counts: lower only the largest, higher smaller ones too |
