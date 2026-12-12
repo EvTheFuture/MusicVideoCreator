@@ -897,12 +897,61 @@ h1, h2, h3 {
     pointer-events: none;
 }
 
+/* Under the preview: the player in a row of its own, then what the
+   preview shows, what is drawn over the picture and the beat lights'
+   boxes, a row each with its name in one column so their first things
+   stand under each other */
 #transport {
     display: flex;
-    align-items: center;
-    gap: 8px;
+    flex-direction: column;
     margin: 10px 0 18px;
+}
+
+.barRow {
+    display: flex;
+    align-items: center;
     flex-wrap: wrap;
+    gap: 6px 18px;
+    min-height: 38px;
+    padding: 3px 0;
+    border-top: 1px solid var(--line);
+}
+
+.barRow[hidden] {
+    display: none;
+}
+
+.barRow.player {
+    gap: 8px;
+    padding: 0 0 9px;
+    border-top: 0;
+}
+
+.barName {
+    flex: none;
+    width: 108px;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Between the choices of a row and what is done in it */
+.barRule {
+    flex: none;
+    align-self: stretch;
+    width: 1px;
+    margin: 5px 0;
+    background: var(--line);
+}
+
+.barRow .btn, .barRow select.field {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.barRow.player .btn {
+    padding-top: 6px;
+    padding-bottom: 6px;
 }
 
 #clock {
@@ -929,8 +978,13 @@ h1, h2, h3 {
 #transport label {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     color: var(--dim);
+    white-space: nowrap;
+}
+
+#transport label:has(input:checked) {
+    color: var(--text);
 }
 
 /* ------------------------------------------------------------ tabs */
@@ -6282,6 +6336,7 @@ function showBoxes() {
     const count = on ? pairsCount() : 1;
     LB.at = Math.min(LB.at, count - 1);
     $("boxesLabel").hidden = !on;
+    $("boxesRow").hidden = !on;
     $("boxesSwap").hidden = !on;
     $("boxesAdd").hidden = !on || count >= 4;
     $("boxesRemove").hidden = !on || count < 2;

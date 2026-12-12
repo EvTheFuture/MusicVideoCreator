@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.91 (2026-12-12)
+
+- GUI: what is under the preview is in rows by what it is for, each with its name: the player
+  with the clock and Loop; Preview (Video live, Lights live, Preview after changes, the size,
+  Preview now); On the picture (Snap, the stars' point, the boxes); Light boxes (gravity for the
+  pair touched last, then Swap, Add and Remove). It was one run of boxes and buttons that broke
+  wherever the window had it break.
+
 ## 0.9.90 (2026-12-12)
 
 - GUI: Loop. Playing starts over at the end of the song, or of a part of it marked on the
