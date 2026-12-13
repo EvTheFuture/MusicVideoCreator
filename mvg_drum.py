@@ -92,6 +92,7 @@ import base64
 import binascii
 import glob
 import json
+import math
 import os
 import re
 import shutil
@@ -1530,6 +1531,24 @@ def fog_path(opts, lead):
             "bendX": of("bend_x", -2.0, 2.0), "bendY": of("bend_y", -2.0, 2.0)}
 
 
+def spores_blur(opts):
+    """How blurred the background's motes are, as the spread of a blur in
+    px of the frame: the background's own blur unless --spores-blur says
+    another. The background is blurred by a box of so many px each way,
+    twice over (see backdrop_blur), which spreads a point about as a
+    blur of four fifths of that does."""
+
+    blur = opts.background_blur if opts.spores_blur is None else opts.spores_blur
+    blur = max(0.0, min(100.0, blur))
+
+    if blur <= 0:
+        return 0
+
+    reach = max(2, round(blur * opts.height / 1080))
+
+    return math.sqrt(((2 * reach + 1) ** 2 - 1) / 6)
+
+
 def living_cfg(opts):
     """The picture's own lights as the frame page takes them, None without
     them (--living-lights)."""
@@ -2636,6 +2655,11 @@ def build_parser():
                         "and stay within its picture, as many again. In each they are as large and rise as "
                         "far as the picture is shown large there: small and short on the cover, which "
                         "shows the whole picture small, larger and further on a background zoomed in on")
+    p.add_argument("--spores-blur", type=float, default=None, metavar="PX",
+                   help="with --fx spores: how blurred the background's motes are, in the px --background-blur "
+                        "is in, 0 - 100 (default: as the background is, so they are out of focus with it: "
+                        "larger, softer and fainter; 0 keeps them sharp over a blurred background). The "
+                        "cover's motes are sharp, as the cover is")
     p.add_argument("--spores-count", type=int, default=140, metavar="N",
                    help="with --fx spores: how many motes are in the air at a time, 10 - 1500 (default 140). "
                         "They leave the bright, strongly coloured parts of the background as it is shown "
@@ -3435,7 +3459,8 @@ def main(argv=None):
         "spores": {"count": max(10, min(1500, opts.spores_count)), "size": max(0.2, min(6.0, opts.spores_size)),
                    "opacity": max(0.0, min(1.0, opts.spores_opacity)), "life": max(1.0, min(30.0, opts.spores_life)),
                    "rise": max(0.0, min(4.0, opts.spores_rise)), "drift": max(0.0, min(4.0, opts.spores_drift)),
-                   "push": max(0.0, min(4.0, opts.spores_push)), "on": opts.spores_on or list(LIVING_PLACES)},
+                   "push": max(0.0, min(4.0, opts.spores_push)), "on": opts.spores_on or list(LIVING_PLACES),
+                   "blur": spores_blur(opts)},
         "fog": dict(fog_path(opts, "fog_"), amount=max(4, min(80, opts.fog_amount)),
                     opacity=max(0.0, min(1.0, opts.fog_opacity)), travel=max(3.0, min(60.0, opts.fog_travel)),
                     color=opts.fog_color, behind=max(0.0, min(1.0, opts.fog_behind_lights)),

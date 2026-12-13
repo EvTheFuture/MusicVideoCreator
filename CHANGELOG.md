@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.109 (2026-12-14)
+
+- Spores: the background's motes are blurred with the background. Over a blurred background
+  they were sharp points; they are now out of focus as it is: larger, an even glow, fainter.
+  `--spores-blur` ("Blur on the background" in the GUI) says how much if not the background's
+  own blur; 0 keeps them sharp. Over a background shown sharp nothing changes, nor on the cover.
+
 ## 0.9.108 (2026-12-14)
 
 - GUI: the fog's "Takes" is "Trip time": how long the fog takes from its path's start to its

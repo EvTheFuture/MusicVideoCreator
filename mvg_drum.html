@@ -4777,7 +4777,8 @@ function coverLit() {
 // spores go by (unit): the frame's height where the picture just fills
 // the frame's width, and as much more or less as the picture is shown
 // larger or smaller in the place, so a mote is as large and rises as far
-// against the picture's things on the small cover as on the background
+// against the picture's things on the small cover as on the background;
+// and how blurred the spores are in it (blur), as the background is
 const SPORES = CFG.fx.includes("spores") ? CFG.spores : null;
 const FOG = CFG.fx.includes("fog") ? CFG.fog : null;
 const fxOnCover = (SPORES && SPORES.on.includes("cover")) || (FOG && FOG.on.includes("cover"));
@@ -4794,11 +4795,12 @@ if (fxOnCover) {
 
 const fxPlaces = {
     background: { wide: W, high: H, lit: backLit, draw: drawBackPicture, g: g, calm: textCalm, small: 4, seed: 0,
-                  x: 0, y: 0, over: frameOverBack, moving: !!backLoop, unit: H * CFG.pictureSize.background },
+                  x: 0, y: 0, over: frameOverBack, moving: !!backLoop, unit: H * CFG.pictureSize.background,
+                  blur: CFG.spores.blur },
     cover: { wide: coverW, high: coverH, lit: coverLit, draw: drawCoverPicture, unit: H * CFG.pictureSize.cover,
              g: fxOnCover ? coverFx.getContext("2d") : null, calm: function () {
         return 1;
-    }, small: 3, seed: 6, x: coverX, y: coverY, over: frameOverCover, moving: !!loop }
+    }, small: 3, seed: 6, x: coverX, y: coverY, over: frameOverCover, moving: !!loop, blur: 0 }
 };
 
 // --fx spores: motes of light that leave a picture's own lights, rise,
@@ -4814,20 +4816,30 @@ const sporeFields = [];
 const sporeSprites = {};
 
 // A mote's look in a colour: a bright middle and a soft halo three times
-// as wide
-function sporeSprite(c) {
+// as wide; or, out of focus (soft), an even glow that falls away from its
+// middle with no bright point in it, as a blurred light is
+function sporeSprite(c, soft) {
 
-    const key = (c[0] >> 4) + " " + (c[1] >> 4) + " " + (c[2] >> 4);
+    const key = (c[0] >> 4) + " " + (c[1] >> 4) + " " + (c[2] >> 4) + (soft ? " soft" : "");
 
     if (!sporeSprites[key]) {
         const s = document.createElement("canvas");
         s.width = s.height = 48;
         const sg = s.getContext("2d");
         const grad = sg.createRadialGradient(24, 24, 0, 24, 24, 24);
-        grad.addColorStop(0, rgba(lighter(c, 0.85), 1));
-        grad.addColorStop(0.2, rgba(lighter(c, 0.5), 0.95));
-        grad.addColorStop(0.42, rgba(c, 0.38));
-        grad.addColorStop(1, rgba(c, 0));
+
+        if (soft) {
+            grad.addColorStop(0, rgba(lighter(c, 0.35), 0.8));
+            grad.addColorStop(0.25, rgba(lighter(c, 0.2), 0.56));
+            grad.addColorStop(0.55, rgba(c, 0.2));
+            grad.addColorStop(1, rgba(c, 0));
+        } else {
+            grad.addColorStop(0, rgba(lighter(c, 0.85), 1));
+            grad.addColorStop(0.2, rgba(lighter(c, 0.5), 0.95));
+            grad.addColorStop(0.42, rgba(c, 0.38));
+            grad.addColorStop(1, rgba(c, 0));
+        }
+
         sg.fillStyle = grad;
         sg.fillRect(0, 0, 48, 48);
         sporeSprites[key] = s;
@@ -4963,6 +4975,22 @@ function drawSpores(sec) {
                 * (0.72 + 0.28 * Math.sin(s.blink * at + s.blinkAt)) * (0.75 + 0.5 * flare) * p.calm(x);
 
             if (alpha <= 0.004 || y < -rad * 3 || x < -rad * 3 || x > p.wide + rad * 3) {
+                continue;
+            }
+
+            // Out of focus with the background (--spores-blur): a blur
+            // spreads a mote's light over more room, so it is drawn larger
+            // by the blur's spread, as an even glow, and fainter, though
+            // not by all the room it has spread over, or a small mote
+            // would be gone. A mote the blur is small against keeps part
+            // of its sharp look
+            if (p.blur > 0) {
+                const wide = Math.hypot(rad, p.blur * 0.8);
+                const sharp = rad * rad / (wide * wide);
+                to.globalAlpha = Math.min(1, alpha * Math.sqrt(rad / wide) * (1 - sharp));
+                to.drawImage(sporeSprite(from.c, true), x - wide * 3, y - wide * 3, wide * 6, wide * 6);
+                to.globalAlpha = Math.min(1, alpha * sharp);
+                to.drawImage(sporeSprite(from.c), x - rad * 3, y - rad * 3, rad * 6, rad * 6);
                 continue;
             }
 

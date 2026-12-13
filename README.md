@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.108, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.109, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -552,6 +552,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--spores-count`, `--spores-size`, `--spores-opacity`, `--spores-life` | with `--fx spores`: how many motes are in the air at a time (10 - 1500, default 140), how large (0.2 - 6 times), how bright (0 - 1, default 0.9) and how long each is in the air (1 - 30 s, default 6, each a little shorter or longer) |
 | `--spores-on` | with `--fx spores`: where the motes are, `background`, `cover` or both as `background,cover` (default both). On the cover they leave the cover's own lights and stay within its picture, as many again. In each place they are as large and rise as far as the picture is shown large there, so they keep their size against the picture's things: small and short on the cover, which shows the whole picture small, and larger and further on a background zoomed in on (`--background-zoom`) |
 | `--spores-rise`, `--spores-drift`, `--spores-push` | with `--fx spores`: how fast they rise (0 - 4 times, with `--fx-speed` on top), how far they sway and wander sideways (0 - 4 times) and how far each kick pushes them on upwards (0 - 4 times; 0: an even rise whatever the music does, and the music is not gone through for its kicks) |
+| `--spores-blur` | with `--fx spores`: how blurred the background's motes are, in the px `--background-blur` is in, 0 - 100 (default: as the background is). Over a blurred background they are out of focus with it: larger, an even glow with no bright point, and fainter, so at the background's usual blur of 40 they are large and faint; `--spores-blur 0` keeps them sharp, as they were. The cover's motes are sharp, as the cover is. In the GUI "Blur on the background" |
 | `--fog-amount`, `--fog-turbulence` | with `--fx fog`: how fine the fog is, 4 - 80 (default 22): low, a few large soft banks; high, many small wisps. And how much it billows, 0 - 3 times (default 1): how far it is pushed about as it goes and how fast it changes shape; 0 lets it slide along the path as it is. In the GUI "Fine wisps" and "Turbulence" |
 | `--fog-soft` | with `--fx fog`: how soft the fog is, 0 - 6 times (default 1): how much it is blurred, so its wisps have no edges and run into each other. 0 leaves the fine lines that fine, wild or flat fog has; higher gives an even haze. In the GUI "Softness" |
 | `--fog-opacity`, `--fog-travel`, `--fog-color` | with `--fx fog`: how thick it is (0 - 1, default 0.5), how long it takes from the path's start to its end (3 - 60 s, default 14, with `--fx-speed` on top), "Trip time" in the GUI, and its colour (default: a pale tone of the picture's own light) |

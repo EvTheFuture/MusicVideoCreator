@@ -268,6 +268,9 @@ for _dest in ("spores_on", "spores_count", "spores_size", "spores_opacity", "spo
               "spores_drift", "spores_push"):
     SHOWN[_dest] = when([("fx", "has", "spores")])
 
+# How blurred the background's motes are: where there are any
+SHOWN["spores_blur"] = when([("fx", "has", "spores"), ("spores_on", "has", "background")])
+
 SHOWN["living_lights_sensitivity"] = when(
     [("living_lights", "on", None), ("living_lights_cool", "is", ["kick", "snare", "hat"])],
     [("living_lights", "on", None), ("living_lights_warm", "is", ["kick", "snare", "hat"])])
@@ -355,7 +358,8 @@ FOG_DESTS = (["fog_on", "fog_amount", "fog_turbulence", "fog_soft", "fog_opacity
              + ["fog_" + _what for _what in FOG_PATH] + ["fog_cover_" + _what for _what in FOG_PATH])
 PARTS.update({_dest: "Fog" for _dest in FOG_DESTS})
 PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores_size", "spores_opacity",
-                                           "spores_life", "spores_rise", "spores_drift", "spores_push")})
+                                           "spores_life", "spores_rise", "spores_drift", "spores_push",
+                                           "spores_blur")})
 PARTS.update({_dest: "Stars" for _dest in (
     "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
     "stars_x", "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction",
@@ -385,7 +389,7 @@ GROUPS = [
                                   "stars_direction", "stars_color_1",
                                   "stars_color_2", "stars_color_mix", "stars_color_random", "spores_on", "spores_count",
                                   "spores_size", "spores_opacity", "spores_life", "spores_rise", "spores_drift",
-                                  "spores_push"] + FOG_DESTS + [
+                                  "spores_push", "spores_blur"] + FOG_DESTS + [
                                   "glow", "glow_react", "glow_smooth",
                                   "glow_opacity", "glow_size", "glow_colors", "glow_color", "glow_color_2", "glow_color_3",
                                   "glow_color_4", "glow_turn", "no_pulse", "pulse", "pulse_size", "pulse_on",
@@ -556,10 +560,10 @@ LABELS.update({"living_lights": "The picture's lights come alive", "living_light
                "living_lights_fade": "Afterglow"})
 RANGES.update({"spores_count": (10, 1500, 10), "spores_size": (0.2, 6, 0.05), "spores_opacity": (0, 1, 0.05),
                "spores_life": (1, 30, 0.5), "spores_rise": (0, 4, 0.05), "spores_drift": (0, 4, 0.05),
-               "spores_push": (0, 4, 0.05)})
+               "spores_push": (0, 4, 0.05), "spores_blur": (0, 100, 1)})
 LABELS.update({"spores_count": "Spores", "spores_size": "Size", "spores_opacity": "Brightness",
                "spores_life": "Each lasts", "spores_rise": "Rise", "spores_drift": "Sway",
-               "spores_push": "Pushed by kicks"})
+               "spores_push": "Pushed by kicks", "spores_blur": "Blur on the background"})
 RANGES.update({"fog_amount": (4, 80, 1), "fog_opacity": (0, 1, 0.05), "fog_travel": (3, 60, 0.5),
                "fog_behind_lights": (0, 1, 0.05), "fog_lights_soft": (0, 12, 0.1),
                "fog_turbulence": (0, 3, 0.05), "fog_soft": (0, 6, 0.1),
@@ -732,6 +736,8 @@ for _lead in ("fog_", "fog_cover_"):
 UNITS["fog_lights_soft"] = "x"
 UNITS["fog_turbulence"] = "x"
 UNITS["fog_soft"] = "x"
+UNITS["spores_blur"] = "px"
+BLANK["spores_blur"] = "same"
 BLANK["fog_lights_reach"] = "same"
 
 # Each time stamp's options are named and ranged alike
