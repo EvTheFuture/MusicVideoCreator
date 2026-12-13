@@ -2517,6 +2517,10 @@ def build_parser():
                    help="with --fx fog: how much the fog billows, 0 - 3 times (default 1): how far it is "
                         "pushed about as it goes and how fast it changes shape. 0: it slides along the path "
                         "as it is")
+    p.add_argument("--fog-soft", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx fog: how soft the fog is, 0 - 6 times (default 1): how much it is blurred, "
+                        "so its wisps have no edges and run into each other. 0: as it comes, with the fine "
+                        "lines that fine and wild fog has; higher, an even haze")
     p.add_argument("--fog-opacity", type=float, default=0.5, metavar="PART",
                    help="with --fx fog: how thick the fog is, 0 - 1 (default 0.5)")
     p.add_argument("--fog-travel", type=float, default=14.0, metavar="SECONDS",
@@ -3412,6 +3416,7 @@ def main(argv=None):
                     color=opts.fog_color, behind=max(0.0, min(1.0, opts.fog_behind_lights)),
                     soft=max(0.0, min(12.0, opts.fog_lights_soft)),
                     turbulence=max(0.0, min(3.0, opts.fog_turbulence)),
+                    blur=max(0.0, min(6.0, opts.fog_soft)),
                     reach=None if opts.fog_lights_reach is None else max(0.0, min(1.0, opts.fog_lights_reach)),
                     on=opts.fog_on or list(LIVING_PLACES), cover=fog_path(opts, "fog_cover_")),
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),

@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.105, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.106, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -553,6 +553,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--spores-on` | with `--fx spores`: where the motes are, `background`, `cover` or both as `background,cover` (default both). On the cover they leave the cover's own lights and stay within its picture, as many again and as small as the cover is against the frame |
 | `--spores-rise`, `--spores-drift`, `--spores-push` | with `--fx spores`: how fast they rise (0 - 4 times, with `--fx-speed` on top), how far they sway and wander sideways (0 - 4 times) and how far each kick pushes them on upwards (0 - 4 times; 0: an even rise whatever the music does, and the music is not gone through for its kicks) |
 | `--fog-amount`, `--fog-turbulence` | with `--fx fog`: how fine the fog is, 4 - 80 (default 22): low, a few large soft banks; high, many small wisps. And how much it billows, 0 - 3 times (default 1): how far it is pushed about as it goes and how fast it changes shape; 0 lets it slide along the path as it is. In the GUI "Fine wisps" and "Turbulence" |
+| `--fog-soft` | with `--fx fog`: how soft the fog is, 0 - 6 times (default 1): how much it is blurred, so its wisps have no edges and run into each other. 0 leaves the fine lines that fine, wild or flat fog has; higher gives an even haze. In the GUI "Softness" |
 | `--fog-opacity`, `--fog-travel`, `--fog-color` | with `--fx fog`: how thick it is (0 - 1, default 0.5), how long it takes from the path's start to its end (3 - 60 s, default 14, with `--fx-speed` on top) and its colour (default: a pale tone of the picture's own light) |
 | `--fog-from-x`, `--fog-from-y`, `--fog-to-x`, `--fog-to-y`, `--fog-bend-x`, `--fog-bend-y` | with `--fx fog`: the path, in parts of the frame's width and height. Its start, moved right and down from the middle of the frame a little above its bottom edge; its end, moved from the frame's middle; and its bend: where the path's middle is, moved from halfway between start and end (0, 0: a straight path). In the GUI "Show the fog's path" under the preview draws the path with a ring at each end and a point at its bend, to drag on the picture; a double click puts one back |
 | `--fog-from-size`, `--fog-to-size`, `--fog-from-height`, `--fog-to-height` | with `--fx fog`: how large the fog is at the path's start and at its end, 0.3 - 3 times (default 1 each: half the frame's height across at the start, an eighth at the end), and how high against that, 0.1 - 3 times (default: as high as wide, a circle; lower a flat bank, higher a tall one). Smaller at the end the fog goes away into the picture; the other way round it comes out of it. In the GUI the square at a ring's corner makes it wider and higher, each for itself: a circle stays one while the pointer goes out about as far across as up and down, and becomes an ellipse when pulled one way |

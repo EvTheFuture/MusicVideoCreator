@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.106 (2026-12-14)
+
+- Fog: it is blurred a little, and `--fog-soft` ("Softness" in the GUI) sets how much. Fine,
+  wild or flat fog came out as thin lines with edges; blurred, its wisps run into each other.
+  0 leaves it as it came, higher gives an even haze.
+
 ## 0.9.105 (2026-12-13)
 
 - Fog: one flowing, billowing whole instead of separate drifts. The fog was a number of soft

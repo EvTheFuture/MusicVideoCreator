@@ -4986,7 +4986,8 @@ function drawSpores(sec) {
 // slows as the fog gets smaller, as what moves away at one speed does on
 // a picture, and is flat where the fog is flat. Two such fields at two
 // paces are mixed, and both are pushed about by a third (--fog-turbulence),
-// which is what makes it billow and run together instead of sliding by.
+// which is what makes it billow and run together instead of sliding by,
+// and the whole is blurred a little (--fog-soft).
 // All of it from the song's time alone. It is worked out a few times
 // smaller than the picture, which fog loses nothing by, and cut out where
 // the picture has lights of its own (--fog-behind-lights), which so show
@@ -5217,7 +5218,10 @@ function fogStart() {
         const layer = document.createElement("canvas");
         layer.width = Math.ceil(p.wide / p.small);
         layer.height = Math.ceil(p.high / p.small);
-        const field = { at: p, path: path, layer: layer, cut: null,
+        const soft = document.createElement("canvas");
+        soft.width = layer.width;
+        soft.height = layer.height;
+        const field = { at: p, path: path, layer: layer, soft: soft, cut: null,
                         places: fogPlaces(p, path, layer.width, layer.height),
                         img: layer.getContext("2d").createImageData(layer.width, layer.height),
                         one: fogNoise(53 + p.seed), two: fogNoise(59 + p.seed), push: fogNoise(61 + p.seed) };
@@ -5312,10 +5316,18 @@ function drawFog(sec) {
             data[places.at[j] * 4 + 3] = Math.min(255, thick * places.thick[j] * a * 255);
         }
 
-        const f = field.layer.getContext("2d");
-        f.globalCompositeOperation = "source-over";
+        field.layer.getContext("2d").putImageData(field.img, 0, 0);
+
+        // Blurred (--fog-soft), so its shapes have no edges and run into
+        // each other; then the lights cut out of it, which have an edge of
+        // their own
+        const f = field.soft.getContext("2d");
+        const blur = p.high / 90 / p.small * FOG.blur;
+        f.globalCompositeOperation = "copy";
         f.globalAlpha = 1;
-        f.putImageData(field.img, 0, 0);
+        f.filter = blur >= 0.05 ? "blur(" + blur.toFixed(2) + "px)" : "none";
+        f.drawImage(field.layer, 0, 0);
+        f.filter = "none";
 
         if (field.cut) {
             f.globalCompositeOperation = "destination-out";
@@ -5323,7 +5335,7 @@ function drawFog(sec) {
             f.drawImage(field.cut, 0, 0);
         }
 
-        p.g.drawImage(field.layer, 0, 0, p.wide, p.high);
+        p.g.drawImage(field.soft, 0, 0, p.wide, p.high);
     }
 }
 
