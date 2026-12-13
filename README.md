@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.95, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.96, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -517,7 +517,8 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 |---|---|
 | `--fx stars` | slow warp of stars out from behind the cover, a little faster with the bass |
 | `--fx bokeh` | soft out of focus lights in the cover's colours drifting up, brighter with the music |
-| `--fx stars,bokeh` | both together, the stars over the bokeh. In the GUI "Moving background" has a button for each |
+| `--fx spores` | motes of light that leave the picture's own lights, rise, sway and fade out, each in the colour of the place it left; every kick of the music pushes them on and lights them up for a moment. They come from the bright, strongly coloured parts of the background as it is shown (the ones `--living-lights` lights up: how much counts is `--living-lights-reach`, kept out what `--living-lights-mask` covers; of a background video, those of its first picture) |
+| `--fx stars,bokeh` | several together: the bokeh lowest, then the spores, the stars on top. In the GUI "Moving background" has a button for each |
 | `--glow` | halo behind the cover breathing with the bass, a 1-2 % pulse of the cover on kicks. The halo is the cover's own square blurred (two Gaussian passes, a short bright one and a long faint tail), so it fades out evenly all round with no edge. It is light added over what is behind the cover, the cover's shadows included: the shadows darken the spectrum and the background, not the halo |
 | `--glow-smooth` | with `--glow`: 0 lively to 1 calm (default 0.75): how slowly the halo and the pulse follow the music; the halo swells in about 0.25 s and fades over about 0.5 s at the default |
 | `--glow-react` | with `--glow`: how much the halo breathes with the bass's ups and downs, 0 - 1 (default 0.7). What is shown is where the halo's strength is between the least and the most it has been in the last seconds, so it moves also through a song whose bass never lets up, where it kept to one strength. 0: by how strong the bass is, as before |
@@ -547,6 +548,8 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--stars-spread`, `--stars-spread-y`, `--stars-hole` | how wide they spread out from there, 0.2 - 4 times (default 1); how far up and down against across, 0.1 a flat band - 3 a tall one (default 0.75); and how far out the nearest begin, 0 - 1.5 (default 0.08) |
 | `--stars-arc`, `--stars-direction` | out all around (360, default) or in a fan this many degrees wide, and where the fan's middle points: 0 to the right, 90 up (default), 180 to the left, 270 down |
 | `--stars-color-1`, `--stars-color-2`, `--stars-color-mix`, `--stars-color-random` | the stars' two colours (default: white and the cover's light colour), how many have the second (0 - 1, default 0.25) and how far each may be towards the other one (0 the two only - 1 anything between) |
+| `--spores-count`, `--spores-size`, `--spores-opacity`, `--spores-life` | with `--fx spores`: how many motes are in the air at a time (10 - 1500, default 140), how large (0.2 - 6 times), how bright (0 - 1, default 0.9) and how long each is in the air (1 - 30 s, default 6, each a little shorter or longer) |
+| `--spores-rise`, `--spores-drift`, `--spores-push` | with `--fx spores`: how fast they rise (0 - 4 times, with `--fx-speed` on top), how far they sway and wander sideways (0 - 4 times) and how far each kick pushes them on upwards (0 - 4 times; 0: an even rise whatever the music does, and the music is not gone through for its kicks) |
 | `--fx-over-text` | effect strength over the lyrics, default 0.3 |
 | `--fx-over-spectrum` | effect strength where the spectrum is drawn, 0 - 1 (default 1): how much of the stars or the bokeh shows through the ring around the cover, the bars and the wave. Below 1 the effect is cut out where the spectrum is, as it moves, all of it at 0, however see-through the spectrum itself is (`--spectrum-opacity`, the soft parts of the bars, the wave's filling): the ring as one band as far out as its bars reach, the bars and the wave by their shapes. In the GUI "Strength over spectrum" |
 | `--ring-from edge\|center` | ring bars straight out from the cover's edge (default), or `center`: 3D beams in perspective, from deep behind the cover's centre, at the cover's depth where they leave its edge and coming nearer the viewer further out, so they widen, stretch and brighten outwards |
@@ -568,7 +571,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 
 The analyser runs in the page on the decoded song (2048 point FFT at 22 kHz, log bands 45 Hz to
 10 kHz, +4.5 dB/octave tilt), at each frame's time, so effects follow the music exactly.
-Stars and bokeh use a fixed seed: the same render twice looks the same.
+Stars, bokeh and spores use a fixed seed: the same render twice looks the same.
 
 ## Speed and hardware
 

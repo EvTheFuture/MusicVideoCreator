@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.96 (2026-12-13)
+
+- Spores: `--fx spores`, a third moving background. Motes of light leave the picture's own
+  lights (the parts the living lights light up, by the same reach and mask), each in the colour
+  of the place it left, rise, sway and fade out; every kick pushes them on and lights them up
+  for a moment. `--spores-count`, `-size`, `-opacity`, `-life`, `-rise`, `-drift` and `-push`
+  set them; in the GUI a button under "Moving background" and the part "Spores".
+
 ## 0.9.95 (2026-12-13)
 
 - Living lights: a bright sky or haze no longer counts as one of the picture's lights. A light

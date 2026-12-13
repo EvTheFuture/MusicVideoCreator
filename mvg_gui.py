@@ -129,7 +129,7 @@ UNSEEN = {"living_lights_mask"}
 
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
-         "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh"],
+         "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh", "spores"],
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
          "beats_2_kinds": ["kick", "snare", "hat"], "beats_3_kinds": ["kick", "snare", "hat"],
@@ -239,9 +239,16 @@ SHOWN = {
 # which beats count where a drum is followed
 LIVING = when([("living_lights", "on", None)])
 
-for _dest in ("living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow",
-              "living_lights_cool", "living_lights_warm", "living_lights_fade"):
+for _dest in ("living_lights_on", "living_lights_strength", "living_lights_glow", "living_lights_cool",
+              "living_lights_warm", "living_lights_fade"):
     SHOWN[_dest] = LIVING
+
+# How much of the picture counts as its lights: for all that goes by them
+SHOWN["living_lights_reach"] = when([("living_lights", "on", None)], [("fx", "has", "spores")])
+
+for _dest in ("spores_count", "spores_size", "spores_opacity", "spores_life", "spores_rise", "spores_drift",
+              "spores_push"):
+    SHOWN[_dest] = when([("fx", "has", "spores")])
 
 SHOWN["living_lights_sensitivity"] = when(
     [("living_lights", "on", None), ("living_lights_cool", "is", ["kick", "snare", "hat"])],
@@ -324,6 +331,8 @@ PARTS.update({_dest: "Cover pulse" for _dest in ("no_pulse", "pulse", "pulse_siz
 PARTS.update({_dest: "Living lights" for _dest in (
     "living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow", "living_lights_cool",
     "living_lights_warm", "living_lights_sensitivity", "living_lights_fade")})
+PARTS.update({_dest: "Spores" for _dest in ("spores_count", "spores_size", "spores_opacity", "spores_life",
+                                           "spores_rise", "spores_drift", "spores_push")})
 PARTS.update({_dest: "Stars" for _dest in (
     "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
     "stars_x", "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction",
@@ -351,7 +360,9 @@ GROUPS = [
                                   "stars_opacity", "stars_trail", "stars_trail_fade", "stars_shape", "stars_x",
                                   "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc",
                                   "stars_direction", "stars_color_1",
-                                  "stars_color_2", "stars_color_mix", "stars_color_random", "glow", "glow_react", "glow_smooth",
+                                  "stars_color_2", "stars_color_mix", "stars_color_random", "spores_count", "spores_size",
+                                  "spores_opacity", "spores_life", "spores_rise", "spores_drift", "spores_push",
+                                  "glow", "glow_react", "glow_smooth",
                                   "glow_opacity", "glow_size", "glow_colors", "glow_color", "glow_color_2", "glow_color_3",
                                   "glow_color_4", "glow_turn", "no_pulse", "pulse", "pulse_size", "pulse_on",
                                   "pulse_sensitivity", "pulse_smooth", "living_lights", "living_lights_on",
@@ -519,6 +530,12 @@ LABELS.update({"living_lights": "The picture's lights come alive", "living_light
                "living_lights_glow": "Light spreads", "living_lights_cool": "Cool lights follow",
                "living_lights_warm": "Warm lights follow", "living_lights_sensitivity": "Sensitivity",
                "living_lights_fade": "Afterglow"})
+RANGES.update({"spores_count": (10, 1500, 10), "spores_size": (0.2, 6, 0.05), "spores_opacity": (0, 1, 0.05),
+               "spores_life": (1, 30, 0.5), "spores_rise": (0, 4, 0.05), "spores_drift": (0, 4, 0.05),
+               "spores_push": (0, 4, 0.05)})
+LABELS.update({"spores_count": "Spores", "spores_size": "Size", "spores_opacity": "Brightness",
+               "spores_life": "Each lasts", "spores_rise": "Rise", "spores_drift": "Sway",
+               "spores_push": "Pushed by kicks"})
 RANGES["beats_pairs"] = (1, 4, 1)
 RANGES["beats_gravity_throw"] = (0, 3, 0.05)
 RANGES["beats_life_distance"] = (0, 1, 0.05)
@@ -540,7 +557,8 @@ UNITS = {
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "glow_turn": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
-    "living_lights_strength": "x", "living_lights_glow": "x",
+    "living_lights_strength": "x", "living_lights_glow": "x", "spores_size": "x", "spores_life": "s",
+    "spores_rise": "x", "spores_drift": "x", "spores_push": "x",
     "beats_size": "x", "beats_kick_brightness": "x", "beats_snare_brightness": "x", "beats_hat_brightness": "x",
     "beats_kick_size": "x", "beats_snare_size": "x", "beats_hat_size": "x", "beats_life": "s", "beats_to_y": "px", "beats_y": "px", "beats_x": "px", "beats_random_x": "px",
     "beats_random_y": "px", "beats_random_to_x": "px", "beats_random_to_y": "px",

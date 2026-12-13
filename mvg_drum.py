@@ -28,6 +28,8 @@ shape, or the one --cover-aspect gives (16:9, 4:5, ...), as large as fits
 Optional, off by default:
   --fx stars    a slow warp of stars out from behind the cover
   --fx bokeh    soft out of focus lights in the cover's colours, drifting up
+  --fx spores   motes of light rising from the picture's own lights
+  --living-lights  the picture's own lights flare with the drums
   --glow        a soft halo of the cover's shape breathing with the bass, a
                 small pulse of the cover on kicks (--no-pulse keeps it
                 still, --glow-smooth 0 - 1 how calmly both follow)
@@ -1416,7 +1418,7 @@ def time_parts(text):
 
 
 STAR_SHAPES = ("streak", "round", "spark")
-FX_KINDS = ("bokeh", "stars")
+FX_KINDS = ("bokeh", "spores", "stars")
 PANEL_KINDS = ("vinyl", "visualizer", "notes", "words")
 
 
@@ -1431,7 +1433,8 @@ def fx_kinds(text):
             continue
 
         if part not in FX_KINDS:
-            raise argparse.ArgumentTypeError("%r: use none, stars, bokeh, or both as stars,bokeh" % part)
+            raise argparse.ArgumentTypeError("%r: use none, stars, bokeh, spores, or several like stars,bokeh"
+                                             % part)
 
         kinds.append(part)
 
@@ -1493,7 +1496,6 @@ def living_cfg(opts):
         return None
 
     return {"on": opts.living_lights_on, "strength": max(0.0, min(3.0, opts.living_lights_strength)),
-            "reach": max(0.0, min(1.0, opts.living_lights_reach)),
             "glow": max(0.0, min(3.0, opts.living_lights_glow)),
             "cool": opts.living_lights_cool, "warm": opts.living_lights_warm,
             "sense": max(0.0, min(1.0, opts.living_lights_sensitivity)),
@@ -1556,10 +1558,12 @@ def light_mask(opts):
 
 def living_beats(opts):
     """Whether the picture's lights follow drums found in the music, which
-    is then gone through for them."""
+    is then gone through for them: the living lights following a drum, or
+    spores pushed on by the kicks."""
 
-    return bool(living_cfg(opts)) and bool({opts.living_lights_cool, opts.living_lights_warm}
-                                           & {"kick", "snare", "hat"})
+    return (bool(living_cfg(opts)) and bool({opts.living_lights_cool, opts.living_lights_warm}
+                                            & {"kick", "snare", "hat"})) \
+        or ("spores" in opts.fx and opts.spores_push > 0)
 
 
 def pulsing(opts):
@@ -2419,8 +2423,9 @@ def build_parser():
     p.add_argument("--still-cover", action="store_true",
                    help="the cover picture, even when the folder has a cover video or Mureka's moving cover")
     p.add_argument("--fx", type=fx_kinds, default=[], metavar="KINDS",
-                   help="moving background behind the cover: none (default), stars, bokeh, or both together as "
-                        "stars,bokeh, the stars over the bokeh")
+                   help="moving background behind the cover: none (default), stars, bokeh, spores (motes of "
+                        "light rising from the picture's own lights), or several together as stars,bokeh: the "
+                        "bokeh lowest, the stars on top")
     p.add_argument("--spectrum-opacity", type=float, default=0.7,
                    help="opacity of the bars and the ring, 0 - 1, lower is more subtle (default 0.7)")
     p.add_argument("--wave-height", type=float, default=236,
@@ -2480,6 +2485,28 @@ def build_parser():
                         "they fly faster with the bass and jump ahead on each kick, which long trails "
                         "(--stars-trail) show as trails that grow and shrink with the beat. 0: one even "
                         "speed, that of --fx-speed, whatever the music does")
+    p.add_argument("--spores-count", type=int, default=140, metavar="N",
+                   help="with --fx spores: how many motes are in the air at a time, 10 - 1500 (default 140). "
+                        "They leave the bright, strongly coloured parts of the background as it is shown "
+                        "(what counts is --living-lights-reach, kept out what --living-lights-mask covers; "
+                        "of a background video, those of its first picture), each in the colour of the place "
+                        "it left, rise, sway and fade out")
+    p.add_argument("--spores-size", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx spores: how large the motes are, 0.2 - 6 times (default 1)")
+    p.add_argument("--spores-opacity", type=float, default=0.9, metavar="PART",
+                   help="with --fx spores: how bright the motes are, 0 - 1 (default 0.9)")
+    p.add_argument("--spores-life", type=float, default=6.0, metavar="SECONDS",
+                   help="with --fx spores: how long a mote is in the air, 1 - 30 s (default 6), each a little "
+                        "shorter or longer")
+    p.add_argument("--spores-rise", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx spores: how fast the motes rise, 0 - 4 times (default 1; with --fx-speed "
+                        "on top)")
+    p.add_argument("--spores-drift", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx spores: how far the motes sway and wander sideways, 0 - 4 times (default 1)")
+    p.add_argument("--spores-push", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx spores: how far each kick of the music pushes the motes on upwards, 0 - 4 "
+                        "times (default 1; 0: they rise evenly whatever the music does, and the music is not "
+                        "gone through for its kicks)")
     p.add_argument("--stars-count", type=int, default=360, metavar="N",
                    help="with --fx stars: how many stars there are, 10 - 3000 (default 360)")
     p.add_argument("--stars-size", type=float, default=1.0, metavar="TIMES",
@@ -3252,7 +3279,11 @@ def main(argv=None):
         "glowColors": opts.glow_colors, "glowTurn": opts.glow_turn % 360,
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
-        "litMask": light_mask(opts),
+        "litMask": light_mask(opts), "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
+        "spores": {"count": max(10, min(1500, opts.spores_count)), "size": max(0.2, min(6.0, opts.spores_size)),
+                   "opacity": max(0.0, min(1.0, opts.spores_opacity)), "life": max(1.0, min(30.0, opts.spores_life)),
+                   "rise": max(0.0, min(4.0, opts.spores_rise)), "drift": max(0.0, min(4.0, opts.spores_drift)),
+                   "push": max(0.0, min(4.0, opts.spores_push))},
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
                   "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),
                   "opacity": max(0.0, min(1.0, opts.stars_opacity)), "trail": max(0.0, min(30.0, opts.stars_trail)),

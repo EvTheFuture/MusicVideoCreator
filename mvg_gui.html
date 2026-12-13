@@ -6995,7 +6995,8 @@ const MASK_COLS = 96;
 // Whether anything goes by the picture's lights, as the settings are
 function maskInEffect() {
 
-    return !!S.song && !checking() && !!S.byDest.living_lights_mask && !!valueOf("living_lights");
+    return !!S.song && !checking() && !!S.byDest.living_lights_mask
+        && (!!valueOf("living_lights") || (valueOf("fx") || []).includes("spores"));
 }
 
 // The grid from the setting's text, COLSxROWS:BASE64 with a bit per

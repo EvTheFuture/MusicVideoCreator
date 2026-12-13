@@ -4731,6 +4731,184 @@ function litLayers(map, glow) {
     return out;
 }
 
+// The lights of the background as it is when first asked for: of the one
+// picture it is, or of a video's first
+let backMap = null;
+
+function backLit() {
+
+    if (!backMap) {
+        backMap = litMap(drawBackPicture, W, H, CFG.litReach, backLoop ? LIT_SIDE_MOVING : LIT_SIDE, frameOverBack);
+    }
+
+    return backMap;
+}
+
+// --fx spores: motes of light that leave the background's own lights,
+// rise, sway and fade out, each in the colour of the place it left. Where
+// a mote is follows from the song's time alone, so every frame has them
+// the same whichever frames were drawn before: each lives its life over
+// and over (--spores-life, its own a little shorter or longer), each time
+// from another place, picked among the picture's lights by numbers of the
+// mote and the time round it is on (a place the likelier the more it is
+// light). It rises evenly and is pushed on by each kick since it left
+// (--spores-push), sways, and is brighter for a moment on a kick
+const SPORES = CFG.fx.includes("spores") ? CFG.spores : null;
+const spores = [];
+const sporeSprites = {};
+let sporePlaces = null;
+
+// A mote's look in a colour: a bright middle and a soft halo three times
+// as wide
+function sporeSprite(c) {
+
+    const key = (c[0] >> 4) + " " + (c[1] >> 4) + " " + (c[2] >> 4);
+
+    if (!sporeSprites[key]) {
+        const s = document.createElement("canvas");
+        s.width = s.height = 48;
+        const sg = s.getContext("2d");
+        const grad = sg.createRadialGradient(24, 24, 0, 24, 24, 24);
+        grad.addColorStop(0, rgba(lighter(c, 0.85), 1));
+        grad.addColorStop(0.2, rgba(lighter(c, 0.5), 0.95));
+        grad.addColorStop(0.42, rgba(c, 0.38));
+        grad.addColorStop(1, rgba(c, 0));
+        sg.fillStyle = grad;
+        sg.fillRect(0, 0, 48, 48);
+        sporeSprites[key] = s;
+    }
+
+    return sporeSprites[key];
+}
+
+// The motes, and the places they can leave: the background's places by
+// how much each is light, summed up so one is found for a number 0 - 1.
+// A picture with no light at all gives them any place
+function sporesStart() {
+
+    const map = backLit();
+    const sum = new Float32Array(map.lit.length);
+    let total = 0;
+
+    for (let i = 0; i < sum.length; i++) {
+        total += map.lit[i];
+        sum[i] = total;
+    }
+
+    if (!(total > 0)) {
+
+        for (let i = 0; i < sum.length; i++) {
+            sum[i] = i + 1;
+        }
+
+        total = sum.length;
+    }
+
+    sporePlaces = { map: map, sum: sum, total: total };
+    const r = rng(31);
+
+    for (let i = 0; i < SPORES.count; i++) {
+        spores.push({ life: SPORES.life * (0.6 + 0.8 * r()), off: r() * 1000, size: 0.5 + r(),
+                      sway: H * (0.004 + 0.018 * r()), period: 2.5 + 4 * r(), phase: r() * Math.PI * 2,
+                      lean: (r() - 0.5) * H * 0.014, blink: 1 + 2.5 * r(), blinkAt: r() * Math.PI * 2 });
+    }
+}
+
+// The place a mote leaves on one of its times round: across and down in
+// parts of the frame, and its colour there
+function sporePlace(i, round) {
+
+    const pick = rng(i * 7919 + round * 104729 + 13);
+    const want = pick() * sporePlaces.total;
+    const sum = sporePlaces.sum;
+    let lo = 0;
+    let hi = sum.length - 1;
+
+    while (lo < hi) {
+        const m = (lo + hi) >> 1;
+
+        if (sum[m] < want) {
+            lo = m + 1;
+        } else {
+            hi = m;
+        }
+    }
+
+    const map = sporePlaces.map;
+
+    return { x: (lo % map.w + pick()) / map.w, y: (Math.floor(lo / map.w) + pick()) / map.h,
+             c: [map.hue[lo * 3], map.hue[lo * 3 + 1], map.hue[lo * 3 + 2]] };
+}
+
+function drawSpores(sec) {
+
+    if (!sporePlaces) {
+        return;
+    }
+
+    // The kicks of the longest life back, each with how far its push has
+    // come (all the way after about a second), and how lit the motes are
+    // by the last ones
+    const kicks = [];
+    let flare = 0;
+
+    if (SPORES.push > 0) {
+
+        if (!track) {
+            track = CFG.track || (pcm ? buildTrack() : null);
+        }
+
+        if (track) {
+            flare = beatLevel(sec, "kick", 10, 0.2);
+
+            for (let i = firstFrom(track.beats, sec - SPORES.life * 1.4); i < track.beats.length; i++) {
+                const beat = track.beats[i];
+
+                if (beat.t > sec) {
+                    break;
+                }
+
+                if (beat.kind === "kick" && (beat.s === undefined || ((beat.s >> 10) & 1))) {
+                    kicks.push({ t: beat.t, far: (0.5 + 0.5 * (beat.v || 0)) * (1 - Math.exp(-(sec - beat.t) / 0.22)) });
+                }
+            }
+        }
+    }
+
+    g.globalCompositeOperation = "lighter";
+
+    for (let i = 0; i < spores.length; i++) {
+        const s = spores[i];
+        const at = sec + s.off;
+        const round = Math.floor(at / s.life);
+        const age = at - round * s.life;
+        const u = age / s.life;
+        const from = sporePlace(i, round);
+        let pushed = 0;
+
+        for (let k = kicks.length - 1; k >= 0 && kicks[k].t >= sec - age; k--) {
+            pushed += kicks[k].far;
+        }
+
+        const x = from.x * W + SPORES.drift * (s.sway * Math.sin(2 * Math.PI * age / s.period + s.phase)
+                                               * Math.min(1, age) + s.lean * age);
+        const y = from.y * H - SPORES.rise * CFG.fxSpeed * H * 0.03 * s.size * age - SPORES.push * H * 0.011 * pushed;
+        const rad = H * 0.0058 * SPORES.size * s.size * (1 + 0.3 * flare);
+        const alpha = SPORES.opacity * Math.min(1, u / 0.12) * Math.min(1, (1 - u) / 0.35)
+            * (0.72 + 0.28 * Math.sin(s.blink * at + s.blinkAt)) * (0.75 + 0.5 * flare) * textCalm(x);
+
+        if (alpha <= 0.004 || y < -rad * 3 || x < -rad * 3 || x > W + rad * 3) {
+            continue;
+        }
+
+        g.globalAlpha = Math.min(1, alpha);
+        g.drawImage(sporeSprite(from.c), x - rad * 3, y - rad * 3, rad * 6, rad * 6);
+    }
+
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
+}
+
 // --living-lights: the lights of the background and of the cover lit up
 // further with the music. For each a canvas over it, as light added to it
 // (see #living), on which its warm and its cool lights are drawn as
@@ -4794,8 +4972,8 @@ function livingLook(place) {
     }
 
     const map = place === "cover"
-        ? litMap(drawCoverPicture, coverW, coverH, living.reach, loop ? LIT_SIDE_MOVING : LIT_SIDE, frameOverCover)
-        : litMap(drawBackPicture, W, H, living.reach, backLoop ? LIT_SIDE_MOVING : LIT_SIDE, frameOverBack);
+        ? litMap(drawCoverPicture, coverW, coverH, CFG.litReach, loop ? LIT_SIDE_MOVING : LIT_SIDE, frameOverCover)
+        : backLoop ? litMap(drawBackPicture, W, H, CFG.litReach, LIT_SIDE_MOVING, frameOverBack) : backLit();
     at.layers = litLayers(map, living.glow);
     at.drawn = "";
 
@@ -5001,9 +5179,13 @@ window.frame = async function (ms) {
     if (fxOn) {
         g.clearRect(0, 0, W, H);
 
-        // (both together: the stars over the bokeh)
+        // (several together: the bokeh lowest, the stars on top)
         if (CFG.fx.includes("bokeh")) {
             drawBokeh(ms / 1000);
+        }
+
+        if (SPORES) {
+            drawSpores(ms / 1000);
         }
 
         if (CFG.fx.includes("stars")) {
@@ -5371,6 +5553,10 @@ window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), ima
     // The pictures are there: their lights
     for (const place of Object.keys(livingAt)) {
         livingLook(place);
+    }
+
+    if (SPORES) {
+        sporesStart();
     }
 
     return { steps: roll.steps.length, samples: r[1] };
