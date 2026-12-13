@@ -565,7 +565,7 @@ RANGES.update({"fog_amount": (4, 80, 1), "fog_opacity": (0, 1, 0.05), "fog_trave
                "fog_turbulence": (0, 3, 0.05), "fog_soft": (0, 6, 0.1),
                "fog_lights_reach": (0, 1, 0.05)})
 LABELS.update({"fog_on": "On", "spores_on": "On", "fog_amount": "Fine wisps", "fog_opacity": "Thickness",
-               "fog_turbulence": "Turbulence", "fog_soft": "Softness", "fog_travel": "Takes", "fog_color": "Colour", "fog_behind_lights": "Lights show through",
+               "fog_turbulence": "Turbulence", "fog_soft": "Softness", "fog_travel": "Trip time", "fog_color": "Colour", "fog_behind_lights": "Lights show through",
                "fog_lights_soft": "Lights, soft edge", "fog_lights_reach": "Lights, how much is kept clear"})
 
 # The two paths' settings, the cover's named as the cover's

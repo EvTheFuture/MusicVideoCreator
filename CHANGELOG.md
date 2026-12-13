@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.108 (2026-12-14)
+
+- GUI: the fog's "Takes" is "Trip time": how long the fog takes from its path's start to its
+  end.
+
 ## 0.9.107 (2026-12-14)
 
 - Spores: as large and as far-going against the picture on the cover as on the background.
