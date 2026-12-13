@@ -2506,15 +2506,21 @@ def build_parser():
                         "(--stars-trail) show as trails that grow and shrink with the beat. 0: one even "
                         "speed, that of --fx-speed, whatever the music does")
     p.add_argument("--fog-amount", type=int, default=22, metavar="N",
-                   help="with --fx fog: how many drifts of fog are on their way at a time, 4 - 80 (default 22). "
-                        "The fog goes into the picture along a path: it starts large and near where the "
-                        "path starts, follows it getting smaller and slower, as what moves away does, and "
-                        "thins out to nothing where it ends. The picture's own lights (as --living-lights "
-                        "finds them) show through it, so it seems to pass behind and around what glows")
+                   help="with --fx fog: how fine the fog is, 4 - 80 (default 22): low, a few large soft banks; "
+                        "high, many small wisps. The fog goes into the picture along a path: it starts "
+                        "large and near where the path starts, follows it getting smaller and slower, as "
+                        "what moves away does, and thins out to nothing where it ends. It is one flowing "
+                        "whole, thick in places and thin in others, that billows and runs together as it "
+                        "goes. The picture's own lights (as --living-lights finds them) show through it, "
+                        "so it seems to pass behind and around what glows")
+    p.add_argument("--fog-turbulence", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx fog: how much the fog billows, 0 - 3 times (default 1): how far it is "
+                        "pushed about as it goes and how fast it changes shape. 0: it slides along the path "
+                        "as it is")
     p.add_argument("--fog-opacity", type=float, default=0.5, metavar="PART",
                    help="with --fx fog: how thick the fog is, 0 - 1 (default 0.5)")
     p.add_argument("--fog-travel", type=float, default=14.0, metavar="SECONDS",
-                   help="with --fx fog: how long a drift takes from the path's start to its end, 3 - 60 s "
+                   help="with --fx fog: how long the fog takes from the path's start to its end, 3 - 60 s "
                         "(default 14; --fx-speed on top)")
     p.add_argument("--fog-color", type=colour, default=None, metavar="#rrggbb",
                    help="with --fx fog: the fog's colour (default: a pale tone of the background's own light)")
@@ -3405,6 +3411,7 @@ def main(argv=None):
                     opacity=max(0.0, min(1.0, opts.fog_opacity)), travel=max(3.0, min(60.0, opts.fog_travel)),
                     color=opts.fog_color, behind=max(0.0, min(1.0, opts.fog_behind_lights)),
                     soft=max(0.0, min(12.0, opts.fog_lights_soft)),
+                    turbulence=max(0.0, min(3.0, opts.fog_turbulence)),
                     reach=None if opts.fog_lights_reach is None else max(0.0, min(1.0, opts.fog_lights_reach)),
                     on=opts.fog_on or list(LIVING_PLACES), cover=fog_path(opts, "fog_cover_")),
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),

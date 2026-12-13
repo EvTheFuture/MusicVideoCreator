@@ -4790,12 +4790,12 @@ if (fxOnCover) {
 }
 
 const fxPlaces = {
-    background: { wide: W, high: H, lit: backLit, draw: drawBackPicture, g: g, calm: textCalm, small: 3, seed: 0,
+    background: { wide: W, high: H, lit: backLit, draw: drawBackPicture, g: g, calm: textCalm, small: 4, seed: 0,
                   x: 0, y: 0, over: frameOverBack, moving: !!backLoop },
     cover: { wide: coverW, high: coverH, lit: coverLit, draw: drawCoverPicture,
              g: fxOnCover ? coverFx.getContext("2d") : null, calm: function () {
         return 1;
-    }, small: 2, seed: 6, x: coverX, y: coverY, over: frameOverCover, moving: !!loop }
+    }, small: 3, seed: 6, x: coverX, y: coverY, over: frameOverCover, moving: !!loop }
 };
 
 // --fx spores: motes of light that leave a picture's own lights, rise,
@@ -4977,22 +4977,74 @@ function drawSpores(sec) {
 // others; the middle moved from halfway between the two ends bends it),
 // and the fog has a size at each end, large where it is near and small
 // where it is far, and a height against that (--fog-from-height: as high
-// as wide unless said, lower a flat bank). A drift of fog goes along it in
-// a time (--fog-travel), shrinking from the one size to the other, at a
-// pace that goes with its size, as what moves away at one speed gets
-// smaller and slower on the picture; it wells up at the start, lying
-// there while it fades in, thins out towards the end, and keeps within
-// its size all the way, so the fog is where the path's two ends are shown
-// to be, the start included. Each goes its way over and over, from the song's
-// time alone. The drifts are drawn a few times smaller than the picture,
-// which fog loses nothing by and which is a fraction of the work, and cut
-// out where the picture has lights of its own (--fog-behind-lights), which
-// so show through as if the fog went behind and around them. The
-// background and the cover each have a path of their own
+// as wide unless said, lower a flat bank). The fog is one moving whole, not
+// pieces: at every place within the sizes along the path it is as thick
+// as a field of smooth random numbers says, and that field flows along
+// the path and changes as it goes. A place knows where it is in the flow
+// by how far along the path it is, counted in the fog's own size there,
+// and how far to the side, in that size too: so what flows shrinks and
+// slows as the fog gets smaller, as what moves away at one speed does on
+// a picture, and is flat where the fog is flat. Two such fields at two
+// paces are mixed, and both are pushed about by a third (--fog-turbulence),
+// which is what makes it billow and run together instead of sliding by.
+// All of it from the song's time alone. It is worked out a few times
+// smaller than the picture, which fog loses nothing by, and cut out where
+// the picture has lights of its own (--fog-behind-lights), which so show
+// through as if the fog went behind and around them. The background and
+// the cover each have a path of their own
 const fogFields = [];
 
-// How much of a drift's time it wells up at the path's start before it goes
-const FOG_WELLS = 0.15;
+// Smooth random numbers 0 - 1 over three directions, the same for the same
+// place every time (lattice values, blended): its own for a seed
+function fogNoise(seed) {
+
+    const r = rng(seed);
+    const perm = new Uint8Array(512);
+    const vals = new Float32Array(256);
+
+    for (let i = 0; i < 256; i++) {
+        perm[i] = i;
+        vals[i] = r();
+    }
+
+    for (let i = 255; i > 0; i--) {
+        const j = Math.floor(r() * (i + 1));
+        const was = perm[i];
+        perm[i] = perm[j];
+        perm[j] = was;
+    }
+
+    for (let i = 0; i < 256; i++) {
+        perm[256 + i] = perm[i];
+    }
+
+    return function (x, y, z) {
+
+        const xi = Math.floor(x);
+        const yi = Math.floor(y);
+        const zi = Math.floor(z);
+        let fx = x - xi;
+        let fy = y - yi;
+        let fz = z - zi;
+        fx = fx * fx * (3 - 2 * fx);
+        fy = fy * fy * (3 - 2 * fy);
+        fz = fz * fz * (3 - 2 * fz);
+        const a = perm[xi & 255] + (yi & 255);
+        const b = perm[(xi + 1) & 255] + (yi & 255);
+        const aa = perm[a] + (zi & 255);
+        const ab = perm[a + 1] + (zi & 255);
+        const ba = perm[b] + (zi & 255);
+        const bb = perm[b + 1] + (zi & 255);
+        const low = vals[perm[aa]] + (vals[perm[ba]] - vals[perm[aa]]) * fx;
+        const lowUp = vals[perm[ab]] + (vals[perm[bb]] - vals[perm[ab]]) * fx;
+        const high = vals[perm[aa + 1]] + (vals[perm[ba + 1]] - vals[perm[aa + 1]]) * fx;
+        const highUp = vals[perm[ab + 1]] + (vals[perm[bb + 1]] - vals[perm[ab + 1]]) * fx;
+        const near = low + (lowUp - low) * fy;
+        const far = high + (highUp - high) * fy;
+
+        return near + (far - near) * fz;
+    };
+}
 
 // A place's path, from how it is set, in the place's own px
 function fogPathIn(p, set) {
@@ -5001,14 +5053,12 @@ function fogPathIn(p, set) {
     const to = [p.wide * (0.5 + set.toX), p.high * (0.5 + set.toY)];
     const middle = [(from[0] + to[0]) / 2 + p.wide * set.bendX, (from[1] + to[1]) / 2 + p.high * set.bendY];
 
-    const fromSize = set.fromSize * 0.5 * p.high;
-    const fromTall = set.fromHeight === null ? 1 : set.fromHeight / set.fromSize;
-
     // (a bow through its middle: drawn towards a point as far past the
     // middle as the middle is from halfway)
     return { from: from, to: to, middle: middle,
              pull: [2 * middle[0] - (from[0] + to[0]) / 2, 2 * middle[1] - (from[1] + to[1]) / 2],
-             fromSize: fromSize, toSize: set.toSize * 0.125 * p.high, fromTall: fromTall,
+             fromSize: set.fromSize * 0.5 * p.high, toSize: set.toSize * 0.125 * p.high,
+             fromTall: set.fromHeight === null ? 1 : set.fromHeight / set.fromSize,
              toTall: set.toHeight === null ? 1 : set.toHeight / set.toSize,
              sizes: { from: [set.fromSize, set.fromHeight === null ? set.fromSize : set.fromHeight],
                       to: [set.toSize, set.toHeight === null ? set.toSize : set.toHeight] } };
@@ -5047,49 +5097,138 @@ function fogColour(p) {
     }), 0.66);
 }
 
+// Where the fog can be in a place and where each of those places is in
+// the flow, worked out once, as the path stays where it is. The path is
+// gone along in steps; at each the fog is an ellipse of the size it has
+// there. A place of the picture belongs to the step whose ellipse it is
+// deepest in (not at all to the fog when it is in none), and has from it:
+// how far along the flow the step is, in the fog's own sizes gone by, and
+// from there how far on along the path and how far to the side the place
+// is, in that size; and how thick the fog can be there at the most: full
+// in the middle of the ellipse and nothing at its edge, thinner where the
+// fog is small (the flow is slow and crowded there, and would be a lump),
+// thinning out over the path's last quarter, and fainter over the lyrics
+function fogPlaces(p, path, wide, high) {
+
+    const STEPS = 96;
+    const steps = [];
+    const most = Math.max(path.fromSize, path.toSize);
+    let flow = 0;
+
+    for (let i = 0; i < STEPS; i++) {
+        const s = i / (STEPS - 1);
+        const x = (1 - s) * (1 - s) * path.from[0] + 2 * (1 - s) * s * path.pull[0] + s * s * path.to[0];
+        const y = (1 - s) * (1 - s) * path.from[1] + 2 * (1 - s) * s * path.pull[1] + s * s * path.to[1];
+        const size = path.fromSize + (path.toSize - path.fromSize) * s;
+        const a = Math.max(1, size / 2);
+        const b = Math.max(1, a * (path.fromTall + (path.toTall - path.fromTall) * s));
+
+        // Which way the path goes there, and that in the ellipse's own
+        // measure, where its width and its height both count as one
+        let tx = 2 * (1 - s) * (path.pull[0] - path.from[0]) + 2 * s * (path.to[0] - path.pull[0]);
+        let ty = 2 * (1 - s) * (path.pull[1] - path.from[1]) + 2 * s * (path.to[1] - path.pull[1]);
+        const long = Math.hypot(tx, ty) || 1;
+        tx /= long;
+        ty /= long;
+        const own = Math.hypot(tx / a, ty / b) || 1;
+
+        if (i > 0) {
+            const before = steps[i - 1];
+
+            // (so many of the fog's sizes, measured the way it goes)
+            flow += Math.hypot(x - before.x, y - before.y) * (own + before.own) / 2;
+        }
+
+        steps.push({ x: x, y: y, a: a, b: b, ux: tx / a / own, uy: ty / b / own, own: own, flow: flow,
+                     most: (0.4 + 0.6 * Math.min(1, size / most)) * Math.min(1, (1 - s) / 0.25) });
+    }
+
+    // Only the part of the place the ellipses reach is looked at
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+
+    for (const st of steps) {
+        left = Math.min(left, st.x - st.a);
+        right = Math.max(right, st.x + st.a);
+        top = Math.min(top, st.y - st.b);
+        bottom = Math.max(bottom, st.y + st.b);
+    }
+
+    const x0 = Math.max(0, Math.floor(left / p.small));
+    const x1 = Math.min(wide - 1, Math.ceil(right / p.small));
+    const y0 = Math.max(0, Math.floor(top / p.small));
+    const y1 = Math.min(high - 1, Math.ceil(bottom / p.small));
+    const at = [];
+    const along = [];
+    const aside = [];
+    const thick = [];
+
+    for (let py = y0; py <= y1; py++) {
+
+        for (let px = x0; px <= x1; px++) {
+            const x = (px + 0.5) * p.small;
+            const y = (py + 0.5) * p.small;
+            let deep = 1;
+            let which = -1;
+
+            for (let i = 0; i < STEPS; i++) {
+                const st = steps[i];
+                const ex = (x - st.x) / st.a;
+                const ey = (y - st.y) / st.b;
+                const d = ex * ex + ey * ey;
+
+                if (d < deep) {
+                    deep = d;
+                    which = i;
+                }
+            }
+
+            if (which < 0) {
+                continue;
+            }
+
+            const st = steps[which];
+            const ex = (x - st.x) / st.a;
+            const ey = (y - st.y) / st.b;
+
+            // (not where next to nothing of it could be seen)
+            if ((1 - deep) * (1 - deep) * st.most < 0.015) {
+                continue;
+            }
+
+            at.push(py * wide + px);
+            along.push(st.flow + ex * st.ux + ey * st.uy);
+            aside.push(ex * st.uy - ey * st.ux);
+            thick.push((1 - deep) * (1 - deep) * st.most * p.calm(x));
+        }
+    }
+
+    return { at: Uint32Array.from(at), along: Float32Array.from(along), aside: Float32Array.from(aside),
+             thick: Float32Array.from(thick), flow: flow };
+}
+
 function fogStart() {
 
     for (const name of FOG.on) {
         const p = fxPlaces[name];
-        const field = { at: p, path: fogPathIn(p, name === "cover" ? FOG.cover : FOG), drifts: [], sprites: [],
-                        layer: document.createElement("canvas"), cut: null };
+        const path = fogPathIn(p, name === "cover" ? FOG.cover : FOG);
+        const layer = document.createElement("canvas");
+        layer.width = Math.ceil(p.wide / p.small);
+        layer.height = Math.ceil(p.high / p.small);
+        const field = { at: p, path: path, layer: layer, cut: null,
+                        places: fogPlaces(p, path, layer.width, layer.height),
+                        img: layer.getContext("2d").createImageData(layer.width, layer.height),
+                        one: fogNoise(53 + p.seed), two: fogNoise(59 + p.seed), push: fogNoise(61 + p.seed) };
         const colour = fogColour(p);
-        const r = rng(53 + p.seed);
 
-        // A few shapes of fog: a bank wider than high, of soft blobs large
-        // and small over each other, so it is thick in places and thin in
-        // others, thinning out to nothing well inside the picture's edge
-        for (let k = 0; k < 5; k++) {
-            const s = document.createElement("canvas");
-            s.width = s.height = 256;
-            const sg = s.getContext("2d");
-
-            for (let i = 0; i < 34; i++) {
-                const far = Math.sqrt(r());
-                const turn = r() * Math.PI * 2;
-                const rad = i < 8 ? 34 + 22 * r() : 9 + 24 * r();
-                const x = 128 + far * Math.cos(turn) * (118 - rad);
-                const y = 128 + far * Math.sin(turn) * (118 - rad) * 0.45;
-                const grad = sg.createRadialGradient(x, y, 0, x, y, rad);
-                grad.addColorStop(0, rgba(colour, i < 8 ? 0.16 : 0.2));
-                grad.addColorStop(0.5, rgba(colour, i < 8 ? 0.08 : 0.09));
-                grad.addColorStop(1, rgba(colour, 0));
-                sg.fillStyle = grad;
-                sg.fillRect(x - rad, y - rad, 2 * rad, 2 * rad);
-            }
-
-            field.sprites.push(s);
+        // One colour all over; how thick it is anywhere is its opacity there
+        for (let i = 0; i < field.img.data.length; i += 4) {
+            field.img.data[i] = colour[0];
+            field.img.data[i + 1] = colour[1];
+            field.img.data[i + 2] = colour[2];
         }
-
-        // (each a bank lying nearly level, turning a little as it goes)
-        for (let i = 0; i < FOG.amount; i++) {
-            field.drifts.push({ takes: 0.85 + 0.3 * r(), off: r() * 1000, x: r() - 0.5, y: r() - 0.5,
-                                size: 0.75 + 0.6 * r(), sprite: Math.floor(r() * 5), turn: (r() - 0.5) * 0.7,
-                                turns: (r() - 0.5) * 0.4, thick: 0.6 + 0.4 * r(), flip: r() < 0.5 ? -1 : 1 });
-        }
-
-        field.layer.width = Math.ceil(p.wide / p.small);
-        field.layer.height = Math.ceil(p.high / p.small);
 
         // Where the picture's lights are, a little wider and soft, to cut
         // the fog out by: its lights as all else goes by them, or by how
@@ -5110,8 +5249,8 @@ function fogStart() {
 
             rg.putImageData(img, 0, 0);
             field.cut = document.createElement("canvas");
-            field.cut.width = field.layer.width;
-            field.cut.height = field.layer.height;
+            field.cut.width = layer.width;
+            field.cut.height = layer.height;
             const cg = field.cut.getContext("2d");
             const soft = p.high / 180 / p.small * FOG.soft;
 
@@ -5131,69 +5270,52 @@ function fogStart() {
 function drawFog(sec) {
 
     // A little thicker where the music is full
-    const thick = FOG.opacity * (0.85 + 0.3 * mid);
+    const thick = FOG.opacity * (0.85 + 0.3 * mid) * 1.15;
+
+    // How fine the fog's shapes are (--fog-amount): so many to the fog's
+    // own size
+    const fine = 2.6 * Math.sqrt(FOG.amount / 22);
+    const wild = FOG.turbulence;
 
     for (const field of fogFields) {
         const p = field.at;
+        const places = field.places;
+        const data = field.img.data;
+
+        // The whole path's flow goes by in the time a drift takes
+        // (--fog-travel); the fog also changes where it is, slowly, and
+        // the faster the wilder it is
+        const gone = sec * CFG.fxSpeed / FOG.travel * places.flow * fine;
+        const turn = sec * (0.05 + 0.09 * wild) * Math.sqrt(CFG.fxSpeed);
+
+        for (let j = 0; j < places.at.length; j++) {
+            const f = places.along[j] * fine;
+            const c = places.aside[j] * fine;
+
+            // Pushed about: each place takes its fog from a little way
+            // off, another way for every place and moment
+            const dx = (field.push(f * 0.45 - gone * 0.45 + 11.3, c * 0.45, turn * 0.7) - 0.5) * 1.5 * wild;
+            const dy = (field.push(f * 0.45 - gone * 0.45 - 7.1, c * 0.45 + 23.7, turn * 0.7 + 5.2) - 0.5) * 1.5 * wild;
+
+            // Two flows: one at the pace asked for, with finer shapes in
+            // it, and a coarser one at half that pace, mixed
+            const u = f - gone + dx;
+            const v = c + dy;
+            const n = 0.44 * field.one(u, v, turn) + 0.22 * field.one(u * 2.1 + 3.3, v * 2.1 + 1.7, turn * 1.7 + 2.2)
+                + 0.34 * field.two(f * 0.6 - gone * 0.3 + dy + 40.5, c * 0.6 - dx, turn * 0.8 + 9.1);
+
+            // Fog from well under the middle of those numbers up: nearly
+            // all over, thick in places and thin in others, with a gap
+            // here and there
+            let a = (n - 0.25) / 0.45;
+            a = a <= 0 ? 0 : a >= 1 ? 1 : a * a * (3 - 2 * a);
+            data[places.at[j] * 4 + 3] = Math.min(255, thick * places.thick[j] * a * 255);
+        }
+
         const f = field.layer.getContext("2d");
         f.globalCompositeOperation = "source-over";
         f.globalAlpha = 1;
-        f.clearRect(0, 0, field.layer.width, field.layer.height);
-        const path = field.path;
-        const ratio = path.toSize / path.fromSize;
-
-        for (const d of field.drifts) {
-            const takes = FOG.travel * d.takes / CFG.fxSpeed;
-            const at = sec + d.off;
-            const whole = at / takes - Math.floor(at / takes);
-
-            // The first part of its time a drift wells up where the path
-            // starts, lying there while it fades in, so there is always fog
-            // at the start. Then it goes, gathering way: u is how much of
-            // its going is done
-            const u = Math.pow(Math.max(0, (whole - FOG_WELLS) / (1 - FOG_WELLS)), 1.35);
-
-            // How far along the path: evenly where the fog is one size all
-            // the way, else fast while it is large and slow while it is
-            // small
-            const s = Math.abs(ratio - 1) < 0.01 ? u : (Math.pow(ratio, u) - 1) / (ratio - 1);
-            const size = path.fromSize + (path.toSize - path.fromSize) * s;
-
-            // (how high against how wide it is there)
-            const tall = path.fromTall + (path.toTall - path.fromTall) * s;
-
-            // Within the fog's size there, which is what the ring at each
-            // end shows: a bank about four fifths as wide and a third as
-            // high, a little to one side and higher or lower in it
-            const x = (1 - s) * (1 - s) * path.from[0] + 2 * (1 - s) * s * path.pull[0] + s * s * path.to[0]
-                + d.x * size * 0.24;
-            const y = (1 - s) * (1 - s) * path.from[1] + 2 * (1 - s) * s * path.pull[1] + s * s * path.to[1]
-                + d.y * size * 0.6 * tall;
-
-            // (thinner where it is small: the drifts are slow and close
-            // together there, and would add up to a lump)
-            const alpha = thick * d.thick * Math.min(1, whole / FOG_WELLS) * Math.min(1, (1 - u) / 0.3) * p.calm(x)
-                * (0.4 + 0.6 * Math.min(1, size / Math.max(path.fromSize, path.toSize)));
-
-            if (alpha <= 0.004) {
-                continue;
-            }
-
-            const wide = size * d.size * 1.1;
-            f.save();
-            f.translate(x / p.small, y / p.small);
-
-            if (tall !== 1) {
-                f.scale(1, tall);
-            }
-
-            f.rotate(d.turn + d.turns * Math.sin(at * 0.21 + d.off));
-            f.scale(d.flip, 1);
-            f.globalAlpha = Math.min(1, alpha);
-            f.drawImage(field.sprites[d.sprite], -wide / 2 / p.small, -wide / 2 / p.small, wide / p.small,
-                        wide / p.small);
-            f.restore();
-        }
+        f.putImageData(field.img, 0, 0);
 
         if (field.cut) {
             f.globalCompositeOperation = "destination-out";

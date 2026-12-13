@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.105 (2026-12-13)
+
+- Fog: one flowing, billowing whole instead of separate drifts. The fog was a number of soft
+  shapes going along the path each on its own line, which showed as lumps passing by the same
+  way every time. It is now as thick at each place as a field of smooth random numbers says,
+  which flows along the path, is pushed about and changes as it goes: thick and thin places
+  that run together and never come the same. `--fog-turbulence` sets how much it billows.
+  `--fog-amount` is now how fine it is (few large banks to many small wisps), "Fine wisps" in
+  the GUI, where "Each takes" is "Takes". The path, its rings, the sizes, the cut around lights
+  and the pace along the path are as they were.
+
 ## 0.9.104 (2026-12-13)
 
 - Fog: there is fog at the path's start. A drift faded in while already on its way, at its
