@@ -2,6 +2,18 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.93 (2026-12-13)
+
+- Living lights: `--living-lights` has the picture's own lights follow the music. What is bright
+  and strong in colour in the background and in the cover (glowing things, lamps, neon) is found
+  once and lit up further on the beats, with light spreading around it, and sinks back. The cool
+  lights and the warm ones each follow a drum of their own (`--living-lights-cool`,
+  `--living-lights-warm`: kick, snare, hat, bass or none; default kick and snare). How much,
+  how far it spreads, how much of the picture counts and how slow the afterglow is are
+  `--living-lights-strength`, `-glow`, `-reach`, `-sensitivity` and `-fade`; where,
+  `--living-lights-on background,cover`. In the GUI "The picture's lights come alive" under
+  Background effects.
+
 ## 0.9.92 (2026-12-12)
 
 - GUI, Loop: the two edges of the part marked on the timeline are taken hold of and moved. The

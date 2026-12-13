@@ -126,14 +126,14 @@ PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics"}
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
          "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh"],
-         "panel": ["vinyl", "visualizer", "notes", "words"],
+         "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
          "beats_2_kinds": ["kick", "snare", "hat"], "beats_3_kinds": ["kick", "snare", "hat"],
          "beats_4_kinds": ["kick", "snare", "hat"]}
 
 # Of these several-of-a-kind choices one at least stays chosen: there is no
 # such thing as none of them
-AT_LEAST_ONE = {"stars_shape"}
+AT_LEAST_ONE = {"stars_shape", "living_lights_on"}
 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
@@ -231,6 +231,18 @@ SHOWN = {
     "qp": when([("encoder", "is", ["auto", "vaapi"])]), "vaapi_device": when([("encoder", "is", ["auto", "vaapi"])]),
 }
 
+# The picture's own lights lit up with the music: their settings with them,
+# which beats count where a drum is followed
+LIVING = when([("living_lights", "on", None)])
+
+for _dest in ("living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow",
+              "living_lights_cool", "living_lights_warm", "living_lights_fade"):
+    SHOWN[_dest] = LIVING
+
+SHOWN["living_lights_sensitivity"] = when(
+    [("living_lights", "on", None), ("living_lights_cool", "is", ["kick", "snare", "hat"])],
+    [("living_lights", "on", None), ("living_lights_warm", "is", ["kick", "snare", "hat"])])
+
 # The beat lights' settings, but the switch that turns them off
 for _dest in ("beats_kinds", "beats_color_1", "beats_color_2", "beats_opacity", "beats_strength", "beats_size",
               "beats_life",
@@ -305,6 +317,9 @@ for _kind in ("kick", "snare", "hat"):
 
 PARTS.update({_dest: "Cover pulse" for _dest in ("no_pulse", "pulse", "pulse_size", "pulse_on", "pulse_sensitivity",
                                                 "pulse_smooth")})
+PARTS.update({_dest: "Living lights" for _dest in (
+    "living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow", "living_lights_cool",
+    "living_lights_warm", "living_lights_sensitivity", "living_lights_fade")})
 PARTS.update({_dest: "Stars" for _dest in (
     "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
     "stars_x", "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction",
@@ -335,7 +350,10 @@ GROUPS = [
                                   "stars_color_2", "stars_color_mix", "stars_color_random", "glow", "glow_react", "glow_smooth",
                                   "glow_opacity", "glow_size", "glow_colors", "glow_color", "glow_color_2", "glow_color_3",
                                   "glow_color_4", "glow_turn", "no_pulse", "pulse", "pulse_size", "pulse_on",
-                                  "pulse_sensitivity", "pulse_smooth"]),
+                                  "pulse_sensitivity", "pulse_smooth", "living_lights", "living_lights_on",
+                                  "living_lights_strength", "living_lights_reach", "living_lights_glow",
+                                  "living_lights_cool", "living_lights_warm", "living_lights_sensitivity",
+                                  "living_lights_fade"]),
     ("Title and lyrics", None, ["title", "artist", "title_x", "title_y", "artist_x", "artist_y", "avatar_mirror", "no_lyrics", "lyric_size",
                                 "font", "panel",
                                 "drum", "ahead", "fit_min", "keep_semicolons", "lyrics_offset", "bpm"]),
@@ -489,6 +507,14 @@ for _n in (2, 3, 4):
                    "beats_%d_gravity" % _n: "Pair %d, with gravity" % _n,
                    "beats_%d_gravity_ground" % _n: "Pair %d, gravity like the ground's" % _n})
 
+RANGES.update({"living_lights_strength": (0, 3, 0.05), "living_lights_reach": (0, 1, 0.05),
+               "living_lights_glow": (0, 3, 0.05), "living_lights_sensitivity": (0, 1, 0.05),
+               "living_lights_fade": (0, 1, 0.05)})
+LABELS.update({"living_lights": "The picture's lights come alive", "living_lights_on": "On",
+               "living_lights_strength": "Strength", "living_lights_reach": "How much counts as light",
+               "living_lights_glow": "Light spreads", "living_lights_cool": "Cool lights follow",
+               "living_lights_warm": "Warm lights follow", "living_lights_sensitivity": "Sensitivity",
+               "living_lights_fade": "Afterglow"})
 RANGES["beats_pairs"] = (1, 4, 1)
 RANGES["beats_gravity_throw"] = (0, 3, 0.05)
 RANGES["beats_life_distance"] = (0, 1, 0.05)
@@ -510,6 +536,7 @@ UNITS = {
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "glow_turn": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
+    "living_lights_strength": "x", "living_lights_glow": "x",
     "beats_size": "x", "beats_kick_brightness": "x", "beats_snare_brightness": "x", "beats_hat_brightness": "x",
     "beats_kick_size": "x", "beats_snare_size": "x", "beats_hat_size": "x", "beats_life": "s", "beats_to_y": "px", "beats_y": "px", "beats_x": "px", "beats_random_x": "px",
     "beats_random_y": "px", "beats_random_to_x": "px", "beats_random_to_y": "px",
@@ -614,7 +641,11 @@ def make_schema():
 # little to someone who has not read its help
 CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
                 "pulse_on": {"bass": "Bass", "kicks": "Kick drum"},
-                "panel": {"vinyl": "record", "visualizer": "spectrum"}}
+                "panel": {"vinyl": "record", "visualizer": "spectrum"},
+                "living_lights_cool": {"kick": "Kick", "snare": "Snare", "hat": "Hi-hat", "bass": "Bass",
+                                       "none": "Nothing"},
+                "living_lights_warm": {"kick": "Kick", "snare": "Snare", "hat": "Hi-hat", "bass": "Bass",
+                                       "none": "Nothing"}}
 
 # What the choice of leaving a choice open is called, where auto says too
 # little

@@ -859,7 +859,7 @@ def prepare(opts, work):
     pcm = ""
 
     if opts.fx or opts.glow or opts.spectrum or set(opts.panels) & {"vinyl", "visualizer", "notes"} or \
-            opts.analyse or opts.beats or opts.pulse:
+            opts.analyse or opts.beats or opts.pulse or opts.living_lights:
         # Two channels, interleaved, for the ring's left and right halves
         pcm = os.path.join(work, "audio.f32")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.audio, "-ac", str(opts.channels),
@@ -1460,6 +1460,52 @@ def panel_kinds(text):
         kinds.append(part)
 
     return [kind for kind in PANEL_KINDS if kind in kinds]
+
+
+LIVING_PLACES = ("background", "cover")
+LIVING_FOLLOWS = ("kick", "snare", "hat", "bass", "none")
+
+
+def living_places(text):
+    """--living-lights-on: the background, the cover or both, comma
+    separated."""
+
+    places = []
+
+    for part in text.replace(" ", "").split(","):
+
+        if not part:
+            continue
+
+        if part not in LIVING_PLACES:
+            raise argparse.ArgumentTypeError("%r: use background, cover, or both as background,cover" % part)
+
+        places.append(part)
+
+    return [place for place in LIVING_PLACES if place in places]
+
+
+def living_cfg(opts):
+    """The picture's own lights as the frame page takes them, None without
+    them (--living-lights)."""
+
+    if not opts.living_lights or not opts.living_lights_on:
+        return None
+
+    return {"on": opts.living_lights_on, "strength": max(0.0, min(3.0, opts.living_lights_strength)),
+            "reach": max(0.0, min(1.0, opts.living_lights_reach)),
+            "glow": max(0.0, min(3.0, opts.living_lights_glow)),
+            "cool": opts.living_lights_cool, "warm": opts.living_lights_warm,
+            "sense": max(0.0, min(1.0, opts.living_lights_sensitivity)),
+            "fade": max(0.0, min(1.0, opts.living_lights_fade))}
+
+
+def living_beats(opts):
+    """Whether the picture's lights follow drums found in the music, which
+    is then gone through for them."""
+
+    return bool(living_cfg(opts)) and bool({opts.living_lights_cool, opts.living_lights_warm}
+                                           & {"kick", "snare", "hat"})
 
 
 def pulsing(opts):
@@ -2480,6 +2526,39 @@ def build_parser():
     p.add_argument("--glow-smooth", type=float, default=0.75,
                    help="with --glow: how slowly the halo and the cover's pulse follow the music, 0 lively - "
                         "1 calm (default 0.75)")
+    p.add_argument("--living-lights", action="store_true",
+                   help="the picture's own lights come alive: what is bright and strong in colour in it "
+                        "against the rest of it (lamps, neon, a fire, glowing things) is found once and lit "
+                        "up further in time with the music, with a glow around it, so the lights of the "
+                        "picture itself flare on the beats and sink back. The warm lights (red to yellow) and "
+                        "the cool ones (green to violet) each follow a drum of their own "
+                        "(--living-lights-warm, --living-lights-cool)")
+    p.add_argument("--living-lights-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
+                   help="with --living-lights: where, background, cover or both as background,cover (default "
+                        "both). The background as it is shown: blurred it gives soft swells of colour, shown "
+                        "sharp (--background-blur 0) each light of its own")
+    p.add_argument("--living-lights-strength", type=float, default=1.0, metavar="TIMES",
+                   help="with --living-lights: how much light a beat adds, 0 - 3 times (default 1)")
+    p.add_argument("--living-lights-reach", type=float, default=0.5, metavar="PART",
+                   help="with --living-lights: how much of the picture counts as its lights, 0 - 1 (default "
+                        "0.5): lower only the brightest, strongest colours, higher dimmer and paler parts too")
+    p.add_argument("--living-lights-glow", type=float, default=1.0, metavar="TIMES",
+                   help="with --living-lights: how far the light of a strong beat spreads around a lit part, "
+                        "0 - 3 times (default 1; 0 only the part itself lights up)")
+    p.add_argument("--living-lights-cool", choices=LIVING_FOLLOWS, default="kick",
+                   help="with --living-lights: what the cool lights (green, blue, violet) follow: kick "
+                        "(default), snare or hat, the drum's beats as they are found in the music (the ones "
+                        "the beat lights show; the music is gone through for them once), bass, how strong the "
+                        "bass is, or none")
+    p.add_argument("--living-lights-warm", choices=LIVING_FOLLOWS, default="snare",
+                   help="with --living-lights: what the warm lights (red, orange, yellow) follow, as "
+                        "--living-lights-cool (default snare)")
+    p.add_argument("--living-lights-sensitivity", type=float, default=0.5, metavar="PART",
+                   help="with --living-lights: which of a drum's beats count, 0 - 1 (default 0.5), as "
+                        "--beats-kick-sensitivity: lower only the clear ones, higher fainter ones too")
+    p.add_argument("--living-lights-fade", type=float, default=0.5, metavar="PART",
+                   help="with --living-lights: how slowly a light sinks back after a beat, 0 a flash - 1 a "
+                        "slow afterglow (default 0.5, about a third of a second)")
     p.add_argument("--spectrum", nargs="?", const=["bars"], type=spectrum_styles, default=[],
                    help="spectrum styles, one or several comma separated: bars (under the cover, the default), "
                         "wave (along the bottom), ring (around the cover, stereo)")
@@ -2963,7 +3042,7 @@ def main(argv=None):
         opts.background_video = media_info(opts.background)[2]
     opts.lyric_size = opts.lyric_size or round(opts.height / 22)
     opts.output = opts.output or os.path.join(folder, "snapshot.png" if snap else slug(title) + ".mp4")
-    effects = [x for x in ("+".join(opts.fx), opts.glow and "glow",
+    effects = [x for x in ("+".join(opts.fx), opts.glow and "glow", living_cfg(opts) and "living lights",
                            opts.spectrum and "+".join(opts.spectrum) + " spectrum") if x]
     print("song %s by %s, tempo %s, effects: %s" % (title, opts.artist or "?", opts.bpm or "none",
                                                      ", ".join(effects) or "none"), file=sys.stderr)
@@ -3112,7 +3191,7 @@ def main(argv=None):
         "glowSize": max(0.2, min(4.0, opts.glow_size)), "glowColor": opts.glow_color,
         "glowColors": opts.glow_colors, "glowTurn": opts.glow_turn % 360,
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
-        "glowReact": max(0.0, min(1.0, opts.glow_react)),
+        "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
                   "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),
                   "opacity": max(0.0, min(1.0, opts.stars_opacity)), "trail": max(0.0, min(30.0, opts.stars_trail)),
@@ -3163,10 +3242,11 @@ def main(argv=None):
 
     # The music's notes: kept from before, else found now (--analyse: found
     # anew, and nothing else done). The page is written again with them
-    # (the beats also where the cover pulses on the kicks found)
+    # (the beats also where the cover pulses on the kicks found, or the
+    # picture's own lights follow a drum)
     kicked = pulsing(opts) and opts.pulse_on == "kicks"
 
-    if opts.analyse or "notes" in opts.panels or opts.beats or kicked:
+    if opts.analyse or "notes" in opts.panels or opts.beats or kicked or living_beats(opts):
         track = None if opts.analyse else load_analysis(folder, opts.audio)
 
         # A live view's page is not one Chromium can open as a file: the

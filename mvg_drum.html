@@ -23,8 +23,17 @@ body {
     color: #fff;
 }
 
-#bg, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #panel, #time, #intro, #fade {
+#bg, #living, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #coverLiving, #panel, #time, #intro,
+#fade {
     position: absolute;
+}
+
+/* The picture's own lights lit up with the music (--living-lights): light
+   added to the background, and to the cover, where their lights are */
+#living, #coverLiving {
+    display: none;
+    pointer-events: none;
+    mix-blend-mode: screen;
 }
 
 /* With a glow behind the cover (--glow): the cover's shadows by themselves
@@ -206,6 +215,7 @@ body {
 </head>
 <body>
 <img id="bg">
+<canvas id="living"></canvas>
 <canvas id="wave"></canvas>
 <canvas id="fx"></canvas>
 <canvas id="bars"></canvas>
@@ -213,6 +223,7 @@ body {
 <div id="coverShade"></div>
 <canvas id="glow"></canvas>
 <img id="cover">
+<canvas id="coverLiving"></canvas>
 <div id="panel">
     <div id="title"></div>
     <div id="artist"><img id="avatar"><span id="artistName"></span></div>
@@ -2990,14 +3001,13 @@ const pulseGain = 1 + Math.max(0, CFG.pulseSense - 0.5) * 4;
 let glowLevel = 0;
 let pulseLevel = 0;
 
-// The cover's pulse on the kick drum's beats as found in the music
-// (--pulse-on kicks), 0 - 1 at this place of the song: each kick that
-// counts at the pulse's sensitivity (as a beat light's does at its kind's)
-// has the cover up within a twenty-fifth of a second, by as much as the
-// kick is strong, and lets it sink back, the slower the calmer the pulse is
-// to be. From the song's time alone, so every frame has it the same
-// whichever frames were drawn before
-function kickPulse(sec) {
+// How lit something is by one kind of the beats found in the music (kick,
+// snare or hat), 0 - 1 at this place of the song: each beat that counts at
+// a sensitivity (0 - 20, as a beat light's does at its kind's) has it up
+// within a twenty-fifth of a second, by as much as the beat is strong, and
+// lets it sink back, over about fall seconds. From the song's time alone,
+// so every frame has it the same whichever frames were drawn before
+function beatLevel(sec, kind, sense, fall) {
 
     if (!track) {
         track = CFG.track || (pcm ? buildTrack() : null);
@@ -3007,8 +3017,6 @@ function kickPulse(sec) {
         return 0;
     }
 
-    const sense = Math.round(CFG.pulseSense * 20);
-    const fall = 0.06 + 0.3 * pulseSmooth;
     let most = 0;
 
     for (let i = firstFrom(track.beats, sec - fall * 6); i < track.beats.length; i++) {
@@ -3018,7 +3026,7 @@ function kickPulse(sec) {
             break;
         }
 
-        if (beat.kind !== "kick" || (beat.s !== undefined && !((beat.s >> sense) & 1))) {
+        if (beat.kind !== kind || (beat.s !== undefined && !((beat.s >> sense) & 1))) {
             continue;
         }
 
@@ -3027,6 +3035,14 @@ function kickPulse(sec) {
     }
 
     return most;
+}
+
+// The cover's pulse on the kick drum's beats (--pulse-on kicks): those
+// that count at the pulse's sensitivity, sinking back the slower the
+// calmer the pulse is to be
+function kickPulse(sec) {
+
+    return beatLevel(sec, "kick", Math.round(CFG.pulseSense * 20), 0.06 + 0.3 * pulseSmooth);
 }
 
 // FFT of the window around a sample: ch -1 the mix, 0 left, 1 right. The
@@ -4411,7 +4427,9 @@ async function showLoop(ms) {
     }
 
     // The background moves too, unless it is one still picture
-    if (j !== backShown) {
+    const backTurned = j !== backShown;
+
+    if (backTurned) {
         backShown = j;
         bg.src = backLoop.dir + name(j);
         waits.push(bg.decode());
@@ -4425,6 +4443,15 @@ async function showLoop(ms) {
     if (turned && loopEdges) {
         edge = loopEdge(i);
         ringTint();
+    }
+
+    // The lights of the pictures now shown
+    if (living && turned) {
+        livingLook("cover");
+    }
+
+    if (living && backTurned) {
+        livingLook("background");
     }
 }
 
@@ -4452,6 +4479,283 @@ function loadEdges() {
 
         x.send();
     });
+}
+
+// ---------------------------------------------------------------- the picture's lights
+
+// What of a picture is light of its own: the parts that are bright and
+// strong in colour against the rest of it (a lamp, neon, a glowing thing),
+// found by looking at the picture once, drawn small. Each place gets a
+// score, its brightness times how strong its colour is, with something
+// for what is near white and very bright, and counts as light by where
+// that is between the score half the picture is under and the picture's
+// highest scores: so a picture shown dark or blurred has its lights too.
+// reach 0 - 1: how far down from the highest scores still counts. Kept per place: how much it is light (lit, 0 - 1),
+// how warm its colour is (warm: 1 red to yellow, 0 green to violet, half
+// for what has no colour to speak of) and its colour at full brightness
+// (hue, three bytes each). side: how many places the picture's longer side
+// is looked at in, fewer for a video's pictures, each of which is looked
+// at as it comes
+const LIT_SIDE = 960;
+const LIT_SIDE_MOVING = 480;
+
+function litMap(draw, wide, high, reach, side) {
+
+    const scale = Math.min(1, side / Math.max(wide, high));
+    const w = Math.max(8, Math.round(wide * scale));
+    const h = Math.max(8, Math.round(high * scale));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    draw(ctx, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    const n = w * h;
+    const score = new Float32Array(n);
+    const warm = new Float32Array(n);
+    const hue = new Uint8ClampedArray(n * 3);
+    const counts = new Uint32Array(256);
+
+    for (let i = 0; i < n; i++) {
+        const r = px[i * 4];
+        const g = px[i * 4 + 1];
+        const b = px[i * 4 + 2];
+        const top = Math.max(r, g, b);
+        const low = Math.min(r, g, b);
+        const v = top / 255;
+        const sat = top > 0 ? (top - low) / top : 0;
+        score[i] = Math.min(1, v * (0.25 + 0.75 * sat) + 3.5 * Math.max(0, v - 0.8));
+        counts[Math.round(score[i] * 255)]++;
+
+        if (top > 0) {
+            hue[i * 3] = r * 255 / top;
+            hue[i * 3 + 1] = g * 255 / top;
+            hue[i * 3 + 2] = b * 255 / top;
+        }
+
+        // Where on the colour wheel, in degrees: warm up to 70 and from
+        // 330, cool from 100 to 300, between them by how far
+        let at = 0;
+
+        if (top > low) {
+            at = top === r ? ((g - b) / (top - low) + 6) % 6 : top === g ? (b - r) / (top - low) + 2
+                : (r - g) / (top - low) + 4;
+            at *= 60;
+        }
+
+        const side = at <= 70 || at >= 330 ? 1 : at >= 100 && at <= 300 ? 0 : at < 100 ? (100 - at) / 30
+            : (at - 300) / 30;
+        warm[i] = 0.5 + (side - 0.5) * Math.min(1, sat / 0.2);
+    }
+
+    // The highest scores: what three in a thousand places are over
+    let over = 0;
+    let most = 255;
+
+    while (most > 20) {
+        over += counts[most];
+
+        if (over >= n * 0.003) {
+            break;
+        }
+
+        most--;
+    }
+
+    // The score half the picture is under: what counts is how far a place
+    // is over that, so a picture that is bright and colourful all over is
+    // not all light
+    let under = 0;
+    let usual = 0;
+
+    while (usual < most - 26) {
+        under += counts[usual];
+
+        if (under >= n * 0.5) {
+            break;
+        }
+
+        usual++;
+    }
+
+    const from = 0.8 - 0.8 * reach;
+    const lit = new Float32Array(n);
+
+    for (let i = 0; i < n; i++) {
+        const u = Math.max(0, Math.min(1, ((score[i] * 255 - usual) / (most - usual) - from) / 0.35));
+        lit[i] = u * u * (3 - 2 * u);
+    }
+
+    return { w: w, h: h, lit: lit, warm: warm, hue: hue };
+}
+
+// A picture's lights as light to add: for the warm ones and for the cool
+// ones the lit parts themselves in their own colours, a quarter of the way
+// to white so a part that is one full colour already has somewhere to go
+// (core), and the same spread out around them (bloom,
+// --living-lights-glow), each a small canvas drawn once
+function litLayers(map, glow) {
+
+    const out = {};
+    const spread = glow * 0.018 * Math.max(map.w, map.h);
+
+    for (const side of ["warm", "cool"]) {
+        const core = document.createElement("canvas");
+        core.width = map.w;
+        core.height = map.h;
+        const ctx = core.getContext("2d");
+        const img = ctx.createImageData(map.w, map.h);
+
+        for (let i = 0; i < map.lit.length; i++) {
+            const part = side === "warm" ? map.warm[i] : 1 - map.warm[i];
+            img.data[i * 4] = 64 + map.hue[i * 3] * 0.75;
+            img.data[i * 4 + 1] = 64 + map.hue[i * 3 + 1] * 0.75;
+            img.data[i * 4 + 2] = 64 + map.hue[i * 3 + 2] * 0.75;
+            img.data[i * 4 + 3] = map.lit[i] * part * 255;
+        }
+
+        ctx.putImageData(img, 0, 0);
+        let bloom = null;
+
+        if (spread >= 0.5) {
+            bloom = document.createElement("canvas");
+            bloom.width = map.w;
+            bloom.height = map.h;
+            const bg2 = bloom.getContext("2d");
+            bg2.filter = "blur(" + spread.toFixed(1) + "px)";
+            bg2.globalCompositeOperation = "lighter";
+            bg2.drawImage(core, 0, 0);
+            bg2.drawImage(core, 0, 0);
+        }
+
+        out[side] = { core: core, bloom: bloom };
+    }
+
+    return out;
+}
+
+// --living-lights: the lights of the background and of the cover lit up
+// further with the music. For each a canvas over it, as light added to it
+// (see #living), on which its warm and its cool lights are drawn as
+// strongly as the drum each follows has it at the moment
+// (--living-lights-strength times that), the spread around them by that
+// to the power of one and a half: so a strong beat's light reaches further
+// than a faint one's. A picture is looked at when it is first shown, a
+// video's pictures each as it comes
+const living = CFG.living;
+const livingAt = {};
+
+if (living) {
+
+    for (const where of living.on) {
+        const el = document.getElementById(where === "cover" ? "coverLiving" : "living");
+        el.style.display = "block";
+        livingAt[where] = { el: el, g: el.getContext("2d"), layers: null, drawn: "" };
+
+        if (where === "cover") {
+            el.style.borderRadius = cover.style.borderRadius;
+            el.style.willChange = "transform";
+            place(el, coverX, coverY, coverW, coverH);
+        } else {
+            place(el, 0, 0, W, H);
+        }
+    }
+}
+
+// The cover as its place shows it: filling it, cut from its middle
+function drawCoverPicture(ctx, w, h) {
+
+    const s = Math.max(w / cover.naturalWidth, h / cover.naturalHeight);
+    ctx.drawImage(cover, (w - cover.naturalWidth * s) / 2, (h - cover.naturalHeight * s) / 2,
+                  cover.naturalWidth * s, cover.naturalHeight * s);
+}
+
+function drawBackPicture(ctx, w, h) {
+
+    ctx.drawImage(bg, 0, 0, w, h);
+}
+
+// A place's picture is there, or another one of its video: its lights
+function livingLook(place) {
+
+    const at = livingAt[place];
+
+    if (!at) {
+        return;
+    }
+
+    const map = place === "cover"
+        ? litMap(drawCoverPicture, coverW, coverH, living.reach, loop ? LIT_SIDE_MOVING : LIT_SIDE)
+        : litMap(drawBackPicture, W, H, living.reach, backLoop ? LIT_SIDE_MOVING : LIT_SIDE);
+    at.layers = litLayers(map, living.glow);
+    at.drawn = "";
+
+    if (at.el.width !== map.w || at.el.height !== map.h) {
+        at.el.width = map.w;
+        at.el.height = map.h;
+    }
+}
+
+// How lit the lights following something are, 0 - 1, at a frame
+function livingLevel(what, sec) {
+
+    if (what === "none") {
+        return 0;
+    }
+
+    if (what === "bass") {
+        return Math.min(1, 0.8 * bass + 0.3 * kick);
+    }
+
+    return beatLevel(sec, what, Math.round(living.sense * 20), 0.06 + 0.5 * living.fade);
+}
+
+// Light added so many times over: once at each whole and once at what is
+// left, as light adds up
+function addLight(ctx, picture, times) {
+
+    for (let left = Math.min(3, times); left > 0.001; left -= 1) {
+        ctx.globalAlpha = Math.min(1, left);
+        ctx.drawImage(picture, 0, 0);
+    }
+}
+
+function drawLiving(sec) {
+
+    const levels = { warm: livingLevel(living.warm, sec) * living.strength,
+                     cool: livingLevel(living.cool, sec) * living.strength };
+
+    for (const place of Object.keys(livingAt)) {
+        const at = livingAt[place];
+
+        // The background's lights no brighter than the background is shown
+        const part = place === "cover" ? 1 : CFG.bgOpacity;
+        const now = (levels.warm * part).toFixed(3) + " " + (levels.cool * part).toFixed(3);
+
+        if (!at.layers || now === at.drawn) {
+            continue;
+        }
+
+        at.drawn = now;
+        at.g.globalCompositeOperation = "source-over";
+        at.g.globalAlpha = 1;
+        at.g.clearRect(0, 0, at.el.width, at.el.height);
+        at.g.globalCompositeOperation = "lighter";
+
+        for (const side of ["warm", "cool"]) {
+            const level = levels[side] * part;
+
+            if (level <= 0.001) {
+                continue;
+            }
+
+            addLight(at.g, at.layers[side].core, level);
+
+            if (at.layers[side].bloom) {
+                addLight(at.g, at.layers[side].bloom, Math.pow(level, 1.5));
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- time
@@ -4618,6 +4922,14 @@ window.frame = async function (ms) {
         cover.style.transform = "scale(" + (1 + 0.016 * CFG.pulseSize *
             (CFG.pulseOn === "kicks" ? kickPulse(ms / 1000) : pulseLevel)).toFixed(4) + ")";
         coverShade.style.transform = cover.style.transform;
+
+        if (livingAt.cover) {
+            livingAt.cover.el.style.transform = cover.style.transform;
+        }
+    }
+
+    if (living) {
+        drawLiving(ms / 1000);
     }
 
     // Intro card, then the layout fading in under it
@@ -4655,6 +4967,10 @@ window.frame = async function (ms) {
 
             if (CFG.glow) {
                 mainParts.push(coverShade, glowLayer);
+            }
+
+            if (livingAt.cover) {
+                mainParts.push(livingAt.cover.el);
             }
         }
 
@@ -4942,6 +5258,11 @@ window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), ima
 
     fitTitle();
     measureSlide();
+
+    // The pictures are there: their lights
+    for (const place of Object.keys(livingAt)) {
+        livingLook(place);
+    }
 
     return { steps: roll.steps.length, samples: r[1] };
 });
