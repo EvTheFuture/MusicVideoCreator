@@ -2,6 +2,19 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.100 (2026-12-13)
+
+- Spores and fog on the cover: `--spores-on` and `--fog-on` say where each is, `background`,
+  `cover` or both (default both). On the cover they are in the cover's own picture, cut off at
+  its edges and moving with it: the motes leave the cover's lights, the fog is cut out where
+  they are, and all sizes go by the cover's size. The cover's fog has a path of its own
+  (`--fog-cover-from-x` and the others, in parts of the cover), with rings and a bend of its
+  own on the cover in the GUI.
+- Fog: the fog's two ends can be ellipses. `--fog-from-height` and `--fog-to-height` set how
+  high the fog is there against its width (as high as wide unless said), a flat bank or a tall
+  one. In the GUI the square at a ring's corner makes it wider and higher, each for itself; a
+  circle stays one while the pointer goes out about as far across as up and down.
+
 ## 0.9.99 (2026-12-13)
 
 - GUI: the square a thing in the preview is sized by stays in reach. Where the thing's right

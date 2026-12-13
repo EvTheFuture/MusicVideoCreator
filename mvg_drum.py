@@ -1489,6 +1489,24 @@ def living_places(text):
     return [place for place in LIVING_PLACES if place in places]
 
 
+def fog_path(opts, lead):
+    """The fog's path in one place as the frame page takes it: its two
+    ends, its bend and the fog's width and height at each end (a height
+    not given: as wide, a circle). lead: fog_ for the background's path,
+    fog_cover_ for the cover's."""
+
+    def of(name, low, high):
+        value = getattr(opts, lead + name)
+
+        return None if value is None else max(low, min(high, value))
+
+    return {"fromX": of("from_x", -2.0, 2.0), "fromY": of("from_y", -2.0, 2.0),
+            "fromSize": of("from_size", 0.3, 3.0), "fromHeight": of("from_height", 0.1, 3.0),
+            "toX": of("to_x", -2.0, 2.0), "toY": of("to_y", -2.0, 2.0),
+            "toSize": of("to_size", 0.3, 3.0), "toHeight": of("to_height", 0.1, 3.0),
+            "bendX": of("bend_x", -2.0, 2.0), "bendY": of("bend_y", -2.0, 2.0)}
+
+
 def living_cfg(opts):
     """The picture's own lights as the frame page takes them, None without
     them (--living-lights)."""
@@ -2505,6 +2523,11 @@ def build_parser():
                         "the fog is cut out where they are; 0: it lies over them like over all else). What "
                         "counts as light is --living-lights-reach, kept out of it what --living-lights-mask "
                         "covers; of a background video, the lights of its first picture")
+    p.add_argument("--fog-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
+                   help="with --fx fog: where the fog is, background, cover or both as background,cover "
+                        "(default both). On the cover it is in the cover's picture, cut off at its edges, "
+                        "along a path of its own (--fog-cover-from-x and the others), and goes by the "
+                        "cover's own lights")
     p.add_argument("--fog-from-x", type=float, default=0.0, metavar="PART",
                    help="with --fx fog: where the path starts, moved right from the middle of the frame's "
                         "bottom edge, in parts of the frame's width (default 0). In the GUI the path's "
@@ -2515,6 +2538,10 @@ def build_parser():
     p.add_argument("--fog-from-size", type=float, default=1.0, metavar="TIMES",
                    help="with --fx fog: how large the fog is where the path starts, 0.3 - 3 times (default 1: "
                         "half the frame's height across)")
+    p.add_argument("--fog-from-height", type=float, default=None, metavar="TIMES",
+                   help="with --fx fog: how high the fog is where the path starts, 0.1 - 3 times, against "
+                        "--fog-from-size, which is then how wide it is (default: as high as wide). Lower "
+                        "than wide it is a flat bank, higher a tall one")
     p.add_argument("--fog-to-x", type=float, default=0.0, metavar="PART",
                    help="with --fx fog: where the path ends, moved right from the frame's middle, in parts of "
                         "the frame's width (default 0)")
@@ -2525,6 +2552,9 @@ def build_parser():
                    help="with --fx fog: how large the fog is where the path ends, 0.3 - 3 times (default 1: an "
                         "eighth of the frame's height across). Smaller than at the start it goes away into "
                         "the picture, larger it comes out of it")
+    p.add_argument("--fog-to-height", type=float, default=None, metavar="TIMES",
+                   help="with --fx fog: how high the fog is where the path ends, 0.1 - 3 times, as "
+                        "--fog-from-height (default: as high as wide)")
     p.add_argument("--fog-bend-x", type=float, default=0.0, metavar="PART",
                    help="with --fx fog: the path's bend: where its middle is, moved right from halfway "
                         "between its start and its end, in parts of the frame's width (default 0: a "
@@ -2532,6 +2562,36 @@ def build_parser():
     p.add_argument("--fog-bend-y", type=float, default=0.0, metavar="PART",
                    help="with --fx fog: the path's middle moved down from halfway between its start and its "
                         "end, in parts of the frame's height (default 0)")
+    p.add_argument("--fog-cover-from-x", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog on the cover: the path of the cover's fog, as --fog-from-x and the "
+                        "others are the background's, in parts of the cover's width and height: its start "
+                        "moved right from the middle of the cover a little above its bottom edge")
+    p.add_argument("--fog-cover-from-y", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog on the cover: the path's start moved down")
+    p.add_argument("--fog-cover-from-size", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx fog on the cover: how large the fog is at the path's start, 0.3 - 3 times "
+                        "(default 1: half the cover's height across)")
+    p.add_argument("--fog-cover-from-height", type=float, default=None, metavar="TIMES",
+                   help="with --fx fog on the cover: how high it is there, as --fog-from-height")
+    p.add_argument("--fog-cover-to-x", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog on the cover: the path's end moved right from the cover's middle")
+    p.add_argument("--fog-cover-to-y", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog on the cover: the path's end moved down from the cover's middle")
+    p.add_argument("--fog-cover-to-size", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx fog on the cover: how large the fog is at the path's end, 0.3 - 3 times "
+                        "(default 1: an eighth of the cover's height across)")
+    p.add_argument("--fog-cover-to-height", type=float, default=None, metavar="TIMES",
+                   help="with --fx fog on the cover: how high it is there, as --fog-from-height")
+    p.add_argument("--fog-cover-bend-x", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog on the cover: the path's middle moved right from halfway between its "
+                        "start and its end")
+    p.add_argument("--fog-cover-bend-y", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog on the cover: the path's middle moved down from halfway")
+    p.add_argument("--spores-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
+                   help="with --fx spores: where the motes are, background, cover or both as "
+                        "background,cover (default both). On the cover they leave the cover's own lights "
+                        "and stay within its picture, as many again and as small as the cover is against "
+                        "the frame")
     p.add_argument("--spores-count", type=int, default=140, metavar="N",
                    help="with --fx spores: how many motes are in the air at a time, 10 - 1500 (default 140). "
                         "They leave the bright, strongly coloured parts of the background as it is shown "
@@ -3330,15 +3390,11 @@ def main(argv=None):
         "spores": {"count": max(10, min(1500, opts.spores_count)), "size": max(0.2, min(6.0, opts.spores_size)),
                    "opacity": max(0.0, min(1.0, opts.spores_opacity)), "life": max(1.0, min(30.0, opts.spores_life)),
                    "rise": max(0.0, min(4.0, opts.spores_rise)), "drift": max(0.0, min(4.0, opts.spores_drift)),
-                   "push": max(0.0, min(4.0, opts.spores_push))},
-        "fog": {"amount": max(4, min(80, opts.fog_amount)), "opacity": max(0.0, min(1.0, opts.fog_opacity)),
-                "travel": max(3.0, min(60.0, opts.fog_travel)), "color": opts.fog_color,
-                "behind": max(0.0, min(1.0, opts.fog_behind_lights)),
-                "fromX": max(-2.0, min(2.0, opts.fog_from_x)), "fromY": max(-2.0, min(2.0, opts.fog_from_y)),
-                "fromSize": max(0.3, min(3.0, opts.fog_from_size)),
-                "toX": max(-2.0, min(2.0, opts.fog_to_x)), "toY": max(-2.0, min(2.0, opts.fog_to_y)),
-                "toSize": max(0.3, min(3.0, opts.fog_to_size)),
-                "bendX": max(-2.0, min(2.0, opts.fog_bend_x)), "bendY": max(-2.0, min(2.0, opts.fog_bend_y))},
+                   "push": max(0.0, min(4.0, opts.spores_push)), "on": opts.spores_on or list(LIVING_PLACES)},
+        "fog": dict(fog_path(opts, "fog_"), amount=max(4, min(80, opts.fog_amount)),
+                    opacity=max(0.0, min(1.0, opts.fog_opacity)), travel=max(3.0, min(60.0, opts.fog_travel)),
+                    color=opts.fog_color, behind=max(0.0, min(1.0, opts.fog_behind_lights)),
+                    on=opts.fog_on or list(LIVING_PLACES), cover=fog_path(opts, "fog_cover_")),
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
                   "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),
                   "opacity": max(0.0, min(1.0, opts.stars_opacity)), "trail": max(0.0, min(30.0, opts.stars_trail)),

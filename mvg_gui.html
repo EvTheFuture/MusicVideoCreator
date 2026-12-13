@@ -2663,9 +2663,12 @@ dialog p {
                 <div class="moveGrip round" data-part="vinyl" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
                 <div class="moveGrip" data-part="viz" hidden title="Drag the spectrum to move it, the square at its corner to make it wider and higher. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
                 <canvas id="fogFlow" hidden></canvas>
-                <div class="moveGrip round fogEnd" data-part="fogFrom" hidden title="Where the fog starts and how large it is there: drag the name or the middle to move it, the square at its corner to size it. A double click puts it back"><span class="pointName">Fog starts</span><i class="fogMiddle"></i><span class="grip"></span></div>
-                <div class="moveGrip round fogEnd" data-part="fogTo" hidden title="Where the fog ends and how large it is there: drag the name or the middle to move it, the square at its corner to size it. Smaller than at the start the fog goes away into the picture. A double click puts it back"><span class="pointName">Fog ends</span><i class="fogMiddle"></i><span class="grip"></span></div>
+                <div class="moveGrip round fogEnd" data-part="fogFrom" hidden title="Where the fog starts and how large it is there: drag the name or the middle to move it, the square at its corner to make it wider and higher: a circle or any ellipse. A double click puts it back"><span class="pointName">Fog starts</span><i class="fogMiddle"></i><span class="grip"></span></div>
+                <div class="moveGrip round fogEnd" data-part="fogTo" hidden title="Where the fog ends and how large it is there: drag the name or the middle to move it, the square at its corner to make it wider and higher. Smaller than at the start the fog goes away into the picture. A double click puts it back"><span class="pointName">Fog ends</span><i class="fogMiddle"></i><span class="grip"></span></div>
                 <div class="moveGrip point" data-part="fogBend" hidden title="The middle of the fog's path: drag it to bend the path. A double click makes the path straight again"><span class="pointName">Bend</span></div>
+                <div class="moveGrip round fogEnd" data-part="fogCoverFrom" hidden title="Where the cover's fog starts and how large it is there: drag the name or the middle to move it, the square at its corner to make it wider and higher. A double click puts it back"><span class="pointName">Fog starts</span><i class="fogMiddle"></i><span class="grip"></span></div>
+                <div class="moveGrip round fogEnd" data-part="fogCoverTo" hidden title="Where the cover's fog ends and how large it is there: drag the name or the middle to move it, the square at its corner to make it wider and higher. A double click puts it back"><span class="pointName">Fog ends</span><i class="fogMiddle"></i><span class="grip"></span></div>
+                <div class="moveGrip point" data-part="fogCoverBend" hidden title="The middle of the path of the cover's fog: drag it to bend the path. A double click makes the path straight again"><span class="pointName">Bend</span></div>
                 <div class="snapLines" id="snapVideo"></div>
                 <div id="boxes" hidden>
                     <canvas id="boxFlow"></canvas>
@@ -2707,7 +2710,7 @@ dialog p {
                     <label id="snapLabel" title="What is dragged in the preview lines up with the other things and the picture: its edges and middle go to edges and middles that are near, any of them to any, and a line shows what met what. Shift held while dragging: not for this once"><input type="checkbox" id="snapOn" checked> Snap</label>
                     <label id="starsLabel" hidden title="Draws a ring over the preview at the place the stars come from, to drag anywhere on the picture (a double click puts it back at the cover's middle). Only the drawing: the stars come from there whether it is shown or not"><input type="checkbox" id="starsOn" checked> Show the stars' point</label>
                     <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
-                    <label id="fogLabel" hidden title="Draws the fog's path over the preview: where it starts and ends, each as large as the fog is there, and its bend, to drag and size on the picture. Only the drawing: the fog goes that way whether it is shown or not"><input type="checkbox" id="fogOn" checked> Show the fog's path</label>
+                    <label id="fogLabel" hidden title="Draws the fog's path over the preview, the background's and the cover's: where it starts and ends, each a ring as large as the fog is there, and its bend, to drag and size on the picture. Only the drawing: the fog goes that way whether it is shown or not"><input type="checkbox" id="fogOn" checked> Show the fog's path</label>
                     <label id="maskLabel" hidden title="Paints over the preview where the picture's lights are to be left alone: a bright spot under the paint does not count as one of the picture's lights. While this is on the preview takes the brush, and nothing on it is dragged"><input type="checkbox" id="maskOn"> Paint the lights' mask</label>
                 </div>
                 <div class="barRow" id="maskRow" hidden>
@@ -7642,8 +7645,11 @@ function snapShow(space, guides) {
 // picture shown says of it (the layout that comes with a preview, or that
 // the live video tells), is dragged; the record's corner square sizes it.
 // What that comes to is set as the thing's settings: x and y, in parts of
-// the frame (per: "part") or px of a frame 1080 high (per: "px"), and size
-// (the large spectrum's as its width and height).
+// the frame (per: "part"), of the cover (per: "cover") or px of a frame
+// 1080 high (per: "px"), and size (the large spectrum's and the fog's as
+// width and height; shape: the two the same while the pointer is about as
+// far out across as up and down, so a circle stays one unless pulled out
+// of shape).
 // held: the drag under way; wait: by thing, where its frame stays after a
 // drag until a picture drawn with the new settings is there
 const MOVERS = {
@@ -7653,14 +7659,21 @@ const MOVERS = {
     artist: { x: "artist_x", y: "artist_y", per: "px" },
     vinyl: { x: "vinyl_x", y: "vinyl_y", per: "part", size: "vinyl_size" },
     viz: { x: "viz_x", y: "viz_y", per: "part", wide: "viz_width", high: "viz_height" },
-    fogFrom: { x: "fog_from_x", y: "fog_from_y", per: "part", size: "fog_from_size" },
-    fogTo: { x: "fog_to_x", y: "fog_to_y", per: "part", size: "fog_to_size" },
-    fogBend: { x: "fog_bend_x", y: "fog_bend_y", per: "part" }
+    fogFrom: { x: "fog_from_x", y: "fog_from_y", per: "part", wide: "fog_from_size", high: "fog_from_height",
+               shape: true },
+    fogTo: { x: "fog_to_x", y: "fog_to_y", per: "part", wide: "fog_to_size", high: "fog_to_height", shape: true },
+    fogBend: { x: "fog_bend_x", y: "fog_bend_y", per: "part" },
+    fogCoverFrom: { x: "fog_cover_from_x", y: "fog_cover_from_y", per: "cover", wide: "fog_cover_from_size",
+                    high: "fog_cover_from_height", shape: true },
+    fogCoverTo: { x: "fog_cover_to_x", y: "fog_cover_to_y", per: "cover", wide: "fog_cover_to_size",
+                  high: "fog_cover_to_height", shape: true },
+    fogCoverBend: { x: "fog_cover_bend_x", y: "fog_cover_bend_y", per: "cover" }
 };
 const GRIP = { held: null, wait: {} };
 const MOVER_NAMES = { cover: "the cover", stars: "the stars' point", title: "the title", artist: "the by-line",
                      vinyl: "the record", viz: "the spectrum", fogFrom: "the fog's start", fogTo: "the fog's end",
-                     fogBend: "the fog's bend" };
+                     fogBend: "the fog's bend", fogCoverFrom: "the cover fog's start",
+                     fogCoverTo: "the cover fog's end", fogCoverBend: "the cover fog's bend" };
 
 // Things drawn over the preview only while asked for (Show the stars'
 // point, Show the fog's path): whether one is to be drawn now
@@ -7684,7 +7697,7 @@ function snapTargetsVideo(except) {
 
         if (shown) {
             out.push({ name: MOVER_NAMES[part], box: GRIP.wait[part] ? GRIP.wait[part].now : shown.box,
-                       point: part === "stars" || part === "fogBend" });
+                       point: part === "stars" || part.endsWith("Bend") });
         }
     }
 
@@ -7739,17 +7752,26 @@ function partShown(part) {
 
     const at = layout && layout.parts && layout.parts[part];
 
-    return at && at[2] > 0 && at[3] > 0 ? { box: [at[0] * w, at[1] * h, at[2] * w, at[3] * h],
-                                            size: (layout.sizes && layout.sizes[part]) || 1,
-                                            sizes: part === "viz" ? layout.vizSize : null } : null;
+    // (its width and height as they are set, where it has the two)
+    const own = layout && layout.sizes && layout.sizes[part];
+
+    return at && at[2] > 0 && at[3] > 0 ? { box: [at[0] * w, at[1] * h, at[2] * w, at[3] * h], size: 1,
+                                            sizes: part === "viz" ? layout.vizSize : own || null } : null;
 }
 
-// The fog's path between its handles as they are now: a bow from its
-// start through its bend to its end, with an arrow where it ends
+// The fog's paths between their handles as they are now, the
+// background's and the cover's: each a bow from its start through its bend
+// to its end, with an arrow where it ends
 function drawFogFlow(at) {
 
     const canvas = $("fogFlow");
-    canvas.hidden = !(at.fogFrom && at.fogTo && at.fogBend);
+    const paths = [["fogFrom", "fogTo", "fogBend"], ["fogCoverFrom", "fogCoverTo", "fogCoverBend"]]
+        .filter(function (names) {
+            return names.every(function (name) {
+                return !!at[name];
+            });
+        });
+    canvas.hidden = !paths.length;
 
     if (canvas.hidden) {
         return;
@@ -7767,37 +7789,40 @@ function drawFogFlow(at) {
     const mid = function (box) {
         return [box[0] + box[2] / 2, box[1] + box[3] / 2];
     };
-    const a = mid(at.fogFrom);
-    const b = mid(at.fogTo);
-    const m = mid(at.fogBend);
-
-    // (through the bend: drawn towards a point as far past it as it is
-    // from halfway, as the video's page has it)
-    const pull = [2 * m[0] - (a[0] + b[0]) / 2, 2 * m[1] - (a[1] + b[1]) / 2];
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, wide, high);
 
-    for (const line of [["rgba(15, 20, 27, 0.6)", 4], ["rgba(229, 164, 106, 0.95)", 1.75]]) {
-        ctx.strokeStyle = line[0];
-        ctx.lineWidth = line[1];
-        ctx.setLineDash(line[1] > 2 ? [] : [7, 5]);
-        ctx.beginPath();
-        ctx.moveTo(a[0], a[1]);
-        ctx.quadraticCurveTo(pull[0], pull[1], b[0], b[1]);
-        ctx.stroke();
-    }
+    for (const names of paths) {
+        const a = mid(at[names[0]]);
+        const b = mid(at[names[1]]);
+        const m = mid(at[names[2]]);
 
-    const far = Math.hypot(b[0] - pull[0], b[1] - pull[1]) || 1;
-    const ux = (b[0] - pull[0]) / far;
-    const uy = (b[1] - pull[1]) / far;
-    ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(229, 164, 106, 0.95)";
-    ctx.beginPath();
-    ctx.moveTo(b[0] + ux * 4, b[1] + uy * 4);
-    ctx.lineTo(b[0] - ux * 9 - uy * 5, b[1] - uy * 9 + ux * 5);
-    ctx.lineTo(b[0] - ux * 9 + uy * 5, b[1] - uy * 9 - ux * 5);
-    ctx.fill();
+        // (through the bend: drawn towards a point as far past it as it
+        // is from halfway, as the video's page has it)
+        const pull = [2 * m[0] - (a[0] + b[0]) / 2, 2 * m[1] - (a[1] + b[1]) / 2];
+
+        for (const line of [["rgba(15, 20, 27, 0.6)", 4], ["rgba(229, 164, 106, 0.95)", 1.75]]) {
+            ctx.strokeStyle = line[0];
+            ctx.lineWidth = line[1];
+            ctx.setLineDash(line[1] > 2 ? [] : [7, 5]);
+            ctx.beginPath();
+            ctx.moveTo(a[0], a[1]);
+            ctx.quadraticCurveTo(pull[0], pull[1], b[0], b[1]);
+            ctx.stroke();
+        }
+
+        const far = Math.hypot(b[0] - pull[0], b[1] - pull[1]) || 1;
+        const ux = (b[0] - pull[0]) / far;
+        const uy = (b[1] - pull[1]) / far;
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(229, 164, 106, 0.95)";
+        ctx.beginPath();
+        ctx.moveTo(b[0] + ux * 4, b[1] + uy * 4);
+        ctx.lineTo(b[0] - ux * 9 - uy * 5, b[1] - uy * 9 + ux * 5);
+        ctx.lineTo(b[0] - ux * 9 + uy * 5, b[1] - uy * 9 - ux * 5);
+        ctx.fill();
+    }
 }
 
 // The handles of a thing kept where they can be taken hold of, whatever
@@ -7871,6 +7896,7 @@ function placeGrips() {
 
     requestAnimationFrame(placeGrips);
     const fogAt = {};
+    let fogThere = false;
 
     for (const el of document.querySelectorAll(".moveGrip[data-part]")) {
         const part = el.dataset.part;
@@ -7910,12 +7936,12 @@ function placeGrips() {
         // there is fog). While an end is dragged the bend goes with it, as
         // it is kept by where it is from halfway between the ends
         if (part.startsWith("fog")) {
-            $("fogLabel").hidden = !at;
+            fogThere = fogThere || !!at;
             at = $("fogOn").checked ? at : null;
 
-            if (part === "fogBend" && at && !held && !GRIP.wait.fogBend) {
+            if (part.endsWith("Bend") && at && !held && !GRIP.wait[part]) {
 
-                for (const end of ["fogFrom", "fogTo"]) {
+                for (const end of [part.replace("Bend", "From"), part.replace("Bend", "To")]) {
                     const moved = GRIP.held && GRIP.held.part === end ? GRIP.held : GRIP.wait[end];
 
                     if (moved) {
@@ -7942,6 +7968,7 @@ function placeGrips() {
         }
     }
 
+    $("fogLabel").hidden = !fogThere;
     drawFogFlow(fogAt);
 }
 
@@ -7981,8 +8008,17 @@ function gripDrag(ev) {
         const far = function (now, took) {
             return Math.abs(took) < 8 ? 1 : Math.abs(now) / Math.abs(took);
         };
-        held.across = within(far(ev.clientX - box.left - cx, held.grab[0]), held.sizes[0]);
-        held.down = within(far(ev.clientY - box.top - cy, held.grab[1]), held.sizes[1]);
+        let across = far(ev.clientX - box.left - cx, held.grab[0]);
+        let down = far(ev.clientY - box.top - cy, held.grab[1]);
+
+        // A shape kept: one size for both ways while they are within a
+        // tenth of each other
+        if (MOVERS[held.part].shape && Math.abs(across - down) < 0.1 * Math.max(across, down)) {
+            across = down = (across + down) / 2;
+        }
+
+        held.across = within(across, held.sizes[0]);
+        held.down = within(down, held.sizes[1]);
 
         if (targets) {
             const across = snapTimes(held.from, held.across, targets, ["x"]);
@@ -8057,13 +8093,21 @@ function gripDrop() {
     const dy = held.now[1] + held.now[3] / 2 - held.from[1] - held.from[3] / 2;
     const values = {};
 
-    if (mover.per === "part") {
+    // What is placed in parts of the cover goes by the cover as it is shown
+    const coverNow = mover.per === "cover" ? partShown("cover") : null;
+
+    if (mover.per === "part" || coverNow) {
+        const across = coverNow ? coverNow.box[2] : w;
+        const down = coverNow ? coverNow.box[3] : h;
+
         // (to a ten thousandth of the frame, a fifth of a pixel of the
         // video, so what was lined up in the preview is in the video)
-        values[mover.x] = Math.round(Math.max(-1, Math.min(1, (Number(S.settings[mover.x]) || 0) + dx / w)) * 10000)
-                          / 10000;
-        values[mover.y] = Math.round(Math.max(-1, Math.min(1, (Number(S.settings[mover.y]) || 0) + dy / h)) * 10000)
-                          / 10000;
+        values[mover.x] = Math.round(Math.max(-1, Math.min(1, (Number(S.settings[mover.x]) || 0) + dx / across))
+                                     * 10000) / 10000;
+        values[mover.y] = Math.round(Math.max(-1, Math.min(1, (Number(S.settings[mover.y]) || 0) + dy / down))
+                                     * 10000) / 10000;
+    } else if (mover.per === "cover") {
+        return;
     } else {
         values[mover.x] = Math.round((Number(S.settings[mover.x]) || 0) + dx * 1080 / h);
         values[mover.y] = Math.round((Number(S.settings[mover.y]) || 0) + dy * 1080 / h);
@@ -8072,6 +8116,12 @@ function gripDrop() {
     if (held.sizing && held.sizes) {
         values[mover.wide] = Math.round(held.sizes[0] * held.across * 100) / 100;
         values[mover.high] = Math.round(held.sizes[1] * held.down * 100) / 100;
+
+        // A shape kept is as high as wide by not saying how high, so it
+        // stays that when only its width is set later
+        if (mover.shape && values[mover.high] === values[mover.wide]) {
+            values[mover.high] = null;
+        }
     } else if (held.sizing) {
         values[mover.size] = Math.round(held.size * held.times * 100) / 100;
     }
