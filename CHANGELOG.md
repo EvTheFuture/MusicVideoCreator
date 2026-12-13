@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.98 (2026-12-13)
+
+- GUI: a setting's choice buttons go on a second row where one row is too short for their
+  words ("Moving background" with its four, "Instead of lyrics"). They were cut off to their
+  first letters.
+
 ## 0.9.97 (2026-12-13)
 
 - Fog: `--fx fog`, fog that drifts into the picture along a path. It starts large and near,

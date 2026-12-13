@@ -2410,32 +2410,33 @@ dialog p {
 }
 
 /* Never wider than its row: a word that has no room is cut short */
+/* Buttons in a row, and in a second row where one is too short for all of
+   their words: the lines between them are the row's own colour showing
+   through the gaps */
 .seg {
     display: flex;
     flex: 1;
+    flex-wrap: wrap;
+    gap: 1px;
     min-width: 0;
     border: 1px solid var(--line);
     border-radius: var(--radius);
+    background: var(--line);
     overflow: hidden;
 }
 
-/* Each as wide as its word and its share of what room is left, so a long
-   word beside short ones is not cut off while they have room to spare */
+/* Each as wide as its word and its share of what room is left, never
+   narrower than its word (but for one longer than the whole row) */
 .seg button {
     flex: 1 1 auto;
-    min-width: 0;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 4px 6px;
     background: var(--ink);
     border: 0;
-    border-left: 1px solid var(--line);
     color: var(--dim);
-}
-
-.seg button:first-child {
-    border-left: 0;
 }
 
 .seg button[aria-pressed="true"] {
