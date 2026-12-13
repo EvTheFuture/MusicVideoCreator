@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.102 (2026-12-13)
+
+- Fog: the fog is where the rings of its path show it. It faded in over the first seventh of a
+  drift's time, in which a drift, fastest at the start, had gone a quarter of the path: the fog
+  first showed well past its start. It now fades in by how far it has come, within the size it
+  has at the start. It was also about twice as wide as the ring at each place; a drift now
+  keeps within the fog's size there, so for the spread it had the rings have to be made about
+  twice as wide.
+
 ## 0.9.101 (2026-12-13)
 
 - GUI, the lights' mask: an Invert button turns the mask round, paint where there was none and

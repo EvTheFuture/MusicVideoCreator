@@ -4979,8 +4979,9 @@ function drawSpores(sec) {
 // as wide unless said, lower a flat bank). A drift of fog goes along it in
 // a time (--fog-travel), shrinking from the one size to the other, at a
 // pace that goes with its size, as what moves away at one speed gets
-// smaller and slower on the picture; it fades in at the start and thins
-// out towards the end. Each goes its way over and over, from the song's
+// smaller and slower on the picture; it fades in within the size it has
+// at the start and thins out towards the end, and keeps within its size
+// all the way, so the fog is where the path's two ends are shown to be. Each goes its way over and over, from the song's
 // time alone. The drifts are drawn a few times smaller than the picture,
 // which fog loses nothing by and which is a fraction of the work, and cut
 // out where the picture has lights of its own (--fog-behind-lights), which
@@ -4995,12 +4996,23 @@ function fogPathIn(p, set) {
     const to = [p.wide * (0.5 + set.toX), p.high * (0.5 + set.toY)];
     const middle = [(from[0] + to[0]) / 2 + p.wide * set.bendX, (from[1] + to[1]) / 2 + p.high * set.bendY];
 
+    // How far along a drift has faded in: by the time it has gone about a
+    // third of the fog's size at the start (less for a flat or narrow
+    // start), so the fog is there within the start's ring and not first
+    // further on. In parts of the path, taken as from its start to its
+    // middle to its end, a fiftieth at the least and a quarter at the most
+    const fromSize = set.fromSize * 0.5 * p.high;
+    const fromTall = set.fromHeight === null ? 1 : set.fromHeight / set.fromSize;
+    const long = Math.hypot(middle[0] - from[0], middle[1] - from[1])
+        + Math.hypot(to[0] - middle[0], to[1] - middle[1]);
+    const there = Math.max(0.02, Math.min(0.25, 0.3 * fromSize * Math.sqrt(Math.min(1, fromTall))
+                                               / Math.max(1, long)));
+
     // (a bow through its middle: drawn towards a point as far past the
     // middle as the middle is from halfway)
-    return { from: from, to: to, middle: middle,
+    return { from: from, to: to, middle: middle, there: there,
              pull: [2 * middle[0] - (from[0] + to[0]) / 2, 2 * middle[1] - (from[1] + to[1]) / 2],
-             fromSize: set.fromSize * 0.5 * p.high, toSize: set.toSize * 0.125 * p.high,
-             fromTall: set.fromHeight === null ? 1 : set.fromHeight / set.fromSize,
+             fromSize: fromSize, toSize: set.toSize * 0.125 * p.high, fromTall: fromTall,
              toTall: set.toHeight === null ? 1 : set.toHeight / set.toSize,
              sizes: { from: [set.fromSize, set.fromHeight === null ? set.fromSize : set.fromHeight],
                       to: [set.toSize, set.toHeight === null ? set.toSize : set.toHeight] } };
@@ -5139,21 +5151,26 @@ function drawFog(sec) {
 
             // (how high against how wide it is there)
             const tall = path.fromTall + (path.toTall - path.fromTall) * s;
-            const x = (1 - s) * (1 - s) * path.from[0] + 2 * (1 - s) * s * path.pull[0] + s * s * path.to[0]
-                + d.x * size * 0.7;
-            const y = (1 - s) * (1 - s) * path.from[1] + 2 * (1 - s) * s * path.pull[1] + s * s * path.to[1]
-                + d.y * size * 0.35 * tall;
 
-            // (thinner where it is small: the drifts are slow and close
-            // together there, and would add up to a lump)
-            const alpha = thick * d.thick * Math.min(1, u / 0.15) * Math.min(1, (1 - u) / 0.3) * p.calm(x)
+            // Within the fog's size there, which is what the ring at each
+            // end shows: a bank about four fifths as wide and a third as
+            // high, a little to one side and higher or lower in it
+            const x = (1 - s) * (1 - s) * path.from[0] + 2 * (1 - s) * s * path.pull[0] + s * s * path.to[0]
+                + d.x * size * 0.24;
+            const y = (1 - s) * (1 - s) * path.from[1] + 2 * (1 - s) * s * path.pull[1] + s * s * path.to[1]
+                + d.y * size * 0.6 * tall;
+
+            // (there by how far it has come, see fogPathIn; thinner where
+            // it is small: the drifts are slow and close together there,
+            // and would add up to a lump)
+            const alpha = thick * d.thick * Math.min(1, s / path.there) * Math.min(1, (1 - u) / 0.3) * p.calm(x)
                 * (0.4 + 0.6 * Math.min(1, size / Math.max(path.fromSize, path.toSize)));
 
             if (alpha <= 0.004) {
                 continue;
             }
 
-            const wide = size * d.size * 1.9;
+            const wide = size * d.size * 1.1;
             f.save();
             f.translate(x / p.small, y / p.small);
 
