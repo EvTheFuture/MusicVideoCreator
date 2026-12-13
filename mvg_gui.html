@@ -593,6 +593,21 @@ h1, h2, h3 {
     touch-action: none;
 }
 
+/* The lights' mask painted over the preview (Paint the lights' mask): as
+   few places as the mask has, drawn large and so with soft edges, as the
+   video takes it. Over all that is dragged, which the brush is in place of
+   while it is out */
+#maskPaint {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 8;
+    opacity: 0.55;
+    cursor: crosshair;
+    touch-action: none;
+}
+
 /* What can be moved in the preview (the cover, the title, the by-line,
    the record): a frame over each that shows when pointed at, to drag it
    by; the record's with a square at its corner to size it */
@@ -2605,6 +2620,7 @@ dialog p {
                 <div id="boxes" hidden>
                     <canvas id="boxFlow"></canvas>
                 </div>
+                <canvas id="maskPaint" hidden></canvas>
                 <pre id="shotError" hidden></pre>
                 <iframe id="checkView" title="The lyric drum alone, live with the song" hidden></iframe>
             </div>
@@ -2641,6 +2657,18 @@ dialog p {
                     <label id="snapLabel" title="What is dragged in the preview lines up with the other things and the picture: its edges and middle go to edges and middles that are near, any of them to any, and a line shows what met what. Shift held while dragging: not for this once"><input type="checkbox" id="snapOn" checked> Snap</label>
                     <label id="starsLabel" hidden title="Draws a ring over the preview at the place the stars come from, to drag anywhere on the picture (a double click puts it back at the cover's middle). Only the drawing: the stars come from there whether it is shown or not"><input type="checkbox" id="starsOn" checked> Show the stars' point</label>
                     <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
+                    <label id="maskLabel" hidden title="Paints over the preview where the picture's lights are to be left alone: a bright spot under the paint does not count as one of the picture's lights. While this is on the preview takes the brush, and nothing on it is dragged"><input type="checkbox" id="maskOn"> Paint the lights' mask</label>
+                </div>
+                <div class="barRow" id="maskRow" hidden>
+                    <span class="barName">Lights' mask</span>
+                    <label title="How wide the brush is">Brush <select class="field" id="maskBrush" aria-label="Brush size">
+                        <option value="1.5">Fine</option>
+                        <option value="3.5" selected>Medium</option>
+                        <option value="7">Wide</option>
+                    </select></label>
+                    <label title="The brush takes paint away instead of putting it on. Holding Shift while painting does the same for one stroke"><input type="checkbox" id="maskErase"> Erase</label>
+                    <span class="barRule"></span>
+                    <button class="btn" type="button" id="maskClear" title="All the paint gone: every bright part of the picture counts again">Clear the mask</button>
                 </div>
                 <div class="barRow" id="boxesRow" hidden>
                     <span class="barName">Light boxes</span>
@@ -5966,6 +5994,7 @@ async function openSong(id) {
         showTime();
         showCommand();
         showBoxes();
+        showMask();
         liveSong();
         videoDrop();
         videoAsk();
@@ -6205,6 +6234,7 @@ function changed(replayed) {
     if (document.querySelector(".group")) {
         markRows();
         showBoxes();
+        showMask();
         liveSoon();
     }
 
@@ -6950,6 +6980,226 @@ $("boxesRemove").addEventListener("click", function () {
             placeBoxes();
         }
     }).observe($("monitor"));
+}());
+
+// ---------------------------------------------------------------- the lights' mask
+
+// Where the picture's lights are left alone (the setting the video takes
+// as --living-lights-mask), painted over the preview: a grid of places
+// over the frame, each kept out or not. cols, rows: the grid; bits: a
+// byte per place, 1 kept out; of: the setting's text the grid was read
+// from; held: the stroke under way
+const MASK = { cols: 0, rows: 0, bits: null, of: null, held: null };
+const MASK_COLS = 96;
+
+// Whether anything goes by the picture's lights, as the settings are
+function maskInEffect() {
+
+    return !!S.song && !checking() && !!S.byDest.living_lights_mask && !!valueOf("living_lights");
+}
+
+// The grid from the setting's text, COLSxROWS:BASE64 with a bit per
+// place, row by row; an empty one in the frame's shape from anything else
+function maskRead(text) {
+
+    const given = /^(\d{1,3})x(\d{1,3}):([A-Za-z0-9+\/]*=*)$/.exec(text);
+    let packed = null;
+
+    if (given) {
+
+        try {
+            packed = atob(given[3]);
+        } catch (err) {
+            packed = null;
+        }
+    }
+
+    if (packed !== null && packed.length === Math.ceil(Number(given[1]) * Number(given[2]) / 8)) {
+        MASK.cols = Number(given[1]);
+        MASK.rows = Number(given[2]);
+        MASK.bits = new Uint8Array(MASK.cols * MASK.rows);
+
+        for (let i = 0; i < MASK.bits.length; i++) {
+            MASK.bits[i] = (packed.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1;
+        }
+
+        return;
+    }
+
+    const size = String(S.settings.size || "1920x1080").split("x");
+    MASK.cols = MASK_COLS;
+    MASK.rows = Math.max(1, Math.min(256, Math.round(MASK_COLS * (parseInt(size[1], 10) || 9)
+                                                     / (parseInt(size[0], 10) || 16))));
+    MASK.bits = new Uint8Array(MASK.cols * MASK.rows);
+}
+
+// The grid as the setting's text, null with nothing kept out
+function maskText() {
+
+    if (!MASK.bits.includes(1)) {
+        return null;
+    }
+
+    let packed = "";
+
+    for (let i = 0; i < MASK.bits.length; i += 8) {
+        let byte = 0;
+
+        for (let k = 0; k < 8; k++) {
+            byte = (byte << 1) | (MASK.bits[i + k] || 0);
+        }
+
+        packed += String.fromCharCode(byte);
+    }
+
+    return MASK.cols + "x" + MASK.rows + ":" + btoa(packed);
+}
+
+function maskDraw() {
+
+    const canvas = $("maskPaint");
+
+    if (canvas.width !== MASK.cols || canvas.height !== MASK.rows) {
+        canvas.width = MASK.cols;
+        canvas.height = MASK.rows;
+    }
+
+    const ctx = canvas.getContext("2d");
+    const img = ctx.createImageData(MASK.cols, MASK.rows);
+
+    for (let i = 0; i < MASK.bits.length; i++) {
+
+        if (MASK.bits[i]) {
+            img.data[i * 4] = 240;
+            img.data[i * 4 + 1] = 70;
+            img.data[i * 4 + 2] = 90;
+            img.data[i * 4 + 3] = 255;
+        }
+    }
+
+    ctx.putImageData(img, 0, 0);
+}
+
+// The switch where the mask counts, and with it on the paint and the
+// brush's tools. The grid is read again when the setting is another than
+// the one it was read from or last painted (another song, Undo)
+function showMask() {
+
+    const on = maskInEffect();
+    const painting = on && $("maskOn").checked;
+    $("maskLabel").hidden = !on;
+    $("maskRow").hidden = !painting;
+    $("maskPaint").hidden = !painting;
+
+    if (!painting || MASK.held) {
+        return;
+    }
+
+    const text = String(valueOf("living_lights_mask") || "");
+
+    if (MASK.of !== text || !MASK.bits) {
+        maskRead(text);
+        MASK.of = text;
+    }
+
+    $("maskClear").disabled = !text;
+    maskDraw();
+}
+
+// Paint, or its absence, on the places within the brush around a place
+// of the grid
+function maskDab(cx, cy, wide, value) {
+
+    for (let y = Math.max(0, Math.floor(cy - wide)); y <= Math.min(MASK.rows - 1, Math.ceil(cy + wide)); y++) {
+
+        for (let x = Math.max(0, Math.floor(cx - wide)); x <= Math.min(MASK.cols - 1, Math.ceil(cx + wide)); x++) {
+
+            if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= wide) {
+                MASK.bits[y * MASK.cols + x] = value;
+            }
+        }
+    }
+}
+
+(function () {
+
+    const canvas = $("maskPaint");
+
+    // The pointer's place in the grid
+    const placeOf = function (ev) {
+        const r = canvas.getBoundingClientRect();
+
+        return [(ev.clientX - r.left) / r.width * MASK.cols, (ev.clientY - r.top) / r.height * MASK.rows];
+    };
+
+    canvas.addEventListener("pointerdown", function (ev) {
+
+        if (ev.button !== 0 || !MASK.bits) {
+            return;
+        }
+
+        ev.preventDefault();
+
+        try {
+            canvas.setPointerCapture(ev.pointerId);
+        } catch (err) {
+            // (a pointer that cannot be held is followed on the window)
+        }
+
+        // Shift turns the brush round for the stroke
+        const at = placeOf(ev);
+        MASK.held = { at: at, value: $("maskErase").checked !== ev.shiftKey ? 0 : 1,
+                      wide: Number($("maskBrush").value) || 3.5 };
+        maskDab(at[0], at[1], MASK.held.wide, MASK.held.value);
+        maskDraw();
+    });
+
+    // A stroke is dabs along the pointer's way, close enough to run
+    // together however fast it goes
+    window.addEventListener("pointermove", function (ev) {
+        const held = MASK.held;
+
+        if (!held) {
+            return;
+        }
+
+        const at = placeOf(ev);
+        const steps = Math.max(1, Math.ceil(Math.hypot(at[0] - held.at[0], at[1] - held.at[1]) / (held.wide / 2)));
+
+        for (let i = 1; i <= steps; i++) {
+            maskDab(held.at[0] + (at[0] - held.at[0]) * i / steps, held.at[1] + (at[1] - held.at[1]) * i / steps,
+                    held.wide, held.value);
+        }
+
+        held.at = at;
+        maskDraw();
+    });
+
+    // The stroke done: the setting, and with it the preview
+    for (const what of ["pointerup", "pointercancel"]) {
+        window.addEventListener(what, function () {
+
+            if (!MASK.held) {
+                return;
+            }
+
+            MASK.held = null;
+            const text = maskText();
+
+            if ((text || "") !== MASK.of) {
+                MASK.of = text || "";
+                pickSet({ living_lights_mask: text });
+            }
+        });
+    }
+
+    $("maskOn").addEventListener("change", showMask);
+    $("maskClear").addEventListener("click", function () {
+
+        if (maskInEffect() && !MASK.held) {
+            pickSet({ living_lights_mask: null });
+        }
+    });
 }());
 
 // ---------------------------------------------------------------- lights live
@@ -8502,7 +8752,7 @@ function showSettings() {
 
         for (const item of S.schema) {
 
-            if (item.group !== group.name) {
+            if (item.group !== group.name || item.unseen) {
                 continue;
             }
 

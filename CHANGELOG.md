@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.94 (2026-12-13)
+
+- Living lights: a mask keeps bright spots out. `--living-lights-mask` takes a picture that is
+  dark where the picture's bright parts are not to count as its lights. In the GUI "Paint the
+  lights' mask" under the preview paints it over the preview with a brush in three widths, with
+  Erase (or Shift) and "Clear the mask"; it is kept with the song.
+
 ## 0.9.93 (2026-12-13)
 
 - Living lights: `--living-lights` has the picture's own lights follow the music. What is bright

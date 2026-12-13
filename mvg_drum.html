@@ -4499,7 +4499,59 @@ function loadEdges() {
 const LIT_SIDE = 960;
 const LIT_SIDE_MOVING = 480;
 
-function litMap(draw, wide, high, reach, side) {
+// --living-lights-mask: where in the frame the lights are left alone, a
+// picture as small as the mask has places, covered where they are. Drawn
+// over a picture's places it has soft edges
+const litOut = (function () {
+
+    const mask = CFG.litMask;
+
+    if (!mask) {
+        return null;
+    }
+
+    const c = document.createElement("canvas");
+    c.width = mask.cols;
+    c.height = mask.rows;
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(mask.cols, mask.rows);
+    const bits = atob(mask.bits);
+
+    for (let i = 0; i < mask.cols * mask.rows; i++) {
+        img.data[i * 4 + 3] = (bits.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1 ? 255 : 0;
+    }
+
+    ctx.putImageData(img, 0, 0);
+
+    return c;
+}());
+
+// How much of each of a picture's places is left to its lights, 0 - 1, by
+// the mask: at(ctx, w, h) sets ctx so that the frame drawn at 0, 0, W, H
+// lands where the picture's w by h places are. null without a mask
+function litKept(at, w, h) {
+
+    if (!litOut) {
+        return null;
+    }
+
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    at(ctx, w, h);
+    ctx.drawImage(litOut, 0, 0, W, H);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    const kept = new Float32Array(w * h);
+
+    for (let i = 0; i < kept.length; i++) {
+        kept[i] = 1 - px[i * 4 + 3] / 255;
+    }
+
+    return kept;
+}
+
+function litMap(draw, wide, high, reach, side, at) {
 
     const scale = Math.min(1, side / Math.max(wide, high));
     const w = Math.max(8, Math.round(wide * scale));
@@ -4511,10 +4563,12 @@ function litMap(draw, wide, high, reach, side) {
     draw(ctx, w, h);
     const px = ctx.getImageData(0, 0, w, h).data;
     const n = w * h;
+    const kept = litKept(at, w, h);
     const score = new Float32Array(n);
     const warm = new Float32Array(n);
     const hue = new Uint8ClampedArray(n * 3);
     const counts = new Uint32Array(256);
+    let counted = 0;
 
     for (let i = 0; i < n; i++) {
         const r = px[i * 4];
@@ -4525,7 +4579,13 @@ function litMap(draw, wide, high, reach, side) {
         const v = top / 255;
         const sat = top > 0 ? (top - low) / top : 0;
         score[i] = Math.min(1, v * (0.25 + 0.75 * sat) + 3.5 * Math.max(0, v - 0.8));
-        counts[Math.round(score[i] * 255)]++;
+
+        // What is kept out by the mask says nothing of how bright the
+        // picture's lights are
+        if (!kept || kept[i] > 0.5) {
+            counts[Math.round(score[i] * 255)]++;
+            counted++;
+        }
 
         if (top > 0) {
             hue[i * 3] = r * 255 / top;
@@ -4555,7 +4615,7 @@ function litMap(draw, wide, high, reach, side) {
     while (most > 20) {
         over += counts[most];
 
-        if (over >= n * 0.003) {
+        if (over >= counted * 0.003) {
             break;
         }
 
@@ -4571,7 +4631,7 @@ function litMap(draw, wide, high, reach, side) {
     while (usual < most - 26) {
         under += counts[usual];
 
-        if (under >= n * 0.5) {
+        if (under >= counted * 0.5) {
             break;
         }
 
@@ -4583,7 +4643,7 @@ function litMap(draw, wide, high, reach, side) {
 
     for (let i = 0; i < n; i++) {
         const u = Math.max(0, Math.min(1, ((score[i] * 255 - usual) / (most - usual) - from) / 0.35));
-        lit[i] = u * u * (3 - 2 * u);
+        lit[i] = u * u * (3 - 2 * u) * (kept ? kept[i] : 1);
     }
 
     return { w: w, h: h, lit: lit, warm: warm, hue: hue };
@@ -4675,6 +4735,18 @@ function drawBackPicture(ctx, w, h) {
     ctx.drawImage(bg, 0, 0, w, h);
 }
 
+// Where the frame is against a picture's places (see litKept): the
+// background fills it, the cover is a part of it
+function frameOverBack(ctx, w, h) {
+
+    ctx.setTransform(w / W, 0, 0, h / H, 0, 0);
+}
+
+function frameOverCover(ctx, w, h) {
+
+    ctx.setTransform(w / coverW, 0, 0, h / coverH, -coverX * w / coverW, -coverY * h / coverH);
+}
+
 // A place's picture is there, or another one of its video: its lights
 function livingLook(place) {
 
@@ -4685,8 +4757,8 @@ function livingLook(place) {
     }
 
     const map = place === "cover"
-        ? litMap(drawCoverPicture, coverW, coverH, living.reach, loop ? LIT_SIDE_MOVING : LIT_SIDE)
-        : litMap(drawBackPicture, W, H, living.reach, backLoop ? LIT_SIDE_MOVING : LIT_SIDE);
+        ? litMap(drawCoverPicture, coverW, coverH, living.reach, loop ? LIT_SIDE_MOVING : LIT_SIDE, frameOverCover)
+        : litMap(drawBackPicture, W, H, living.reach, backLoop ? LIT_SIDE_MOVING : LIT_SIDE, frameOverBack);
     at.layers = litLayers(map, living.glow);
     at.drawn = "";
 

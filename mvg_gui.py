@@ -121,7 +121,11 @@ HIDDEN = {"analyse", "beats_spread", "beats_leave_out", "beats_boxes", "layout",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
-PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics"}
+PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "living_lights_mask"}
+
+# Settings the page keeps and passes on like the others, with no row among
+# them: it sets them in a place of its own (the mask painted on the preview)
+UNSEEN = {"living_lights_mask"}
 
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
@@ -353,7 +357,7 @@ GROUPS = [
                                   "pulse_sensitivity", "pulse_smooth", "living_lights", "living_lights_on",
                                   "living_lights_strength", "living_lights_reach", "living_lights_glow",
                                   "living_lights_cool", "living_lights_warm", "living_lights_sensitivity",
-                                  "living_lights_fade"]),
+                                  "living_lights_fade", "living_lights_mask"]),
     ("Title and lyrics", None, ["title", "artist", "title_x", "title_y", "artist_x", "artist_y", "avatar_mirror", "no_lyrics", "lyric_size",
                                 "font", "panel",
                                 "drum", "ahead", "fit_min", "keep_semicolons", "lyrics_offset", "bpm"]),
@@ -589,7 +593,7 @@ def make_schema():
         item = {"dest": a.dest, "flag": flags[0], "help": " ".join((a.help or "").split()),
                 "label": LABELS.get(a.dest, a.dest.replace("_", " ").capitalize()),
                 "group": grouped.get(a.dest, "Advanced"), "perSong": a.dest in PER_SONG, "when": SHOWN.get(a.dest),
-                "part": PARTS.get(a.dest, ""),
+                "part": PARTS.get(a.dest, ""), "unseen": a.dest in UNSEEN,
                 "unit": UNITS.get(a.dest, "")}
 
         if isinstance(a, argparse._StoreTrueAction):

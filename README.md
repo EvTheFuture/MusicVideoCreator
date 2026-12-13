@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.93, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.94, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -536,6 +536,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--living-lights-strength`, `--living-lights-glow` | with `--living-lights`: how much light a beat adds, 0 - 3 times (default 1; from about 2 the lights burn out to white on strong beats), and how far the light of a strong beat spreads around a lit part, 0 - 3 times (default 1; 0: only the part itself) |
 | `--living-lights-reach` | with `--living-lights`: how much of the picture counts as its lights, 0 - 1 (default 0.5): lower only the brightest, strongest colours, higher dimmer and paler parts too |
 | `--living-lights-sensitivity`, `--living-lights-fade` | with `--living-lights`: which of a drum's beats count, 0 - 1 (default 0.5, as `--beats-kick-sensitivity`), and how slowly a light sinks back after a beat, 0 a flash - 1 a slow afterglow (default 0.5, about a third of a second) |
+| `--living-lights-mask` | where in the frame the picture's lights are left alone: a picture of any size, stretched over the frame, dark where bright parts are not to count (black painted over them on a white copy of the frame). A bright spot under the dark is then no light of the picture's, and what is left decides how bright a light has to be. In the GUI "Paint the lights' mask" under the preview: a brush (fine, medium, wide) paints over the preview, Erase or Shift takes paint away, "Clear the mask" all of it; the mask is kept with the song, not in presets, as `COLSxROWS:BASE64`, a bit for each place row by row, which the option takes as well |
 | `--spectrum [bars\|wave\|ring]`, or several: `ring,wave` | `bars` under the cover (default), `wave` a mirrored glowing curve along the bottom (bass in the middle), `ring` bars radiating out of the cover's outline in stereo: the left channel on the left half (top middle round the left side to the bottom middle), the right channel on the right half, bass at the bottom middle, highs at the top middle, one gain for both so a louder channel looks louder. Several styles at once each get their own layer (wave at the back, then stars and ring, then bars); with `ring` the bars move below its reach |
 | `--ring-mirror right\|left\|none` | which channel's half of the ring runs mirrored: `right` (default) bass at the bottom middle on both sides, `left` bass at the top middle on both sides, `none` both halves run the same way clockwise (left: bass at the bottom, right: bass at the top) |
 | `--fx-speed` | effect speed, 1 is calm |

@@ -1500,6 +1500,60 @@ def living_cfg(opts):
             "fade": max(0.0, min(1.0, opts.living_lights_fade))}
 
 
+# How many places across the frame a mask from a picture is kept in
+MASK_COLS = 96
+
+
+def light_mask(opts):
+    """--living-lights-mask as the frame page takes it: how many places
+    across and down the frame, and for each, row by row, a bit, set where
+    the picture's lights are kept out (the bits as base64, the first place
+    in a byte's highest bit). Given so, as COLSxROWS:BASE64 (how the GUI
+    keeps what is painted on its preview), or as a picture, stretched over
+    the frame: kept out where it is dark. None without a mask."""
+
+    text = (opts.living_lights_mask or "").strip()
+
+    if not text:
+        return None
+
+    given = re.fullmatch(r"(\d{1,3})x(\d{1,3}):([A-Za-z0-9+/]*=*)", text)
+
+    if given:
+        cols, rows = int(given.group(1)), int(given.group(2))
+
+        try:
+            bits = base64.b64decode(given.group(3), validate=True)
+        except (binascii.Error, ValueError):
+            bits = b""
+
+        if not 1 <= cols <= 256 or not 1 <= rows <= 256 or len(bits) != (cols * rows + 7) // 8:
+            sys.exit("--living-lights-mask: not a mask, " + text[:40])
+
+        return {"cols": cols, "rows": rows, "bits": given.group(3)}
+
+    if not os.path.isfile(text):
+        sys.exit("--living-lights-mask: no such picture, and not a mask as COLSxROWS:BASE64: " + text[:80])
+
+    cols = MASK_COLS
+    rows = max(1, min(256, round(cols * opts.height / opts.width)))
+    grey = subprocess.run(["ffmpeg", "-v", "error", "-i", text, "-frames:v", "1",
+                           "-vf", "scale=%d:%d:flags=area,format=gray" % (cols, rows), "-f", "rawvideo", "-"],
+                          stdout=subprocess.PIPE).stdout
+
+    if len(grey) != cols * rows:
+        sys.exit("--living-lights-mask: cannot read the picture " + text)
+
+    bits = bytearray((cols * rows + 7) // 8)
+
+    for i, value in enumerate(grey):
+
+        if value < 128:
+            bits[i >> 3] |= 0x80 >> (i & 7)
+
+    return {"cols": cols, "rows": rows, "bits": base64.b64encode(bytes(bits)).decode("ascii")}
+
+
 def living_beats(opts):
     """Whether the picture's lights follow drums found in the music, which
     is then gone through for them."""
@@ -2559,6 +2613,12 @@ def build_parser():
     p.add_argument("--living-lights-fade", type=float, default=0.5, metavar="PART",
                    help="with --living-lights: how slowly a light sinks back after a beat, 0 a flash - 1 a "
                         "slow afterglow (default 0.5, about a third of a second)")
+    p.add_argument("--living-lights-mask", default="", metavar="PICTURE",
+                   help="where in the frame the picture's lights are left alone: a picture (of any size, "
+                        "stretched over the frame) that is dark where bright parts are not to count, as "
+                        "black painted over them on a white copy of the frame. For --living-lights. The GUI "
+                        "paints it on the preview and keeps it as COLSxROWS:BASE64, a bit for each place, "
+                        "row by row, which is taken here as well")
     p.add_argument("--spectrum", nargs="?", const=["bars"], type=spectrum_styles, default=[],
                    help="spectrum styles, one or several comma separated: bars (under the cover, the default), "
                         "wave (along the bottom), ring (around the cover, stereo)")
@@ -3192,6 +3252,7 @@ def main(argv=None):
         "glowColors": opts.glow_colors, "glowTurn": opts.glow_turn % 360,
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
+        "litMask": light_mask(opts),
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
                   "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),
                   "opacity": max(0.0, min(1.0, opts.stars_opacity)), "trail": max(0.0, min(30.0, opts.stars_trail)),
