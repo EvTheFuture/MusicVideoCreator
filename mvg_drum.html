@@ -4909,6 +4909,197 @@ function drawSpores(sec) {
     g.globalCompositeOperation = "source-over";
 }
 
+// --fx fog: fog that goes into the picture along a path. The path is a
+// bow from its start through its middle to its end (--fog-from-x and the
+// others; the middle moved from halfway between the two ends bends it),
+// and the fog has a size at each end, large where it is near and small
+// where it is far. A drift of fog goes along it in a time
+// (--fog-travel), shrinking from the one size to the other, at a pace that
+// goes with its size, as what moves away at one speed gets smaller and
+// slower on the picture; it fades in at the start and thins out towards
+// the end. Each goes its way over and over, from the song's time alone.
+// The drifts are drawn at a third of the frame's size, which fog loses
+// nothing by and which is a ninth of the work, and cut
+// out where the picture has lights of its own (--fog-behind-lights), which
+// so show through as if the fog went behind and around them
+const FOG = CFG.fx.includes("fog") ? CFG.fog : null;
+const fogPath = FOG ? (function () {
+
+    const from = [W * (0.5 + FOG.fromX), H * (0.95 + FOG.fromY)];
+    const to = [W * (0.5 + FOG.toX), H * (0.5 + FOG.toY)];
+    const middle = [(from[0] + to[0]) / 2 + W * FOG.bendX, (from[1] + to[1]) / 2 + H * FOG.bendY];
+
+    // (a bow through its middle: drawn towards a point as far past the
+    // middle as the middle is from halfway)
+    return { from: from, to: to, middle: middle,
+             pull: [2 * middle[0] - (from[0] + to[0]) / 2, 2 * middle[1] - (from[1] + to[1]) / 2],
+             fromSize: FOG.fromSize * 0.5 * H, toSize: FOG.toSize * 0.125 * H };
+}()) : null;
+const FOG_SMALL = 3;
+const fogDrifts = [];
+const fogSprites = [];
+let fogLayer = null;
+let fogCut = null;
+
+// The fog's colour unless one is given: the background's, by what is
+// bright in it more than by what is dark, made pale
+function fogColour() {
+
+    if (FOG.color) {
+        return FOG.color;
+    }
+
+    const c = document.createElement("canvas");
+    c.width = 32;
+    c.height = 18;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    drawBackPicture(ctx, 32, 18);
+    const px = ctx.getImageData(0, 0, 32, 18).data;
+    const sum = [0, 0, 0];
+    let weight = 0;
+
+    for (let i = 0; i < px.length; i += 4) {
+        const bright = Math.max(px[i], px[i + 1], px[i + 2]) + 1;
+        sum[0] += px[i] * bright;
+        sum[1] += px[i + 1] * bright;
+        sum[2] += px[i + 2] * bright;
+        weight += bright;
+    }
+
+    const top = Math.max(sum[0], sum[1], sum[2], 1) / weight;
+
+    // (at full brightness, then two thirds of the way to white)
+    return lighter(sum.map(function (v) {
+        return Math.round(v / weight * 255 / Math.max(top, 1));
+    }), 0.66);
+}
+
+function fogStart() {
+
+    const colour = fogColour();
+    const r = rng(53);
+
+    // A few shapes of fog: a bank wider than high, of soft blobs large
+    // and small over each other, so it is thick in places and thin in
+    // others, thinning out to nothing well inside the picture's edge
+    for (let k = 0; k < 5; k++) {
+        const s = document.createElement("canvas");
+        s.width = s.height = 256;
+        const sg = s.getContext("2d");
+
+        for (let i = 0; i < 34; i++) {
+            const far = Math.sqrt(r());
+            const turn = r() * Math.PI * 2;
+            const rad = i < 8 ? 34 + 22 * r() : 9 + 24 * r();
+            const x = 128 + far * Math.cos(turn) * (118 - rad);
+            const y = 128 + far * Math.sin(turn) * (118 - rad) * 0.45;
+            const grad = sg.createRadialGradient(x, y, 0, x, y, rad);
+            grad.addColorStop(0, rgba(colour, i < 8 ? 0.16 : 0.2));
+            grad.addColorStop(0.5, rgba(colour, i < 8 ? 0.08 : 0.09));
+            grad.addColorStop(1, rgba(colour, 0));
+            sg.fillStyle = grad;
+            sg.fillRect(x - rad, y - rad, 2 * rad, 2 * rad);
+        }
+
+        fogSprites.push(s);
+    }
+
+    // (each a bank lying nearly level, turning a little as it goes)
+    for (let i = 0; i < FOG.amount; i++) {
+        fogDrifts.push({ takes: 0.85 + 0.3 * r(), off: r() * 1000, x: r() - 0.5, y: r() - 0.5, size: 0.75 + 0.6 * r(),
+                         sprite: Math.floor(r() * 5), turn: (r() - 0.5) * 0.7, turns: (r() - 0.5) * 0.4,
+                         thick: 0.6 + 0.4 * r(), flip: r() < 0.5 ? -1 : 1 });
+    }
+
+    fogLayer = document.createElement("canvas");
+    fogLayer.width = Math.ceil(W / FOG_SMALL);
+    fogLayer.height = Math.ceil(H / FOG_SMALL);
+
+    // Where the picture's lights are, a little wider and soft, to cut the
+    // fog out by
+    if (FOG.behind > 0) {
+        const map = backLit();
+        const raw = document.createElement("canvas");
+        raw.width = map.w;
+        raw.height = map.h;
+        const rg = raw.getContext("2d");
+        const img = rg.createImageData(map.w, map.h);
+
+        for (let i = 0; i < map.lit.length; i++) {
+            img.data[i * 4 + 3] = map.lit[i] * 255;
+        }
+
+        rg.putImageData(img, 0, 0);
+        fogCut = document.createElement("canvas");
+        fogCut.width = fogLayer.width;
+        fogCut.height = fogLayer.height;
+        const cg = fogCut.getContext("2d");
+        cg.filter = "blur(" + (H / 180 / FOG_SMALL).toFixed(1) + "px)";
+        cg.drawImage(raw, 0, 0, fogCut.width, fogCut.height);
+        cg.globalCompositeOperation = "lighter";
+        cg.drawImage(raw, 0, 0, fogCut.width, fogCut.height);
+    }
+}
+
+function drawFog(sec) {
+
+    if (!fogLayer) {
+        return;
+    }
+
+    const f = fogLayer.getContext("2d");
+    f.globalCompositeOperation = "source-over";
+    f.globalAlpha = 1;
+    f.clearRect(0, 0, fogLayer.width, fogLayer.height);
+    const path = fogPath;
+    const ratio = path.toSize / path.fromSize;
+
+    // A little thicker where the music is full
+    const thick = FOG.opacity * (0.85 + 0.3 * mid);
+
+    for (const d of fogDrifts) {
+        const takes = FOG.travel * d.takes / CFG.fxSpeed;
+        const at = sec + d.off;
+        const u = at / takes - Math.floor(at / takes);
+
+        // How far along the path: evenly where the fog is one size all the
+        // way, else fast while it is large and slow while it is small
+        const s = Math.abs(ratio - 1) < 0.01 ? u : (Math.pow(ratio, u) - 1) / (ratio - 1);
+        const size = path.fromSize + (path.toSize - path.fromSize) * s;
+        const x = (1 - s) * (1 - s) * path.from[0] + 2 * (1 - s) * s * path.pull[0] + s * s * path.to[0]
+            + d.x * size * 0.7;
+        const y = (1 - s) * (1 - s) * path.from[1] + 2 * (1 - s) * s * path.pull[1] + s * s * path.to[1]
+            + d.y * size * 0.35;
+
+        // (thinner where it is small: the drifts are slow and close
+        // together there, and would add up to a lump)
+        const alpha = thick * d.thick * Math.min(1, u / 0.15) * Math.min(1, (1 - u) / 0.3) * textCalm(x)
+            * (0.4 + 0.6 * Math.min(1, size / Math.max(path.fromSize, path.toSize)));
+
+        if (alpha <= 0.004) {
+            continue;
+        }
+
+        const wide = size * d.size * 1.9;
+        f.save();
+        f.translate(x / FOG_SMALL, y / FOG_SMALL);
+        f.rotate(d.turn + d.turns * Math.sin(at * 0.21 + d.off));
+        f.scale(d.flip, 1);
+        f.globalAlpha = Math.min(1, alpha);
+        f.drawImage(fogSprites[d.sprite], -wide / 2 / FOG_SMALL, -wide / 2 / FOG_SMALL, wide / FOG_SMALL,
+                    wide / FOG_SMALL);
+        f.restore();
+    }
+
+    if (fogCut) {
+        f.globalCompositeOperation = "destination-out";
+        f.globalAlpha = FOG.behind;
+        f.drawImage(fogCut, 0, 0);
+    }
+
+    g.drawImage(fogLayer, 0, 0, W, H);
+}
+
 // --living-lights: the lights of the background and of the cover lit up
 // further with the music. For each a canvas over it, as light added to it
 // (see #living), on which its warm and its cool lights are drawn as
@@ -5179,7 +5370,11 @@ window.frame = async function (ms) {
     if (fxOn) {
         g.clearRect(0, 0, W, H);
 
-        // (several together: the bokeh lowest, the stars on top)
+        // (several together: the fog lowest, the stars on top)
+        if (FOG) {
+            drawFog(ms / 1000);
+        }
+
         if (CFG.fx.includes("bokeh")) {
             drawBokeh(ms / 1000);
         }
@@ -5478,6 +5673,19 @@ window.lightsLayout = function () {
         out.parts.stars = [(starsX - half) / W, (starsY - half) / H, 2 * half / W, 2 * half / H];
     }
 
+    // The fog's path: a square as large as the fog is at each end, a
+    // small one at the path's middle, and the sizes as they are set
+    if (FOG) {
+        const square = function (at, side) {
+            return [(at[0] - side / 2) / W, (at[1] - side / 2) / H, side / W, side / H];
+        };
+
+        out.parts.fogFrom = square(fogPath.from, fogPath.fromSize);
+        out.parts.fogTo = square(fogPath.to, fogPath.toSize);
+        out.parts.fogBend = square(fogPath.middle, H * 0.044);
+        out.sizes = { fogFrom: FOG.fromSize, fogTo: FOG.toSize };
+    }
+
     // The large spectrum, with its width and height as they are set
     if (panelHas("visualizer")) {
         const z = viz.getBoundingClientRect();
@@ -5557,6 +5765,10 @@ window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), ima
 
     if (SPORES) {
         sporesStart();
+    }
+
+    if (FOG) {
+        fogStart();
     }
 
     return { steps: roll.steps.length, samples: r[1] };

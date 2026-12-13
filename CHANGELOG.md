@@ -2,6 +2,18 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.97 (2026-12-13)
+
+- Fog: `--fx fog`, fog that drifts into the picture along a path. It starts large and near,
+  follows the path getting smaller and slower, and thins out where the path ends; the picture's
+  own lights show through it (`--fog-behind-lights`), so it passes behind and around what glows.
+  The path is its start, its end and a bend (`--fog-from-x/-y`, `--fog-to-x/-y`,
+  `--fog-bend-x/-y`) with the fog's size at each end (`--fog-from-size`, `--fog-to-size`); how
+  much, how thick, how fast and what colour are `--fog-amount`, `-opacity`, `-travel` and
+  `-color`. In the GUI a button under "Moving background", the part "Fog", and "Show the fog's
+  path" under the preview: a ring at each end and a point at the bend, dragged and sized on the
+  picture, with snapping as for the other things there.
+
 ## 0.9.96 (2026-12-13)
 
 - Spores: `--fx spores`, a third moving background. Motes of light leave the picture's own

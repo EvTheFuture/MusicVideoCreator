@@ -29,6 +29,7 @@ Optional, off by default:
   --fx stars    a slow warp of stars out from behind the cover
   --fx bokeh    soft out of focus lights in the cover's colours, drifting up
   --fx spores   motes of light rising from the picture's own lights
+  --fx fog      fog drifting into the picture along a path
   --living-lights  the picture's own lights flare with the drums
   --glow        a soft halo of the cover's shape breathing with the bass, a
                 small pulse of the cover on kicks (--no-pulse keeps it
@@ -1418,7 +1419,7 @@ def time_parts(text):
 
 
 STAR_SHAPES = ("streak", "round", "spark")
-FX_KINDS = ("bokeh", "spores", "stars")
+FX_KINDS = ("fog", "bokeh", "spores", "stars")
 PANEL_KINDS = ("vinyl", "visualizer", "notes", "words")
 
 
@@ -1433,8 +1434,8 @@ def fx_kinds(text):
             continue
 
         if part not in FX_KINDS:
-            raise argparse.ArgumentTypeError("%r: use none, stars, bokeh, spores, or several like stars,bokeh"
-                                             % part)
+            raise argparse.ArgumentTypeError("%r: use none, stars, bokeh, spores, fog, or several like "
+                                             "stars,bokeh" % part)
 
         kinds.append(part)
 
@@ -2424,8 +2425,9 @@ def build_parser():
                    help="the cover picture, even when the folder has a cover video or Mureka's moving cover")
     p.add_argument("--fx", type=fx_kinds, default=[], metavar="KINDS",
                    help="moving background behind the cover: none (default), stars, bokeh, spores (motes of "
-                        "light rising from the picture's own lights), or several together as stars,bokeh: the "
-                        "bokeh lowest, the stars on top")
+                        "light rising from the picture's own lights), fog (drifting into the picture along a "
+                        "path), or several together as stars,bokeh: the fog lowest, then the bokeh and the "
+                        "spores, the stars on top")
     p.add_argument("--spectrum-opacity", type=float, default=0.7,
                    help="opacity of the bars and the ring, 0 - 1, lower is more subtle (default 0.7)")
     p.add_argument("--wave-height", type=float, default=236,
@@ -2485,6 +2487,51 @@ def build_parser():
                         "they fly faster with the bass and jump ahead on each kick, which long trails "
                         "(--stars-trail) show as trails that grow and shrink with the beat. 0: one even "
                         "speed, that of --fx-speed, whatever the music does")
+    p.add_argument("--fog-amount", type=int, default=22, metavar="N",
+                   help="with --fx fog: how many drifts of fog are on their way at a time, 4 - 80 (default 22). "
+                        "The fog goes into the picture along a path: it starts large and near where the "
+                        "path starts, follows it getting smaller and slower, as what moves away does, and "
+                        "thins out to nothing where it ends. The picture's own lights (as --living-lights "
+                        "finds them) show through it, so it seems to pass behind and around what glows")
+    p.add_argument("--fog-opacity", type=float, default=0.5, metavar="PART",
+                   help="with --fx fog: how thick the fog is, 0 - 1 (default 0.5)")
+    p.add_argument("--fog-travel", type=float, default=14.0, metavar="SECONDS",
+                   help="with --fx fog: how long a drift takes from the path's start to its end, 3 - 60 s "
+                        "(default 14; --fx-speed on top)")
+    p.add_argument("--fog-color", type=colour, default=None, metavar="#rrggbb",
+                   help="with --fx fog: the fog's colour (default: a pale tone of the background's own light)")
+    p.add_argument("--fog-behind-lights", type=float, default=1.0, metavar="PART",
+                   help="with --fx fog: how much the picture's lights show through the fog, 0 - 1 (default 1: "
+                        "the fog is cut out where they are; 0: it lies over them like over all else). What "
+                        "counts as light is --living-lights-reach, kept out of it what --living-lights-mask "
+                        "covers; of a background video, the lights of its first picture")
+    p.add_argument("--fog-from-x", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog: where the path starts, moved right from the middle of the frame's "
+                        "bottom edge, in parts of the frame's width (default 0). In the GUI the path's "
+                        "start, bend and end are dragged in the preview")
+    p.add_argument("--fog-from-y", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog: where the path starts, moved down from a little above the frame's "
+                        "bottom edge, in parts of the frame's height (default 0; negative is up)")
+    p.add_argument("--fog-from-size", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx fog: how large the fog is where the path starts, 0.3 - 3 times (default 1: "
+                        "half the frame's height across)")
+    p.add_argument("--fog-to-x", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog: where the path ends, moved right from the frame's middle, in parts of "
+                        "the frame's width (default 0)")
+    p.add_argument("--fog-to-y", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog: where the path ends, moved down from the frame's middle, in parts of "
+                        "the frame's height (default 0)")
+    p.add_argument("--fog-to-size", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx fog: how large the fog is where the path ends, 0.3 - 3 times (default 1: an "
+                        "eighth of the frame's height across). Smaller than at the start it goes away into "
+                        "the picture, larger it comes out of it")
+    p.add_argument("--fog-bend-x", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog: the path's bend: where its middle is, moved right from halfway "
+                        "between its start and its end, in parts of the frame's width (default 0: a "
+                        "straight path)")
+    p.add_argument("--fog-bend-y", type=float, default=0.0, metavar="PART",
+                   help="with --fx fog: the path's middle moved down from halfway between its start and its "
+                        "end, in parts of the frame's height (default 0)")
     p.add_argument("--spores-count", type=int, default=140, metavar="N",
                    help="with --fx spores: how many motes are in the air at a time, 10 - 1500 (default 140). "
                         "They leave the bright, strongly coloured parts of the background as it is shown "
@@ -3284,6 +3331,14 @@ def main(argv=None):
                    "opacity": max(0.0, min(1.0, opts.spores_opacity)), "life": max(1.0, min(30.0, opts.spores_life)),
                    "rise": max(0.0, min(4.0, opts.spores_rise)), "drift": max(0.0, min(4.0, opts.spores_drift)),
                    "push": max(0.0, min(4.0, opts.spores_push))},
+        "fog": {"amount": max(4, min(80, opts.fog_amount)), "opacity": max(0.0, min(1.0, opts.fog_opacity)),
+                "travel": max(3.0, min(60.0, opts.fog_travel)), "color": opts.fog_color,
+                "behind": max(0.0, min(1.0, opts.fog_behind_lights)),
+                "fromX": max(-2.0, min(2.0, opts.fog_from_x)), "fromY": max(-2.0, min(2.0, opts.fog_from_y)),
+                "fromSize": max(0.3, min(3.0, opts.fog_from_size)),
+                "toX": max(-2.0, min(2.0, opts.fog_to_x)), "toY": max(-2.0, min(2.0, opts.fog_to_y)),
+                "toSize": max(0.3, min(3.0, opts.fog_to_size)),
+                "bendX": max(-2.0, min(2.0, opts.fog_bend_x)), "bendY": max(-2.0, min(2.0, opts.fog_bend_y))},
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
                   "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),
                   "opacity": max(0.0, min(1.0, opts.stars_opacity)), "trail": max(0.0, min(30.0, opts.stars_trail)),

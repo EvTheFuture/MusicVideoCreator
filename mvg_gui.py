@@ -129,7 +129,7 @@ UNSEEN = {"living_lights_mask"}
 
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
-         "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh", "spores"],
+         "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh", "spores", "fog"],
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
          "beats_2_kinds": ["kick", "snare", "hat"], "beats_3_kinds": ["kick", "snare", "hat"],
@@ -244,7 +244,12 @@ for _dest in ("living_lights_on", "living_lights_strength", "living_lights_glow"
     SHOWN[_dest] = LIVING
 
 # How much of the picture counts as its lights: for all that goes by them
-SHOWN["living_lights_reach"] = when([("living_lights", "on", None)], [("fx", "has", "spores")])
+SHOWN["living_lights_reach"] = when([("living_lights", "on", None)], [("fx", "has", "spores")],
+                                    [("fx", "has", "fog"), ("fog_behind_lights", "gt", 0)])
+
+for _dest in ("fog_amount", "fog_opacity", "fog_travel", "fog_color", "fog_behind_lights", "fog_from_x",
+              "fog_from_y", "fog_from_size", "fog_to_x", "fog_to_y", "fog_to_size", "fog_bend_x", "fog_bend_y"):
+    SHOWN[_dest] = when([("fx", "has", "fog")])
 
 for _dest in ("spores_count", "spores_size", "spores_opacity", "spores_life", "spores_rise", "spores_drift",
               "spores_push"):
@@ -331,6 +336,9 @@ PARTS.update({_dest: "Cover pulse" for _dest in ("no_pulse", "pulse", "pulse_siz
 PARTS.update({_dest: "Living lights" for _dest in (
     "living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow", "living_lights_cool",
     "living_lights_warm", "living_lights_sensitivity", "living_lights_fade")})
+PARTS.update({_dest: "Fog" for _dest in (
+    "fog_amount", "fog_opacity", "fog_travel", "fog_color", "fog_behind_lights", "fog_from_x", "fog_from_y",
+    "fog_from_size", "fog_to_x", "fog_to_y", "fog_to_size", "fog_bend_x", "fog_bend_y")})
 PARTS.update({_dest: "Spores" for _dest in ("spores_count", "spores_size", "spores_opacity", "spores_life",
                                            "spores_rise", "spores_drift", "spores_push")})
 PARTS.update({_dest: "Stars" for _dest in (
@@ -362,6 +370,9 @@ GROUPS = [
                                   "stars_direction", "stars_color_1",
                                   "stars_color_2", "stars_color_mix", "stars_color_random", "spores_count", "spores_size",
                                   "spores_opacity", "spores_life", "spores_rise", "spores_drift", "spores_push",
+                                  "fog_amount", "fog_opacity", "fog_travel", "fog_color", "fog_behind_lights",
+                                  "fog_from_x", "fog_from_y", "fog_from_size", "fog_to_x", "fog_to_y",
+                                  "fog_to_size", "fog_bend_x", "fog_bend_y",
                                   "glow", "glow_react", "glow_smooth",
                                   "glow_opacity", "glow_size", "glow_colors", "glow_color", "glow_color_2", "glow_color_3",
                                   "glow_color_4", "glow_turn", "no_pulse", "pulse", "pulse_size", "pulse_on",
@@ -536,6 +547,15 @@ RANGES.update({"spores_count": (10, 1500, 10), "spores_size": (0.2, 6, 0.05), "s
 LABELS.update({"spores_count": "Spores", "spores_size": "Size", "spores_opacity": "Brightness",
                "spores_life": "Each lasts", "spores_rise": "Rise", "spores_drift": "Sway",
                "spores_push": "Pushed by kicks"})
+RANGES.update({"fog_amount": (4, 80, 1), "fog_opacity": (0, 1, 0.05), "fog_travel": (3, 60, 0.5),
+               "fog_behind_lights": (0, 1, 0.05), "fog_from_x": (-1, 1, 0.001), "fog_from_y": (-1, 1, 0.001),
+               "fog_from_size": (0.3, 3, 0.01), "fog_to_x": (-1, 1, 0.001), "fog_to_y": (-1, 1, 0.001),
+               "fog_to_size": (0.3, 3, 0.01), "fog_bend_x": (-1, 1, 0.001), "fog_bend_y": (-1, 1, 0.001)})
+LABELS.update({"fog_amount": "Drifts of fog", "fog_opacity": "Thickness", "fog_travel": "Each takes",
+               "fog_color": "Colour", "fog_behind_lights": "Lights show through",
+               "fog_from_x": "Start, to the right", "fog_from_y": "Start, down", "fog_from_size": "Size at the start",
+               "fog_to_x": "End, to the right", "fog_to_y": "End, down", "fog_to_size": "Size at the end",
+               "fog_bend_x": "Bend, to the right", "fog_bend_y": "Bend, down"})
 RANGES["beats_pairs"] = (1, 4, 1)
 RANGES["beats_gravity_throw"] = (0, 3, 0.05)
 RANGES["beats_life_distance"] = (0, 1, 0.05)
@@ -558,7 +578,8 @@ UNITS = {
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "glow_turn": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
     "living_lights_strength": "x", "living_lights_glow": "x", "spores_size": "x", "spores_life": "s",
-    "spores_rise": "x", "spores_drift": "x", "spores_push": "x",
+    "spores_rise": "x", "spores_drift": "x", "spores_push": "x", "fog_travel": "s", "fog_from_size": "x",
+    "fog_to_size": "x",
     "beats_size": "x", "beats_kick_brightness": "x", "beats_snare_brightness": "x", "beats_hat_brightness": "x",
     "beats_kick_size": "x", "beats_snare_size": "x", "beats_hat_size": "x", "beats_life": "s", "beats_to_y": "px", "beats_y": "px", "beats_x": "px", "beats_random_x": "px",
     "beats_random_y": "px", "beats_random_to_x": "px", "beats_random_to_y": "px",
