@@ -4772,8 +4772,9 @@ function coverLit() {
 // is drawn on (g); how strong at a place across (calm: fainter over the
 // lyrics, for the background); how much smaller the fog is drawn (small);
 // what its random numbers start from (seed), so the two places do not
-// have the same motes and drifts; and where its left top corner is in
-// the frame (x, y)
+// have the same motes and drifts; where its left top corner is in the
+// frame (x, y); where the frame is against its picture, for the mask
+// (over); and whether its picture is a video's (moving)
 const SPORES = CFG.fx.includes("spores") ? CFG.spores : null;
 const FOG = CFG.fx.includes("fog") ? CFG.fog : null;
 const fxOnCover = (SPORES && SPORES.on.includes("cover")) || (FOG && FOG.on.includes("cover"));
@@ -4790,11 +4791,11 @@ if (fxOnCover) {
 
 const fxPlaces = {
     background: { wide: W, high: H, lit: backLit, draw: drawBackPicture, g: g, calm: textCalm, small: 3, seed: 0,
-                  x: 0, y: 0 },
+                  x: 0, y: 0, over: frameOverBack, moving: !!backLoop },
     cover: { wide: coverW, high: coverH, lit: coverLit, draw: drawCoverPicture,
              g: fxOnCover ? coverFx.getContext("2d") : null, calm: function () {
         return 1;
-    }, small: 2, seed: 6, x: coverX, y: coverY }
+    }, small: 2, seed: 6, x: coverX, y: coverY, over: frameOverCover, moving: !!loop }
 };
 
 // --fx spores: motes of light that leave a picture's own lights, rise,
@@ -5096,9 +5097,12 @@ function fogStart() {
         field.layer.height = Math.ceil(p.high / p.small);
 
         // Where the picture's lights are, a little wider and soft, to cut
-        // the fog out by
+        // the fog out by: its lights as all else goes by them, or by how
+        // much counts for the fog alone (--fog-lights-reach), and as soft
+        // at the edge as asked (--fog-lights-soft)
         if (FOG.behind > 0) {
-            const map = p.lit();
+            const map = FOG.reach === null || FOG.reach === CFG.litReach ? p.lit()
+                : litMap(p.draw, p.wide, p.high, FOG.reach, p.moving ? LIT_SIDE_MOVING : LIT_SIDE, p.over);
             const raw = document.createElement("canvas");
             raw.width = map.w;
             raw.height = map.h;
@@ -5114,7 +5118,12 @@ function fogStart() {
             field.cut.width = field.layer.width;
             field.cut.height = field.layer.height;
             const cg = field.cut.getContext("2d");
-            cg.filter = "blur(" + (p.high / 180 / p.small).toFixed(1) + "px)";
+            const soft = p.high / 180 / p.small * FOG.soft;
+
+            if (soft >= 0.05) {
+                cg.filter = "blur(" + soft.toFixed(1) + "px)";
+            }
+
             cg.drawImage(raw, 0, 0, field.cut.width, field.cut.height);
             cg.globalCompositeOperation = "lighter";
             cg.drawImage(raw, 0, 0, field.cut.width, field.cut.height);

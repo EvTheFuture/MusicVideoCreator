@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.102, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.103, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -558,6 +558,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--fog-on` | with `--fx fog`: where the fog is, `background`, `cover` or both as `background,cover` (default both). On the cover it is in the cover's picture, cut off at its edges, goes by the cover's own lights and has a path of its own |
 | `--fog-cover-from-x`, `--fog-cover-from-y`, `--fog-cover-from-size`, `--fog-cover-from-height`, `--fog-cover-to-x`, `--fog-cover-to-y`, `--fog-cover-to-size`, `--fog-cover-to-height`, `--fog-cover-bend-x`, `--fog-cover-bend-y` | with `--fx fog` on the cover: the path of the cover's fog, as the options without `cover` are the background's, in parts of the cover's width and height, the sizes against the cover's height. In the GUI it has rings and a bend of its own, on the cover |
 | `--fog-behind-lights` | with `--fx fog`: how much the picture's lights show through, 0 - 1 (default 1: the fog is cut out where they are; 0: it lies over them like over all else). The lights are those `--living-lights` goes by (`--living-lights-reach`, `--living-lights-mask`; of a background video, those of its first picture) |
+| `--fog-lights-soft`, `--fog-lights-reach` | with `--fx fog` and `--fog-behind-lights`: how the fog is cut out around the lights. How soft the edge is, 0 - 12 times (default 1; 0 a hard edge): softer, the fog thins out towards a light from further away and a glowing thing sits in the fog instead of in a hole in it, while small lights only show faintly through. And how much of the picture the fog stays clear of, 0 - 1 (default: what `--living-lights-reach` says): higher takes in the dimmer, paler parts around a light too, the whole of a glowing thing and not only its brightest part, without changing what the living lights light up or where the spores come from. In the GUI "Lights, soft edge" and "Lights, how much is kept clear" in the part Fog |
 | `--fx-over-text` | effect strength over the lyrics, default 0.3 |
 | `--fx-over-spectrum` | effect strength where the spectrum is drawn, 0 - 1 (default 1): how much of the stars or the bokeh shows through the ring around the cover, the bars and the wave. Below 1 the effect is cut out where the spectrum is, as it moves, all of it at 0, however see-through the spectrum itself is (`--spectrum-opacity`, the soft parts of the bars, the wave's filling): the ring as one band as far out as its bars reach, the bars and the wave by their shapes. In the GUI "Strength over spectrum" |
 | `--ring-from edge\|center` | ring bars straight out from the cover's edge (default), or `center`: 3D beams in perspective, from deep behind the cover's centre, at the cover's depth where they leave its edge and coming nearer the viewer further out, so they widen, stretch and brighten outwards |

@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.103 (2026-12-13)
+
+- Fog: two settings for how it is cut out around the picture's lights. `--fog-lights-soft`
+  sets how soft the edge is (it was fixed and fairly hard), so the fog can thin out towards a
+  light from further away. `--fog-lights-reach` sets how much of the picture the fog stays
+  clear of, for the fog alone: turned up, the whole of a glowing thing and not only its
+  brightest part. In the GUI "Lights, soft edge" and "Lights, how much is kept clear" in the
+  part Fog.
+
 ## 0.9.102 (2026-12-13)
 
 - Fog: the fog is where the rings of its path show it. It faded in over the first seventh of a

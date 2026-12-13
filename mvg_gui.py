@@ -251,6 +251,10 @@ SHOWN["living_lights_reach"] = when([("living_lights", "on", None)], [("fx", "ha
 for _dest in ("fog_on", "fog_amount", "fog_opacity", "fog_travel", "fog_color", "fog_behind_lights"):
     SHOWN[_dest] = when([("fx", "has", "fog")])
 
+# How the fog is cut out around the picture's lights: where it is
+for _dest in ("fog_lights_soft", "fog_lights_reach"):
+    SHOWN[_dest] = when([("fx", "has", "fog"), ("fog_behind_lights", "gt", 0)])
+
 # The fog's path: the background's and the cover's, each where the fog is
 FOG_PATH = ("from_x", "from_y", "from_size", "from_height", "to_x", "to_y", "to_size", "to_height", "bend_x",
             "bend_y")
@@ -344,7 +348,8 @@ PARTS.update({_dest: "Cover pulse" for _dest in ("no_pulse", "pulse", "pulse_siz
 PARTS.update({_dest: "Living lights" for _dest in (
     "living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow", "living_lights_cool",
     "living_lights_warm", "living_lights_sensitivity", "living_lights_fade")})
-FOG_DESTS = (["fog_on", "fog_amount", "fog_opacity", "fog_travel", "fog_color", "fog_behind_lights"]
+FOG_DESTS = (["fog_on", "fog_amount", "fog_opacity", "fog_travel", "fog_color", "fog_behind_lights",
+              "fog_lights_soft", "fog_lights_reach"]
              + ["fog_" + _what for _what in FOG_PATH] + ["fog_cover_" + _what for _what in FOG_PATH])
 PARTS.update({_dest: "Fog" for _dest in FOG_DESTS})
 PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores_size", "spores_opacity",
@@ -554,9 +559,11 @@ LABELS.update({"spores_count": "Spores", "spores_size": "Size", "spores_opacity"
                "spores_life": "Each lasts", "spores_rise": "Rise", "spores_drift": "Sway",
                "spores_push": "Pushed by kicks"})
 RANGES.update({"fog_amount": (4, 80, 1), "fog_opacity": (0, 1, 0.05), "fog_travel": (3, 60, 0.5),
-               "fog_behind_lights": (0, 1, 0.05)})
+               "fog_behind_lights": (0, 1, 0.05), "fog_lights_soft": (0, 12, 0.1),
+               "fog_lights_reach": (0, 1, 0.05)})
 LABELS.update({"fog_on": "On", "spores_on": "On", "fog_amount": "Drifts of fog", "fog_opacity": "Thickness",
-               "fog_travel": "Each takes", "fog_color": "Colour", "fog_behind_lights": "Lights show through"})
+               "fog_travel": "Each takes", "fog_color": "Colour", "fog_behind_lights": "Lights show through",
+               "fog_lights_soft": "Lights, soft edge", "fog_lights_reach": "Lights, how much is kept clear"})
 
 # The two paths' settings, the cover's named as the cover's
 for _lead, _where in (("fog_", ""), ("fog_cover_", "Cover: ")):
@@ -718,6 +725,9 @@ for _lead in ("fog_", "fog_cover_"):
         UNITS[_lead + _end + "_size"] = "x"
         UNITS[_lead + _end + "_height"] = "x"
         BLANK[_lead + _end + "_height"] = "as wide"
+
+UNITS["fog_lights_soft"] = "x"
+BLANK["fog_lights_reach"] = "same"
 
 # Each time stamp's options are named and ranged alike
 for _part, _side, _what in mvg_drum.STAMPS:

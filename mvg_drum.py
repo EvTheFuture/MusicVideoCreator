@@ -2523,6 +2523,16 @@ def build_parser():
                         "the fog is cut out where they are; 0: it lies over them like over all else). What "
                         "counts as light is --living-lights-reach, kept out of it what --living-lights-mask "
                         "covers; of a background video, the lights of its first picture")
+    p.add_argument("--fog-lights-soft", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx fog and --fog-behind-lights: how soft the edge is where the fog is cut out "
+                        "around the picture's lights, 0 - 12 times (default 1, a 180th of the picture's "
+                        "height; 0 a hard edge). Softer, the fog thins out towards a light from further "
+                        "away, and small lights only show faintly through it")
+    p.add_argument("--fog-lights-reach", type=float, default=None, metavar="PART",
+                   help="with --fx fog and --fog-behind-lights: how much of the picture the fog stays clear "
+                        "of, 0 - 1, as --living-lights-reach is how much counts as light (default: the "
+                        "same as that). Higher takes in the dimmer and paler parts around a light too, so "
+                        "the whole of a glowing thing and not only its brightest part")
     p.add_argument("--fog-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
                    help="with --fx fog: where the fog is, background, cover or both as background,cover "
                         "(default both). On the cover it is in the cover's picture, cut off at its edges, "
@@ -3394,6 +3404,8 @@ def main(argv=None):
         "fog": dict(fog_path(opts, "fog_"), amount=max(4, min(80, opts.fog_amount)),
                     opacity=max(0.0, min(1.0, opts.fog_opacity)), travel=max(3.0, min(60.0, opts.fog_travel)),
                     color=opts.fog_color, behind=max(0.0, min(1.0, opts.fog_behind_lights)),
+                    soft=max(0.0, min(12.0, opts.fog_lights_soft)),
+                    reach=None if opts.fog_lights_reach is None else max(0.0, min(1.0, opts.fog_lights_reach)),
                     on=opts.fog_on or list(LIVING_PLACES), cover=fog_path(opts, "fog_cover_")),
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
                   "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),
