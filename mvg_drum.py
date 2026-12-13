@@ -721,6 +721,29 @@ def cover_layout(opts):
     opts.cover_h = max(2, round(box_h))
     opts.cover_w = max(2, round(box_h * aspect))
 
+    # The picture's own size, and how wide the whole of it would be at the
+    # size its part is shown at in the cover, for what goes by how large
+    # the picture is shown (picture_sizes)
+    opts.cover_source = (w, h)
+    opts.cover_whole = w * opts.cover_w / cw
+
+
+def picture_sizes(opts):
+    """How large the picture is shown in the background and in the cover:
+    for each, how wide the whole picture would be at the size it is shown
+    at there, in parts of the frame's width. 1 for a background made from
+    a picture that just fills the frame's width, more when it is zoomed
+    in on or is wider than the frame; the cover's usually a third or so,
+    as it shows the whole picture small. What moves in a picture (the
+    spores) goes by it, so it is as large and comes as far against the
+    picture's things in the one as in the other."""
+
+    zoom = max(1.0, min(8.0, opts.background_zoom))
+    w, h = media_info(opts.background)[:2] if opts.background else opts.cover_source
+
+    return {"background": zoom * max(1.0, opts.height * w / (h * opts.width)),
+            "cover": opts.cover_whole / opts.width}
+
 
 def palette(cover, crop=""):
     """The cover's average colour, a bright accent and a light colour."""
@@ -2610,8 +2633,9 @@ def build_parser():
     p.add_argument("--spores-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
                    help="with --fx spores: where the motes are, background, cover or both as "
                         "background,cover (default both). On the cover they leave the cover's own lights "
-                        "and stay within its picture, as many again and as small as the cover is against "
-                        "the frame")
+                        "and stay within its picture, as many again. In each they are as large and rise as "
+                        "far as the picture is shown large there: small and short on the cover, which "
+                        "shows the whole picture small, larger and further on a background zoomed in on")
     p.add_argument("--spores-count", type=int, default=140, metavar="N",
                    help="with --fx spores: how many motes are in the air at a time, 10 - 1500 (default 140). "
                         "They leave the bright, strongly coloured parts of the background as it is shown "
@@ -3407,6 +3431,7 @@ def main(argv=None):
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
         "litMask": light_mask(opts), "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
+        "pictureSize": picture_sizes(opts),
         "spores": {"count": max(10, min(1500, opts.spores_count)), "size": max(0.2, min(6.0, opts.spores_size)),
                    "opacity": max(0.0, min(1.0, opts.spores_opacity)), "life": max(1.0, min(30.0, opts.spores_life)),
                    "rise": max(0.0, min(4.0, opts.spores_rise)), "drift": max(0.0, min(4.0, opts.spores_drift)),

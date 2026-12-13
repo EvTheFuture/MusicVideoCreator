@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.107 (2026-12-14)
+
+- Spores: as large and as far-going against the picture on the cover as on the background.
+  They went by each place's height, so on the cover, which shows the whole picture small, a
+  mote was nearly twice as large against a mushroom as on the background, and rose twice as far.
+  They now go by how large the picture is shown in each place, the background's zoom counted:
+  with the usual square cover the cover's motes are a little over half the size they were, the
+  background's as before.
+
 ## 0.9.106 (2026-12-14)
 
 - Fog: it is blurred a little, and `--fog-soft` ("Softness" in the GUI) sets how much. Fine,

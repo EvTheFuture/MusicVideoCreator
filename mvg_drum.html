@@ -4766,15 +4766,18 @@ function coverLit() {
 // Where the spores and the fog are (--spores-on, --fog-on): over the
 // background, on the canvas of the moving backgrounds, and in the cover's
 // picture, on a canvas of its own over the cover, in the cover's shape and
-// moving as it does. A place: its width and height, which all sizes and
-// distances in it go by, so the cover has what the background has, as much
-// smaller as it is; its lights (lit); its picture drawn small (draw); what
+// moving as it does. A place: its width and height, which the fog's sizes
+// and distances in it go by; its lights (lit); its picture drawn small (draw); what
 // is drawn on (g); how strong at a place across (calm: fainter over the
 // lyrics, for the background); how much smaller the fog is drawn (small);
 // what its random numbers start from (seed), so the two places do not
 // have the same motes and drifts; where its left top corner is in the
 // frame (x, y); where the frame is against its picture, for the mask
-// (over); and whether its picture is a video's (moving)
+// (over); whether its picture is a video's (moving); and the length the
+// spores go by (unit): the frame's height where the picture just fills
+// the frame's width, and as much more or less as the picture is shown
+// larger or smaller in the place, so a mote is as large and rises as far
+// against the picture's things on the small cover as on the background
 const SPORES = CFG.fx.includes("spores") ? CFG.spores : null;
 const FOG = CFG.fx.includes("fog") ? CFG.fog : null;
 const fxOnCover = (SPORES && SPORES.on.includes("cover")) || (FOG && FOG.on.includes("cover"));
@@ -4791,8 +4794,8 @@ if (fxOnCover) {
 
 const fxPlaces = {
     background: { wide: W, high: H, lit: backLit, draw: drawBackPicture, g: g, calm: textCalm, small: 4, seed: 0,
-                  x: 0, y: 0, over: frameOverBack, moving: !!backLoop },
-    cover: { wide: coverW, high: coverH, lit: coverLit, draw: drawCoverPicture,
+                  x: 0, y: 0, over: frameOverBack, moving: !!backLoop, unit: H * CFG.pictureSize.background },
+    cover: { wide: coverW, high: coverH, lit: coverLit, draw: drawCoverPicture, unit: H * CFG.pictureSize.cover,
              g: fxOnCover ? coverFx.getContext("2d") : null, calm: function () {
         return 1;
     }, small: 3, seed: 6, x: coverX, y: coverY, over: frameOverCover, moving: !!loop }
@@ -4863,8 +4866,8 @@ function sporesStart() {
 
         for (let i = 0; i < SPORES.count; i++) {
             field.motes.push({ life: SPORES.life * (0.6 + 0.8 * r()), off: r() * 1000, size: 0.5 + r(),
-                               sway: p.high * (0.004 + 0.018 * r()), period: 2.5 + 4 * r(),
-                               phase: r() * Math.PI * 2, lean: (r() - 0.5) * p.high * 0.014, blink: 1 + 2.5 * r(),
+                               sway: p.unit * (0.004 + 0.018 * r()), period: 2.5 + 4 * r(),
+                               phase: r() * Math.PI * 2, lean: (r() - 0.5) * p.unit * 0.014, blink: 1 + 2.5 * r(),
                                blinkAt: r() * Math.PI * 2 });
         }
 
@@ -4953,9 +4956,9 @@ function drawSpores(sec) {
 
             const x = from.x * p.wide + SPORES.drift * (s.sway * Math.sin(2 * Math.PI * age / s.period + s.phase)
                                                         * Math.min(1, age) + s.lean * age);
-            const y = from.y * p.high - SPORES.rise * CFG.fxSpeed * p.high * 0.03 * s.size * age
-                - SPORES.push * p.high * 0.011 * pushed;
-            const rad = p.high * 0.0058 * SPORES.size * s.size * (1 + 0.3 * flare);
+            const y = from.y * p.high - SPORES.rise * CFG.fxSpeed * p.unit * 0.03 * s.size * age
+                - SPORES.push * p.unit * 0.011 * pushed;
+            const rad = p.unit * 0.0058 * SPORES.size * s.size * (1 + 0.3 * flare);
             const alpha = SPORES.opacity * Math.min(1, u / 0.12) * Math.min(1, (1 - u) / 0.35)
                 * (0.72 + 0.28 * Math.sin(s.blink * at + s.blinkAt)) * (0.75 + 0.5 * flare) * p.calm(x);
 
