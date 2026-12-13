@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.104 (2026-12-13)
+
+- Fog: there is fog at the path's start. A drift faded in while already on its way, at its
+  fastest, so little of it was seen at the start, least of all at a flat start that the path
+  leaves upwards. Each drift now wells up at the start first, lying there for the first seventh
+  of its time while it fades in, and then goes, gathering way.
+
 ## 0.9.103 (2026-12-13)
 
 - Fog: two settings for how it is cut out around the picture's lights. `--fog-lights-soft`
