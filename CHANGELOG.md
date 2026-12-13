@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.95 (2026-12-13)
+
+- Living lights: a bright sky or haze no longer counts as one of the picture's lights. A light
+  is now what stands out from its surroundings: from how bright and coloured a place is goes
+  most of what the places around it are, so a large bright part is left alone and a glowing
+  thing against the dark is not. Colour counts for more than brightness, and of what has no
+  colour only what is all but pure white, as a white lamp is. The lit parts have a soft edge,
+  which also takes the steps out of the lights of a background shown blurred.
+
 ## 0.9.94 (2026-12-13)
 
 - Living lights: a mask keeps bright spots out. `--living-lights-mask` takes a picture that is

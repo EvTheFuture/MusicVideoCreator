@@ -4487,15 +4487,18 @@ function loadEdges() {
 // strong in colour against the rest of it (a lamp, neon, a glowing thing),
 // found by looking at the picture once, drawn small. Each place gets a
 // score, its brightness times how strong its colour is, with something
-// for what is near white and very bright, and counts as light by where
-// that is between the score half the picture is under and the picture's
-// highest scores: so a picture shown dark or blurred has its lights too.
-// reach 0 - 1: how far down from the highest scores still counts. Kept per place: how much it is light (lit, 0 - 1),
-// how warm its colour is (warm: 1 red to yellow, 0 green to violet, half
-// for what has no colour to speak of) and its colour at full brightness
-// (hue, three bytes each). side: how many places the picture's longer side
-// is looked at in, fewer for a video's pictures, each of which is looked
-// at as it comes
+// for what is all but white in all three of red, green and blue (a white
+// lamp; a pale sky or haze is bright with little colour too, but short of
+// that), less most of the score of what is around it, and counts as light
+// by where that is between the score half the picture is under and the
+// picture's highest scores: so a picture shown dark or blurred has its
+// lights too. reach 0 - 1: how far down from the highest scores still
+// counts. Kept per place: how much it is light (lit, 0 - 1), how warm its
+// colour is (warm: 1 red to yellow, 0 green to violet, half for what has
+// no colour to speak of) and its colour at full brightness (hue, three
+// bytes each). side: how many places the picture's longer side is looked
+// at in, fewer for a video's pictures, each of which is looked at as it
+// comes
 const LIT_SIDE = 960;
 const LIT_SIDE_MOVING = 480;
 
@@ -4578,14 +4581,7 @@ function litMap(draw, wide, high, reach, side, at) {
         const low = Math.min(r, g, b);
         const v = top / 255;
         const sat = top > 0 ? (top - low) / top : 0;
-        score[i] = Math.min(1, v * (0.25 + 0.75 * sat) + 3.5 * Math.max(0, v - 0.8));
-
-        // What is kept out by the mask says nothing of how bright the
-        // picture's lights are
-        if (!kept || kept[i] > 0.5) {
-            counts[Math.round(score[i] * 255)]++;
-            counted++;
-        }
+        score[i] = Math.min(1, v * (0.1 + 0.9 * sat) + 6 * Math.max(0, low / 255 - 0.9));
 
         if (top > 0) {
             hue[i * 3] = r * 255 / top;
@@ -4606,6 +4602,38 @@ function litMap(draw, wide, high, reach, side, at) {
         const side = at <= 70 || at >= 330 ? 1 : at >= 100 && at <= 300 ? 0 : at < 100 ? (100 - at) / 30
             : (at - 300) / 30;
         warm[i] = 0.5 + (side - 0.5) * Math.min(1, sat / 0.2);
+    }
+
+    // A light stands out from what is around it: a sky, a haze or a wall
+    // that is bright and coloured all over is not one. So from each score
+    // goes four fifths of the score of its surroundings, which is the
+    // scores as a picture, blurred widely (read back by what is inside the
+    // picture where the blur reaches past its edge)
+    const flat = ctx.createImageData(w, h);
+
+    for (let i = 0; i < n; i++) {
+        flat.data[i * 4] = flat.data[i * 4 + 1] = flat.data[i * 4 + 2] = score[i] * 255;
+        flat.data[i * 4 + 3] = 255;
+    }
+
+    ctx.putImageData(flat, 0, 0);
+    const blurred = document.createElement("canvas");
+    blurred.width = w;
+    blurred.height = h;
+    const wg = blurred.getContext("2d", { willReadFrequently: true });
+    wg.filter = "blur(" + (0.06 * Math.max(w, h)).toFixed(1) + "px)";
+    wg.drawImage(c, 0, 0);
+    const around = wg.getImageData(0, 0, w, h).data;
+
+    for (let i = 0; i < n; i++) {
+        score[i] = Math.max(0, score[i] - 0.8 * around[i * 4] / 255);
+
+        // What is kept out by the mask says nothing of how bright the
+        // picture's lights are
+        if (!kept || kept[i] > 0.5) {
+            counts[Math.round(score[i] * 255)]++;
+            counted++;
+        }
     }
 
     // The highest scores: what three in a thousand places are over
@@ -4660,10 +4688,10 @@ function litLayers(map, glow) {
     const spread = glow * 0.018 * Math.max(map.w, map.h);
 
     for (const side of ["warm", "cool"]) {
-        const core = document.createElement("canvas");
-        core.width = map.w;
-        core.height = map.h;
-        const ctx = core.getContext("2d");
+        const raw = document.createElement("canvas");
+        raw.width = map.w;
+        raw.height = map.h;
+        const ctx = raw.getContext("2d");
         const img = ctx.createImageData(map.w, map.h);
 
         for (let i = 0; i < map.lit.length; i++) {
@@ -4675,6 +4703,15 @@ function litLayers(map, glow) {
         }
 
         ctx.putImageData(img, 0, 0);
+
+        // A little soft, as light is: without it the steps of a picture
+        // shown blurred, which is all smooth slopes, show as edges
+        const core = document.createElement("canvas");
+        core.width = map.w;
+        core.height = map.h;
+        const cg = core.getContext("2d");
+        cg.filter = "blur(2px)";
+        cg.drawImage(raw, 0, 0);
         let bloom = null;
 
         if (spread >= 0.5) {
