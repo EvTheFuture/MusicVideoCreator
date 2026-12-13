@@ -697,7 +697,6 @@ h1, h2, h3 {
 }
 
 .moveGrip.fogEnd .pointName {
-    bottom: calc(50% + 12px);
     cursor: move;
 }
 
@@ -712,6 +711,7 @@ h1, h2, h3 {
     width: 14px;
     height: 14px;
     margin: -7px 0 0 -7px;
+    cursor: move;
     border: 2px solid var(--copper);
     border-radius: 50%;
     background: rgba(15, 20, 27, 0.7);
@@ -7800,6 +7800,73 @@ function drawFogFlow(at) {
     ctx.fill();
 }
 
+// The handles of a thing kept where they can be taken hold of, whatever
+// of the thing is past the preview's edge. The square it is sized by goes
+// to a corner of its frame that is in the preview, the right bottom one
+// where that is (sizing goes by how far the pointer is from the thing's
+// middle against where it took hold, so any corner will do), and no
+// corner being in it, to the place in the preview nearest one. A ring of
+// the fog's path has its middle and its name at the place in the preview
+// nearest its middle
+function reachGrips(el, at) {
+
+    const wide = $("monitor").clientWidth;
+    const high = $("monitor").clientHeight;
+    const grip = el.querySelector(".grip");
+
+    if (grip) {
+        const side = 13;
+        const edge = 3;
+        const fits = function (x, y) {
+            return x >= edge && x + side <= wide - edge && y >= edge && y + side <= high - edge;
+        };
+        // (inside the corner; outside it where the thing is too small
+        // to have the square in it beside its middle)
+        const out = at[2] < 48 || at[3] < 48 ? side + 3 : 0;
+        const lefts = [at[0] + at[2] - side - 1.5 + out, at[0] + 1.5 - out];
+        const tops = [at[1] + at[3] - side - 1.5 + out, at[1] + 1.5 - out];
+        let x = lefts[0];
+        let y = tops[0];
+
+        if (!fits(x, y)) {
+            const seen = [[0, 1], [1, 0], [1, 1]].find(function (c) {
+                return fits(lefts[c[0]], tops[c[1]]);
+            });
+
+            if (seen) {
+                x = lefts[seen[0]];
+                y = tops[seen[1]];
+            } else {
+                x = Math.max(edge, Math.min(wide - edge - side, x));
+                y = Math.max(edge, Math.min(high - edge - side, y));
+            }
+        }
+
+        // (in the thing's own frame, less its border)
+        grip.style.left = (x - at[0] - 1.5) + "px";
+        grip.style.top = (y - at[1] - 1.5) + "px";
+        grip.style.right = "auto";
+        grip.style.bottom = "auto";
+        grip.style.cursor = (x + side / 2 > at[0] + at[2] / 2) === (y + side / 2 > at[1] + at[3] / 2)
+            ? "nwse-resize" : "nesw-resize";
+    }
+
+    const middle = el.querySelector(".fogMiddle");
+
+    if (middle) {
+        const mx = Math.max(12, Math.min(wide - 12, at[0] + at[2] / 2)) - at[0] - 1.5;
+        const my = Math.max(12, Math.min(high - 12, at[1] + at[3] / 2)) - at[1] - 1.5;
+        const name = el.querySelector(".pointName");
+        middle.style.left = mx + "px";
+        middle.style.top = my + "px";
+
+        // The name over the middle, under it where there is no room over
+        name.style.left = Math.max(40 - at[0], Math.min(wide - 40 - at[0], mx)) + "px";
+        name.style.top = (at[1] + my > 36 ? my - 31 : my + 13) + "px";
+        name.style.bottom = "auto";
+    }
+}
+
 function placeGrips() {
 
     requestAnimationFrame(placeGrips);
@@ -7871,6 +7938,7 @@ function placeGrips() {
             el.style.top = (at[1] - pad) + "px";
             el.style.width = (at[2] + 2 * pad) + "px";
             el.style.height = (at[3] + 2 * pad) + "px";
+            reachGrips(el, [at[0] - pad, at[1] - pad, at[2] + 2 * pad, at[3] + 2 * pad]);
         }
     }
 
@@ -7899,15 +7967,22 @@ function gripDrag(ev) {
 
     if (held.sizing && held.sizes) {
         // Wider and higher each for itself, by how far the pointer is from
-        // the thing's middle across and up and down: the middle stays
+        // the thing's middle across and up and down against where it took
+        // hold: the middle stays
         const box = $("monitor").getBoundingClientRect();
         const cx = held.from[0] + held.from[2] / 2;
         const cy = held.from[1] + held.from[3] / 2;
         const within = function (times, was) {
             return Math.max(0.2 / was, Math.min(3 / was, times));
         };
-        held.across = within(Math.abs(ev.clientX - box.left - cx) / (held.from[2] / 2), held.sizes[0]);
-        held.down = within(Math.abs(ev.clientY - box.top - cy) / (held.from[3] / 2), held.sizes[1]);
+
+        // (a way the pointer took hold next to the middle of says nothing:
+        // that way stays as it is)
+        const far = function (now, took) {
+            return Math.abs(took) < 8 ? 1 : Math.abs(now) / Math.abs(took);
+        };
+        held.across = within(far(ev.clientX - box.left - cx, held.grab[0]), held.sizes[0]);
+        held.down = within(far(ev.clientY - box.top - cy, held.grab[1]), held.sizes[1]);
 
         if (targets) {
             const across = snapTimes(held.from, held.across, targets, ["x"]);
@@ -7922,7 +7997,7 @@ function gripDrag(ev) {
                     held.from[2] * held.across, held.from[3] * held.down];
     } else if (held.sizing) {
         // By how far the pointer is from the thing's middle, against where
-        // the square was: the middle stays where it is
+        // it took hold: the middle stays where it is
         const box = $("monitor").getBoundingClientRect();
         const cx = held.from[0] + held.from[2] / 2;
         const cy = held.from[1] + held.from[3] / 2;
@@ -7930,7 +8005,7 @@ function gripDrag(ev) {
         const within = function (times) {
             return Math.max(0.3 / held.size, Math.min(3 / held.size, times));
         };
-        held.times = within(far / (held.from[2] / 2 * Math.SQRT2));
+        held.times = within(far / Math.max(8, Math.hypot(held.grab[0], held.grab[1])));
 
         if (targets) {
             const snapped = snapTimes(held.from, held.times, targets, ["x", "y"]);
@@ -8022,9 +8097,12 @@ for (const el of document.querySelectorAll(".moveGrip[data-part]")) {
         window.addEventListener("pointerup", gripDrop);
         window.addEventListener("pointercancel", gripDrop);
         const from = GRIP.wait[part] ? GRIP.wait[part].now : shown.box;
+        const view = $("monitor").getBoundingClientRect();
         GRIP.held = { part: part, el: this, sizing: ev.target.classList.contains("grip"), x: ev.clientX, y: ev.clientY,
                       from: from, now: from.slice(), size: shown.size, times: 1, sizes: shown.sizes, across: 1,
-                      down: 1, was: JSON.stringify(shown), moved: false };
+                      down: 1, was: JSON.stringify(shown), moved: false,
+                      grab: [ev.clientX - view.left - from[0] - from[2] / 2,
+                             ev.clientY - view.top - from[1] - from[3] / 2] };
     });
     el.addEventListener("dblclick", function () {
 

@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.99 (2026-12-13)
+
+- GUI: the square a thing in the preview is sized by stays in reach. Where the thing's right
+  bottom corner is past the preview's edge, as with a ring of the fog's path low in the picture
+  or the spectrum moved down, the square goes to a corner that is in the preview. A ring whose
+  middle is outside it has its middle handle and its name at the edge. Sizing goes by how far
+  the pointer is from the thing's middle against where it took hold, so it no longer jumps a
+  little when the square is first moved.
+
 ## 0.9.98 (2026-12-13)
 
 - GUI: a setting's choice buttons go on a second row where one row is too short for their
