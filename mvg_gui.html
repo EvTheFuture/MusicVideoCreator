@@ -2722,6 +2722,7 @@ dialog p {
                     </select></label>
                     <label title="The brush takes paint away instead of putting it on. Holding Shift while painting does the same for one stroke"><input type="checkbox" id="maskErase"> Erase</label>
                     <span class="barRule"></span>
+                    <button class="btn" type="button" id="maskInvert" title="The mask turned round: paint where there was none, none where there was paint. On an empty mask it paints over everything, to then erase only the places whose lights are to count">Invert</button>
                     <button class="btn" type="button" id="maskClear" title="All the paint gone: every bright part of the picture counts again">Clear the mask</button>
                 </div>
                 <div class="barRow" id="boxesRow" hidden>
@@ -7253,6 +7254,22 @@ function maskDab(cx, cy, wide, value) {
     }
 
     $("maskOn").addEventListener("change", showMask);
+
+    // The mask turned round: kept out what was not, and the other way
+    $("maskInvert").addEventListener("click", function () {
+
+        if (!maskInEffect() || MASK.held || !MASK.bits) {
+            return;
+        }
+
+        for (let i = 0; i < MASK.bits.length; i++) {
+            MASK.bits[i] = MASK.bits[i] ? 0 : 1;
+        }
+
+        const text = maskText();
+        MASK.of = text || "";
+        pickSet({ living_lights_mask: text });
+    });
     $("maskClear").addEventListener("click", function () {
 
         if (maskInEffect() && !MASK.held) {

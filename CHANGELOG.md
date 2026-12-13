@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.101 (2026-12-13)
+
+- GUI, the lights' mask: an Invert button turns the mask round, paint where there was none and
+  none where there was paint. On an empty mask it paints over everything, so that only the
+  places then erased have lights that count.
+
 ## 0.9.100 (2026-12-13)
 
 - Spores and fog on the cover: `--spores-on` and `--fog-on` say where each is, `background`,
