@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.114 (2026-12-14)
+
+- The picture's lights: light can be painted in. `--living-lights-add` is a second mask, with a
+  level for each place: there is light there whatever the picture shows, as much as painted,
+  for the living lights, the spores and the fog alike. For a part the finder leaves out as too
+  dim or too large and even. In the GUI the lights' mask brush has "Paints": Keep lights out or
+  Add light, with "Light" 15 - 100 % for how much; the two masks are shown in red and green
+  and cleared each by itself. Added light counts also where the picture's own is kept out.
+
 ## 0.9.113 (2026-12-14)
 
 - Moving backgrounds: each has its own speed. `--stars-speed` and `--bokeh-speed` are new (0.1 - 3

@@ -4537,12 +4537,39 @@ const litOut = (function () {
     return c;
 }());
 
-// How much of each of a picture's places is left to its lights, 0 - 1, by
-// the mask: at(ctx, w, h) sets ctx so that the frame drawn at 0, 0, W, H
-// lands where the picture's w by h places are. null without a mask
-function litKept(at, w, h) {
+// --living-lights-add: where in the frame there is light whatever the
+// picture shows, and how much: a picture of the same kind, each place as
+// covered as light is added there
+const litIn = (function () {
 
-    if (!litOut) {
+    const added = CFG.litAdd;
+
+    if (!added) {
+        return null;
+    }
+
+    const c = document.createElement("canvas");
+    c.width = added.cols;
+    c.height = added.rows;
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(added.cols, added.rows);
+    const levels = atob(added.levels);
+
+    for (let i = 0; i < added.cols * added.rows; i++) {
+        img.data[i * 4 + 3] = levels.charCodeAt(i);
+    }
+
+    ctx.putImageData(img, 0, 0);
+
+    return c;
+}());
+
+// How much of each of a picture's places is under the paint of one of
+// those two, 0 - 1: at(ctx, w, h) sets ctx so that the frame drawn at 0,
+// 0, W, H lands where the picture's w by h places are. null for no paint
+function litPainted(paint, at, w, h) {
+
+    if (!paint) {
         return null;
     }
 
@@ -4551,15 +4578,15 @@ function litKept(at, w, h) {
     c.height = h;
     const ctx = c.getContext("2d", { willReadFrequently: true });
     at(ctx, w, h);
-    ctx.drawImage(litOut, 0, 0, W, H);
+    ctx.drawImage(paint, 0, 0, W, H);
     const px = ctx.getImageData(0, 0, w, h).data;
-    const kept = new Float32Array(w * h);
+    const covered = new Float32Array(w * h);
 
-    for (let i = 0; i < kept.length; i++) {
-        kept[i] = 1 - px[i * 4 + 3] / 255;
+    for (let i = 0; i < covered.length; i++) {
+        covered[i] = px[i * 4 + 3] / 255;
     }
 
-    return kept;
+    return covered;
 }
 
 function litMap(draw, wide, high, reach, side, at) {
@@ -4574,7 +4601,8 @@ function litMap(draw, wide, high, reach, side, at) {
     draw(ctx, w, h);
     const px = ctx.getImageData(0, 0, w, h).data;
     const n = w * h;
-    const kept = litKept(at, w, h);
+    const out = litPainted(litOut, at, w, h);
+    const added = litPainted(litIn, at, w, h);
     const score = new Float32Array(n);
     const warm = new Float32Array(n);
     const hue = new Uint8ClampedArray(n * 3);
@@ -4638,7 +4666,7 @@ function litMap(draw, wide, high, reach, side, at) {
 
         // What is kept out by the mask says nothing of how bright the
         // picture's lights are
-        if (!kept || kept[i] > 0.5) {
+        if (!out || out[i] < 0.5) {
             counts[Math.round(score[i] * 255)]++;
             counted++;
         }
@@ -4679,7 +4707,13 @@ function litMap(draw, wide, high, reach, side, at) {
 
     for (let i = 0; i < n; i++) {
         const u = Math.max(0, Math.min(1, ((score[i] * 255 - usual) / (most - usual) - from) / 0.35));
-        lit[i] = u * u * (3 - 2 * u) * (kept ? kept[i] : 1);
+        lit[i] = u * u * (3 - 2 * u) * (out ? 1 - out[i] : 1);
+
+        // Light painted in (--living-lights-add) comes on top, also where
+        // the picture's own is kept out
+        if (added) {
+            lit[i] = Math.min(1, lit[i] + added[i]);
+        }
     }
 
     return { w: w, h: h, lit: lit, warm: warm, hue: hue };
@@ -5411,7 +5445,7 @@ function drawBackPicture(ctx, w, h) {
     ctx.drawImage(bg, 0, 0, w, h);
 }
 
-// Where the frame is against a picture's places (see litKept): the
+// Where the frame is against a picture's places (see litPainted): the
 // background fills it, the cover is a part of it
 function frameOverBack(ctx, w, h) {
 

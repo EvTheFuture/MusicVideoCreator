@@ -1584,15 +1584,17 @@ def living_cfg(opts):
 MASK_COLS = 96
 
 
-def light_mask(opts):
-    """--living-lights-mask as the frame page takes it: how many places
-    across and down the frame, and for each, row by row, a bit, set where
-    the picture's lights are kept out (the bits as base64, the first place
-    in a byte's highest bit). Given so, as COLSxROWS:BASE64 (how the GUI
-    keeps what is painted on its preview), or as a picture, stretched over
-    the frame: kept out where it is dark. None without a mask."""
+def painted_places(text, flag, opts, levels):
+    """A mask painted over the frame, as the frame page takes it: how many
+    places across and down the frame, and what is painted on each, row by
+    row, as base64. Without levels a bit a place, set where there is
+    paint, the first place in a byte's highest bit; with levels a byte a
+    place, how much paint (0 - 255). Given so, as COLSxROWS:BASE64 (how
+    the GUI keeps what is painted on its preview), or as a picture,
+    stretched over the frame, whose grey is read by the one that asks.
+    None for no text; for a picture its grey, a byte a place."""
 
-    text = (opts.living_lights_mask or "").strip()
+    text = (text or "").strip()
 
     if not text:
         return None
@@ -1603,17 +1605,18 @@ def light_mask(opts):
         cols, rows = int(given.group(1)), int(given.group(2))
 
         try:
-            bits = base64.b64decode(given.group(3), validate=True)
+            packed = base64.b64decode(given.group(3), validate=True)
         except (binascii.Error, ValueError):
-            bits = b""
+            packed = b""
 
-        if not 1 <= cols <= 256 or not 1 <= rows <= 256 or len(bits) != (cols * rows + 7) // 8:
-            sys.exit("--living-lights-mask: not a mask, " + text[:40])
+        if (not 1 <= cols <= 256 or not 1 <= rows <= 256
+                or len(packed) != (cols * rows if levels else (cols * rows + 7) // 8)):
+            sys.exit("%s: not a mask, %s" % (flag, text[:40]))
 
-        return {"cols": cols, "rows": rows, "bits": given.group(3)}
+        return {"cols": cols, "rows": rows, "packed": given.group(3)}
 
     if not os.path.isfile(text):
-        sys.exit("--living-lights-mask: no such picture, and not a mask as COLSxROWS:BASE64: " + text[:80])
+        sys.exit("%s: no such picture, and not a mask as COLSxROWS:BASE64: %s" % (flag, text[:80]))
 
     cols = MASK_COLS
     rows = max(1, min(256, round(cols * opts.height / opts.width)))
@@ -1622,16 +1625,48 @@ def light_mask(opts):
                           stdout=subprocess.PIPE).stdout
 
     if len(grey) != cols * rows:
-        sys.exit("--living-lights-mask: cannot read the picture " + text)
+        sys.exit("%s: cannot read the picture %s" % (flag, text))
 
-    bits = bytearray((cols * rows + 7) // 8)
+    return {"cols": cols, "rows": rows, "grey": grey}
 
-    for i, value in enumerate(grey):
+
+def light_mask(opts):
+    """--living-lights-mask as the frame page takes it: a bit for each
+    place of the frame, set where the picture's lights are kept out. Of a
+    picture, where it is dark. None without a mask."""
+
+    found = painted_places(opts.living_lights_mask, "--living-lights-mask", opts, False)
+
+    if not found:
+        return None
+
+    if "grey" not in found:
+        return {"cols": found["cols"], "rows": found["rows"], "bits": found["packed"]}
+
+    bits = bytearray((found["cols"] * found["rows"] + 7) // 8)
+
+    for i, value in enumerate(found["grey"]):
 
         if value < 128:
             bits[i >> 3] |= 0x80 >> (i & 7)
 
-    return {"cols": cols, "rows": rows, "bits": base64.b64encode(bytes(bits)).decode("ascii")}
+    return {"cols": found["cols"], "rows": found["rows"], "bits": base64.b64encode(bytes(bits)).decode("ascii")}
+
+
+def light_added(opts):
+    """--living-lights-add as the frame page takes it: a byte for each
+    place of the frame, how much light is added there to what the picture
+    has (0 none - 255 a full light). Of a picture, how bright it is. None
+    with nothing added."""
+
+    found = painted_places(opts.living_lights_add, "--living-lights-add", opts, True)
+
+    if not found:
+        return None
+
+    levels = found["packed"] if "grey" not in found else base64.b64encode(found["grey"]).decode("ascii")
+
+    return {"cols": found["cols"], "rows": found["rows"], "levels": levels}
 
 
 def living_beats(opts):
@@ -2853,6 +2888,15 @@ def build_parser():
                         "black painted over them on a white copy of the frame. For --living-lights. The GUI "
                         "paints it on the preview and keeps it as COLSxROWS:BASE64, a bit for each place, "
                         "row by row, which is taken here as well")
+    p.add_argument("--living-lights-add", default="", metavar="PICTURE",
+                   help="where in the frame there is light whatever the picture shows: a picture (of any size, "
+                        "stretched over the frame) that is black where nothing is added and the brighter the "
+                        "more light a place gets on top of what was found there, white a full light. For a "
+                        "part that is to glow, send out spores and show through the fog but is too dim or "
+                        "too large and even to count by itself. Added after --living-lights-mask, so what is "
+                        "painted here counts also where that keeps the picture's own lights out. The GUI "
+                        "paints it on the preview and keeps it as COLSxROWS:BASE64, a byte for each place, "
+                        "row by row, which is taken here as well")
     p.add_argument("--spectrum", nargs="?", const=["bars"], type=spectrum_styles, default=[],
                    help="spectrum styles, one or several comma separated: bars (under the cover, the default), "
                         "wave (along the bottom), ring (around the cover, stereo)")
@@ -3487,7 +3531,7 @@ def main(argv=None):
         "glowColors": opts.glow_colors, "glowTurn": opts.glow_turn % 360,
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
-        "litMask": light_mask(opts), "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
+        "litMask": light_mask(opts), "litAdd": light_added(opts), "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
         "pictureSize": picture_sizes(opts),
         "spores": {"count": max(10, min(1500, opts.spores_count)), "size": max(0.2, min(6.0, opts.spores_size)),
                    "opacity": max(0.0, min(1.0, opts.spores_opacity)), "life": max(1.0, min(30.0, opts.spores_life)),

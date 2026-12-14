@@ -121,11 +121,11 @@ HIDDEN = {"analyse", "beats_spread", "beats_leave_out", "beats_boxes", "layout",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
-PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "living_lights_mask"}
+PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "living_lights_mask", "living_lights_add"}
 
 # Settings the page keeps and passes on like the others, with no row among
 # them: it sets them in a place of its own (the mask painted on the preview)
-UNSEEN = {"living_lights_mask"}
+UNSEEN = {"living_lights_mask", "living_lights_add"}
 
 # The speed of all the moving backgrounds together is not shown: each has
 # its own. Kept settings with it are turned into those (clean_settings)
@@ -434,7 +434,7 @@ GROUP_SETS = [
         ["living_lights"],
         ["living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow"],
         ["living_lights_cool", "living_lights_warm", "living_lights_sensitivity", "living_lights_fade",
-         "living_lights_mask"]]),
+         "living_lights_mask", "living_lights_add"]]),
     ("Title and lyrics", None, [["title", "artist", "avatar_mirror"],
                                 ["no_lyrics", "lyric_size", "font", "panel"],
                                 ["drum", "ahead", "fit_min", "keep_semicolons"],
