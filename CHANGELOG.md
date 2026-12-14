@@ -2,6 +2,19 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.126 (2026-12-14)
+
+- The blur behind the wave is many times cheaper. It was left to the browser (a pane with
+  `backdrop-filter`), which blurred what is behind the wave anew every time it put the page
+  together, at full size: on one Chromium a tenth of a frame's time, on another (Alpine's) near
+  two thirds of it, 1.6 s a frame where 0.57 s without the blur. The background and its living
+  lights are now blurred here, only when they change, at a size that goes by the blur (a blur of
+  28 px on a picture a quarter the size), and drawn in the wave's shape; the moving background's
+  blur behind the wave is made the same way. The picture is the same to the eye (a level or two
+  of 255 apart, six at most on the frames compared).
+- The blur behind the wave now fades in with the wave at the title card's end. It came all at once
+  when the card was over.
+
 ## 0.9.125 (2026-12-14)
 
 - `mvg_cost.py` shows the render under way and how far it is while a row is in the making, where

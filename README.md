@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.125, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.126, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -651,7 +651,7 @@ the bottleneck. So:
   round of Chromium's painting as its picture is made in: asked for a picture, Chromium paints the
   page and puts it together twice, and a frame drawn before that has been through it once more,
   for nothing. That is a third less of the costliest part of a frame, most felt with what is
-  costly to put together (the living lights, the blur behind the wave). The pictures are the same
+  costly to put together (the living lights, the glow). The pictures are the same
   ones, byte for byte.
 - `--gpu` lets Chromium draw with Vulkan through ANGLE, which Chromium's docs name for headless Linux
   without X11. On AMD that is Mesa RADV. It can only cut the drawing part, so the gain differs per

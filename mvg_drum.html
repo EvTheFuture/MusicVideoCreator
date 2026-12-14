@@ -23,23 +23,17 @@ body {
     color: #fff;
 }
 
-#bg, #bgIntro, #living, #waveGlass, #waveGlassPlayed, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #coverLiving, #coverFx, #panel, #time,
+#bg, #bgIntro, #living, #waveGlass, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #coverLiving, #coverFx, #panel, #time,
 #intro, #fade {
     position: absolute;
 }
 
 /* What is behind the wave's area out of focus (--wave-blur, and for the
-   part played --wave-progress-blur): under the wave, a box that shows its
-   side of where the song is, and in it a pane cut to the wave's shape
-   frame by frame that blurs what shows through it */
-#waveGlass, #waveGlassPlayed {
+   part played --wave-progress-blur): under the wave, the blurred picture
+   of what is behind it, drawn in the wave's shape frame by frame */
+#waveGlass {
     display: none;
-    overflow: hidden;
     pointer-events: none;
-}
-
-#waveGlass > div, #waveGlassPlayed > div {
-    position: absolute;
 }
 
 /* The spores and the fog in the cover's picture (--spores-on, --fog-on):
@@ -244,8 +238,7 @@ body {
 <img id="bg">
 <img id="bgIntro">
 <canvas id="living"></canvas>
-<div id="waveGlass"><div></div></div>
-<div id="waveGlassPlayed"><div></div></div>
+<canvas id="waveGlass"></canvas>
 <canvas id="wave"></canvas>
 <canvas id="fx"></canvas>
 <canvas id="bars"></canvas>
@@ -3886,46 +3879,82 @@ if (hasWave) {
     place(waveLayer.c, 0, H - waveLayer.c.height);
 }
 
-// --wave-blur: what is behind the wave's area out of focus, by a pane
-// under the wave that blurs what shows through it. With another blur for
-// the part of the song played (--wave-progress-blur) there are two, one
-// for each side of where the song is. A pane is as wide as the frame and
-// cut to the wave's shape; the box it is in shows the part of it that is
-// its side. The panes reach further up than the wave's canvas
-// (glassOver), as a blur takes in what is around a place and what is over
-// a pane's edge is not there to take: the wave's highest peak then still
-// has the picture above it
+// --wave-blur: what is behind the wave's area out of focus, as through
+// frosted glass, with another amount for the part of the song played
+// (--wave-progress-blur): two sides then, one each way of where the song
+// is. What is behind the wave is the background (its picture over its
+// base colour, the title card's picture over that while the colours go
+// over) and the background's living lights. That is put together here a
+// second time, blurred, and drawn in the wave's shape on a canvas under
+// the wave (#waveGlass).
+// Not left to the browser (a pane with backdrop-filter, which this was):
+// the browser blurs what is behind such a pane anew every time it puts
+// the page together, twice for each frame, at the frame's size, and how
+// long its blur takes goes by its build: on one machine a tenth of a
+// frame's time, on another twice the rest of the frame.
+// Here it is blurred only when what is behind changes (a still background
+// without living lights: once), and small. A blur leaves nothing finer
+// than itself, so the picture is first made that many times smaller
+// (glassSmall), blurred by as much less, and drawn back at size: the same
+// picture to the eye, for a fraction of the points. Around the small
+// picture is a rim with it mirrored (what a pane did at the frame's
+// edges), and it reaches further up than the wave (glassOver), so that a
+// blur has the picture around every place of the wave's to take in.
 const glassBlur = hasWave ? CFG.waveBlur * H / 1080 : 0;
 const playedBlur = hasWave && CFG.waveProgress > 0 && CFG.total > 0 && CFG.waveProgressBlur !== null
     ? CFG.waveProgressBlur * H / 1080 : glassBlur;
 const glassOver = Math.ceil(Math.max(glassBlur, playedBlur) * 3);
-const glassPanes = [];
+const glassHigh = waveLayer.c.height + glassOver;
+const waveGlass = document.getElementById("waveGlass");
+let glassOf = null;
 
-for (const side of playedBlur === glassBlur ? [["all", glassBlur, "waveGlass"]]
-     : [["rest", glassBlur, "waveGlass"], ["played", playedBlur, "waveGlassPlayed"]]) {
+// How many times smaller a picture is made to be blurred by so many px: a
+// blur of 6 px or more is left of it, which holds all a blur of that size
+// can show
+function glassSmall(blur) {
 
-    if (side[1] <= 0) {
-        continue;
-    }
-
-    const box = document.getElementById(side[2]);
-    const pane = box.firstElementChild;
-    box.style.display = "block";
-    pane.style.backdropFilter = "blur(" + side[1].toFixed(2) + "px)";
-    place(box, 0, H - waveLayer.c.height - glassOver, W, waveLayer.c.height + glassOver);
-    place(pane, 0, 0, W, waveLayer.c.height + glassOver);
-    glassPanes.push({ side: side[0], box: box, pane: pane });
+    return Math.max(1, Math.min(8, Math.floor(blur / 6)));
 }
 
-// The wave's area in this frame, as the path of a shape in the panes'
-// places: under the same smooth line through the points as the wave is
-// drawn with (curve), down to the frame's bottom
-function waveShape() {
+// The sides: which part of the wave (all of it, the part played, the
+// rest), blurred by how much, and the small pictures of what is behind
+// it: flat as it is, rimmed with its mirrored rim, blurred
+const glassSides = (playedBlur === glassBlur ? [["all", glassBlur]] : [["rest", glassBlur], ["played", playedBlur]])
+    .filter(function (side) {
+        return side[1] > 0;
+    }).map(function (side) {
+        const by = glassSmall(side[1]);
+        const wide = Math.round(W / by);
+        const high = Math.round(glassHigh / by);
+        const rim = Math.ceil(3 * side[1] * wide / W) + 1;
+        const made = { side: side[0], blur: side[1], wide: wide, high: high, rim: rim };
+
+        for (const name of ["flat", "rimmed", "blurred", "fx", "fxBlurred"]) {
+            made[name] = document.createElement("canvas");
+            made[name].width = name === "rimmed" || name === "blurred" ? wide + 2 * rim : wide;
+            made[name].height = name === "rimmed" || name === "blurred" ? high + rim : high;
+        }
+
+        return made;
+    });
+
+if (glassSides.length) {
+    waveGlass.width = W;
+    waveGlass.height = waveLayer.c.height;
+    waveGlass.style.display = "block";
+    place(waveGlass, 0, H - waveLayer.c.height);
+}
+
+// The wave's area in this frame, as the path of a shape: under the same
+// smooth line through the points as the wave is drawn with (curve), down
+// to the frame's bottom. In the places of the wave's canvas, moved down
+// by over
+function waveShape(over) {
 
     use(waveLayer);
     const pts = wavePoints(level, specBase * 0.92);
     const y = function (v) {
-        return (v + glassOver).toFixed(1);
+        return (v + over).toFixed(1);
     };
     let path = "M0," + y(spec.height) + " L" + pts[0][0].toFixed(1) + "," + y(pts[0][1]);
 
@@ -3945,67 +3974,162 @@ function playedTo() {
     return CFG.total > 0 ? Math.max(0, Math.min(1, vnow / 1000 / CFG.total)) * W : 0;
 }
 
-// The panes cut to the wave's area, and each box set to its side of where
-// the song is
-function cutGlass() {
+// A side's part of the frame's width, [from, to], with the song at a
+// place across. The two sides meet at a whole pixel: cut within one, each
+// would cover a part of it and the sharp picture show through the rest
+function glassSpan(side, at) {
 
-    const path = "path('" + waveShape() + "')";
-    const at = playedTo();
+    const edge = Math.round(at);
 
-    for (const glass of glassPanes) {
-        glass.pane.style.clipPath = path;
+    return side.side === "played" ? [0, edge] : side.side === "rest" ? [edge, W] : [0, W];
+}
 
-        if (glass.side !== "all") {
-            const from = glass.side === "played" ? 0 : at;
-            glass.box.style.left = from.toFixed(2) + "px";
-            glass.box.style.width = (glass.side === "played" ? at : W - at).toFixed(2) + "px";
-            glass.pane.style.left = (-from).toFixed(2) + "px";
-        }
+// What is behind the wave, as it is shown at this moment: which of a
+// moving background's pictures, how much the background and the title
+// card's picture show, and the living lights as last drawn. While that
+// stays the same, the blurred pictures made of it do
+function glassBehind() {
+
+    const lights = livingAt.background;
+
+    return [backShown, bg.style.opacity, bgIntro.style.display === "block" ? bgIntro.style.opacity : "",
+            lights ? lights.drawn + " " + lights.el.style.opacity : ""].join("|");
+}
+
+// A side's blurred picture of what is behind the wave, made anew
+function glassMake(side) {
+
+    // What is behind, small: the frame from glassOver over the wave's top
+    // to its bottom, laid as the page lays it
+    let ctx = side.flat.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgb(" + CFG.bgColor.join(",") + ")";
+    ctx.fillRect(0, 0, side.wide, side.high);
+    ctx.imageSmoothingQuality = "high";
+    ctx.setTransform(side.wide / W, 0, 0, side.high / glassHigh, 0, -(H - glassHigh) * side.high / glassHigh);
+    ctx.globalAlpha = bg.style.opacity === "" ? 1 : Number(bg.style.opacity);
+    ctx.drawImage(bg, 0, 0, W, H);
+
+    if (bgIntro.style.display === "block") {
+        ctx.globalAlpha = Number(bgIntro.style.opacity);
+        ctx.drawImage(bgIntro, 0, 0, W, H);
     }
+
+    // The living lights, light added the way the page adds it
+    const lights = livingAt.background;
+
+    if (lights && lights.layers) {
+        ctx.globalAlpha = lights.el.style.opacity === "" ? 1 : Number(lights.el.style.opacity);
+        ctx.globalCompositeOperation = "screen";
+        ctx.drawImage(lights.el, 0, 0, W, H);
+    }
+
+    // With its mirrored rim: left, right, and under all three the bottom
+    const rim = side.rim;
+    ctx = side.rimmed.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, side.rimmed.width, side.rimmed.height);
+    ctx.drawImage(side.flat, rim, 0);
+    ctx.setTransform(-1, 0, 0, 1, rim, 0);
+    ctx.drawImage(side.flat, 0, 0, rim, side.high, 0, 0, rim, side.high);
+    ctx.setTransform(-1, 0, 0, 1, rim + side.wide, 0);
+    ctx.drawImage(side.flat, side.wide - rim, 0, rim, side.high, -rim, 0, rim, side.high);
+    ctx.setTransform(1, 0, 0, -1, 0, side.high);
+    ctx.drawImage(side.rimmed, 0, side.high - rim, side.rimmed.width, rim, 0, -rim, side.rimmed.width, rim);
+
+    // Blurred, by as much less as it is smaller
+    ctx = side.blurred.getContext("2d");
+    ctx.clearRect(0, 0, side.blurred.width, side.blurred.height);
+    ctx.filter = "blur(" + (side.blur * side.wide / W).toFixed(3) + "px)";
+    ctx.drawImage(side.rimmed, 0, 0);
+    ctx.filter = "none";
 }
 
-// The moving background is drawn over the wave, not under the panes, so
-// it is put out of focus behind the wave by itself: what of it is in the
-// wave's area is taken out and drawn again blurred, by as much as the
-// pane on that side blurs. From a copy that reaches as far up as the
-// panes do, so that what is just over the wave's line spreads into the
-// blur like the picture does. Before the glow and the ring are drawn,
-// which stay as they are
-const fxGlass = glassPanes.length && CFG.fx.length ? document.createElement("canvas") : null;
+// The blurred picture of what is behind the wave, in the wave's shape of
+// this frame, each side's on its side of where the song is. After the
+// living lights and the title card's colours are set for the frame
+function drawGlass() {
 
-if (fxGlass) {
-    fxGlass.width = W;
-    fxGlass.height = waveLayer.c.height + glassOver;
-}
-
-function fxBehindWave() {
-
-    if (!fxGlass) {
+    if (!glassSides.length) {
         return;
     }
 
-    const top = H - fxGlass.height;
-    const copy = fxGlass.getContext("2d");
-    copy.clearRect(0, 0, W, fxGlass.height);
-    copy.drawImage(fx, 0, top, W, fxGlass.height, 0, 0, W, fxGlass.height);
-    const shape = new Path2D(waveShape());
+    const behind = glassBehind();
+    const ctx = waveGlass.getContext("2d");
+    const shape = new Path2D(waveShape(0));
     const at = playedTo();
+    ctx.clearRect(0, 0, W, waveGlass.height);
+    ctx.imageSmoothingQuality = "high";
 
-    for (const side of playedBlur === glassBlur ? [[0, W, glassBlur]] : [[0, at, playedBlur], [at, W, glassBlur]]) {
+    for (const side of glassSides) {
+        const span = glassSpan(side, at);
 
-        if (side[2] <= 0 || side[1] <= side[0]) {
+        if (behind !== glassOf) {
+            glassMake(side);
+        }
+
+        if (span[1] <= span[0]) {
             continue;
         }
 
+        // The small picture's rows from the wave's top on, at size
+        const from = glassOver * side.high / glassHigh;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(span[0], 0, span[1] - span[0], waveGlass.height);
+        ctx.clip();
+        ctx.clip(shape);
+        ctx.drawImage(side.blurred, side.rim, from, side.wide, side.high - from, 0, 0, W, waveGlass.height);
+        ctx.restore();
+    }
+
+    glassOf = behind;
+}
+
+// The moving background is drawn over the wave, not under its glass, so
+// it is put out of focus behind the wave by itself: what of it is in the
+// wave's area is taken out and drawn again blurred, by as much as the
+// glass on that side blurs, and made small for it the same way. From a
+// copy that reaches as far up as the glass does, so that what is just
+// over the wave's line spreads into the blur like the picture does.
+// Before the glow and the ring are drawn, which stay as they are
+function fxBehindWave() {
+
+    if (!glassSides.length || !CFG.fx.length) {
+        return;
+    }
+
+    const top = H - glassHigh;
+    const shape = new Path2D(waveShape(glassOver));
+    const at = playedTo();
+
+    for (const side of glassSides) {
+        const span = glassSpan(side, at);
+
+        if (span[1] <= span[0]) {
+            continue;
+        }
+
+        let ctx = side.fx.getContext("2d");
+        ctx.clearRect(0, 0, side.wide, side.high);
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(fx, 0, top, W, glassHigh, 0, 0, side.wide, side.high);
+        ctx = side.fxBlurred.getContext("2d");
+        ctx.clearRect(0, 0, side.wide, side.high);
+        ctx.filter = "blur(" + (side.blur * side.wide / W).toFixed(3) + "px)";
+        ctx.drawImage(side.fx, 0, 0);
+        ctx.filter = "none";
         g.save();
         g.translate(0, top);
         g.beginPath();
-        g.rect(side[0], 0, side[1] - side[0], fxGlass.height);
+        g.rect(span[0], 0, span[1] - span[0], glassHigh);
         g.clip();
         g.clip(shape);
-        g.clearRect(0, 0, W, fxGlass.height);
-        g.filter = "blur(" + side[2].toFixed(2) + "px)";
-        g.drawImage(fxGlass, 0, 0);
+        g.clearRect(0, 0, W, glassHigh);
+        g.imageSmoothingQuality = "high";
+        g.drawImage(side.fxBlurred, 0, 0, side.wide, side.high, 0, 0, W, glassHigh);
         g.restore();
     }
 }
@@ -4095,10 +4219,6 @@ function drawWave() {
     const scale = specBase * 0.92;
     const pts = wavePoints(level, scale);
     const across = sg.createLinearGradient(0, 0, spec.width, 0);
-
-    if (glassPanes.length) {
-        cutGlass();
-    }
 
     across.addColorStop(0, rgba(specColor(1), 1));
     across.addColorStop(0.5, rgba(specColor(0), 1));
@@ -5963,9 +6083,9 @@ window.frame = async function (ms) {
                 mainParts.push(coverFx);
             }
 
-            // (the panes that blur what is behind the wave come in with it)
-            for (const glass of glassPanes) {
-                mainParts.push(glass.box);
+            // (the blur of what is behind the wave comes in with it)
+            if (glassSides.length) {
+                mainParts.push(waveGlass);
             }
         }
 
@@ -5979,6 +6099,8 @@ window.frame = async function (ms) {
             introColours(sec, p);
         }
     }
+
+    drawGlass();
 
     // In from black at the start, out to black at the end of the song
     let dark = 0;
