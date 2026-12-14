@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.132 (2026-12-15)
+
+- Stars: a star's trail no longer vanishes when its head leaves the frame. A star started anew
+  as soon as its head was past the edge, which took a long trail (`--stars-trail`) away in one
+  frame while it still reached far into the picture. It now goes on until all of it, from the
+  trail's end to the head, is past the edge. Frames with stars differ from before, as the stars
+  start anew at other times.
+
 ## 0.9.131 (2026-12-15)
 
 - `--gpu` takes the OpenGL way by default (`--gpu-api gl`; Vulkan is `--gpu-api vulkan`). Measured
