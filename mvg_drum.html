@@ -23,7 +23,7 @@ body {
     color: #fff;
 }
 
-#bg, #living, #waveGlass, #waveGlassPlayed, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #coverLiving, #coverFx, #panel, #time,
+#bg, #bgIntro, #living, #waveGlass, #waveGlassPlayed, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #coverLiving, #coverFx, #panel, #time,
 #intro, #fade {
     position: absolute;
 }
@@ -132,9 +132,15 @@ body {
     opacity: 0;
 }
 
-#bg {
+#bg, #bgIntro {
     left: 0;
     top: 0;
+}
+
+/* The background with the title card's own colours (--intro-saturation,
+   --intro-vibrance), over the background while the card shows */
+#bgIntro {
+    display: none;
 }
 
 #fx {
@@ -236,6 +242,7 @@ body {
 </head>
 <body>
 <img id="bg">
+<img id="bgIntro">
 <canvas id="living"></canvas>
 <div id="waveGlass"><div></div></div>
 <div id="waveGlassPlayed"><div></div></div>
@@ -353,6 +360,32 @@ document.body.style.background = "rgb(" + CFG.bgColor.join(",") + ")";
 
 if (CFG.bgOpacity < 1) {
     bg.style.opacity = CFG.bgOpacity;
+}
+
+// --intro-saturation, --intro-vibrance: the background as it is under the
+// title card, where its colours are other than they are after it. The
+// same picture made a second time with those colours, laid over the
+// background while the card shows and taken away as the layout comes in
+// (see introColours)
+const bgIntro = document.getElementById("bgIntro");
+const introLook = CFG.intro > 0 && !!CFG.bgIntro;
+
+if (introLook) {
+    bgIntro.src = CFG.bgIntro;
+    place(bgIntro, 0, 0, W, H);
+}
+
+// How far the background's colours have come from the title card's to
+// its own, 0 - 1: the two pictures mixed by that, also where the
+// background is dimmed towards its base colour (--background-opacity),
+// which each of them is then by the same
+function introColours(sec, p) {
+
+    const dim = CFG.bgOpacity;
+    const over = sec >= CFG.intro ? 0 : dim * (1 - p);
+    bgIntro.style.display = over > 0 ? "block" : "none";
+    bgIntro.style.opacity = over.toFixed(4);
+    bg.style.opacity = (over > 0 && over < 1 ? dim * p / (1 - over) : dim).toFixed(4);
 }
 
 const cover = document.getElementById("cover");
@@ -4519,10 +4552,12 @@ const loop = CFG.loop;
 // The background's pictures: those of a video of its own (--background),
 // a loop as long as that video, or the cover video's own, in step with the
 // cover; none where the background is one picture
-const backLoop = CFG.bgLoop || (loop && loop.bg ? { count: loop.count, mode: loop.mode, dir: loop.bg } : null);
+const backLoop = CFG.bgLoop || (loop && loop.bg
+    ? { count: loop.count, mode: loop.mode, dir: loop.bg, intro: loop.bgIntro } : null);
 let loopEdges = null;
 let loopShown = -1;
 let backShown = -1;
+let introShown = -1;
 
 // Which of a loop's pictures the frame at ms shows
 function loopIndex(of, ms) {
@@ -4585,6 +4620,13 @@ async function showLoop(ms) {
         backShown = j;
         bg.src = backLoop.dir + name(j);
         waits.push(bg.decode());
+    }
+
+    // The same picture with the title card's colours, while that shows
+    if (introLook && backLoop && backLoop.intro && ms / 1000 < CFG.intro && j !== introShown) {
+        introShown = j;
+        bgIntro.src = backLoop.intro + name(j);
+        waits.push(bgIntro.decode());
     }
 
     // Decoded before the frame is taken, so no frame shows the last picture
@@ -5931,6 +5973,11 @@ window.frame = async function (ms) {
             const base = el === waveLayer.c ? waveAlpha : el === barsLayer.c ? specAlpha : 1;
             el.style.opacity = (base * p).toFixed(3);
         }
+
+        // The background's colours go from the card's to its own with it
+        if (introLook) {
+            introColours(sec, p);
+        }
     }
 
     // In from black at the start, out to black at the end of the song
@@ -6225,7 +6272,7 @@ function imageReady(img) {
     });
 }
 
-window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), imageReady(cover),
+window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), imageReady(bgIntro), imageReady(cover),
                             imageReady(avatar), imageReady(document.getElementById("introAvatar")),
                             loadEdges()]).then(function (r) {
 

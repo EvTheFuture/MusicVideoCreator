@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.118, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.119, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -371,7 +371,14 @@ Viewers decide in the first seconds whether to stay, and YouTube's retention rep
   and artist take over in one frame when the slide lands, without a visible change. A crossfade
   there would dim the title: two half transparent copies of the same text add up to less than one.
   `--intro-length` (default 4 s); it always ends 1.5 s before the first sung line and is left out
-  when that leaves less than 2 s
+  when that leaves less than 2 s. `--intro-saturation` (0 - 3 times) and `--intro-vibrance` (-2 - 2)
+  give the background other colours under the card than it has after it, each as
+  `--background-saturation` and `--background-vibrance` unless said: a grey or pale picture under
+  the title that takes colour as the song's layout comes in, or the other way. Where either
+  differs, the colours go over to the background's own in that same last stretch, with the same
+  ease in and out. The background is then made twice, with each set of colours, and the two are
+  mixed: for a still picture that is one more picture, for a moving background a second set of
+  its pictures. "Title card saturation" and "Title card vibrance" under Opening and end in the GUI
 - `--fade-out` (default 3 s): picture to black and the song faded out at the end
 
 `--time` shows the song's time as up to three stamps, comma separated: `elapsed` (1:23), `remaining`

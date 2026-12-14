@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.119 (2026-12-14)
+
+- Title card: the background can have colours of its own under it. `--intro-saturation` and
+  `--intro-vibrance` (each as the background's unless said) set them, and where they differ the
+  colours go over to the background's own as the layout comes in, with ease in and out. For a
+  still background, a cover video's and a background video alike. "Title card saturation" and
+  "Title card vibrance" under Opening and end in the GUI.
+
 ## 0.9.118 (2026-12-14)
 
 - Fix: the blur behind the wave (`--wave-blur`) showed under the title card, in the wave's shape,

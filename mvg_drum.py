@@ -804,15 +804,24 @@ def chain(*filters):
     return ",".join(f for f in filters if f)
 
 
-def backdrop(opts):
-    """The look of the background, as an ffmpeg filter after scaling to the
-    frame: blurred (--background-blur, px at 1080p, scaled with the frame so
-    every size shows the same picture), darkened, its colours a little
-    deeper with it (--background-darken), and its colours made stronger or
-    weaker (--background-saturation, --background-vibrance). Empty where
-    none is asked for: the picture as it is."""
+def backdrop_blur(opts):
+    """The background out of focus, as an ffmpeg filter after scaling to
+    the frame (--background-blur, px at 1080p, scaled with the frame so
+    every size shows the same picture). Empty for none."""
 
     blur = max(0.0, min(100.0, opts.background_blur))
+
+    return "boxblur=%d:2" % max(2, round(blur * opts.height / 1080)) if blur > 0 else ""
+
+
+def backdrop_colours(opts, colours=None):
+    """The background darkened, its colours a little deeper with it
+    (--background-darken), and its colours made stronger or weaker
+    (--background-saturation, --background-vibrance), as an ffmpeg filter.
+    colours: another saturation and vibrance than those, for the pictures
+    under the title card (--intro-saturation, --intro-vibrance). Empty
+    where none is asked for."""
+
     dark = max(0.0, min(1.0, opts.background_darken))
 
     # How strong its colours are: all of them alike (--background-saturation)
@@ -820,8 +829,9 @@ def backdrop(opts):
     # down as well as up. The darkening's own deepening counts in with the
     # first. (The red and blue weights are said in full: the filter's own
     # have been the wrong way round)
-    strong = max(0.0, min(3.0, opts.background_saturation))
-    vivid = max(-2.0, min(2.0, opts.background_vibrance))
+    strong, vivid = colours or (opts.background_saturation, opts.background_vibrance)
+    strong = max(0.0, min(3.0, strong))
+    vivid = max(-2.0, min(2.0, vivid))
     eq = []
 
     if dark > 0:
@@ -830,9 +840,44 @@ def backdrop(opts):
     if dark > 0 or strong != 1:
         eq.append("saturation=%.4g" % min(3.0, (1 + 0.15 * dark / 0.28) * strong))
 
-    return chain("boxblur=%d:2" % max(2, round(blur * opts.height / 1080)) if blur > 0 else "",
-                 "vibrance=intensity=%.4g:rlum=0.2126:glum=0.7152:blum=0.0722" % vivid if vivid else "",
+    return chain("vibrance=intensity=%.4g:rlum=0.2126:glum=0.7152:blum=0.0722" % vivid if vivid else "",
                  "eq=" + ":".join(eq) if eq else "")
+
+
+def backdrop(opts, colours=None):
+    """The look of the background, as an ffmpeg filter after scaling to the
+    frame: blurred, then its colours. Empty where none is asked for: the
+    picture as it is."""
+
+    return chain(backdrop_blur(opts), backdrop_colours(opts, colours))
+
+
+def intro_colours(opts, intro):
+    """The background's saturation and vibrance under the title card where
+    they are other than its own (--intro-saturation, --intro-vibrance; each
+    as the background's unless said), None where they are the same or
+    there is no title card: no pictures of their own are made then."""
+
+    if intro <= 0:
+        return None
+
+    own = (max(0.0, min(3.0, opts.background_saturation)), max(-2.0, min(2.0, opts.background_vibrance)))
+    card = (own[0] if opts.intro_saturation is None else max(0.0, min(3.0, opts.intro_saturation)),
+            own[1] if opts.intro_vibrance is None else max(-2.0, min(2.0, opts.intro_vibrance)))
+
+    return None if card == own else card
+
+
+def backdrop_both(opts, moving):
+    """A filter graph's end that makes the background twice from one
+    stream, [b]: as it is, [g], and with the title card's colours, [h].
+    Cut and blurred once, the colours apart."""
+
+    end = chain(backdrop_grain(opts, moving), "scale=out_range=pc")
+
+    return ("[b]%s,split[b1][b2];[b1]%s[g];[b2]%s[h]"
+            % (chain(backdrop_cut(opts, "format=yuv444p,"), backdrop_blur(opts)),
+               chain(backdrop_colours(opts), end), chain(backdrop_colours(opts, opts.intro_colours), end)))
 
 
 def backdrop_grain(opts, moving):
@@ -869,10 +914,12 @@ def backdrop_cut(opts, between=""):
 
 
 def prepare(opts, work):
-    """The background as one picture, where it is one, and the audio as raw
+    """The background as one picture, where it is one, the same with the
+    title card's colours where those are others, and the audio as raw
     floats for the analyser."""
 
     bg = ""
+    under = ""
 
     # The background is made from the cover, or from a picture or video of
     # its own (--background). A video brings its frames, see prepare_loop
@@ -900,6 +947,14 @@ def prepare(opts, work):
         if not os.path.exists(bg):
             sys.exit("No frame for the background in " + source)
 
+        # The same picture with the title card's colours
+        if opts.intro_colours:
+            under = os.path.join(work, "bg_intro.jpg")
+            subprocess.run(["ffmpeg", "-v", "error", "-y"] + seek + ["-i", source, "-vf",
+                            chain(backdrop_cut(opts), backdrop(opts, opts.intro_colours),
+                                  backdrop_grain(opts, False)),
+                            "-frames:v", "1", "-q:v", "1", under], check=True)
+
     pcm = ""
 
     if opts.fx or opts.glow or opts.spectrum or set(opts.panels) & {"vinyl", "visualizer", "notes"} or \
@@ -909,7 +964,7 @@ def prepare(opts, work):
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.audio, "-ac", str(opts.channels),
                         "-ar", str(SAMPLE_RATE), "-f", "f32le", pcm], check=True)
 
-    return bg, pcm
+    return bg, under, pcm
 
 
 def prepare_backdrop(opts, work, total, snap):
@@ -922,10 +977,19 @@ def prepare_backdrop(opts, work, total, snap):
     to show them."""
 
     bdir = os.path.join(work, "bg")
+    idir = os.path.join(work, "bg_intro")
     os.makedirs(bdir)
     name = os.path.basename(opts.background)
     look = chain(backdrop_cut(opts, "format=yuv444p,"), backdrop(opts), backdrop_grain(opts, True),
                  "scale=out_range=pc")
+
+    # With the title card's own colours every picture is written twice, the
+    # second time with those, from the one reading of the video
+    both = None
+
+    if opts.intro_colours:
+        os.makedirs(idir)
+        both = backdrop_both(opts, True)
 
     # A sharp picture shows what JPEG does to it sooner than a blurred one
     quality = 2 if opts.background_blur <= 0 else 3
@@ -949,19 +1013,32 @@ def prepare_backdrop(opts, work, total, snap):
         else:
             i = i % n
 
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "%.3f" % (i / opts.fps), "-i", opts.background,
-                        "-vf", look, "-frames:v", "1", "-q:v", str(quality), os.path.join(bdir, "000000.jpg")],
-                       check=True)
+        made = ["-vf", look, "-frames:v", "1", "-q:v", str(quality), os.path.join(bdir, "000000.jpg")]
+
+        if both:
+            made = ["-filter_complex", "[0:v]null[b];" + both,
+                    "-map", "[g]", "-frames:v", "1", "-q:v", str(quality), os.path.join(bdir, "000000.jpg"),
+                    "-map", "[h]", "-frames:v", "1", "-q:v", str(quality), os.path.join(idir, "000000.jpg")]
+
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "%.3f" % (i / opts.fps), "-i", opts.background]
+                       + made, check=True)
 
         if not os.path.exists(os.path.join(bdir, "000000.jpg")):
             sys.exit("No frame at %.2f s in the background video %s" % (i / opts.fps, opts.background))
 
-        return {"count": 1, "mode": "repeat", "dir": page_url(bdir, True)}
+        return {"count": 1, "mode": "repeat", "dir": page_url(bdir, True),
+                "intro": page_url(idir, True) if both else ""}
 
     # No more of the video than the song is long
-    run_counted(["ffmpeg", "-v", "error", "-y", "-t", "%.3f" % total, "-i", opts.background,
-                 "-vf", "fps=%d,%s" % (opts.fps, look), "-q:v", str(quality), "-start_number", "0",
-                 os.path.join(bdir, "%06d.jpg")],
+    made = ["-vf", "fps=%d,%s" % (opts.fps, look), "-q:v", str(quality), "-start_number", "0",
+            os.path.join(bdir, "%06d.jpg")]
+
+    if both:
+        made = ["-filter_complex", "[0:v]fps=%d[b];%s" % (opts.fps, both),
+                "-map", "[g]", "-q:v", str(quality), "-start_number", "0", os.path.join(bdir, "%06d.jpg"),
+                "-map", "[h]", "-q:v", str(quality), "-start_number", "0", os.path.join(idir, "%06d.jpg")]
+
+    run_counted(["ffmpeg", "-v", "error", "-y", "-t", "%.3f" % total, "-i", opts.background] + made,
                 "background video %s: writing" % name, round(length * opts.fps))
     count = len(glob.glob(os.path.join(bdir, "*.jpg")))
 
@@ -973,6 +1050,10 @@ def prepare_backdrop(opts, work, total, snap):
 
     if k > 0:
         status("background video: crossfading the last %d frames into the first" % k)
+
+        if both:
+            fade_loop(idir, count, k, quality)
+
         count = fade_loop(bdir, count, k, quality)
 
     size = sum(os.path.getsize(f) for f in glob.glob(os.path.join(bdir, "*.jpg")))
@@ -981,7 +1062,8 @@ def prepare_backdrop(opts, work, total, snap):
            % (count, (2 * count - 2 if there else count) / opts.fps, " there and back" if there else "",
               size // 1000000, work), True)
 
-    return {"count": count, "mode": opts.background_loop, "dir": page_url(bdir, True)}
+    return {"count": count, "mode": opts.background_loop, "dir": page_url(bdir, True),
+            "intro": page_url(idir, True) if both else ""}
 
 
 def status(text, end=False):
@@ -1044,8 +1126,10 @@ def prepare_loop(opts, work, total):
     them."""
 
     moving = opts.still_background is None and not opts.background
+    both = moving and bool(opts.intro_colours)
     cdir = os.path.join(work, "cover")
     bdir = os.path.join(work, "bg")
+    idir = os.path.join(work, "bg_intro")
     os.makedirs(cdir)
 
     # Written in full range, as JPEG has it and the browser reads it. The
@@ -1066,6 +1150,13 @@ def prepare_loop(opts, work, total):
     else:
         graph = ("[0:v]fps=%d,%sscale=%d:%d:flags=lanczos:out_range=pc[c]"
                  % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h))
+
+    # The background's pictures a second time, with the title card's colours
+    if both:
+        os.makedirs(idir)
+        graph = ("[0:v]fps=%d,split[a][b];[a]%sscale=%d:%d:flags=lanczos:out_range=pc[c];%s"
+                 % (opts.fps, opts.cover_crop, opts.cover_w, opts.cover_h, backdrop_both(opts, True)))
+        outputs += ["-map", "[h]", "-q:v", "3", "-start_number", "0", os.path.join(idir, "%06d.jpg")]
 
     try:
         expect = round(min(probe_duration(opts.cover), total) * opts.fps)
@@ -1089,6 +1180,9 @@ def prepare_loop(opts, work, total):
 
         if moving:
             fade_loop(bdir, count, k, 3)
+
+        if both:
+            fade_loop(idir, count, k, 3)
 
         count = kept
 
@@ -1122,7 +1216,8 @@ def prepare_loop(opts, work, total):
               " there and back" if opts.cover_loop == "pingpong" else "", size // 1000000, work), True)
 
     return {"count": count, "mode": opts.cover_loop, "cover": page_url(cdir, True),
-            "bg": page_url(bdir, True) if moving else "", "edges": page_url(edges), "edgeN": n}
+            "bg": page_url(bdir, True) if moving else "", "bgIntro": page_url(idir, True) if both else "",
+            "edges": page_url(edges), "edgeN": n}
 
 
 def prepare_shot(opts, work, total):
@@ -1132,8 +1227,10 @@ def prepare_shot(opts, work, total):
     inside the crossfade shows the video's own picture."""
 
     moving = opts.still_background is None and not opts.background
+    both = moving and bool(opts.intro_colours)
     cdir = os.path.join(work, "cover")
     bdir = os.path.join(work, "bg")
+    idir = os.path.join(work, "bg_intro")
     os.makedirs(cdir)
 
     try:
@@ -1166,6 +1263,12 @@ def prepare_shot(opts, work, total):
                           "scale=out_range=pc")))
         outputs += ["-map", "[g]", "-frames:v", "1", "-q:v", "3", os.path.join(bdir, "000000.jpg")]
 
+    if both:
+        os.makedirs(idir)
+        graph = ("[0:v]split[a][b];[a]%sscale=%d:%d:flags=lanczos:out_range=pc[c];%s"
+                 % (opts.cover_crop, opts.cover_w, opts.cover_h, backdrop_both(opts, True)))
+        outputs += ["-map", "[h]", "-frames:v", "1", "-q:v", "3", os.path.join(idir, "000000.jpg")]
+
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "%.3f" % (i / opts.fps), "-i", opts.cover,
                     "-filter_complex", graph] + outputs, check=True)
 
@@ -1184,7 +1287,8 @@ def prepare_shot(opts, work, total):
         fh.write(bytes(v for name in ("top", "bottom", "left", "right") for c in e[name] for v in c))
 
     return {"count": 1, "mode": "repeat", "cover": page_url(cdir, True),
-            "bg": page_url(bdir, True) if moving else "", "edges": page_url(edges), "edgeN": side}
+            "bg": page_url(bdir, True) if moving else "", "bgIntro": page_url(idir, True) if both else "",
+            "edges": page_url(edges), "edgeN": side}
 
 
 def page_html(template, lyrics_js, cfg):
@@ -2921,6 +3025,14 @@ def build_parser():
                         "instrumental, with what --panel says under the title")
     p.add_argument("--no-intro", action="store_true", help="no title card at the start")
     p.add_argument("--intro-length", type=float, default=4, help="intro card seconds (default 4)")
+    p.add_argument("--intro-saturation", type=float, metavar="TIMES",
+                   help="the background's saturation while the title card shows, 0 - 3 times (default: as "
+                        "--background-saturation). Where it or --intro-vibrance is another than the "
+                        "background's own, the colours go over to those as the layout comes in at the title "
+                        "card's end, slowly at first and at last")
+    p.add_argument("--intro-vibrance", type=float, metavar="AMOUNT",
+                   help="the background's vibrance while the title card shows, -2 - 2 (default: as "
+                        "--background-vibrance); see --intro-saturation")
     p.add_argument("--fade-in", type=float, default=1.0, help="seconds in from black at the start (0: none)")
     p.add_argument("--fade-out", type=float, default=3.0, help="seconds out to black, audio too, at the end")
     p.add_argument("--time", type=time_parts, default=[], metavar="STAMPS",
@@ -3456,6 +3568,8 @@ def main(argv=None):
             print("no intro: the first line is sung at %.1f s" % (shown[0]["t"] / 1000), file=sys.stderr)
             intro = 0.0
 
+    opts.intro_colours = intro_colours(opts, intro)
+
     # Each worker is a Chromium (a few threads) plus an encoder; parts of
     # at least 4 s so the warm-up does not outweigh the work
     # A worker is worth starting for a second of video or more: what it
@@ -3481,7 +3595,7 @@ def main(argv=None):
         atexit.register(cleanup, work, procs)
 
     print("preparing background%s" % (" and audio analysis" if effects else ""), file=sys.stderr)
-    bg, pcm = prepare(opts, work)
+    bg, bg_intro, pcm = prepare(opts, work)
     loop = None
 
     if opts.cover_video:
@@ -3513,6 +3627,8 @@ def main(argv=None):
         "intro": intro, "introText": opts.intro or "",
         "title": opts.title, "artist": opts.artist,
         "bg": back["dir"] + first if back else loop["bg"] + first if loop and loop["bg"] else url(bg),
+        "bgIntro": (back["intro"] + first if back and back["intro"]
+                    else loop["bgIntro"] + first if loop and loop["bgIntro"] else url(bg_intro)),
         "cover": loop["cover"] + first if loop else url(still), "loop": loop, "bgLoop": back,
         "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": shown, "panel": opts.panel, "panels": opts.panels, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)),
@@ -3542,7 +3658,8 @@ def main(argv=None):
         "glowColors": opts.glow_colors, "glowTurn": opts.glow_turn % 360,
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
-        "litMask": light_mask(opts), "litAdd": light_added(opts), "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
+        "litMask": light_mask(opts), "litAdd": light_added(opts),
+        "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
         "pictureSize": picture_sizes(opts),
         "spores": {"count": max(10, min(1500, opts.spores_count)), "size": max(0.2, min(6.0, opts.spores_size)),
                    "opacity": max(0.0, min(1.0, opts.spores_opacity)), "life": max(1.0, min(30.0, opts.spores_life)),

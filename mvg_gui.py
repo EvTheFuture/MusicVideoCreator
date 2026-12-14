@@ -200,6 +200,7 @@ SHOWN = {
     "beats": when([("@panel", "not", "notes")]), "notes_no_rhythm": NOTES,
     "panel": when([("@lyrics", "off", None)], [("no_lyrics", "on", None)]),
     "intro": when([("no_intro", "off", None)]), "intro_length": when([("no_intro", "off", None)]),
+    "intro_saturation": when([("no_intro", "off", None)]), "intro_vibrance": when([("no_intro", "off", None)]),
     "time_position": TIME, "time_size": TIME, "time_x": TIME, "time_y": TIME,
     "bokeh_speed": when([("fx", "has", "bokeh")]), "stars_speed": when([("fx", "has", "stars")]),
     "fx_over_text": when([("fx", "any", None)]),
@@ -463,7 +464,8 @@ GROUP_SETS = [
            ["beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y"],
            ["beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]]),
     ("Words", panel_is("words"), [["words", "words_every"]]),
-    ("Opening and end", None, [["no_intro", "intro", "intro_length"], ["fade_in", "fade_out"]]),
+    ("Opening and end", None, [["no_intro", "intro", "intro_length"], ["intro_saturation", "intro_vibrance"],
+                                ["fade_in", "fade_out"]]),
     ("Time", None, [["time", "time_position", "time_size"], ["time_x", "time_y"]]),
     ("Elapsed time", when([("time", "has", "elapsed")]), [["elapsed_position", "elapsed_align"],
                                                            ["elapsed_x", "elapsed_y", "elapsed_size"]]),
@@ -500,7 +502,8 @@ RANGES = {
     "cover_x": (0, 1, 0.01), "cover_y": (0, 1, 0.01), "cover_zoom": (1, 4, 0.05),
     "background_zoom": (1, 4, 0.05), "background_opacity": (0, 1, 0.05), "lyric_size": (20, 120, 1), "drum": (0.6, 3.5, 0.1),
     "ahead": (0, 2000, 50), "fit_min": (0.3, 1, 0.05), "lyrics_offset": (-2000, 2000, 10),
-    "bpm": (0, 240, 1), "intro_length": (2, 10, 0.5), "fade_in": (0, 5, 0.1), "fade_out": (0, 10, 0.1),
+    "bpm": (0, 240, 1), "intro_length": (2, 10, 0.5),
+    "intro_saturation": (0, 3, 0.05), "intro_vibrance": (-2, 2, 0.05), "fade_in": (0, 5, 0.1), "fade_out": (0, 10, 0.1),
     "time_size": (12, 72, 1), "time_x": (-60, 900, 1), "time_y": (-1000, 1000, 1),
     "stars_speed": (0.1, 3, 0.05), "bokeh_speed": (0.1, 3, 0.05), "fx_over_text": (0, 1, 0.05), "fx_over_spectrum": (0, 1, 0.05), "stars_react": (0, 1, 0.05), "stars_count": (10, 3000, 10),
     "stars_size": (0.2, 6, 0.05), "stars_size_random": (0, 1, 0.05), "stars_opacity": (0, 1, 0.05),
@@ -572,6 +575,7 @@ LABELS = {
     "drum": "Drum radius", "ahead": "Lines roll in early", "fit_min": "Shrink long lines to",
     "keep_semicolons": "Keep ; in lyrics", "lyrics_offset": "Move all lyrics", "bpm": "Tempo",
     "no_intro": "No title card", "intro": "Line under the title card", "intro_length": "Title card length",
+    "intro_saturation": "Title card saturation", "intro_vibrance": "Title card vibrance",
     "fade_in": "Fade in", "fade_out": "Fade out", "time": "Show", "time_position": "Row",
     "time_size": "Text size", "time_x": "Ends in from the sides", "time_y": "All down",
     "fx": "Moving background", "stars_speed": "Speed", "bokeh_speed": "Speed", "fx_over_text": "Strength over lyrics", "fx_over_spectrum": "Strength over spectrum",
@@ -798,10 +802,13 @@ UNITS["spores_blur"] = "px"
 UNITS["background_saturation"] = "x"
 UNITS["stars_speed"] = "x"
 UNITS["wave_blur"] = "px"
+UNITS["intro_saturation"] = "x"
 UNITS["wave_progress_blur"] = "px"
 UNITS["bokeh_speed"] = "x"
 BLANK["spores_blur"] = "same"
 BLANK["wave_progress_blur"] = "same"
+BLANK["intro_saturation"] = "same"
+BLANK["intro_vibrance"] = "same"
 BLANK["fog_lights_reach"] = "same"
 
 # Each time stamp's options are named and ranged alike
