@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.128, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.129, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -662,7 +662,12 @@ the bottleneck. So:
   without X11. On AMD that is Mesa RADV. It can only cut the drawing part, so the gain differs per
   machine.
   The `drawing:` line says what was used: the Radeon's name, or llvmpipe / SwiftShader when it fell back
-  to software.
+  to software. That name only says a GPU could be reached, so with `--gpu` the line goes on with what
+  Chromium itself says it does there: `[compositing GPU, canvas GPU, raster GPU]` (putting the page's
+  layers together, drawing its canvases, turning its content into pixels), each `software` where
+  Chromium keeps that part on the processor, which it does with a driver it does not trust and with
+  a device it counts as a software one. With the compositing in software the render warns: frames
+  then come no faster than without `--gpu`.
 - The encoder is `auto` by default: the codec's GPU encoder through VAAPI when a one-frame test encode
   works (`--vaapi-device`, default `/dev/dri/renderD128`), else its CPU encoder. VAAPI frees the CPU
   for the workers; `--encoder cpu` gives a bit better quality per size.

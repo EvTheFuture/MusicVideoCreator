@@ -458,6 +458,33 @@ def start_chrome(binary, width, height, profile, log, no_sandbox=False, gpu=Fals
     sys.exit("No page target in Chromium")
 
 
+def gpu_parts(profile):
+    """What a Chromium started with gpu really does on the GPU, as it tells
+    it itself: {"compositing", "canvas", "raster"}, each True or False, or
+    None where it does not tell. The page's WebGL name (renderer) only says
+    that a GPU can be reached: Chromium may still put the page together,
+    draw its canvases and turn its content into pixels in software, where
+    it does not trust the driver or counts the device as a software one,
+    and a render is then no faster for the GPU. Asked of the browser, not
+    the page: the page's connection does not answer this."""
+
+    try:
+        port = open(os.path.join(profile, "DevToolsActivePort")).read().split()[0]
+        whole = json.load(urllib.request.urlopen("http://127.0.0.1:%s/json/version" % port, timeout=10))
+        cdp = Cdp(whole["webSocketDebuggerUrl"])
+
+        try:
+            status = cdp.call("SystemInfo.getInfo")["gpu"]["featureStatus"]
+        finally:
+            cdp.sock.close()
+
+        return {name: str(status.get(key, "")).startswith("enabled")
+                for name, key in (("compositing", "gpu_compositing"), ("canvas", "2d_canvas"),
+                                  ("raster", "rasterization"))}
+    except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return None
+
+
 def lyric_rows(path):
     """Rows as the player builds them: {t, text, s, e}, sorted, in ms."""
 
@@ -2479,7 +2506,8 @@ def render_try(n, i0, i1, ctx, attempt=1):
         ready = open_page(cdp, opts, ctx["page"])
 
         if n == 0:
-            ctx["info"] = {"samples": ready["samples"], "steps": ready["steps"], "renderer": cdp.eval("renderer()")}
+            ctx["info"] = {"samples": ready["samples"], "steps": ready["steps"], "renderer": cdp.eval("renderer()"),
+                           "gpu": gpu_parts(profile) if opts.gpu else None}
             ctx["info_ready"].set()
 
         # Earlier frames first, so this part starts where a straight render would be
@@ -4274,11 +4302,23 @@ def main(argv=None):
 
             enc = "%s %d bit, %s" % (opts.codec, opts.bits, ("GPU qp %d" % opts.qp) if opts.encoder == "vaapi" else
                                      ("%s crf %d preset %s" % (CODECS[opts.codec]["cpu"], opts.crf, opts.preset)))
+            # With gpu: what of the drawing the GPU really does, after its name
+            on_gpu = info.get("gpu")
+            drawn = info["renderer"]
+
+            if on_gpu:
+                drawn += " [%s]" % ", ".join("%s %s" % (name, "GPU" if on_gpu[name] else "software")
+                                             for name in ("compositing", "canvas", "raster"))
+
             print("%d lyric rows, %d drum steps, %d frames (%s of video), %d worker%s, drawing: %s, "
                   "quality %s (frames %s, %s)" % (
                       len(shown), info["steps"], frames, Progress.clock(length), jobs, "s" if jobs > 1 else "",
-                      info["renderer"], opts.quality, "png" if opts.frame == "png" else "jpeg %d" % opts.frame, enc),
+                      drawn, opts.quality, "png" if opts.frame == "png" else "jpeg %d" % opts.frame, enc),
                   file=sys.stderr)
+
+            if on_gpu and not on_gpu["compositing"]:
+                print("warning: --gpu is set, but Chromium still puts the page together in software (it does not "
+                      "count what it found as a GPU to use for that), so frames come no faster", file=sys.stderr)
 
         for t in threads:
 

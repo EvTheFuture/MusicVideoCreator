@@ -155,9 +155,12 @@ def render(name, argv, at, seconds, out):
 
     told = busy.group(1) if busy else ""
 
-    # (with what, where the row is about that)
+    # (with what, where the row is about that: first what of the drawing
+    # the GPU really did, as that decides whether the row can gain at all,
+    # then the device's name)
     if "--gpu" in argv and drew:
-        told += "   drew with: " + drew.group(1)[:60]
+        parts = re.search(r"^(.*) \[(compositing \w+, canvas \w+, raster \w+)\]$", drew.group(1))
+        told += "   drew with: " + ((parts.group(2) + "; " + parts.group(1)[:60]) if parts else drew.group(1)[:60])
 
     return sum(int(v) for v in took.groups()), int(workers.group(1)), told, ""
 

@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.129 (2026-12-14)
+
+- With `--gpu`, the `drawing:` line also says what Chromium really does on the GPU, as Chromium
+  tells it itself: `[compositing GPU, canvas software, raster software]`. The device's name, which
+  was all the line had, comes from the page's WebGL and only says a GPU can be reached: Chromium
+  can still put the page together and draw its canvases in software, and a render is then no
+  faster for the GPU. The render warns when the compositing stays in software, and `mvg_cost.py`
+  shows the three in its GPU row, before the device's name.
+
 ## 0.9.128 (2026-12-14)
 
 - GUI: the live video tells its frame rate. While the song plays, the note under the preview
