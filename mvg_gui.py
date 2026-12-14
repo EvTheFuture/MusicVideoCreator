@@ -235,7 +235,7 @@ SHOWN = {
     "gain": when([("spectrum", "any", None)], [("@panel", "is", "visualizer")]),
     "smooth": when([("spectrum", "any", None)], [("@panel", "is", "visualizer")]),
     "ring_depth": when([("ring_from", "is", "center")]),
-    "no_wave_head": when([("wave_progress", "gt", 0)]),
+    "no_wave_head": when([("wave_progress", "gt", 0)]), "wave_progress_blur": when([("wave_progress", "gt", 0)]),
     "wave_head_width": HEAD, "wave_head_opacity": HEAD, "wave_head_height": HEAD, "wave_head_color": HEAD,
     "preset": when([("encoder", "not", "vaapi")]), "crf": when([("encoder", "not", "vaapi")]),
     "qp": when([("encoder", "is", ["auto", "vaapi"])]), "vaapi_device": when([("encoder", "is", ["auto", "vaapi"])]),
@@ -476,7 +476,7 @@ GROUP_SETS = [
                                                    ["ring_length", "ring_rest", "ring_offset"],
                                                    ["ring_depth", "ring_shadow"]]),
     ("Wave", when([("spectrum", "has", "wave")]), [["wave_height", "wave_opacity", "wave_blur"],
-                                                   ["wave_progress", "no_wave_head", "wave_head_width",
+                                                   ["wave_progress", "wave_progress_blur", "no_wave_head", "wave_head_width",
                                                     "wave_head_opacity", "wave_head_height", "wave_head_color"]]),
     ("Video file", None, [["size", "fps"], ["quality", "codec", "bits", "encoder"], ["jobs"]]),
     ("Advanced", None, [["gpu", "vaapi_device"], ["chrome", "no_sandbox"], ["preset", "crf", "qp"]]),
@@ -512,7 +512,7 @@ RANGES = {
     "glow_smooth": (0, 1, 0.05), "spectrum_opacity": (0, 1, 0.05), "bands": (8, 128, 1), "gain": (0.2, 2, 0.05),
     "smooth": (0, 1, 0.05), "ring_length": (5, 240, 1), "ring_rest": (0, 40, 1), "ring_offset": (0, 80, 1),
     "ring_depth": (0.5, 2, 0.05), "ring_shadow": (0, 1, 0.05), "wave_height": (20, 500, 2),
-    "wave_opacity": (0, 1, 0.05), "wave_blur": (0, 60, 1), "wave_progress": (0, 1, 0.05), "wave_head_width": (0.5, 40, 0.5),
+    "wave_opacity": (0, 1, 0.05), "wave_blur": (0, 60, 1), "wave_progress_blur": (0, 60, 1), "wave_progress": (0, 1, 0.05), "wave_head_width": (0.5, 40, 0.5),
     "wave_head_opacity": (0, 1, 0.05), "wave_head_height": (4, 400, 2), "fps": (12, 60, 1), "jobs": (1, 32, 1),
     "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "vinyl_warp": (0, 1, 0.05), "viz_width": (0.2, 3, 0.01), "viz_height": (0.2, 3, 0.01),
     "viz_x": (-1, 1, 0.001), "viz_y": (-1, 1, 0.001), "viz_opacity": (0, 1, 0.05), "viz_bar": (0.1, 1, 0.01), "vinyl_size": (0.3, 3, 0.01),
@@ -591,7 +591,7 @@ LABELS = {
     "gain": "Height", "smooth": "Calmness", "ring_from": "Bars come from", "ring_mirror": "Mirrored half",
     "ring_length": "Length", "ring_rest": "Silent bars peek out", "ring_offset": "Distance from the cover",
     "ring_depth": "3D strength", "ring_shadow": "Shadow", "wave_height": "Height", "wave_opacity": "Wave opacity", "wave_blur": "Blur behind the wave",
-    "wave_progress": "Progress fill", "no_wave_head": "No line at the fill's end",
+    "wave_progress": "Progress fill", "wave_progress_blur": "Blur behind the fill", "no_wave_head": "No line at the fill's end",
     "wave_head_width": "End line, width", "wave_head_opacity": "End line, opacity",
     "wave_head_height": "End line, height", "wave_head_color": "End line, colour", "size": "Frame size", "fps": "Frames per second", "quality": "Quality",
     "codec": "Codec", "bits": "Colour depth", "encoder": "Encoder", "jobs": "Parallel workers",
@@ -798,8 +798,10 @@ UNITS["spores_blur"] = "px"
 UNITS["background_saturation"] = "x"
 UNITS["stars_speed"] = "x"
 UNITS["wave_blur"] = "px"
+UNITS["wave_progress_blur"] = "px"
 UNITS["bokeh_speed"] = "x"
 BLANK["spores_blur"] = "same"
+BLANK["wave_progress_blur"] = "same"
 BLANK["fog_lights_reach"] = "same"
 
 # Each time stamp's options are named and ranged alike

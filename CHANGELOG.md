@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.116 (2026-12-14)
+
+- Wave: `--wave-progress-blur` gives the part of the wave played so far a blur of its own behind
+  it (px at 1080p, 0 - 60; unless said, as `--wave-blur`), more or less than the rest: the
+  progress then shows in how sharp the picture is behind the wave. "Blur behind the fill" under
+  Wave in the GUI, with a progress fill.
+
 ## 0.9.115 (2026-12-14)
 
 - Wave: `--wave-blur` puts what is behind the wave's area out of focus, as through frosted glass

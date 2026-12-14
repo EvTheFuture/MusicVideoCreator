@@ -2562,6 +2562,11 @@ def build_parser():
     p.add_argument("--wave-progress", nargs="?", type=float, const=0.35, default=0.0, metavar="OPACITY",
                    help="with the wave: a lighter fill of the wave from the left showing how far the song "
                         "has played, a progress bar; OPACITY 0 - 1 (default 0.35 when given)")
+    p.add_argument("--wave-progress-blur", type=float, metavar="PX",
+                   help="with --wave-progress: how much what is behind the played part of the wave is out of "
+                        "focus, px at 1080p, 0 - 60 (default: as --wave-blur, the same all along). More than "
+                        "--wave-blur and the picture goes out of focus as the song is played, less and it "
+                        "clears; with --wave-blur 0 only the played part is blurred")
     p.add_argument("--no-wave-head", action="store_true",
                    help="with --wave-progress: no line at the end of the fill, where the song is now")
     p.add_argument("--wave-head-width", type=float, default=3.0, metavar="PX",
@@ -3576,6 +3581,7 @@ def main(argv=None):
         "specColor": opts.spectrum_color,
         "waveOpacity": opts.spectrum_opacity if opts.wave_opacity is None else opts.wave_opacity,
         "waveHeight": max(20.0, opts.wave_height), "waveBlur": max(0.0, min(60.0, opts.wave_blur)),
+        "waveProgressBlur": None if opts.wave_progress_blur is None else max(0.0, min(60.0, opts.wave_progress_blur)),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
         "avatarMirror": opts.avatar_mirror,
         "titleX": max(-2000.0, min(2000.0, opts.title_x)), "titleY": max(-2000.0, min(2000.0, opts.title_y)),

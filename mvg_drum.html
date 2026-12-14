@@ -23,17 +23,23 @@ body {
     color: #fff;
 }
 
-#bg, #living, #waveGlass, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #coverLiving, #coverFx, #panel, #time,
+#bg, #living, #waveGlass, #waveGlassPlayed, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #coverLiving, #coverFx, #panel, #time,
 #intro, #fade {
     position: absolute;
 }
 
-/* What is behind the wave's area out of focus (--wave-blur): a pane under
-   the wave, cut to the wave's shape frame by frame, that blurs what shows
-   through it */
-#waveGlass {
+/* What is behind the wave's area out of focus (--wave-blur, and for the
+   part played --wave-progress-blur): under the wave, a box that shows its
+   side of where the song is, and in it a pane cut to the wave's shape
+   frame by frame that blurs what shows through it */
+#waveGlass, #waveGlassPlayed {
     display: none;
+    overflow: hidden;
     pointer-events: none;
+}
+
+#waveGlass > div, #waveGlassPlayed > div {
+    position: absolute;
 }
 
 /* The spores and the fog in the cover's picture (--spores-on, --fog-on):
@@ -231,7 +237,8 @@ body {
 <body>
 <img id="bg">
 <canvas id="living"></canvas>
-<div id="waveGlass"></div>
+<div id="waveGlass"><div></div></div>
+<div id="waveGlassPlayed"><div></div></div>
 <canvas id="wave"></canvas>
 <canvas id="fx"></canvas>
 <canvas id="bars"></canvas>
@@ -3846,22 +3853,40 @@ if (hasWave) {
     place(waveLayer.c, 0, H - waveLayer.c.height);
 }
 
-// --wave-blur: the pane that blurs what is behind the wave's area. It
-// reaches further up than the wave's canvas (glassOver), as a blur takes
-// in what is around a place and what is over the pane's edge is not there
-// to take: the wave's highest peak then still has the picture above it
-const waveGlass = document.getElementById("waveGlass");
+// --wave-blur: what is behind the wave's area out of focus, by a pane
+// under the wave that blurs what shows through it. With another blur for
+// the part of the song played (--wave-progress-blur) there are two, one
+// for each side of where the song is. A pane is as wide as the frame and
+// cut to the wave's shape; the box it is in shows the part of it that is
+// its side. The panes reach further up than the wave's canvas
+// (glassOver), as a blur takes in what is around a place and what is over
+// a pane's edge is not there to take: the wave's highest peak then still
+// has the picture above it
 const glassBlur = hasWave ? CFG.waveBlur * H / 1080 : 0;
-const glassOver = Math.ceil(glassBlur * 3);
+const playedBlur = hasWave && CFG.waveProgress > 0 && CFG.total > 0 && CFG.waveProgressBlur !== null
+    ? CFG.waveProgressBlur * H / 1080 : glassBlur;
+const glassOver = Math.ceil(Math.max(glassBlur, playedBlur) * 3);
+const glassPanes = [];
 
-if (glassBlur > 0) {
-    waveGlass.style.display = "block";
-    waveGlass.style.backdropFilter = "blur(" + glassBlur.toFixed(2) + "px)";
-    place(waveGlass, 0, H - waveLayer.c.height - glassOver, W, waveLayer.c.height + glassOver);
+for (const side of playedBlur === glassBlur ? [["all", glassBlur, "waveGlass"]]
+     : [["rest", glassBlur, "waveGlass"], ["played", playedBlur, "waveGlassPlayed"]]) {
+
+    if (side[1] <= 0) {
+        continue;
+    }
+
+    const box = document.getElementById(side[2]);
+    const pane = box.firstElementChild;
+    box.style.display = "block";
+    pane.style.backdropFilter = "blur(" + side[1].toFixed(2) + "px)";
+    place(box, 0, H - waveLayer.c.height - glassOver, W, waveLayer.c.height + glassOver);
+    place(pane, 0, 0, W, waveLayer.c.height + glassOver);
+    glassPanes.push({ side: side[0], box: box, pane: pane });
 }
 
-// The pane cut to the wave's area: under the same smooth line through the
-// points as the wave is drawn with (curve), down to the frame's bottom
+// The panes cut to the wave's area: under the same smooth line through
+// the points as the wave is drawn with (curve), down to the frame's
+// bottom. And each box set to its side of where the song is, across
 function cutGlass(pts) {
 
     const y = function (v) {
@@ -3875,8 +3900,20 @@ function cutGlass(pts) {
     }
 
     const last = pts[pts.length - 1];
-    waveGlass.style.clipPath = "path('" + path + " L" + last[0].toFixed(1) + "," + y(last[1])
+    path = "path('" + path + " L" + last[0].toFixed(1) + "," + y(last[1])
         + " L" + spec.width + "," + y(spec.height) + " Z')";
+    const at = CFG.total > 0 ? Math.max(0, Math.min(1, vnow / 1000 / CFG.total)) * W : 0;
+
+    for (const glass of glassPanes) {
+        glass.pane.style.clipPath = path;
+
+        if (glass.side !== "all") {
+            const from = glass.side === "played" ? 0 : at;
+            glass.box.style.left = from.toFixed(2) + "px";
+            glass.box.style.width = (glass.side === "played" ? at : W - at).toFixed(2) + "px";
+            glass.pane.style.left = (-from).toFixed(2) + "px";
+        }
+    }
 }
 
 // Bars under the cover: soft halo, the bar, its peak cap, a faint reflection
@@ -3965,7 +4002,7 @@ function drawWave() {
     const pts = wavePoints(level, scale);
     const across = sg.createLinearGradient(0, 0, spec.width, 0);
 
-    if (glassBlur > 0) {
+    if (glassPanes.length) {
         cutGlass(pts);
     }
 
