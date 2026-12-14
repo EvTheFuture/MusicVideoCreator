@@ -2559,7 +2559,14 @@ def build_parser():
     p.add_argument("--ring-length", type=float, default=80,
                    help="ring: how much a bar grows past its rest position at full level, px at 1080p (default 80); "
                         "bars towards the lyrics stop short of them")
-    p.add_argument("--fx-speed", type=float, default=1.0, help="speed of the effect, 1 is calm")
+    p.add_argument("--fx-speed", type=float, default=1.0, metavar="TIMES",
+                   help="speed of all the moving backgrounds together, on top of each one's own (--stars-speed, "
+                        "--bokeh-speed, --spores-rise, --fog-travel): from before each had its own, and for "
+                        "turning them all up or down at once (default 1)")
+    p.add_argument("--stars-speed", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx stars: how fast the stars fly, 0.1 - 3 times (default 1, calm)")
+    p.add_argument("--bokeh-speed", type=float, default=1.0, metavar="TIMES",
+                   help="with --fx bokeh: how fast the lights drift up, 0.1 - 3 times (default 1, calm)")
     p.add_argument("--fx-over-text", type=float, default=0.3, help="effect strength over the lyrics, 0 - 1")
     p.add_argument("--fx-over-spectrum", type=float, default=1.0, metavar="PART",
                    help="effect strength where the spectrum is drawn, 0 - 1 (default 1): how much of the stars "
@@ -2571,7 +2578,7 @@ def build_parser():
                    help="with --fx stars: how much the stars' speed follows the music, 0 - 1 (default 1): "
                         "they fly faster with the bass and jump ahead on each kick, which long trails "
                         "(--stars-trail) show as trails that grow and shrink with the beat. 0: one even "
-                        "speed, that of --fx-speed, whatever the music does")
+                        "speed, that of --stars-speed, whatever the music does")
     p.add_argument("--fog-amount", type=int, default=22, metavar="N",
                    help="with --fx fog: how fine the fog is, 4 - 80 (default 22): low, a few large soft banks; "
                         "high, many small wisps. The fog goes into the picture along a path: it starts "
@@ -2592,7 +2599,7 @@ def build_parser():
                    help="with --fx fog: how thick the fog is, 0 - 1 (default 0.5)")
     p.add_argument("--fog-travel", type=float, default=14.0, metavar="SECONDS",
                    help="with --fx fog: how long the fog takes from the path's start to its end, 3 - 60 s "
-                        "(default 14; --fx-speed on top)")
+                        "(default 14): the fog's speed")
     p.add_argument("--fog-color", type=colour, default=None, metavar="#rrggbb",
                    help="with --fx fog: the fog's colour (default: a pale tone of the background's own light)")
     p.add_argument("--fog-behind-lights", type=float, default=1.0, metavar="PART",
@@ -2699,8 +2706,8 @@ def build_parser():
                    help="with --fx spores: how long a mote is in the air, 1 - 30 s (default 6), each a little "
                         "shorter or longer")
     p.add_argument("--spores-rise", type=float, default=1.0, metavar="TIMES",
-                   help="with --fx spores: how fast the motes rise, 0 - 4 times (default 1; with --fx-speed "
-                        "on top)")
+                   help="with --fx spores: how fast the motes rise, 0 - 4 times (default 1): the spores' "
+                        "speed")
     p.add_argument("--spores-drift", type=float, default=1.0, metavar="TIMES",
                    help="with --fx spores: how far the motes sway and wander sideways, 0 - 4 times (default 1)")
     p.add_argument("--spores-push", type=float, default=1.0, metavar="TIMES",
@@ -3470,7 +3477,8 @@ def main(argv=None):
         "beats": beats_cfg(opts),
         "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
-        "fx": opts.fx, "fxSpeed": opts.fx_speed, "glow": opts.glow, "pulse": pulsing(opts),
+        "fx": opts.fx, "fxSpeed": opts.fx_speed, "bokehSpeed": max(0.1, min(3.0, opts.bokeh_speed)),
+        "glow": opts.glow, "pulse": pulsing(opts),
         "pulseSize": max(0.0, min(10.0, opts.pulse_size)), "pulseOn": opts.pulse_on,
         "pulseSense": max(0.0, min(1.0, opts.pulse_sensitivity)),
         "pulseSmooth": max(0.0, min(1.0, opts.glow_smooth if opts.pulse_smooth is None else opts.pulse_smooth)),
@@ -3495,6 +3503,7 @@ def main(argv=None):
                     reach=None if opts.fog_lights_reach is None else max(0.0, min(1.0, opts.fog_lights_reach)),
                     on=opts.fog_on or list(LIVING_PLACES), cover=fog_path(opts, "fog_cover_")),
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
+                  "speed": max(0.1, min(3.0, opts.stars_speed)),
                   "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),
                   "opacity": max(0.0, min(1.0, opts.stars_opacity)), "trail": max(0.0, min(30.0, opts.stars_trail)),
                   "trailFade": max(0.0, min(1.0, opts.stars_trail_fade)),

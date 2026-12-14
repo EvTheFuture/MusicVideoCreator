@@ -127,6 +127,10 @@ PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "li
 # them: it sets them in a place of its own (the mask painted on the preview)
 UNSEEN = {"living_lights_mask"}
 
+# The speed of all the moving backgrounds together is not shown: each has
+# its own. Kept settings with it are turned into those (clean_settings)
+HIDDEN.add("fx_speed")
+
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
          "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh", "spores", "fog"],
@@ -197,7 +201,8 @@ SHOWN = {
     "panel": when([("@lyrics", "off", None)], [("no_lyrics", "on", None)]),
     "intro": when([("no_intro", "off", None)]), "intro_length": when([("no_intro", "off", None)]),
     "time_position": TIME, "time_size": TIME, "time_x": TIME, "time_y": TIME,
-    "fx_speed": when([("fx", "any", None)]), "fx_over_text": when([("fx", "any", None)]),
+    "bokeh_speed": when([("fx", "has", "bokeh")]), "stars_speed": when([("fx", "has", "stars")]),
+    "fx_over_text": when([("fx", "any", None)]),
     "fx_over_spectrum": when([("fx", "any", None), ("spectrum", "any", None)]),
     "glow_smooth": when([("glow", "on", None)]), "no_pulse": when([("glow", "on", None)]),
     "pulse": when([("glow", "off", None)]),
@@ -361,8 +366,9 @@ PARTS.update({_dest: "Fog" for _dest in FOG_DESTS})
 PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores_size", "spores_opacity",
                                            "spores_life", "spores_rise", "spores_drift", "spores_push",
                                            "spores_blur")})
+PARTS["bokeh_speed"] = "Bokeh"
 PARTS.update({_dest: "Stars" for _dest in (
-    "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
+    "stars_speed", "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
     "stars_x", "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction",
     "stars_shape", "stars_color_1", "stars_color_2", "stars_color_mix", "stars_color_random")})
 PARTS.update({_dest: "Colours for all kinds" for _dest in ("beats_color_1", "beats_chance_1", "beats_color_2",
@@ -411,15 +417,17 @@ GROUP_SETS = [
                           ["background_loop", "background_fade", "still_background"],
                           ["background_x", "background_y", "background_zoom"]]),
     ("Background effects", None, [
-        ["fx", "fx_speed", "fx_over_text", "fx_over_spectrum"],
-        ["stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity"],
+        ["fx", "fx_over_text", "fx_over_spectrum"],
+        ["stars_speed", "stars_react"],
+        ["stars_count", "stars_size", "stars_size_random", "stars_opacity"],
         ["stars_trail", "stars_trail_fade", "stars_shape"],
         ["stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction"],
         ["stars_color_1", "stars_color_2", "stars_color_mix", "stars_color_random"],
         ["stars_x", "stars_y"],
+        ["bokeh_speed"],
         ["spores_on"],
-        ["spores_count", "spores_size", "spores_opacity", "spores_blur"],
-        ["spores_life", "spores_rise", "spores_drift", "spores_push"]] + FOG_SETS + [
+        ["spores_rise", "spores_life", "spores_drift", "spores_push"],
+        ["spores_count", "spores_size", "spores_opacity", "spores_blur"]] + FOG_SETS + [
         ["glow", "glow_react", "glow_smooth", "glow_opacity", "glow_size"],
         ["glow_colors", "glow_color", "glow_color_2", "glow_color_3", "glow_color_4", "glow_turn"],
         ["no_pulse", "pulse", "pulse_size", "pulse_on", "pulse_sensitivity", "pulse_smooth"],
@@ -494,7 +502,7 @@ RANGES = {
     "ahead": (0, 2000, 50), "fit_min": (0.3, 1, 0.05), "lyrics_offset": (-2000, 2000, 10),
     "bpm": (0, 240, 1), "intro_length": (2, 10, 0.5), "fade_in": (0, 5, 0.1), "fade_out": (0, 10, 0.1),
     "time_size": (12, 72, 1), "time_x": (-60, 900, 1), "time_y": (-1000, 1000, 1),
-    "fx_speed": (0.1, 3, 0.1), "fx_over_text": (0, 1, 0.05), "fx_over_spectrum": (0, 1, 0.05), "stars_react": (0, 1, 0.05), "stars_count": (10, 3000, 10),
+    "stars_speed": (0.1, 3, 0.05), "bokeh_speed": (0.1, 3, 0.05), "fx_over_text": (0, 1, 0.05), "fx_over_spectrum": (0, 1, 0.05), "stars_react": (0, 1, 0.05), "stars_count": (10, 3000, 10),
     "stars_size": (0.2, 6, 0.05), "stars_size_random": (0, 1, 0.05), "stars_opacity": (0, 1, 0.05),
     "stars_trail": (0, 30, 0.5), "stars_trail_fade": (0, 1, 0.05), "stars_x": (-1, 1, 0.001),
     "stars_y": (-1, 1, 0.001), "stars_spread": (0.2, 4, 0.05), "stars_spread_y": (0.1, 3, 0.05),
@@ -566,7 +574,7 @@ LABELS = {
     "no_intro": "No title card", "intro": "Line under the title card", "intro_length": "Title card length",
     "fade_in": "Fade in", "fade_out": "Fade out", "time": "Show", "time_position": "Row",
     "time_size": "Text size", "time_x": "Ends in from the sides", "time_y": "All down",
-    "fx": "Moving background", "fx_speed": "Speed", "fx_over_text": "Strength over lyrics", "fx_over_spectrum": "Strength over spectrum",
+    "fx": "Moving background", "stars_speed": "Speed", "bokeh_speed": "Speed", "fx_over_text": "Strength over lyrics", "fx_over_spectrum": "Strength over spectrum",
     "stars_count": "Stars", "stars_size": "Stars' size", "stars_size_random": "Size, how unlike",
     "stars_opacity": "Stars' opacity", "stars_trail": "Trail", "stars_trail_fade": "Trail fades",
     "stars_x": "Come from, to the right", "stars_y": "Come from, down", "stars_spread": "Spread",
@@ -612,7 +620,7 @@ RANGES.update({"spores_count": (10, 1500, 10), "spores_size": (0.2, 6, 0.05), "s
                "spores_life": (1, 30, 0.5), "spores_rise": (0, 4, 0.05), "spores_drift": (0, 4, 0.05),
                "spores_push": (0, 4, 0.05), "spores_blur": (0, 100, 1)})
 LABELS.update({"spores_count": "Spores", "spores_size": "Size", "spores_opacity": "Brightness",
-               "spores_life": "Each lasts", "spores_rise": "Rise", "spores_drift": "Sway",
+               "spores_life": "Each lasts", "spores_rise": "Speed, rising", "spores_drift": "Sway",
                "spores_push": "Pushed by kicks", "spores_blur": "Blur on the background"})
 RANGES.update({"fog_amount": (4, 80, 1), "fog_opacity": (0, 1, 0.05), "fog_travel": (3, 60, 0.5),
                "fog_behind_lights": (0, 1, 0.05), "fog_lights_soft": (0, 12, 0.1),
@@ -788,6 +796,8 @@ UNITS["fog_turbulence"] = "x"
 UNITS["fog_soft"] = "x"
 UNITS["spores_blur"] = "px"
 UNITS["background_saturation"] = "x"
+UNITS["stars_speed"] = "x"
+UNITS["bokeh_speed"] = "x"
 BLANK["spores_blur"] = "same"
 BLANK["fog_lights_reach"] = "same"
 
@@ -960,6 +970,24 @@ def clean_settings(settings, preset=False):
         spread = max(0.0, min(1.0, settings["beats_spread"]))
         settings.setdefault("beats_random_x", round(288 * spread))
         settings.setdefault("beats_random_y", round(466 * spread))
+
+    # Speed, the one for all the moving backgrounds together: each has its
+    # own now. Kept settings with it become those, each as fast as it was
+    # (the fog's by its trip time, the spores' by how fast they rise; how
+    # fast the fog churns in itself went by it too, and is as unless said)
+    together = settings.pop("fx_speed", None)
+
+    if isinstance(together, (int, float)) and not isinstance(together, bool) and together > 0 and together != 1:
+
+        for dest, usual, least, most in (("stars_speed", 1.0, 0.1, 3.0), ("bokeh_speed", 1.0, 0.1, 3.0),
+                                         ("spores_rise", 1.0, 0.0, 4.0)):
+            own = settings.get(dest)
+            own = own if isinstance(own, (int, float)) and not isinstance(own, bool) else usual
+            settings[dest] = round(max(least, min(most, own * together)), 3)
+
+        trip = settings.get("fog_travel")
+        trip = trip if isinstance(trip, (int, float)) and not isinstance(trip, bool) else 14.0
+        settings["fog_travel"] = round(max(3.0, min(60.0, trip / together)), 2)
 
     # Leave out, the beat lights' kinds without a light: now Lights for,
     # the kinds with one. Kept settings are turned round

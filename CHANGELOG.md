@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.113 (2026-12-14)
+
+- Moving backgrounds: each has its own speed. `--stars-speed` and `--bokeh-speed` are new (0.1 - 3
+  times); the spores' is `--spores-rise` ("Speed, rising") and the fog's its trip time. "Speed"
+  for all of them together is gone from the GUI, and a Bokeh part holds the bokeh's. Songs,
+  presets and templates kept with the old speed are turned into each effect's own, as fast as
+  they were. `--fx-speed` still works on a command line, on top of the others.
+
 ## 0.9.112 (2026-12-14)
 
 - GUI: the settings of what is dragged on the picture fold away. Where the cover, the title and
