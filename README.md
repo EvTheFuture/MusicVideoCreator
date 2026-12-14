@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.127, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.128, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -98,7 +98,11 @@ always the current one.
   without rendering. It is the page the video's frames are drawn in, made for the settings as
   they are and run by the browser at the preview's size, frame by frame at the video's own
   pace; a frame the browser has no time for is left out, so how smoothly it runs is the
-  browser's doing and not the video's. A changed setting shows after a moment (a second or
+  browser's doing and not the video's. While the song plays, the note under the preview tells how
+  it keeps up, once a second: "Live: 29.9 of 30 frames a second drawn", and how many were left
+  out. (A browser on a desktop draws and puts the page together on the GPU, which is why this can
+  run at the video's pace where a render, drawing in software and keeping every frame as a
+  picture, takes many times longer for the same frames.) A changed setting shows after a moment (a second or
   two, more with a moving cover, whose pictures are made anew), the view of before staying
   until then; paused, it shows the frame at the playhead. With it on, "Lights live" is off.
 - **Video** (the first tab): the video's cover, background and creator's picture, and what is in

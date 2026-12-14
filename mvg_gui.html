@@ -8310,8 +8310,10 @@ for (const el of document.querySelectorAll(".moveGrip[data-part]")) {
 // song's place, which it draws when it is a new one. view: the frame
 // shown; info: what the program said of it (size, frame rate); song: whose
 // it is; key: the song, settings and size it was last asked for; run:
-// counts the askings, so only the newest is shown
-const vlive = { view: null, info: null, song: "", key: "", run: 0 };
+// counts the askings, so only the newest is shown; rate: the count of the
+// frames it draws while the song plays (see videoRate)
+const vlive = { view: null, info: null, song: "", key: "", run: 0,
+                rate: { last: -1, since: 0, drawn: 0, missed: 0 } };
 
 function videoOn() {
 
@@ -8421,6 +8423,55 @@ async function videoAsk(fresh) {
 
 const videoSoon = later(videoAsk, 400);
 
+// How well the live video keeps up, told under it once a second while the
+// song plays: the frames it drew in that second, of those the video has,
+// and how many it had no time to draw (the page runs those without
+// drawing them, so the motion stays in step with the song). n: the frame
+// the page drew when asked, -1 for none (the same frame still, or the one
+// before not done). A second with the song not playing all through is not
+// counted: paused, or the playhead moved
+function videoRate(n) {
+
+    const rate = vlive.rate;
+    const now = performance.now();
+
+    if (!S.playing || !vlive.info) {
+        rate.last = -1;
+        rate.since = 0;
+        return;
+    }
+
+    if (!rate.since) {
+        rate.since = now;
+        rate.drawn = 0;
+        rate.missed = 0;
+        rate.last = -1;
+    }
+
+    if (n >= 0) {
+
+        // (further on than a second, or back: the playhead was moved)
+        if (rate.last >= 0 && n > rate.last && n - rate.last <= vlive.info.fps) {
+            rate.drawn++;
+            rate.missed += n - rate.last - 1;
+        } else if (rate.last >= 0) {
+            rate.since = 0;
+        }
+
+        rate.last = n;
+    }
+
+    if (rate.since && now - rate.since >= 1000) {
+        const secs = (now - rate.since) / 1000;
+        $("shotNote").textContent = "Live: " + (rate.drawn / secs).toFixed(1) + " of " + vlive.info.fps
+            + " frames a second drawn" + (rate.missed ? ", " + (rate.missed / secs).toFixed(1) + " left out" : "")
+            + " (" + vlive.info.width + "x" + vlive.info.height + ")";
+        rate.since = now;
+        rate.drawn = 0;
+        rate.missed = 0;
+    }
+}
+
 // Every screen frame: the page fitted to the preview's place and asked for
 // the frame at the song's place
 function videoTick() {
@@ -8441,7 +8492,7 @@ function videoTick() {
     }
 
     vlive.view.style.transform = "scale(" + ($("monitor").clientWidth / vlive.info.width).toFixed(5) + ")";
-    vlive.view.contentWindow.live(S.playing ? $("player").currentTime : S.time).catch(function () {});
+    vlive.view.contentWindow.live(S.playing ? $("player").currentTime : S.time).then(videoRate, function () {});
 }
 
 requestAnimationFrame(videoTick);
