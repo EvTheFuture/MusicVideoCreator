@@ -5920,6 +5920,11 @@ window.frame = async function (ms) {
             if (fxOnCover) {
                 mainParts.push(coverFx);
             }
+
+            // (the panes that blur what is behind the wave come in with it)
+            for (const glass of glassPanes) {
+                mainParts.push(glass.box);
+            }
         }
 
         for (const el of mainParts) {

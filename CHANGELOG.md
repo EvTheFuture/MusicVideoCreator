@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.118 (2026-12-14)
+
+- Fix: the blur behind the wave (`--wave-blur`) showed under the title card, in the wave's shape,
+  before the wave itself was there. It now comes in with the wave at the title card's end.
+
 ## 0.9.117 (2026-12-14)
 
 - Wave: the blur behind it takes the moving background too. Stars, bokeh, spores and fog are out
