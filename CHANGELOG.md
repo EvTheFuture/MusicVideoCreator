@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.121 (2026-12-14)
+
+- After a render a line tells how much of the machine was kept busy, by Chromium and by ffmpeg:
+  `processor: 7.4 of 16 threads busy on average (...)`, with what held it back where the machine
+  says so (a limit on the threads that may be used, time taken by others on the same host,
+  waiting for a disk). The default number of workers goes by the threads that may be used, not by
+  all the machine has.
+
 ## 0.9.120 (2026-12-14)
 
 - Rendering is quicker with the same pictures. A frame's picture is handed to the encoder while

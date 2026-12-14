@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.120, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.121, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -604,8 +604,9 @@ Per 1080p frame about 6 ms go to updating the page and 90 ms to Chromium's scree
 50 ms is a fixed cost even for an empty page (making the frame, reading it back, JPEG). Encoding is not
 the bottleneck. So:
 
-- `-j/--jobs N` (default: half the CPU threads, at most 16, and no more than there is about 1 GB of
-  free memory for each at 1080p) gives each of N Chromium workers a stretch of the song, a second of
+- `-j/--jobs N` (default: half the CPU threads that may be used, which a cpuset, `taskset` or a
+  container's quota can make fewer than the machine has; at most 16, and no more than there is about
+  1 GB of free memory for each at 1080p) gives each of N Chromium workers a stretch of the song, a second of
   video or more; the parts are joined without re-encoding. Every worker first runs the earlier frames
   without drawing them (and the last 2 s fully, but with its canvases not shown, which is most of a
   frame's work), so stars, spectrum and drum rolls continue exactly across the cut: the result
@@ -615,6 +616,13 @@ the bottleneck. So:
   capturing (Chromium painting the page and handing over the picture) and encoding (waiting for
   ffmpeg to take it, long only when the encoder is what holds the render up), and how long the
   workers took to be ready for their first frame.
+- A second line tells how much of the machine the render kept busy: `processor: 7.4 of 16 threads
+  busy on average (Chromium 6.1, ffmpeg 1.2)`. Close to all of them, the render is as quick as the
+  machine is, and only a cheaper frame or fewer effects make it quicker. Far fewer, with the workers'
+  time per frame long all the same, the workers are waiting for something else than the processor:
+  the line also says if the program may only use some of the threads, how much of the machine's
+  time went to others on the same host (a virtual machine), and how much was spent waiting for a
+  disk.
 - A frame's picture is handed to the encoder while Chromium is already at work on the next frame.
   And where a frame is drawn in one go (a still cover and background), it is drawn in the same
   round of Chromium's painting as its picture is made in: asked for a picture, Chromium paints the

@@ -2575,13 +2575,41 @@ def render_try(n, i0, i1, ctx, attempt=1):
         ctx["info_ready"].set()
 
 
+def usable_cpus():
+    """The processor threads this program may use, which can be fewer than
+    the machine has: those it is allowed on (taskset, a cpuset), and no
+    more than its control group's quota of processor time comes to (a
+    container given 2 CPUs of a machine with 16). As a number, with a
+    fraction for a quota that is one."""
+
+    cpus = float(os.cpu_count() or 2)
+
+    try:
+        cpus = min(cpus, float(len(os.sched_getaffinity(0))))
+    except (AttributeError, OSError):
+        pass
+
+    # cgroup v2: "max 100000" for no quota, else "<quota> <period>"
+    try:
+
+        with open("/sys/fs/cgroup/cpu.max", encoding="ascii") as fh:
+            quota, period = fh.read().split()[:2]
+
+        if quota != "max" and float(period) > 0:
+            cpus = min(cpus, float(quota) / float(period))
+    except (OSError, ValueError):
+        pass
+
+    return max(1.0, cpus)
+
+
 def default_jobs(width, height):
     """The workers when --jobs is not given: one for every two CPU threads
-    (a worker keeps about one core busy, its Chromium and its encoder
-    taking turns), at most 16, and no more than there is memory free for:
-    about 1 GB each at 1080p, more with a larger frame."""
+    that can be used (a worker keeps about one core busy, its Chromium and
+    its encoder taking turns), at most 16, and no more than there is memory
+    free for: about 1 GB each at 1080p, more with a larger frame."""
 
-    jobs = min(16, (os.cpu_count() or 2) // 2)
+    jobs = min(16, int(usable_cpus()) // 2)
 
     try:
 
@@ -2595,6 +2623,123 @@ def default_jobs(width, height):
         pass
 
     return max(1, jobs)
+
+
+class Busy:
+    """How much of the machine a render keeps busy: the processor time of
+    this program and of everything it started (each Chromium with its
+    processes, each encoder), read from /proc once a second, against the
+    time that passed. Told after the render, as the other half of where
+    the time went: a render that keeps 2 of 16 threads busy is held up by
+    something else than what a frame costs, and no cheaper frame would
+    make it quicker. With what the machine itself says of the same time:
+    how much of it went to others on the same host (a virtual machine's
+    stolen time) and how much was spent waiting for a disk."""
+
+    def __init__(self):
+        self.seen = {}
+        self.done = threading.Event()
+        self.began = time.monotonic()
+        self.own = sum(os.times()[:2])
+        self.machine = self.machine_time()
+        threading.Thread(target=self.watch, daemon=True).start()
+
+    @staticmethod
+    def machine_time():
+        """The machine's processor time so far, by kind, from /proc/stat:
+        user, nice, system, idle, iowait, irq, softirq, steal. None where
+        it cannot be read."""
+
+        try:
+
+            with open("/proc/stat", encoding="ascii") as fh:
+                return [int(v) for v in fh.readline().split()[1:9]]
+        except (OSError, ValueError):
+            return None
+
+    def look(self):
+        """The processor time so far of every process started from here,
+        however far down: (its name, seconds), by pid. A process that is
+        gone keeps what it had when last seen."""
+
+        tick = os.sysconf("SC_CLK_TCK")
+        procs = {}
+
+        try:
+            pids = [name for name in os.listdir("/proc") if name.isdigit()]
+        except OSError:
+            return
+
+        for pid in pids:
+
+            try:
+
+                with open("/proc/%s/stat" % pid, encoding="utf-8", errors="replace") as fh:
+                    stat = fh.read()
+
+                # The name is in brackets and may hold spaces and brackets
+                rest = stat[stat.rindex(")") + 2:].split()
+                procs[int(pid)] = (int(rest[1]), stat[stat.index("(") + 1:stat.rindex(")")],
+                                   (int(rest[11]) + int(rest[12])) / tick)
+            except (OSError, ValueError, IndexError):
+                continue
+
+        mine = {os.getpid()}
+        grew = True
+
+        while grew:
+            grew = False
+
+            for pid, (parent, name, secs) in procs.items():
+
+                if parent in mine and pid not in mine:
+                    mine.add(pid)
+                    self.seen[pid] = (name, secs)
+                    grew = True
+
+    def watch(self):
+
+        while not self.done.wait(1.0):
+            self.look()
+
+    def line(self):
+        """What was kept busy, in a line. Empty where /proc tells nothing."""
+
+        self.done.set()
+        self.look()
+        took = max(0.001, time.monotonic() - self.began)
+        kinds = {"Chromium": 0.0, "ffmpeg": 0.0, "the rest": sum(os.times()[:2]) - self.own}
+
+        for name, secs in self.seen.values():
+            low = name.lower()
+            kinds["Chromium" if "chrom" in low or "headless" in low else "ffmpeg" if "ffmpeg" in low
+                  else "the rest"] += secs
+
+        if not self.seen:
+            return ""
+
+        cpus = os.cpu_count() or 1
+        usable = usable_cpus()
+        said = "processor: %.1f of %d threads busy on average (%s)" % (
+            sum(kinds.values()) / took, cpus,
+            ", ".join("%s %.1f" % (kind, secs / took) for kind, secs in kinds.items() if secs / took >= 0.05))
+
+        if usable < cpus:
+            said += "; no more than %.3g may be used (affinity or a control group's quota)" % usable
+
+        now = self.machine_time()
+
+        if self.machine and now:
+            spent = [b - a for a, b in zip(self.machine, now)]
+            total = max(1, sum(spent))
+
+            if len(spent) >= 8 and spent[7] / total >= 0.02:
+                said += "; %.0f %% of the machine's time went to others on the same host" % (100 * spent[7] / total)
+
+            if len(spent) >= 5 and spent[4] / total >= 0.05:
+                said += "; %.0f %% of it waiting for a disk" % (100 * spent[4] / total)
+
+        return said
 
 
 def spent_line(spent):
@@ -3891,6 +4036,7 @@ def main(argv=None):
 
     # Until the first worker has its page ready nothing else is said
     print("starting %d Chromium worker%s" % (jobs, "s" if jobs > 1 else ""), file=sys.stderr)
+    busy = Busy()
 
     for t in threads:
         t.start()
@@ -3944,6 +4090,11 @@ def main(argv=None):
 
     progress.end()
     print(spent_line(ctx["spent"]), file=sys.stderr)
+    kept = busy.line()
+
+    if kept:
+        print(kept, file=sys.stderr)
+
     print("joining %d part%s and adding the song" % (jobs, "s" if jobs > 1 else ""), file=sys.stderr)
     listing = os.path.join(work, "parts.txt")
 
