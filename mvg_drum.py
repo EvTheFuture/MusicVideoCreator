@@ -410,19 +410,19 @@ def start_chrome(binary, width, height, profile, log, no_sandbox=False, gpu=Fals
 
     # Software compositing by default: headless needs no GPU, and the drum's
     # 3D CSS renders the same in software. With gpu, one of two ways there.
-    # "gl": ANGLE on the system's OpenGL through EGL (Mesa radeonsi on AMD).
-    # Headless Chromium then also puts the page together on the GPU, which
-    # is where a frame's time goes. Anything else that is set: Vulkan
-    # through ANGLE, the way Chromium's docs name for headless Linux without
-    # X11 (Mesa RADV on AMD): no surface extension, copies instead of a
-    # swapchain. Seen with that one: canvases and raster on the GPU, the
-    # page still put together in software (no surface to present to), and
-    # so no frame the sooner
-    if gpu == "gl":
-        args += ["--enable-gpu", "--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
-    elif gpu:
+    # "vulkan": Vulkan through ANGLE, the way Chromium's docs name for
+    # headless Linux without X11 (Mesa RADV on AMD): no surface extension,
+    # copies instead of a swapchain. Measured with it on a Radeon 780M:
+    # canvases and raster on the GPU, the page still put together in
+    # software, and no frame the sooner. Anything else that is set: ANGLE
+    # on the system's OpenGL through EGL (Mesa radeonsi on AMD). Headless
+    # Chromium then also puts the page together on the GPU, which is where
+    # a frame's time goes: the same render took less than half the time
+    if gpu == "vulkan":
         args += ["--enable-gpu", "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface",
                  "--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
+    elif gpu:
+        args += ["--enable-gpu", "--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
     else:
         args += ["--disable-gpu", "--disable-gpu-compositing"]
 
@@ -3931,10 +3931,10 @@ def build_parser():
                         "of them where the GPU encodes (at most 16, and no more than there is about 1 GB of "
                         "free memory for each)")
     p.add_argument("--gpu", action="store_true", help="Chromium draws on the GPU, the way --gpu-api names")
-    p.add_argument("--gpu-api", choices=["vulkan", "gl"], default="vulkan",
-                   help="with --gpu, how Chromium reaches the GPU: vulkan (through ANGLE, Mesa RADV on AMD) or gl "
-                        "(the system's OpenGL through EGL, Mesa radeonsi on AMD). The drawing: line of a render "
-                        "says what each really puts on the GPU")
+    p.add_argument("--gpu-api", choices=["gl", "vulkan"], default="gl",
+                   help="with --gpu, how Chromium reaches the GPU: gl (the system's OpenGL through EGL, Mesa "
+                        "radeonsi on AMD) or vulkan (through ANGLE, Mesa RADV on AMD). The drawing: line of a "
+                        "render says what each really puts on the GPU")
     p.add_argument("--encoder", choices=["auto", "cpu", "vaapi", "x264"], default="auto",
                    help="auto: the GPU's encoder (VAAPI) when a test encode works, else the CPU's "
                         "(x264, x265, SVT-AV1)")

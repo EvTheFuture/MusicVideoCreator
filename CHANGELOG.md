@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.131 (2026-12-15)
+
+- `--gpu` takes the OpenGL way by default (`--gpu-api gl`; Vulkan is `--gpu-api vulkan`). Measured
+  on a Ryzen 7 with a Radeon 780M, 10 workers, a render with much to put together: 689 ms a frame
+  in software, 688 ms with Vulkan (the compositing stayed in software), 312 ms with OpenGL
+  (compositing, canvases and raster on the GPU): 14.5 to 32.1 frames a second. Software drawing
+  stays the default without `--gpu`: its frames are the same on every machine, the GPU's differ a
+  little in edges and scaled pictures.
+
 ## 0.9.130 (2026-12-14)
 
 - `--gpu-api vulkan|gl`: a second way for Chromium to the GPU. With Vulkan (as `--gpu` was, and

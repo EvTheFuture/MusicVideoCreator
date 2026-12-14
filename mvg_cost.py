@@ -100,7 +100,7 @@ def variants(opts, workers):
     # What draws: the row says what Chromium drew with in the end, as it
     # falls back to software where it finds no GPU to use. Both ways to
     # the GPU, as they differ in what of the drawing ends up there
-    for api, name in (("vulkan", "Vulkan"), ("gl", "OpenGL")):
+    for api, name in (("gl", "OpenGL"), ("vulkan", "Vulkan")):
 
         if not opts.gpu or opts.gpu_api != api:
             tried.append(("Chromium drawing on the GPU, %s" % name, {"gpu_api"}, ["--gpu", "--gpu-api=%s" % api]))
