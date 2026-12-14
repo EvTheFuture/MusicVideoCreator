@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.121, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.122, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -606,7 +606,7 @@ the bottleneck. So:
 
 - `-j/--jobs N` (default: half the CPU threads that may be used, which a cpuset, `taskset` or a
   container's quota can make fewer than the machine has; at most 16, and no more than there is about
-  1 GB of free memory for each at 1080p) gives each of N Chromium workers a stretch of the song, a second of
+  1 GB of free memory for each at 1080p, a container's memory limit counted) gives each of N Chromium workers a stretch of the song, a second of
   video or more; the parts are joined without re-encoding. Every worker first runs the earlier frames
   without drawing them (and the last 2 s fully, but with its canvases not shown, which is most of a
   frame's work), so stars, spectrum and drum rolls continue exactly across the cut: the result
@@ -621,8 +621,18 @@ the bottleneck. So:
   machine is, and only a cheaper frame or fewer effects make it quicker. Far fewer, with the workers'
   time per frame long all the same, the workers are waiting for something else than the processor:
   the line also says if the program may only use some of the threads, how much of the machine's
-  time went to others on the same host (a virtual machine), and how much was spent waiting for a
-  disk.
+  time went to others on the same host (a virtual machine), how much was spent waiting for a
+  disk, and how much of the time work stood still for want of memory, the disk or a processor (the
+  kernel's pressure figures, the container's own where it has them).
+- **In a container, give it a /dev/shm to hold Chromium's shared memory**: about 512 MB for each
+  worker at 1080p (`docker run --shm-size=4g`, the same for podman, for 8 workers). Drawing in
+  software, every picture on its way through Chromium is shared memory, well over 100 MB of it new
+  for each frame. A Chromium that keeps shared memory as files (those before it took to `memfd`)
+  has them in /dev/shm, which is memory; where that has no room, as with a container's usual 64 MB,
+  it is told to put them under /tmp so it does not crash, and all of it then goes through the
+  container's filesystem on disk, which can hold the whole render to a few frames a second whatever
+  the number of workers. The render warns when it sees that, and the `processor:` line ends with
+  where the files are.
 - A frame's picture is handed to the encoder while Chromium is already at work on the next frame.
   And where a frame is drawn in one go (a still cover and background), it is drawn in the same
   round of Chromium's painting as its picture is made in: asked for a picture, Chromium paints the

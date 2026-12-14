@@ -358,15 +358,53 @@ def find_chrome(given):
     sys.exit("No Chromium found, give one with --chrome")
 
 
-def start_chrome(binary, width, height, profile, log, no_sandbox=False, gpu=False, extra=()):
-    """Start headless Chromium and return the process and the page's websocket."""
+# What one Chromium is given room for in /dev/shm at 1080p, bytes: near
+# three times the most one was seen to hold in shared memory while
+# rendering a frame with many layers
+SHM_EACH = 512 * 1048576
+
+
+def shm_wanted(together, width, height):
+    """The room in /dev/shm, bytes, for as many Chromiums as run together."""
+
+    return int(together * SHM_EACH * max(1.0, width * height / (1920 * 1080)))
+
+
+def shm_in_memory(together, width, height):
+    """Whether Chromium can keep its shared memory in /dev/shm, which is
+    memory: there is room for what as many Chromiums as run together hold
+    there. Drawing in software, every picture on its way through Chromium
+    (each layer, each canvas, the page put together, its copy) is shared
+    memory, well over 100 MB of it new for every frame. A Chromium that
+    keeps shared memory as files (those before it took to memfd, which
+    needs no place) has them in /dev/shm, or told --disable-dev-shm-usage
+    under /tmp: on a disk, and in a container on its layered filesystem,
+    all of that then goes through the filesystem, and several Chromiums
+    together get no further than the disk takes it. That way is only for a
+    /dev/shm too small to hold it (a container's 64 MB), where Chromium
+    would crash."""
+
+    try:
+        room = os.statvfs("/dev/shm")
+    except OSError:
+        return False
+
+    return os.access("/dev/shm", os.W_OK) and room.f_bavail * room.f_frsize >= shm_wanted(together, width, height)
+
+
+def start_chrome(binary, width, height, profile, log, no_sandbox=False, gpu=False, extra=(), together=1):
+    """Start headless Chromium and return the process and the page's
+    websocket. together: how many are run at a time, this one counted."""
 
     args = [binary, "--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile,
             "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
             "--force-device-scale-factor=1", "--window-size=%d,%d" % (width, height),
-            "--allow-file-access-from-files", "--disable-dev-shm-usage",
+            "--allow-file-access-from-files",
             "--disable-features=Translate,MediaRouter,OptimizationHints",
             "--enable-logging=stderr", "--v=0", "--disable-crash-reporter", "--disable-breakpad"]
+
+    if not shm_in_memory(together, width, height):
+        args.append("--disable-dev-shm-usage")
 
     # Software compositing by default: headless needs no GPU, and the drum's
     # 3D CSS renders the same in software. With gpu, Vulkan through ANGLE,
@@ -2428,7 +2466,7 @@ def render_try(n, i0, i1, ctx, attempt=1):
     # by an earlier try still names that try's debugging port
     profile = os.path.join(work, "profile-%d" % n if attempt == 1 else "profile-%d-%d" % (n, attempt))
     proc, ws = start_chrome(ctx["chrome"], opts.width, opts.height, profile, log, opts.no_sandbox, opts.gpu,
-                            opts.chrome_flag)
+                            opts.chrome_flag, len(ctx["parts"]))
     ctx["procs"].append(proc)
     enc = None
 
@@ -2575,6 +2613,10 @@ def render_try(n, i0, i1, ctx, attempt=1):
         ctx["info_ready"].set()
 
 
+# Where this program's control group tells its limits (cgroup v2)
+CGROUP = "/sys/fs/cgroup"
+
+
 def usable_cpus():
     """The processor threads this program may use, which can be fewer than
     the machine has: those it is allowed on (taskset, a cpuset), and no
@@ -2592,7 +2634,7 @@ def usable_cpus():
     # cgroup v2: "max 100000" for no quota, else "<quota> <period>"
     try:
 
-        with open("/sys/fs/cgroup/cpu.max", encoding="ascii") as fh:
+        with open(os.path.join(CGROUP, "cpu.max"), encoding="ascii") as fh:
             quota, period = fh.read().split()[:2]
 
         if quota != "max" and float(period) > 0:
@@ -2610,19 +2652,91 @@ def default_jobs(width, height):
     free for: about 1 GB each at 1080p, more with a larger frame."""
 
     jobs = min(16, int(usable_cpus()) // 2)
+    free = usable_memory()
+
+    if free is not None:
+        jobs = min(jobs, int(free / (1073741824 * max(1.0, width * height / (1920 * 1080)))))
+
+    return max(1, jobs)
+
+
+def usable_memory():
+    """The memory free for this program to use, bytes: what the machine has
+    available, and no more than is left of its control group's limit (a
+    container given 4 GB of a machine with 64, where the machine's own
+    figures are the host's). None where it cannot be told."""
+
+    free = None
 
     try:
 
         with open("/proc/meminfo", encoding="ascii") as fh:
-            free = [int(line.split()[1]) for line in fh if line.startswith("MemAvailable:")]
 
-        if free:
-            each = 1048576 * max(1.0, width * height / (1920 * 1080))
-            jobs = min(jobs, int(free[0] / each))
+            for line in fh:
+
+                if line.startswith("MemAvailable:"):
+                    free = int(line.split()[1]) * 1024
     except (OSError, ValueError):
         pass
 
-    return max(1, jobs)
+    # cgroup v2: "max" for no limit. What is in use counts without the
+    # files kept in memory that can be let go
+    try:
+
+        with open(os.path.join(CGROUP, "memory.max"), encoding="ascii") as fh:
+            most = fh.read().strip()
+
+        if most != "max":
+
+            with open(os.path.join(CGROUP, "memory.current"), encoding="ascii") as fh:
+                used = int(fh.read())
+
+            try:
+
+                with open(os.path.join(CGROUP, "memory.stat"), encoding="ascii") as fh:
+                    used -= sum(int(line.split()[1]) for line in fh if line.startswith("inactive_file "))
+            except (OSError, ValueError, IndexError):
+                pass
+
+            left = max(0, int(most) - used)
+            free = left if free is None else min(free, left)
+    except (OSError, ValueError):
+        pass
+
+    return free
+
+
+def shared_memory_place(maps):
+    """Where a Chromium keeps its shared memory, from what one of its
+    processes has mapped (/proc/<pid>/maps): "" for in memory with no place
+    (memfd), the folder for files (Chromium's, deleted while in use: under
+    /dev/shm, or under /tmp when told not to use that), None where it has
+    none mapped yet."""
+
+    if "/memfd:shared-memory-region" in maps:
+        return ""
+
+    found = re.search(r" (/\S*?)/\.(?:org\.chromium\.Chromium|com\.google\.Chrome)[^/\s]* \(deleted\)", maps)
+
+    return found.group(1) or "/" if found else None
+
+
+def filesystem_of(path, mounts):
+    """The kind of filesystem a path is on, from /proc/mounts: that of the
+    longest mount point the path is under."""
+
+    best = ("", "")
+
+    for line in mounts.splitlines():
+        parts = line.split()
+
+        if len(parts) >= 3:
+            point = parts[1].replace("\\040", " ")
+
+            if (path == point or path.startswith(point.rstrip("/") + "/")) and len(point) >= len(best[0]):
+                best = (point, parts[2])
+
+    return best[1]
 
 
 class Busy:
@@ -2634,14 +2748,24 @@ class Busy:
     something else than what a frame costs, and no cheaper frame would
     make it quicker. With what the machine itself says of the same time:
     how much of it went to others on the same host (a virtual machine's
-    stolen time) and how much was spent waiting for a disk."""
+    stolen time), how much was spent waiting for a disk, and how long work
+    stood still for want of memory, a disk or a processor (the kernel's
+    pressure figures, the control group's own where it has them).
+    It also looks where the Chromiums keep their shared memory, and says
+    so at once (say) where that is in files on a disk: see shm_in_memory.
+    wanted: the room in /dev/shm that would keep them in memory, bytes."""
 
-    def __init__(self):
+    def __init__(self, say=None, wanted=0):
         self.seen = {}
+        self.say = say
+        self.wanted = wanted
+        self.place = None
+        self.looks = 0
         self.done = threading.Event()
         self.began = time.monotonic()
         self.own = sum(os.times()[:2])
         self.machine = self.machine_time()
+        self.stalled = self.stalls()
         threading.Thread(target=self.watch, daemon=True).start()
 
     @staticmethod
@@ -2656,6 +2780,31 @@ class Busy:
                 return [int(v) for v in fh.readline().split()[1:9]]
         except (OSError, ValueError):
             return None
+
+    @staticmethod
+    def stalls():
+        """How long some work has stood still so far for want of each of
+        memory, the disk and a processor, seconds: the control group's
+        pressure figures, or the machine's where it has none."""
+
+        found = {}
+
+        for what, name in (("memory", "memory"), ("the disk", "io"), ("a processor", "cpu")):
+
+            for path in (os.path.join(CGROUP, name + ".pressure"), "/proc/pressure/" + name):
+
+                try:
+
+                    with open(path, encoding="ascii") as fh:
+                        some = re.search(r"^some .*total=(\d+)", fh.read(), re.M)
+                except OSError:
+                    continue
+
+                if some:
+                    found[what] = int(some.group(1)) / 1e6
+                    break
+
+        return found
 
     def look(self):
         """The processor time so far of every process started from here,
@@ -2697,6 +2846,59 @@ class Busy:
                     self.seen[pid] = (name, secs)
                     grew = True
 
+        self.looks += 1
+
+        if self.place is None and 3 <= self.looks <= 40:
+            self.find_place(pid for pid in mine if pid in procs and self.chromium(procs[pid][1]))
+
+    @staticmethod
+    def chromium(name):
+        low = name.lower()
+
+        return "chrom" in low or "headless" in low
+
+    def find_place(self, pids):
+        """Where the Chromiums keep their shared memory, once one of them
+        has some: told at once where it is in files on a disk."""
+
+        for pid in pids:
+
+            try:
+
+                with open("/proc/%d/maps" % pid, encoding="utf-8", errors="replace") as fh:
+                    place = shared_memory_place(fh.read())
+            except OSError:
+                continue
+
+            if place is not None:
+                self.place = place
+                break
+
+        if not self.place:
+            return
+
+        try:
+
+            with open("/proc/mounts", encoding="utf-8", errors="replace") as fh:
+                kind = filesystem_of(self.place, fh.read())
+        except OSError:
+            kind = ""
+
+        if kind in ("tmpfs", "ramfs", "devtmpfs") or not self.say:
+            return
+
+        try:
+            room = os.statvfs("/dev/shm")
+            has = "has room for %d MB" % (room.f_bavail * room.f_frsize / 1048576)
+        except OSError:
+            has = "is not there"
+
+        need = max(64, round(self.wanted / 1048576 / 512) * 512)
+        self.say("warning: this Chromium keeps the pictures it works with as files under %s (%s), not in memory, "
+                 "which can hold a render back to a few frames a second however many workers it has. /dev/shm %s "
+                 "where %d MB are wanted: give the container a larger one (docker, podman: --shm-size=%dm) or a "
+                 "tmpfs on %s" % (self.place, kind or "a disk", has, need, need, self.place))
+
     def watch(self):
 
         while not self.done.wait(1.0):
@@ -2711,9 +2913,7 @@ class Busy:
         kinds = {"Chromium": 0.0, "ffmpeg": 0.0, "the rest": sum(os.times()[:2]) - self.own}
 
         for name, secs in self.seen.values():
-            low = name.lower()
-            kinds["Chromium" if "chrom" in low or "headless" in low else "ffmpeg" if "ffmpeg" in low
-                  else "the rest"] += secs
+            kinds["Chromium" if self.chromium(name) else "ffmpeg" if "ffmpeg" in name.lower() else "the rest"] += secs
 
         if not self.seen:
             return ""
@@ -2738,6 +2938,22 @@ class Busy:
 
             if len(spent) >= 5 and spent[4] / total >= 0.05:
                 said += "; %.0f %% of it waiting for a disk" % (100 * spent[4] / total)
+
+        # Work standing still: little of it is nothing to tell, and with
+        # every thread busy some of it always waits for a processor
+        still = []
+        after = self.stalls()
+
+        for what, least in (("memory", 0.05), ("the disk", 0.05), ("a processor", 0.5)):
+
+            if what in after and what in self.stalled and (after[what] - self.stalled[what]) / took >= least:
+                still.append("%s %.0f %%" % (what, min(100.0, 100 * (after[what] - self.stalled[what]) / took)))
+
+        if still:
+            said += "; work stood still for want of " + ", ".join(still) + " of the time"
+
+        if self.place:
+            said += "; Chromium's shared memory in files under " + self.place
 
         return said
 
@@ -4036,7 +4252,7 @@ def main(argv=None):
 
     # Until the first worker has its page ready nothing else is said
     print("starting %d Chromium worker%s" % (jobs, "s" if jobs > 1 else ""), file=sys.stderr)
-    busy = Busy()
+    busy = Busy(say, shm_wanted(jobs, opts.width, opts.height))
 
     for t in threads:
         t.start()

@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.122 (2026-12-14)
+
+- Chromium keeps its shared memory in /dev/shm where that has room (512 MB a worker at 1080p), and
+  is only told to use files under /tmp where it has not. It was always told so before, which with
+  a Chromium that keeps shared memory as files put every picture of every frame through the disk:
+  in a container, through its layered filesystem. The render warns when it sees shared memory in
+  files on a disk, with the /dev/shm size to give the container.
+- The default number of workers counts a container's memory limit, and the `processor:` line tells
+  how much of the time work stood still for want of memory, the disk or a processor.
+
 ## 0.9.121 (2026-12-14)
 
 - After a render a line tells how much of the machine was kept busy, by Chromium and by ffmpeg:
