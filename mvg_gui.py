@@ -380,7 +380,8 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
 GROUPS = [
     ("Cover", None, ["cover_aspect", "cover_x", "cover_y", "cover_zoom", "cover_size", "cover_width", "cover_right", "cover_down", "cover_shadow",
                      "cover_shadow_size", "cover_shadow_y", "cover_loop", "cover_fade"]),
-    ("Background", None, ["background_blur", "background_darken", "background_opacity", "background_color",
+    ("Background", None, ["background_blur", "background_darken", "background_opacity", "background_saturation",
+                          "background_vibrance", "background_color",
                           "background_loop", "background_fade", "still_background", "background_x", "background_y",
                           "background_zoom"]),
     ("Background effects", None, ["fx", "fx_speed", "fx_over_text", "fx_over_spectrum", "stars_react", "stars_count", "stars_size", "stars_size_random",
@@ -439,7 +440,8 @@ RANGES = {
     "cover_size": (0.2, 0.95, 0.01), "cover_width": (0.15, 0.6, 0.01), "cover_fade": (0, 3, 0.1),
     "cover_shadow": (0, 1, 0.05), "cover_shadow_size": (0, 200, 2), "cover_shadow_y": (-100, 100, 1),
     "still_background": (0, 30, 0.05), "background_x": (0, 1, 0.01), "background_y": (0, 1, 0.01),
-    "background_blur": (0, 100, 1), "background_darken": (0, 1, 0.01), "background_fade": (0, 3, 0.1),
+    "background_blur": (0, 100, 1), "background_darken": (0, 1, 0.01), "background_saturation": (0, 3, 0.05),
+    "background_vibrance": (-2, 2, 0.05), "background_fade": (0, 3, 0.1),
     "cover_x": (0, 1, 0.01), "cover_y": (0, 1, 0.01), "cover_zoom": (1, 4, 0.05),
     "background_zoom": (1, 4, 0.05), "background_opacity": (0, 1, 0.05), "lyric_size": (20, 120, 1), "drum": (0.6, 3.5, 0.1),
     "ahead": (0, 2000, 50), "fit_min": (0.3, 1, 0.05), "lyrics_offset": (-2000, 2000, 10),
@@ -507,7 +509,8 @@ LABELS = {
     "cover_shadow": "Shadow", "cover_shadow_size": "Shadow spread", "cover_shadow_y": "Shadow drop",
     "cover_fade": "Loop crossfade", "still_background": "One still frame of the video",
     "background_x": "Part shown, across", "background_y": "Part shown, up and down",
-    "background_blur": "Blur", "background_darken": "Darken", "background_loop": "Video loop",
+    "background_blur": "Blur", "background_darken": "Darken", "background_saturation": "Saturation",
+    "background_vibrance": "Vibrance", "background_loop": "Video loop",
     "background_fade": "Loop crossfade", "cover_x": "Part shown, across", "cover_y": "Part shown, up and down",
     "cover_zoom": "Part shown, zoom",
     "background_zoom": "Part shown, zoom", "background_opacity": "Brightness", "background_color": "Base colour", "lyric_size": "Text size",
@@ -737,6 +740,7 @@ UNITS["fog_lights_soft"] = "x"
 UNITS["fog_turbulence"] = "x"
 UNITS["fog_soft"] = "x"
 UNITS["spores_blur"] = "px"
+UNITS["background_saturation"] = "x"
 BLANK["spores_blur"] = "same"
 BLANK["fog_lights_reach"] = "same"
 

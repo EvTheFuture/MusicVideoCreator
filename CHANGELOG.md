@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.110 (2026-12-14)
+
+- Background: `--background-saturation` and `--background-vibrance` make its colours stronger or
+  weaker: saturation all of them alike (0 grey - 3 times), vibrance the dull ones more than the
+  strong (-2 - 2), each down as well as up. "Saturation" and "Vibrance" in Background in the GUI.
+
 ## 0.9.109 (2026-12-14)
 
 - Spores: the background's motes are blurred with the background. Over a blurred background

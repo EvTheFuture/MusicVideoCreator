@@ -807,15 +807,32 @@ def chain(*filters):
 def backdrop(opts):
     """The look of the background, as an ffmpeg filter after scaling to the
     frame: blurred (--background-blur, px at 1080p, scaled with the frame so
-    every size shows the same picture) and darkened, its colours a little
-    deeper with it (--background-darken). Empty where neither is asked for:
-    the picture as it is."""
+    every size shows the same picture), darkened, its colours a little
+    deeper with it (--background-darken), and its colours made stronger or
+    weaker (--background-saturation, --background-vibrance). Empty where
+    none is asked for: the picture as it is."""
 
     blur = max(0.0, min(100.0, opts.background_blur))
     dark = max(0.0, min(1.0, opts.background_darken))
 
+    # How strong its colours are: all of them alike (--background-saturation)
+    # or the dull ones more than the strong (--background-vibrance), each
+    # down as well as up. The darkening's own deepening counts in with the
+    # first. (The red and blue weights are said in full: the filter's own
+    # have been the wrong way round)
+    strong = max(0.0, min(3.0, opts.background_saturation))
+    vivid = max(-2.0, min(2.0, opts.background_vibrance))
+    eq = []
+
+    if dark > 0:
+        eq.append("brightness=%.4g" % -dark)
+
+    if dark > 0 or strong != 1:
+        eq.append("saturation=%.4g" % min(3.0, (1 + 0.15 * dark / 0.28) * strong))
+
     return chain("boxblur=%d:2" % max(2, round(blur * opts.height / 1080)) if blur > 0 else "",
-                 "eq=brightness=%.4g:saturation=%.4g" % (-dark, 1 + 0.15 * dark / 0.28) if dark > 0 else "")
+                 "vibrance=intensity=%.4g:rlum=0.2126:glum=0.7152:blum=0.0722" % vivid if vivid else "",
+                 "eq=" + ":".join(eq) if eq else "")
 
 
 def backdrop_grain(opts, moving):
@@ -2433,6 +2450,14 @@ def build_parser():
                    help="how much the background is darkened, its colours a little deeper with it, so the text "
                         "stands out: 0 (not at all; with --background-blur 0 the picture as it is) - 1 "
                         "(default 0.28)")
+    p.add_argument("--background-saturation", type=float, default=1.0, metavar="TIMES",
+                   help="how strong the background's colours are, all of them alike: 0 (grey) - 3 times "
+                        "(default 1, as they are; under 1 paler, over 1 stronger)")
+    p.add_argument("--background-vibrance", type=float, default=0.0, metavar="AMOUNT",
+                   help="the background's dull colours made stronger and its strong ones left much as they "
+                        "are, -2 - 2 (default 0: none). Over 0 lifts what is pale without overdoing what is "
+                        "already strong, as raising the saturation does; under 0 takes colour away, from "
+                        "the dull parts first")
     p.add_argument("--background-loop", choices=["repeat", "pingpong"], default="repeat",
                    help="how a --background video goes on when it ends: repeat (default: from its start again, "
                         "for a video made to loop) or pingpong (backwards and forwards, never a jump)")

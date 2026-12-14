@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.109, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.110, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -292,6 +292,7 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--cover-fade SECONDS` | with `repeat`: crossfades the video's last seconds into its first, hiding the jump of a video that does not loop by itself; the loop gets that much shorter (default 0) |
 | `--background FILE` | a picture or video of its own for the background, in place of the cover's: a video plays looped behind everything at its own length, whatever the cover is, and one in the frame's shape (16:9) fills it as it is. It gets the background's look, as much as the next two say |
 | `--background-blur PX`, `--background-darken N` | how much the background is blurred (px at 1080p, 0 - 100, default 40) and darkened, its colours a little deeper with it (0 - 1, default 0.28). Both 0: the picture or video as it is, sharp; the cover's too |
+| `--background-saturation N`, `--background-vibrance N` | how strong the background's colours are. Saturation takes all of them alike, 0 (grey) - 3 times (default 1: under 1 paler, over 1 stronger). Vibrance, -2 - 2 (default 0), takes the dull colours more than the strong: over 0 it lifts what is pale without overdoing what is already strong, under 0 it takes colour away from the dull parts first. The two together: saturation down and vibrance up keeps the picture's strong colours and quietens the rest. In the GUI "Saturation" and "Vibrance" in Background. Needs ffmpeg 4.1 or newer for the vibrance |
 | `--background-loop repeat\|pingpong`, `--background-fade SECONDS` | how a `--background` video goes on at its end, as `--cover-loop` and `--cover-fade` for the cover's |
 | `--still-background [SECONDS]` | the background is one still frame of its video, the cover's or `--background`'s (the one at SECONDS, default the first), while the cover plays: calmer behind the lyrics, and faster to render |
 | `--background-x`, `--background-y` | which part of its picture (the cover, or `--background`) the background is cut from: 0 the left or top end, 0.5 the middle (default), 1 the right or bottom end. There is room to move only where the cover is larger than the frame: up and down for a square cover in a 16:9 frame, both ways with a zoom |
