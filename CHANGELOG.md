@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.124 (2026-12-14)
+
+- `mvg_cost.py`: what each part of a render costs on the machine it runs on. Given a render's
+  arguments it renders a short stretch as it is and again with each effect, each spectrum, the
+  PNG frames and the number of workers changed one at a time, and prints a frame's time and the
+  frames a second for each.
+
 ## 0.9.123 (2026-12-14)
 
 - More workers by default where the GPU encodes: three for every four CPU threads, not one for

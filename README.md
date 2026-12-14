@@ -15,11 +15,13 @@ Scripts, Python stdlib only:
   preview, thumbnail and rendering
 - `mvg_poster.py` + `mvg_poster.html`  the YouTube thumbnail of a song: cover, title in large type and the
   creator's picture, 1280x720 under 2 MB
+- `mvg_cost.py`  what each effect of a render costs on this machine: a stretch rendered as it is and
+  with one thing left out at a time
 - `mvg_song.py`  fetch a song from its Mureka link: song.json, lyrics.lrc, cover, audio
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.123, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.124, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -635,6 +637,14 @@ the bottleneck. So:
   container's filesystem on disk, which can hold the whole render to a few frames a second whatever
   the number of workers. The render warns when it sees that, and the `processor:` line ends with
   where the files are.
+- **What holds a render up on this machine**: `python3 mvg_cost.py <the render's arguments>` (the
+  GUI shows them as its command) renders ten seconds from 1:00 of the song as it is, then once
+  more for every effect and spectrum it has with that one left out, with JPEG frames, and with
+  fewer and more workers, and tells each time how long a frame took, the frames a second that
+  comes to, and the threads kept busy. The same effect can be next to free on one machine and
+  half the time on another (Chromium draws in software: another processor, another Chromium
+  build). `--cost-at SECONDS` and `--cost-seconds N` choose the stretch; the last row is the render
+  as it is once more, for how much two runs of the same differ.
 - A frame's picture is handed to the encoder while Chromium is already at work on the next frame.
   And where a frame is drawn in one go (a still cover and background), it is drawn in the same
   round of Chromium's painting as its picture is made in: asked for a picture, Chromium paints the
