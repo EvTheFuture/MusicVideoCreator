@@ -11,7 +11,7 @@ Versions: the third number goes up by one with each new feature.
   lights are now blurred here, only when they change, at a size that goes by the blur (a blur of
   28 px on a picture a quarter the size), and drawn in the wave's shape; the moving background's
   blur behind the wave is made the same way. The picture is the same to the eye (a level or two
-  of 255 apart, six at most on the frames compared).
+  of 255 apart, eight at most on the frames compared).
 - The blur behind the wave now fades in with the wave at the title card's end. It came all at once
   when the card was over.
 
