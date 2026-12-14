@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.111 (2026-12-14)
+
+- GUI: the settings stand in sets. Within every group and every part of a group, the settings
+  that belong together stand together, with a faint line between one set and the next: the
+  background's look, its colours, the part of it shown and its video; the fog's shape, its look,
+  how the lights show through, and each end of its path; a drum's sizes and its colours; each
+  pair of the beat lights' boxes; and so on through all of them. A few settings moved to stand
+  with their own: the spores' blur by their brightness, the large spectrum's bar width by its
+  bars, the notes' opacity by their sensitivity. A line is only drawn between settings that
+  are showing.
+
 ## 0.9.110 (2026-12-14)
 
 - Background: `--background-saturation` and `--background-vibrance` make its colours stronger or

@@ -352,10 +352,11 @@ PARTS.update({_dest: "Cover pulse" for _dest in ("no_pulse", "pulse", "pulse_siz
 PARTS.update({_dest: "Living lights" for _dest in (
     "living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow", "living_lights_cool",
     "living_lights_warm", "living_lights_sensitivity", "living_lights_fade")})
-FOG_DESTS = (["fog_on", "fog_amount", "fog_turbulence", "fog_soft", "fog_opacity", "fog_travel", "fog_color",
-              "fog_behind_lights",
-              "fog_lights_soft", "fog_lights_reach"]
-             + ["fog_" + _what for _what in FOG_PATH] + ["fog_cover_" + _what for _what in FOG_PATH])
+FOG_SETS = ([["fog_on"], ["fog_amount", "fog_turbulence", "fog_soft"], ["fog_opacity", "fog_color", "fog_travel"],
+             ["fog_behind_lights", "fog_lights_soft", "fog_lights_reach"]]
+            + [[_lead + _what for _what in FOG_PATH if _what.startswith(_end)]
+               for _lead in ("fog_", "fog_cover_") for _end in ("from", "to", "bend")])
+FOG_DESTS = [_dest for _set in FOG_SETS for _dest in _set]
 PARTS.update({_dest: "Fog" for _dest in FOG_DESTS})
 PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores_size", "spores_opacity",
                                            "spores_life", "spores_rise", "spores_drift", "spores_push",
@@ -377,63 +378,89 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
     "beats_gravity_spread", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
     "beats_random_to_x", "beats_random_to_y")})
 
-GROUPS = [
-    ("Cover", None, ["cover_aspect", "cover_x", "cover_y", "cover_zoom", "cover_size", "cover_width", "cover_right", "cover_down", "cover_shadow",
-                     "cover_shadow_size", "cover_shadow_y", "cover_loop", "cover_fade"]),
-    ("Background", None, ["background_blur", "background_darken", "background_opacity", "background_saturation",
-                          "background_vibrance", "background_color",
-                          "background_loop", "background_fade", "still_background", "background_x", "background_y",
-                          "background_zoom"]),
-    ("Background effects", None, ["fx", "fx_speed", "fx_over_text", "fx_over_spectrum", "stars_react", "stars_count", "stars_size", "stars_size_random",
-                                  "stars_opacity", "stars_trail", "stars_trail_fade", "stars_shape", "stars_x",
-                                  "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc",
-                                  "stars_direction", "stars_color_1",
-                                  "stars_color_2", "stars_color_mix", "stars_color_random", "spores_on", "spores_count",
-                                  "spores_size", "spores_opacity", "spores_life", "spores_rise", "spores_drift",
-                                  "spores_push", "spores_blur"] + FOG_DESTS + [
-                                  "glow", "glow_react", "glow_smooth",
-                                  "glow_opacity", "glow_size", "glow_colors", "glow_color", "glow_color_2", "glow_color_3",
-                                  "glow_color_4", "glow_turn", "no_pulse", "pulse", "pulse_size", "pulse_on",
-                                  "pulse_sensitivity", "pulse_smooth", "living_lights", "living_lights_on",
-                                  "living_lights_strength", "living_lights_reach", "living_lights_glow",
-                                  "living_lights_cool", "living_lights_warm", "living_lights_sensitivity",
-                                  "living_lights_fade", "living_lights_mask"]),
-    ("Title and lyrics", None, ["title", "artist", "title_x", "title_y", "artist_x", "artist_y", "avatar_mirror", "no_lyrics", "lyric_size",
-                                "font", "panel",
-                                "drum", "ahead", "fit_min", "keep_semicolons", "lyrics_offset", "bpm"]),
-    ("Record", panel_is("vinyl"), ["vinyl_rpm", "vinyl_warp", "vinyl_size", "vinyl_x", "vinyl_y"]),
-    ("Large spectrum", panel_is("visualizer"), ["viz_style", "viz_width", "viz_height", "viz_x", "viz_y", "viz_bar",
-                                               "viz_color_1", "viz_color_2", "viz_opacity"]),
-    ("Music notes", NOTES, ["notes_sensitivity", "notes_travel", "notes_wave", "notes_opacity", "notes_early", "notes_pop", "notes_depth_start",
-                            "notes_depth_middle", "notes_depth"]),
-    ("Beat lights", None, ["beats", "notes_no_rhythm", "beats_kinds", "beats_after_intro", "beats_opacity",
-                           "beats_strength", "beats_size", "beats_life", "beats_depth"]
-                    + [name for k in ("kick", "snare", "hat") for name in LIGHT_KIND[k]]
-                    + ["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2",
-                       "beats_no_boxes", "beats_pairs", "beats_box_kinds", "beats_from_box", "beats_from_point",
-                       "beats_to_box", "beats_to_point", "beats_gravity", "beats_gravity_ground"]
-                    + ["beats_%d_%s" % (n, what) for n in (2, 3, 4)
-                       for what in ("kinds", "from_box", "from_point", "to_box", "to_point", "gravity",
-                                    "gravity_ground")]
-                    + ["beats_gravity_throw", "beats_gravity_spread", "beats_follow", "beats_life_distance", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y",
-                       "beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]),
-    ("Words", panel_is("words"), ["words", "words_every"]),
-    ("Opening and end", None, ["no_intro", "intro", "intro_length", "fade_in", "fade_out"]),
-    ("Time", None, ["time", "time_position", "time_size", "time_x", "time_y"]),
-    ("Elapsed time", when([("time", "has", "elapsed")]), ["elapsed_position", "elapsed_align", "elapsed_x",
-                                                           "elapsed_y", "elapsed_size"]),
-    ("Remaining time", when([("time", "has", "remaining")]), ["remaining_position", "remaining_align", "remaining_x",
-                                                               "remaining_y", "remaining_size"]),
-    ("Total time", when([("time", "has", "total")]), ["total_position", "total_align", "total_x", "total_y",
-                                                       "total_size"]),
-    ("Spectrum", None, ["spectrum", "spectrum_opacity", "spectrum_color", "bands", "gain", "smooth"]),
-    ("Ring", when([("spectrum", "has", "ring")]), ["ring_from", "ring_mirror", "ring_length", "ring_rest",
-                                                   "ring_offset", "ring_depth", "ring_shadow"]),
-    ("Wave", when([("spectrum", "has", "wave")]), ["wave_height", "wave_opacity", "wave_progress", "no_wave_head",
-                                                   "wave_head_width", "wave_head_opacity", "wave_head_height",
-                                                   "wave_head_color"]),
-    ("Video file", None, ["size", "fps", "quality", "codec", "bits", "encoder", "jobs"]),
+# The settings of each group, in the order they are shown and in the sets
+# that belong together: the page draws a faint line between one set and
+# the next, so a long group reads as a few short ones. (Group, the rule it
+# is shown by, its sets)
+GROUP_SETS = [
+    ("Cover", None, [["cover_aspect", "cover_x", "cover_y", "cover_zoom"],
+                     ["cover_size", "cover_width", "cover_right", "cover_down"],
+                     ["cover_shadow", "cover_shadow_size", "cover_shadow_y"],
+                     ["cover_loop", "cover_fade"]]),
+    ("Background", None, [["background_blur", "background_darken", "background_opacity"],
+                          ["background_saturation", "background_vibrance", "background_color"],
+                          ["background_x", "background_y", "background_zoom"],
+                          ["background_loop", "background_fade", "still_background"]]),
+    ("Background effects", None, [
+        ["fx", "fx_speed", "fx_over_text", "fx_over_spectrum"],
+        ["stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity"],
+        ["stars_trail", "stars_trail_fade", "stars_shape"],
+        ["stars_x", "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction"],
+        ["stars_color_1", "stars_color_2", "stars_color_mix", "stars_color_random"],
+        ["spores_on"],
+        ["spores_count", "spores_size", "spores_opacity", "spores_blur"],
+        ["spores_life", "spores_rise", "spores_drift", "spores_push"]] + FOG_SETS + [
+        ["glow", "glow_react", "glow_smooth", "glow_opacity", "glow_size"],
+        ["glow_colors", "glow_color", "glow_color_2", "glow_color_3", "glow_color_4", "glow_turn"],
+        ["no_pulse", "pulse", "pulse_size", "pulse_on", "pulse_sensitivity", "pulse_smooth"],
+        ["living_lights"],
+        ["living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow"],
+        ["living_lights_cool", "living_lights_warm", "living_lights_sensitivity", "living_lights_fade",
+         "living_lights_mask"]]),
+    ("Title and lyrics", None, [["title", "artist"],
+                                ["title_x", "title_y", "artist_x", "artist_y", "avatar_mirror"],
+                                ["no_lyrics", "lyric_size", "font", "panel"],
+                                ["drum", "ahead", "fit_min", "keep_semicolons"],
+                                ["lyrics_offset", "bpm"]]),
+    ("Record", panel_is("vinyl"), [["vinyl_rpm", "vinyl_warp"], ["vinyl_size", "vinyl_x", "vinyl_y"]]),
+    ("Large spectrum", panel_is("visualizer"), [["viz_style", "viz_bar"],
+                                               ["viz_width", "viz_height", "viz_x", "viz_y"],
+                                               ["viz_color_1", "viz_color_2", "viz_opacity"]]),
+    ("Music notes", NOTES, [["notes_sensitivity", "notes_opacity"],
+                            ["notes_travel", "notes_early", "notes_pop"],
+                            ["notes_wave", "notes_depth_start", "notes_depth_middle", "notes_depth"]]),
+    ("Beat lights", None, [
+        ["beats", "notes_no_rhythm", "beats_kinds", "beats_after_intro"],
+        ["beats_opacity", "beats_strength", "beats_size"],
+        ["beats_life", "beats_depth"]]
+        + [_set for k in ("kick", "snare", "hat") for _set in (LIGHT_KIND[k][:3], LIGHT_KIND[k][3:])]
+        + [["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2"],
+           ["beats_no_boxes", "beats_pairs"],
+           ["beats_box_kinds", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
+            "beats_gravity", "beats_gravity_ground"]]
+        + [["beats_%d_%s" % (n, what) for what in ("kinds", "from_box", "from_point", "to_box", "to_point",
+                                                   "gravity", "gravity_ground")] for n in (2, 3, 4)]
+        + [["beats_gravity_throw", "beats_gravity_spread"],
+           ["beats_follow", "beats_life_distance"],
+           ["beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y"],
+           ["beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]]),
+    ("Words", panel_is("words"), [["words", "words_every"]]),
+    ("Opening and end", None, [["no_intro", "intro", "intro_length"], ["fade_in", "fade_out"]]),
+    ("Time", None, [["time", "time_position", "time_size"], ["time_x", "time_y"]]),
+    ("Elapsed time", when([("time", "has", "elapsed")]), [["elapsed_position", "elapsed_align"],
+                                                           ["elapsed_x", "elapsed_y", "elapsed_size"]]),
+    ("Remaining time", when([("time", "has", "remaining")]), [["remaining_position", "remaining_align"],
+                                                               ["remaining_x", "remaining_y", "remaining_size"]]),
+    ("Total time", when([("time", "has", "total")]), [["total_position", "total_align"],
+                                                       ["total_x", "total_y", "total_size"]]),
+    ("Spectrum", None, [["spectrum", "spectrum_opacity", "spectrum_color"], ["bands", "gain", "smooth"]]),
+    ("Ring", when([("spectrum", "has", "ring")]), [["ring_from", "ring_mirror"],
+                                                   ["ring_length", "ring_rest", "ring_offset"],
+                                                   ["ring_depth", "ring_shadow"]]),
+    ("Wave", when([("spectrum", "has", "wave")]), [["wave_height", "wave_opacity"],
+                                                   ["wave_progress", "no_wave_head", "wave_head_width",
+                                                    "wave_head_opacity", "wave_head_height", "wave_head_color"]]),
+    ("Video file", None, [["size", "fps"], ["quality", "codec", "bits", "encoder"], ["jobs"]]),
+    ("Advanced", None, [["gpu", "vaapi_device"], ["chrome", "no_sandbox"], ["preset", "crf", "qp"]]),
 ]
+
+# Each group's settings in one row, for the order; and the settings a new
+# set starts with, before which the line is drawn. (Advanced is where a
+# setting in no group goes: it is the last group the page shows, by a
+# rule of its own, and has its place here only for its sets)
+GROUPS = [(_name, _rule, [_dest for _set in _sets for _dest in _set])
+          for _name, _rule, _sets in GROUP_SETS if _name != "Advanced"]
+CUTS = {_set[0] for _name, _rule, _sets in GROUP_SETS for _set in _sets[1:]}
 
 # Sliders: lowest, highest and step
 RANGES = {
@@ -653,7 +680,7 @@ def make_schema():
     its choices, default, range, name, group and help."""
 
     grouped = {dest: name for name, _, dests in GROUPS for dest in dests}
-    order = {dest: n for n, dest in enumerate(d for _, _, dests in GROUPS for d in dests)}
+    order = {dest: n for n, dest in enumerate(d for _, _, sets in GROUP_SETS for part in sets for d in part)}
     out = []
 
     for a in mvg_drum.build_parser()._actions:
@@ -665,7 +692,7 @@ def make_schema():
         item = {"dest": a.dest, "flag": flags[0], "help": " ".join((a.help or "").split()),
                 "label": LABELS.get(a.dest, a.dest.replace("_", " ").capitalize()),
                 "group": grouped.get(a.dest, "Advanced"), "perSong": a.dest in PER_SONG, "when": SHOWN.get(a.dest),
-                "part": PARTS.get(a.dest, ""), "unseen": a.dest in UNSEEN,
+                "part": PARTS.get(a.dest, ""), "unseen": a.dest in UNSEEN, "cut": a.dest in CUTS,
                 "unit": UNITS.get(a.dest, "")}
 
         if isinstance(a, argparse._StoreTrueAction):

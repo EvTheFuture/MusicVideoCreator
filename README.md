@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.110, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.111, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -179,7 +179,8 @@ always the current one.
   Stop, the rendered videos to watch, and the command line that does the same. "Render video" at
   the top of the song starts a render as this tab has it set and shows the tab.
 - **Settings** on the right: every option of `mvg_drum.py`, read from its own parser, in groups,
-  with a search field. Only settings that have an effect as the others are set are shown: the
+  with a search field. Within a group the settings that belong together stand together, with a
+  faint line between one such set and the next. Only settings that have an effect as the others are set are shown: the
   lyrics' settings only with the lyrics shown (the Lyrics switch in Title and lyrics, for a song
   with timed lyrics), Instead of lyrics only without them, the record's, the notes' and the beat
   lights' or the words' only with those chosen there, a cover video's only with

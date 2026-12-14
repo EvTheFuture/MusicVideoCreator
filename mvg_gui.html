@@ -2271,6 +2271,24 @@ dialog p {
     display: none;
 }
 
+/* Settings that belong together stand together: a faint line, with a
+   little room, before the first of each set (see cutRows) */
+.row.cut {
+    position: relative;
+    margin-top: 7px;
+    padding-top: 9px;
+}
+
+.row.cut::before {
+    content: "";
+    position: absolute;
+    left: 28px;
+    right: 14px;
+    top: 0;
+    border-top: 1px solid var(--line);
+    opacity: 0.75;
+}
+
 .row {
     display: grid;
     grid-template-columns: 10px minmax(0, 5fr) minmax(0, 7fr) 22px;
@@ -9213,11 +9231,53 @@ function filterRows() {
     bandGroups();
 }
 
+// The lines between the sets of settings that belong together: before the
+// first setting showing of each set but the first in its group or part.
+// Worked out from what is showing, so a set all of whose settings are left
+// out leaves no line behind and two lines never meet. A part of a group
+// has its own heading and frame: the settings after it start anew
+function cutRows() {
+
+    for (const rows of document.querySelectorAll(".group > .rows, .subgroup > .partRows")) {
+        let before = false;
+        let wanted = false;
+
+        for (const el of rows.children) {
+
+            if (el.classList.contains("subgroup")) {
+
+                if (!el.hidden && !el.classList.contains("notNow")) {
+                    before = true;
+                    wanted = true;
+                }
+
+                continue;
+            }
+
+            if (!el.classList.contains("row")) {
+                continue;
+            }
+
+            wanted = wanted || !!S.byDest[el.dataset.dest].cut;
+
+            if (el.hidden || el.classList.contains("notNow")) {
+                el.classList.remove("cut");
+                continue;
+            }
+
+            el.classList.toggle("cut", wanted && before);
+            before = true;
+            wanted = false;
+        }
+    }
+}
+
 // Every second of the groups showing is the lighter one, also when a search
 // or the panel chosen has left some out
 function bandGroups() {
 
     let n = 0;
+    cutRows();
 
     for (const group of document.querySelectorAll(".group")) {
 
