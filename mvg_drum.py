@@ -254,12 +254,23 @@ class Cdp:
             if b0 & 0x80:
                 return out
 
+    def begin(self, method, **params):
+        """Send a command without waiting for its result: the number to ask
+        for the result by (end, or shot_end for a picture). For work the
+        browser can do while something else is done here."""
+
+        self.next_id += 1
+        self._send(json.dumps({"id": self.next_id, "method": method, "params": params}))
+
+        return self.next_id
+
     def call(self, method, **params):
         """Send a command and wait for its result, skipping events."""
 
-        self.next_id += 1
-        my = self.next_id
-        self._send(json.dumps({"id": my, "method": method, "params": params}))
+        return self.end(self.begin(method, **params), method)
+
+    def end(self, my, method):
+        """Wait for the result of a command sent with begin."""
 
         while True:
             msg = json.loads(self._recv())
@@ -285,9 +296,11 @@ class Cdp:
         runs one worker's thread only, so with many workers it is what
         they would end up waiting for each other on."""
 
-        self.next_id += 1
-        my = self.next_id
-        self._send(json.dumps({"id": my, "method": "Page.captureScreenshot", "params": params}))
+        return self.shot_end(self.begin("Page.captureScreenshot", **params))
+
+    def shot_end(self, my):
+        """The picture of a Page.captureScreenshot sent with begin."""
+
         head = b'{"id":%d,"result":{"data":"' % my
 
         while True:
@@ -312,7 +325,17 @@ class Cdp:
     def eval(self, expr):
         """Evaluate an expression in the page, awaiting promises."""
 
-        res = self.call("Runtime.evaluate", expression=expr, awaitPromise=True, returnByValue=True)
+        return self.eval_end(self.eval_begin(expr))
+
+    def eval_begin(self, expr):
+        """Start evaluating an expression in the page: see begin."""
+
+        return self.begin("Runtime.evaluate", expression=expr, awaitPromise=True, returnByValue=True)
+
+    def eval_end(self, my):
+        """The value of an expression started with eval_begin."""
+
+        res = self.end(my, "Runtime.evaluate")
 
         if "exceptionDetails" in res:
             raise RuntimeError("page error: %s" % json.dumps(res["exceptionDetails"])[:800])
@@ -2433,28 +2456,89 @@ def render_try(n, i0, i1, ctx, attempt=1):
         clock = time.perf_counter
         spent["ready"] = clock() - began
 
+        # A frame's picture is handed to the encoder while the browser is
+        # already at work on the next frame, so the two do not wait for each
+        # other. Where a frame is drawn in one go (no video's pictures to
+        # wait for) the page is only told which frame comes (arm) and draws
+        # it in the round of painting that asking for the picture brings
+        # about: Chromium then paints the page and puts it together once
+        # less for every frame than when the frame is drawn first and the
+        # picture asked for after (see arm in the page for why no picture
+        # can be of the frame before). arm says if the frame before failed
+        armed = bool(cdp.eval("armable"))
+        held = None
+
+        def hand_over():
+            """The picture held to the encoder, which is waited for here
+            while it has not taken the frames before."""
+
+            try:
+                enc.stdin.write(held)
+            except OSError as err:
+                raise EncoderStopped("the encoder (ffmpeg) stopped", spent["frames"]) from err
+
+            spent["frames"] += 1
+            ctx["tick"]()
+
         for i in range(i0, i1):
 
             if ctx["stop"].is_set():
                 return
 
             t0 = clock()
-            cdp.eval("frameAt(%d)" % i)
+
+            if armed:
+                failed = cdp.eval("arm(%d)" % i)
+
+                # This Chromium paints no rounds for the page to draw in:
+                # the frames are drawn first and their pictures asked for
+                # after, as slow as that is
+                if failed == "no rounds":
+                    armed = False
+                elif failed:
+                    raise RuntimeError("page error: %s" % failed[:800])
+
+            if armed:
+                asked = cdp.begin("Page.captureScreenshot", optimizeForSpeed=True, **kind)
+            else:
+                asked = cdp.eval_begin("frameAt(%d)" % i)
+
             t1 = clock()
-            shot = cdp.shot(optimizeForSpeed=True, **kind)
+
+            if held is not None:
+                hand_over()
+
             t2 = clock()
 
-            # Waits here while the encoder has not taken the frames before
-            try:
-                enc.stdin.write(shot)
-            except OSError as err:
-                raise EncoderStopped("the encoder (ffmpeg) stopped", spent["frames"]) from err
+            if armed:
+                held = cdp.shot_end(asked)
+                t3 = t2
+            else:
+                cdp.eval_end(asked)
+                t3 = clock()
+                held = cdp.shot(optimizeForSpeed=True, **kind)
 
-            spent["draw"] += t1 - t0
-            spent["shot"] += t2 - t1
-            spent["encode"] += clock() - t2
-            spent["frames"] += 1
-            ctx["tick"]()
+            t4 = clock()
+            spent["draw"] += t3 - t2
+            spent["shot"] += t1 - t0 + t4 - t3
+            spent["encode"] += t2 - t1
+
+        if held is not None:
+
+            # The last frame armed: drawn without an error?
+            failed = cdp.eval("arm(-1)")
+
+            if failed:
+                raise RuntimeError("page error: %s" % failed[:800])
+
+            # An armed frame's drawing is part of the wait for its picture:
+            # told apart by the page's own count of it
+            drawn = min(spent["shot"], cdp.eval("armSpent()") / 1000)
+            spent["draw"] += drawn
+            spent["shot"] -= drawn
+            t0 = clock()
+            hand_over()
+            spent["encode"] += clock() - t0
 
         t0 = clock()
 
@@ -2518,7 +2602,9 @@ def spent_line(spent):
     start on its frames, and then per frame the drawing (the page's
     scripts), the capturing (Chromium painting the page and handing over the
     picture) and the encoding (waiting for ffmpeg to take it: long only
-    when the encoder is what holds the render up)."""
+    when the encoder is what holds the render up). The three add up to a
+    frame's time, though the work overlaps: the encoder is given a picture
+    while the next is being made."""
 
     frames = max(1, sum(s["frames"] for s in spent))
     ready = [s["ready"] for s in spent] or [0.0]

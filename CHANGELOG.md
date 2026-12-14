@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.120 (2026-12-14)
+
+- Rendering is quicker with the same pictures. A frame's picture is handed to the encoder while
+  Chromium works on the next frame, and with a still cover and background a frame is drawn in the
+  round of painting its picture is made in, so Chromium puts the page together twice for a frame
+  where it did so three times. About a tenth less time for a frame with many effects on two
+  cores; the frames are the same byte for byte (checked over 300 frames, also with the machine
+  under load). The time line after a render counts the drawing by the page's own clock there.
+
 ## 0.9.119 (2026-12-14)
 
 - Title card: the background can have colours of its own under it. `--intro-saturation` and

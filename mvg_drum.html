@@ -6044,6 +6044,94 @@ window.frameAt = function (i) {
     return frame(frameMs(i));
 };
 
+// A frame drawn in the same round of the browser's painting as the page's
+// picture is made in. Asked for a picture (Page.captureScreenshot),
+// Chromium paints the page again and puts it together twice, the second
+// time to copy it. A frame drawn before that, as frameAt does, has been
+// painted and put together once already by then, for nobody: a third of
+// that work. arm(i) only says which frame comes, and the frame is drawn at
+// the start of a round (requestAnimationFrame) that is also the one the
+// picture's asking brings about.
+// Which round, so that no picture can be of the frame before: the first
+// round after arm comes at once, and arm answers in it, having drawn
+// nothing. The renderer asks for the picture when it has that answer, so
+// the round the asking brings about is the next at the earliest, and the
+// next is the one the frame is drawn in. Asked later than that, the
+// picture is made in a round of its own, as it was: slower, and the same
+// picture.
+// Only where a frame is drawn in one go (armable): with a video's
+// pictures to wait for, the round would be over before the frame is done.
+// arm answers with what went wrong with the frame armed before, "" for
+// nothing: an error in its drawing, or that it was never drawn. arm(-1)
+// arms nothing and only answers that. And with "no rounds" where the
+// browser starts no round of painting within a second (a page it takes
+// for hidden gets none): nothing is armed then, and the renderer draws
+// this frame and the rest with frameAt
+const armable = !loop && !backLoop;
+let armedFrame = -1;
+let armedDrawn = -1;
+let armedError = "";
+let armedMs = 0;
+let armedTurn = 0;
+
+window.arm = function (i) {
+
+    let failed = armedError;
+
+    if (!failed && armedFrame >= 0 && armedDrawn !== armedFrame) {
+        failed = "frame " + armedFrame + " was not drawn before its picture was taken";
+    }
+
+    armedError = "";
+    armedFrame = -1;
+
+    if (i < 0 || failed) {
+        return failed;
+    }
+
+    // What is asked for in the rounds to come is only done while this is
+    // still the frame armed: not after the wait for a round was given up
+    armedTurn++;
+    const turn = armedTurn;
+
+    return new Promise(function (answer) {
+        const late = setTimeout(function () {
+            armedTurn++;
+            answer("no rounds");
+        }, 1000);
+
+        requestAnimationFrame(function () {
+
+            if (turn !== armedTurn) {
+                return;
+            }
+
+            clearTimeout(late);
+            armedFrame = i;
+
+            requestAnimationFrame(function () {
+                const began = Date.now();
+
+                // (not awaited, as nothing in it waits: what it throws
+                // comes as a failed promise all the same, noted before
+                // the round is over)
+                frame(frameMs(i)).catch(function (err) {
+                    armedError = String((err && err.stack) || err);
+                });
+                armedDrawn = i;
+                armedMs += Date.now() - began;
+            });
+            answer("");
+        });
+    });
+};
+
+// How long the armed frames' drawing took together, ms
+window.armSpent = function () {
+
+    return armedMs;
+};
+
 // A worker starting at frame i0 runs every earlier frame first: state only
 // for most, fully drawn for the last 2 s so drum rolls and pulses are where
 // a straight render would have them. Its frames then match exactly
