@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.127 (2026-12-14)
+
+- `mvg_cost.py` also tries the render with Chromium drawing on the GPU (`--gpu`), and tells what
+  it drew with in the end.
+
 ## 0.9.126 (2026-12-14)
 
 - The blur behind the wave is many times cheaper. It was left to the browser (a pane with

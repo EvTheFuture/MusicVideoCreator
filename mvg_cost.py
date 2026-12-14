@@ -97,6 +97,11 @@ def variants(opts, workers):
     if opts.quality == "max":
         tried.append(("frames as JPEG, not PNG (quality high)", {"quality"}, ["--quality=high"]))
 
+    # What draws: the row says what Chromium drew with in the end, as it
+    # falls back to software where it finds no GPU to use
+    if not opts.gpu:
+        tried.append(("Chromium drawing on the GPU", set(), ["--gpu"]))
+
     # Workers: half of what the render has, half as many again, and as many
     # as the threads that may be used, to see which way the number should go
     cpus = int(mvg_drum.usable_cpus())
@@ -141,13 +146,20 @@ def render(name, argv, at, seconds, out):
     took = re.search(r"time per frame: (\d+) ms drawing, (\d+) ms capturing, (\d+) ms encoding", said)
     workers = re.search(r"starting (\d+) Chromium worker", said)
     busy = re.search(r"processor: ([\d.]+ of \d+) threads busy", said)
+    drew = re.search(r"drawing: (.*?), quality ", said)
 
     if proc.returncode != 0 or not took or not workers:
         lines = [line for line in said.splitlines() if line.strip()]
 
         return None, 0, "", lines[-1][:200] if lines else "nothing said"
 
-    return sum(int(v) for v in took.groups()), int(workers.group(1)), busy.group(1) if busy else "", ""
+    told = busy.group(1) if busy else ""
+
+    # (with what, where the row is about that)
+    if "--gpu" in argv and drew:
+        told += "   drew with: " + drew.group(1)[:60]
+
+    return sum(int(v) for v in took.groups()), int(workers.group(1)), told, ""
 
 
 def main(argv=None):
