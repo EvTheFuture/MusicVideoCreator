@@ -98,9 +98,12 @@ def variants(opts, workers):
         tried.append(("frames as JPEG, not PNG (quality high)", {"quality"}, ["--quality=high"]))
 
     # What draws: the row says what Chromium drew with in the end, as it
-    # falls back to software where it finds no GPU to use
-    if not opts.gpu:
-        tried.append(("Chromium drawing on the GPU", set(), ["--gpu"]))
+    # falls back to software where it finds no GPU to use. Both ways to
+    # the GPU, as they differ in what of the drawing ends up there
+    for api, name in (("vulkan", "Vulkan"), ("gl", "OpenGL")):
+
+        if not opts.gpu or opts.gpu_api != api:
+            tried.append(("Chromium drawing on the GPU, %s" % name, {"gpu_api"}, ["--gpu", "--gpu-api=%s" % api]))
 
     # Workers: half of what the render has, half as many again, and as many
     # as the threads that may be used, to see which way the number should go

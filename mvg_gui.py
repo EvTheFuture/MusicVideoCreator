@@ -275,6 +275,7 @@ for _dest in ("spores_on", "spores_count", "spores_size", "spores_opacity", "spo
     SHOWN[_dest] = when([("fx", "has", "spores")])
 
 # How blurred the background's motes are: where there are any
+SHOWN["gpu_api"] = when([("gpu", "on", None)])
 SHOWN["spores_blur"] = when([("fx", "has", "spores"), ("spores_on", "has", "background")])
 
 SHOWN["living_lights_sensitivity"] = when(
@@ -481,7 +482,7 @@ GROUP_SETS = [
                                                    ["wave_progress", "wave_progress_blur", "no_wave_head", "wave_head_width",
                                                     "wave_head_opacity", "wave_head_height", "wave_head_color"]]),
     ("Video file", None, [["size", "fps"], ["quality", "codec", "bits", "encoder"], ["jobs"]]),
-    ("Advanced", None, [["gpu", "vaapi_device"], ["chrome", "no_sandbox"], ["preset", "crf", "qp"]]),
+    ("Advanced", None, [["gpu", "gpu_api", "vaapi_device"], ["chrome", "no_sandbox"], ["preset", "crf", "qp"]]),
 ]
 
 # Each group's settings in one row, for the order; and the settings a new
@@ -600,7 +601,7 @@ LABELS = {
     "wave_head_height": "End line, height", "wave_head_color": "End line, colour", "size": "Frame size", "fps": "Frames per second", "quality": "Quality",
     "codec": "Codec", "bits": "Colour depth", "encoder": "Encoder", "jobs": "Parallel workers",
     "preset": "Encoder preset", "crf": "CRF", "qp": "QP", "vaapi_device": "VAAPI device",
-    "chrome": "Chromium binary", "no_sandbox": "Chromium without sandbox", "gpu": "Chromium draws on the GPU",
+    "chrome": "Chromium binary", "no_sandbox": "Chromium without sandbox", "gpu": "Chromium draws on the GPU", "gpu_api": "GPU through",
 }
 
 # The pairs of boxes after the first: named by their number

@@ -394,7 +394,9 @@ def shm_in_memory(together, width, height):
 
 def start_chrome(binary, width, height, profile, log, no_sandbox=False, gpu=False, extra=(), together=1):
     """Start headless Chromium and return the process and the page's
-    websocket. together: how many are run at a time, this one counted."""
+    websocket. gpu: nothing for drawing in software, else the way to the
+    GPU ("gl" or "vulkan", see gpu_way). together: how many are run at a
+    time, this one counted."""
 
     args = [binary, "--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile,
             "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
@@ -407,10 +409,18 @@ def start_chrome(binary, width, height, profile, log, no_sandbox=False, gpu=Fals
         args.append("--disable-dev-shm-usage")
 
     # Software compositing by default: headless needs no GPU, and the drum's
-    # 3D CSS renders the same in software. With gpu, Vulkan through ANGLE,
-    # the way Chromium's docs name for headless Linux without X11 (Mesa RADV
-    # on AMD): no surface extension, copies instead of a swapchain
-    if gpu:
+    # 3D CSS renders the same in software. With gpu, one of two ways there.
+    # "gl": ANGLE on the system's OpenGL through EGL (Mesa radeonsi on AMD).
+    # Headless Chromium then also puts the page together on the GPU, which
+    # is where a frame's time goes. Anything else that is set: Vulkan
+    # through ANGLE, the way Chromium's docs name for headless Linux without
+    # X11 (Mesa RADV on AMD): no surface extension, copies instead of a
+    # swapchain. Seen with that one: canvases and raster on the GPU, the
+    # page still put together in software (no surface to present to), and
+    # so no frame the sooner
+    if gpu == "gl":
+        args += ["--enable-gpu", "--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
+    elif gpu:
         args += ["--enable-gpu", "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface",
                  "--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
     else:
@@ -456,6 +466,44 @@ def start_chrome(binary, width, height, profile, log, no_sandbox=False, gpu=Fals
 
     proc.kill()
     sys.exit("No page target in Chromium")
+
+
+def gpu_way(opts):
+    """The way Chromium is to take to the GPU for start_chrome: "" (it
+    draws in software), "vulkan" or "gl"."""
+
+    return opts.gpu_api if opts.gpu else ""
+
+
+def gpu_complaints(log_path, most=4):
+    """What Chromium's log holds against its GPU: its error lines about
+    the GPU process, the drivers and the compositor, without their stamps
+    and each once, the first few. For telling why the GPU was asked for and
+    the page is still put together in software."""
+
+    found = []
+
+    try:
+
+        with open(log_path, encoding="utf-8", errors="replace") as fh:
+
+            for line in fh:
+                hit = re.match(r"\[[^\]]*:ERROR:([^\]]*)\]\s*(.*)", line.strip())
+
+                if not hit or not re.search(r"(?i)gpu|viz|vulkan|egl|skia|angle|compos|ozone|gl_|/gl/", line):
+                    continue
+
+                said = hit.group(2)[:200]
+
+                if said and said not in found:
+                    found.append(said)
+
+                if len(found) >= most:
+                    break
+    except OSError:
+        pass
+
+    return found
 
 
 def gpu_parts(profile):
@@ -2337,7 +2385,7 @@ def analyse(opts, work, page, procs, folder):
 
     with open(log_path, "wb") as log:
         proc, ws = start_chrome(find_chrome(opts.chrome), 640, 360, os.path.join(work, "profile-analysis"),
-                                log, opts.no_sandbox, opts.gpu, opts.chrome_flag)
+                                log, opts.no_sandbox, gpu_way(opts), opts.chrome_flag)
         procs.append(proc)
 
         try:
@@ -2392,7 +2440,7 @@ def snapshot(opts, work, page, frame, procs):
 
     with open(log_path, "wb") as log:
         proc, ws = start_chrome(find_chrome(opts.chrome), opts.width, opts.height, os.path.join(work, "profile"),
-                                log, opts.no_sandbox, opts.gpu, opts.chrome_flag)
+                                log, opts.no_sandbox, gpu_way(opts), opts.chrome_flag)
         procs.append(proc)
 
         try:
@@ -2492,8 +2540,8 @@ def render_try(n, i0, i1, ctx, attempt=1):
     # A Chromium of its own for each try, in a folder of its own: one left
     # by an earlier try still names that try's debugging port
     profile = os.path.join(work, "profile-%d" % n if attempt == 1 else "profile-%d-%d" % (n, attempt))
-    proc, ws = start_chrome(ctx["chrome"], opts.width, opts.height, profile, log, opts.no_sandbox, opts.gpu,
-                            opts.chrome_flag, len(ctx["parts"]))
+    proc, ws = start_chrome(ctx["chrome"], opts.width, opts.height, profile, log, opts.no_sandbox,
+                            gpu_way(opts), opts.chrome_flag, len(ctx["parts"]))
     ctx["procs"].append(proc)
     enc = None
 
@@ -2507,7 +2555,8 @@ def render_try(n, i0, i1, ctx, attempt=1):
 
         if n == 0:
             ctx["info"] = {"samples": ready["samples"], "steps": ready["steps"], "renderer": cdp.eval("renderer()"),
-                           "gpu": gpu_parts(profile) if opts.gpu else None}
+                           "gpu": gpu_parts(profile) if opts.gpu else None,
+                           "gpu_said": gpu_complaints(log_path) if opts.gpu else []}
             ctx["info_ready"].set()
 
         # Earlier frames first, so this part starts where a straight render would be
@@ -3881,7 +3930,11 @@ def build_parser():
                    help="Chromium workers rendering in parallel, default half the CPU threads, three quarters "
                         "of them where the GPU encodes (at most 16, and no more than there is about 1 GB of "
                         "free memory for each)")
-    p.add_argument("--gpu", action="store_true", help="Chromium draws on the GPU (Vulkan, Mesa RADV on AMD)")
+    p.add_argument("--gpu", action="store_true", help="Chromium draws on the GPU, the way --gpu-api names")
+    p.add_argument("--gpu-api", choices=["vulkan", "gl"], default="vulkan",
+                   help="with --gpu, how Chromium reaches the GPU: vulkan (through ANGLE, Mesa RADV on AMD) or gl "
+                        "(the system's OpenGL through EGL, Mesa radeonsi on AMD). The drawing: line of a render "
+                        "says what each really puts on the GPU")
     p.add_argument("--encoder", choices=["auto", "cpu", "vaapi", "x264"], default="auto",
                    help="auto: the GPU's encoder (VAAPI) when a test encode works, else the CPU's "
                         "(x264, x265, SVT-AV1)")
@@ -4316,9 +4369,15 @@ def main(argv=None):
                       drawn, opts.quality, "png" if opts.frame == "png" else "jpeg %d" % opts.frame, enc),
                   file=sys.stderr)
 
+            # The other way to the GPU may do what this one does not, and
+            # Chromium's own complaints say why this one did not
             if on_gpu and not on_gpu["compositing"]:
-                print("warning: --gpu is set, but Chromium still puts the page together in software (it does not "
-                      "count what it found as a GPU to use for that), so frames come no faster", file=sys.stderr)
+                print("warning: --gpu is set, but Chromium still puts the page together in software, so frames "
+                      "come no faster. The other way to the GPU may do it: --gpu-api %s"
+                      % ("vulkan" if opts.gpu_api == "gl" else "gl"), file=sys.stderr)
+
+                for said in info.get("gpu_said") or []:
+                    print("  Chromium: " + said, file=sys.stderr)
 
         for t in threads:
 

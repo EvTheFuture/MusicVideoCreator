@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.129, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.130, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -644,7 +644,7 @@ the bottleneck. So:
 - **What holds a render up on this machine**: `python3 mvg_cost.py <the render's arguments>` (the
   GUI shows them as its command) renders ten seconds from 1:00 of the song as it is, then once more
   for every effect and spectrum it has with that one left out, with JPEG frames, with Chromium
-  drawing on the GPU, and with fewer and more workers, and tells each time how long a frame took,
+  drawing on the GPU (each of the two ways), and with fewer and more workers, and tells each time how long a frame took,
   the frames a second that comes to, and the threads kept busy. The same effect can be next to free
   on one machine and half the time on another (Chromium draws in software: another processor,
   another Chromium build). `--cost-at SECONDS` and `--cost-seconds N` choose the stretch; the last
@@ -658,16 +658,23 @@ the bottleneck. So:
   for nothing. That is a third less of the costliest part of a frame, most felt with what is
   costly to put together (the living lights, the glow). The pictures are the same
   ones, byte for byte.
-- `--gpu` lets Chromium draw with Vulkan through ANGLE, which Chromium's docs name for headless Linux
-  without X11. On AMD that is Mesa RADV. It can only cut the drawing part, so the gain differs per
-  machine.
-  The `drawing:` line says what was used: the Radeon's name, or llvmpipe / SwiftShader when it fell back
-  to software. That name only says a GPU could be reached, so with `--gpu` the line goes on with what
-  Chromium itself says it does there: `[compositing GPU, canvas GPU, raster GPU]` (putting the page's
-  layers together, drawing its canvases, turning its content into pixels), each `software` where
-  Chromium keeps that part on the processor, which it does with a driver it does not trust and with
-  a device it counts as a software one. With the compositing in software the render warns: frames
-  then come no faster than without `--gpu`.
+- `--gpu` lets Chromium draw on the GPU, and `--gpu-api` names the way there. `vulkan` (the default)
+  is Vulkan through ANGLE, which Chromium's docs name for headless Linux without X11; on AMD that is
+  Mesa RADV. `gl` is ANGLE on the system's OpenGL through EGL; on AMD Mesa radeonsi. The two differ
+  in what ends up on the GPU, and that decides whether a render gains at all: most of a frame's time
+  is Chromium putting the page's layers together (the compositing), far more than the page's own
+  drawing. Seen with `vulkan` on a Radeon 780M: canvases and raster on the GPU, the compositing
+  still in software, and no frame the sooner. With `gl`, a headless Chromium composites on the GPU
+  as well (tried on Mesa's software OpenGL, where it is of course no faster).
+  The `drawing:` line says what was used: the device's name (llvmpipe / SwiftShader when it fell
+  back to software), and then what Chromium itself says it does there:
+  `[compositing GPU, canvas GPU, raster GPU]` (putting the page's layers together, drawing its
+  canvases, turning its content into pixels), each `software` where Chromium keeps that part on the
+  processor. With the compositing in software the render warns, names the other way to try, and
+  adds what Chromium's log holds against its GPU.
+  Frames drawn on the GPU are not the software ones bit for bit: edges and scaled pictures are
+  smoothed a little differently (under one level of 255 on average, a few tenths of a percent of a
+  frame by more than eight). Two renders the same way give the same frames.
 - The encoder is `auto` by default: the codec's GPU encoder through VAAPI when a one-frame test encode
   works (`--vaapi-device`, default `/dev/dri/renderD128`), else its CPU encoder. VAAPI frees the CPU
   for the workers; `--encoder cpu` gives a bit better quality per size.
@@ -700,6 +707,9 @@ vainfo
 # The settings line then says "GPU qp ..."
 python3 mvg_drum.py songs/<id>-<title> --start 20 --duration 20
 ```
+
+`--gpu --gpu-api gl` needs Mesa's OpenGL and EGL instead of its Vulkan driver, which a desktop already
+has: `doas apk add mesa-dri-gallium mesa-egl mesa-gles`.
 
 If `renderD128` is `root root` with mode 0660, create the group and let eudev assign it:
 `doas addgroup -S render && doas addgroup $USER render && doas udevadm trigger --subsystem-match=drm
@@ -779,7 +789,8 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `-q`, `--quality` | max | low, normal, high, max (see Quality and codec) |
 | `--codec` | hevc | hevc, av1, h264 (see Quality and codec) |
 | `-j`, `--jobs` | half the CPU threads, three quarters with the GPU's encoder, max 16, within free memory | parallel Chromium workers |
-| `--gpu` | off | Chromium draws with Vulkan (RADV on AMD) |
+| `--gpu` | off | Chromium draws on the GPU |
+| `--gpu-api` | vulkan | with `--gpu`, the way to the GPU: `vulkan` (ANGLE, RADV on AMD) or `gl` (OpenGL through EGL, radeonsi on AMD) |
 | `--encoder` | auto | the GPU's encoder (VAAPI) when it works, else the CPU's; or force `vaapi` / `cpu` |
 | `-o` | `<folder>/<title>.mp4` | |
 | `--chrome`, `--no-sandbox`, `--chrome-flag` | | Chromium binary, sandbox, extra flags |

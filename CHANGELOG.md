@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.130 (2026-12-14)
+
+- `--gpu-api vulkan|gl`: a second way for Chromium to the GPU. With Vulkan (as `--gpu` was, and
+  still is by default) a Radeon 780M drew the canvases and did the raster, but Chromium kept
+  putting the page together in software, which is where a frame's time goes: no frame came the
+  sooner. With `gl` (ANGLE on the system's OpenGL through EGL) a headless Chromium composites on
+  the GPU as well. `mvg_cost.py` tries both and shows for each what ended up on the GPU. In the
+  GUI: "GPU through", under Advanced, shown with "Chromium draws on the GPU".
+- Where `--gpu` is set and the compositing stays in software, the warning names the other way to
+  try and adds what Chromium's log holds against its GPU.
+
 ## 0.9.129 (2026-12-14)
 
 - With `--gpu`, the `drawing:` line also says what Chromium really does on the GPU, as Chromium
