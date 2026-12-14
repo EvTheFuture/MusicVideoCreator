@@ -2645,13 +2645,18 @@ def usable_cpus():
     return max(1.0, cpus)
 
 
-def default_jobs(width, height):
+def default_jobs(width, height, gpu_encoder=False):
     """The workers when --jobs is not given: one for every two CPU threads
-    that can be used (a worker keeps about one core busy, its Chromium and
-    its encoder taking turns), at most 16, and no more than there is memory
-    free for: about 1 GB each at 1080p, more with a larger frame."""
+    that can be used where the processor also encodes (a worker's Chromium
+    and its encoder keep near two busy between them), three for every four
+    where the GPU encodes (a worker is then little more than its Chromium,
+    which keeps one thread busy and a little of another: with one for
+    every two, half the machine stood idle). At most 16, and no more than
+    there is memory free for: about 1 GB each at 1080p, more with a larger
+    frame."""
 
-    jobs = min(16, int(usable_cpus()) // 2)
+    cpus = int(usable_cpus())
+    jobs = min(16, cpus * 3 // 4 if gpu_encoder else cpus // 2)
     free = usable_memory()
 
     if free is not None:
@@ -3845,8 +3850,9 @@ def build_parser():
     p.add_argument("--bits", type=int, choices=[8, 10],
                    help="colour depth, default 10 for hevc and av1 (no banding), 8 for h264")
     p.add_argument("-j", "--jobs", type=int, default=0,
-                   help="Chromium workers rendering in parallel, default half the CPU threads (at most 16, and no "
-                        "more than there is about 1 GB of free memory for each)")
+                   help="Chromium workers rendering in parallel, default half the CPU threads, three quarters "
+                        "of them where the GPU encodes (at most 16, and no more than there is about 1 GB of "
+                        "free memory for each)")
     p.add_argument("--gpu", action="store_true", help="Chromium draws on the GPU (Vulkan, Mesa RADV on AMD)")
     p.add_argument("--encoder", choices=["auto", "cpu", "vaapi", "x264"], default="auto",
                    help="auto: the GPU's encoder (VAAPI) when a test encode works, else the CPU's "
@@ -4022,7 +4028,7 @@ def main(argv=None):
     # A worker is worth starting for a second of video or more: what it
     # runs before its first frame is not painted on canvases, so it costs
     # little
-    jobs = opts.jobs or default_jobs(opts.width, opts.height)
+    jobs = opts.jobs or default_jobs(opts.width, opts.height, opts.encoder == "vaapi")
     jobs = max(1, min(jobs, frames // opts.fps or 1))
     procs = []
 

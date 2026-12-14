@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.123 (2026-12-14)
+
+- More workers by default where the GPU encodes: three for every four CPU threads, not one for
+  every two. A worker is then little more than its Chromium, and half the machine stood idle (8
+  workers kept 8.7 of 16 threads busy).
+
 ## 0.9.122 (2026-12-14)
 
 - Chromium keeps its shared memory in /dev/shm where that has room (512 MB a worker at 1080p), and

@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.122, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.123, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -604,8 +604,10 @@ Per 1080p frame about 6 ms go to updating the page and 90 ms to Chromium's scree
 50 ms is a fixed cost even for an empty page (making the frame, reading it back, JPEG). Encoding is not
 the bottleneck. So:
 
-- `-j/--jobs N` (default: half the CPU threads that may be used, which a cpuset, `taskset` or a
-  container's quota can make fewer than the machine has; at most 16, and no more than there is about
+- `-j/--jobs N` (default: half the CPU threads that may be used where the processor also encodes,
+  three quarters of them where the GPU does, a worker then being little more than its Chromium;
+  a cpuset, `taskset` or a container's quota can make the threads fewer than the machine has; at
+  most 16, and no more than there is about
   1 GB of free memory for each at 1080p, a container's memory limit counted) gives each of N Chromium workers a stretch of the song, a second of
   video or more; the parts are joined without re-encoding. Every worker first runs the earlier frames
   without drawing them (and the last 2 s fully, but with its canvases not shown, which is most of a
@@ -755,7 +757,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--cover`, `--audio`, `--avatar` | from the song folder | own files instead; the cover may be a video (see Cover) |
 | `-q`, `--quality` | max | low, normal, high, max (see Quality and codec) |
 | `--codec` | hevc | hevc, av1, h264 (see Quality and codec) |
-| `-j`, `--jobs` | half the CPU threads, max 16, within free memory | parallel Chromium workers |
+| `-j`, `--jobs` | half the CPU threads, three quarters with the GPU's encoder, max 16, within free memory | parallel Chromium workers |
 | `--gpu` | off | Chromium draws with Vulkan (RADV on AMD) |
 | `--encoder` | auto | the GPU's encoder (VAAPI) when it works, else the CPU's; or force `vaapi` / `cpu` |
 | `-o` | `<folder>/<title>.mp4` | |
