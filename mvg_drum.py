@@ -2557,8 +2557,9 @@ def build_parser():
     p.add_argument("--wave-blur", type=float, default=0.0, metavar="PX",
                    help="with the wave: how much what is behind the wave's area is out of focus, as through "
                         "frosted glass, px at 1080p, 0 - 60 (default 0: as sharp as the rest). The background "
-                        "and its living lights under the curve, up to the wave's line; for a wave that is to "
-                        "stand clear of a sharp or busy picture. On top of --background-blur")
+                        "and its living lights under the curve, up to the wave's line, and the moving "
+                        "background (--fx: stars, bokeh, spores, fog) where it is in that area; for a wave "
+                        "that is to stand clear of a sharp or busy picture. On top of --background-blur")
     p.add_argument("--wave-progress", nargs="?", type=float, const=0.35, default=0.0, metavar="OPACITY",
                    help="with the wave: a lighter fill of the wave from the left showing how far the song "
                         "has played, a progress bar; OPACITY 0 - 1 (default 0.35 when given)")

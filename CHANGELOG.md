@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.117 (2026-12-14)
+
+- Wave: the blur behind it takes the moving background too. Stars, bokeh, spores and fog are out
+  of focus where they are in the wave's area, by as much as the picture is there
+  (`--wave-blur`, and `--wave-progress-blur` for the part played), and sharp outside it. The
+  cover's glow and the ring stay as they are.
+
 ## 0.9.116 (2026-12-14)
 
 - Wave: `--wave-progress-blur` gives the part of the wave played so far a blur of its own behind
