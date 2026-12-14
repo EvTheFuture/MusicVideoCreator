@@ -107,19 +107,42 @@ def variants(opts, workers):
     return tried
 
 
-def render(argv, at, seconds, out):
+def render(name, argv, at, seconds, out):
     """One stretch rendered: (ms a frame took a worker, the workers, the
-    threads kept busy as told, what went wrong)."""
+    threads kept busy as told, what went wrong). A render takes its time
+    and its row only comes when it is done: on a terminal, what is being
+    rendered and how far it is shows in the row's place meanwhile."""
 
-    res = subprocess.run([sys.executable, os.path.join(HERE, "mvg_drum.py")] + argv
-                         + ["--start=%g" % at, "--duration=%g" % seconds, "-o", out],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-    said = res.stderr
+    proc = subprocess.Popen([sys.executable, os.path.join(HERE, "mvg_drum.py")] + argv
+                            + ["--start=%g" % at, "--duration=%g" % seconds, "-o", out],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    shown = sys.stderr.isatty()
+    said = ""
+
+    try:
+
+        for line in proc.stderr:
+            said += line
+
+            if shown:
+                sys.stderr.write("\r%-42s %s\x1b[K" % (name, line.strip()[:90]))
+                sys.stderr.flush()
+
+        proc.wait()
+    finally:
+
+        if proc.poll() is None:
+            proc.kill()
+
+        if shown:
+            sys.stderr.write("\r\x1b[K")
+            sys.stderr.flush()
+
     took = re.search(r"time per frame: (\d+) ms drawing, (\d+) ms capturing, (\d+) ms encoding", said)
     workers = re.search(r"starting (\d+) Chromium worker", said)
     busy = re.search(r"processor: ([\d.]+ of \d+) threads busy", said)
 
-    if res.returncode != 0 or not took or not workers:
+    if proc.returncode != 0 or not took or not workers:
         lines = [line for line in said.splitlines() if line.strip()]
 
         return None, 0, "", lines[-1][:200] if lines else "nothing said"
@@ -165,8 +188,9 @@ def main(argv=None):
     try:
         print("%g s from %d:%02d of the song, rendered as it is and with one thing changed at a time"
               % (mine.cost_seconds, mine.cost_at // 60, mine.cost_at % 60))
+        print("a row comes when its render is done, the first after about as long as such a stretch takes")
         print("%-42s %10s %9s %10s   %s" % ("", "a frame", "frames/s", "change", "threads busy"), flush=True)
-        took, workers, busy, wrong = render(rest, mine.cost_at, mine.cost_seconds, out)
+        took, workers, busy, wrong = render("as it is", rest, mine.cost_at, mine.cost_seconds, out)
 
         if took is None:
             sys.exit("the render as it is failed: " + wrong)
@@ -179,7 +203,7 @@ def main(argv=None):
             # A worker needs a second of video or more for itself: a
             # stretch long enough for as many as are tried
             wanted = [int(arg.split("=")[1]) for arg in put if arg.startswith("--jobs=")]
-            took, count, busy, wrong = render(without(rest, parser, dests) + put, mine.cost_at,
+            took, count, busy, wrong = render(name, without(rest, parser, dests) + put, mine.cost_at,
                                               max([mine.cost_seconds] + wanted), out)
 
             if took is None:
@@ -190,7 +214,7 @@ def main(argv=None):
                 row(name, took, count, busy, base)
 
         # Once more, to tell how much two renders of the same differ
-        took, count, busy, wrong = render(rest, mine.cost_at, mine.cost_seconds, out)
+        took, count, busy, wrong = render("as it is, once more", rest, mine.cost_at, mine.cost_seconds, out)
 
         if took is not None:
             row("as it is, once more", took, count, busy, base)

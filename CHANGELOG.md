@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.125 (2026-12-14)
+
+- `mvg_cost.py` shows the render under way and how far it is while a row is in the making, where
+  it said nothing until the row was done.
+
 ## 0.9.124 (2026-12-14)
 
 - `mvg_cost.py`: what each part of a render costs on the machine it runs on. Given a render's

@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.124, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.125, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -644,7 +644,8 @@ the bottleneck. So:
   comes to, and the threads kept busy. The same effect can be next to free on one machine and
   half the time on another (Chromium draws in software: another processor, another Chromium
   build). `--cost-at SECONDS` and `--cost-seconds N` choose the stretch; the last row is the render
-  as it is once more, for how much two runs of the same differ.
+  as it is once more, for how much two runs of the same differ. A row comes when its render is
+  done; on a terminal the render under way and how far it is show in the row's place meanwhile.
 - A frame's picture is handed to the encoder while Chromium is already at work on the next frame.
   And where a frame is drawn in one go (a still cover and background), it is drawn in the same
   round of Chromium's painting as its picture is made in: asked for a picture, Chromium paints the
