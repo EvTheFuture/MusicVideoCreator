@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.112 (2026-12-14)
+
+- GUI: the settings of what is dragged on the picture fold away. Where the cover, the title and
+  by-line, the record and the large spectrum are and how large, the stars' point and the fog's
+  two paths are in parts named Placement, and the part of the cover's and the background's
+  picture shown in parts named Part shown: shut until opened, as these are set by dragging and
+  their numbers seldom by hand. Each still tells how many of its settings are changed, and a
+  search looks into them. A part can now be inside another part (the fog's Placement in Fog).
+  The time stamps' places stay as they were: those are only set by their numbers.
+
 ## 0.9.111 (2026-12-14)
 
 - GUI: the settings stand in sets. Within every group and every part of a group, the settings

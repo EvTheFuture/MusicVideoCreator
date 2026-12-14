@@ -378,25 +378,45 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
     "beats_gravity_spread", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
     "beats_random_to_x", "beats_random_to_y")})
 
+# Where a thing is and how large, and the part of a picture shown, are set
+# on the picture itself, by dragging: the numbers this comes to are seldom
+# set by hand, so they are in parts of their own, shut until opened. A part
+# within a part is named with both, a slash between. (The time stamps'
+# places are not among them: those are only set by their numbers)
+PLACED = {
+    "Placement": ("cover_right", "cover_down", "title_x", "title_y", "artist_x", "artist_y", "vinyl_size", "vinyl_x",
+                  "vinyl_y", "viz_width", "viz_height", "viz_x", "viz_y"),
+    "Part shown": ("cover_x", "cover_y", "cover_zoom", "background_x", "background_y", "background_zoom"),
+    "Stars/Placement": ("stars_x", "stars_y"),
+    "Fog/Placement": tuple("fog_" + _what for _what in FOG_PATH),
+    "Fog/Placement on the cover": tuple("fog_cover_" + _what for _what in FOG_PATH),
+}
+
+for _part in PLACED:
+    PARTS.update({_dest: _part for _dest in PLACED[_part]})
+
 # The settings of each group, in the order they are shown and in the sets
 # that belong together: the page draws a faint line between one set and
-# the next, so a long group reads as a few short ones. (Group, the rule it
-# is shown by, its sets)
+# the next, so a long group reads as a few short ones. The settings of a
+# part stand together, a part within a part last in it. (Group, the rule
+# it is shown by, its sets)
 GROUP_SETS = [
-    ("Cover", None, [["cover_aspect", "cover_x", "cover_y", "cover_zoom"],
-                     ["cover_size", "cover_width", "cover_right", "cover_down"],
+    ("Cover", None, [["cover_aspect", "cover_size", "cover_width"],
                      ["cover_shadow", "cover_shadow_size", "cover_shadow_y"],
-                     ["cover_loop", "cover_fade"]]),
+                     ["cover_loop", "cover_fade"],
+                     ["cover_x", "cover_y", "cover_zoom"],
+                     ["cover_right", "cover_down"]]),
     ("Background", None, [["background_blur", "background_darken", "background_opacity"],
                           ["background_saturation", "background_vibrance", "background_color"],
-                          ["background_x", "background_y", "background_zoom"],
-                          ["background_loop", "background_fade", "still_background"]]),
+                          ["background_loop", "background_fade", "still_background"],
+                          ["background_x", "background_y", "background_zoom"]]),
     ("Background effects", None, [
         ["fx", "fx_speed", "fx_over_text", "fx_over_spectrum"],
         ["stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity"],
         ["stars_trail", "stars_trail_fade", "stars_shape"],
-        ["stars_x", "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction"],
+        ["stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction"],
         ["stars_color_1", "stars_color_2", "stars_color_mix", "stars_color_random"],
+        ["stars_x", "stars_y"],
         ["spores_on"],
         ["spores_count", "spores_size", "spores_opacity", "spores_blur"],
         ["spores_life", "spores_rise", "spores_drift", "spores_push"]] + FOG_SETS + [
@@ -407,15 +427,15 @@ GROUP_SETS = [
         ["living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow"],
         ["living_lights_cool", "living_lights_warm", "living_lights_sensitivity", "living_lights_fade",
          "living_lights_mask"]]),
-    ("Title and lyrics", None, [["title", "artist"],
-                                ["title_x", "title_y", "artist_x", "artist_y", "avatar_mirror"],
+    ("Title and lyrics", None, [["title", "artist", "avatar_mirror"],
                                 ["no_lyrics", "lyric_size", "font", "panel"],
                                 ["drum", "ahead", "fit_min", "keep_semicolons"],
-                                ["lyrics_offset", "bpm"]]),
+                                ["lyrics_offset", "bpm"],
+                                ["title_x", "title_y"], ["artist_x", "artist_y"]]),
     ("Record", panel_is("vinyl"), [["vinyl_rpm", "vinyl_warp"], ["vinyl_size", "vinyl_x", "vinyl_y"]]),
     ("Large spectrum", panel_is("visualizer"), [["viz_style", "viz_bar"],
-                                               ["viz_width", "viz_height", "viz_x", "viz_y"],
-                                               ["viz_color_1", "viz_color_2", "viz_opacity"]]),
+                                               ["viz_color_1", "viz_color_2", "viz_opacity"],
+                                               ["viz_width", "viz_height"], ["viz_x", "viz_y"]]),
     ("Music notes", NOTES, [["notes_sensitivity", "notes_opacity"],
                             ["notes_travel", "notes_early", "notes_pop"],
                             ["notes_wave", "notes_depth_start", "notes_depth_middle", "notes_depth"]]),

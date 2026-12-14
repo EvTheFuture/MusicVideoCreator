@@ -9049,6 +9049,32 @@ function resetButton(label, onclick) {
     return b;
 }
 
+// The parts that hold what is set by dragging on the picture
+const PLACING = /^(Placement|Part shown)/;
+
+// A part of a group: a heading to fold it by, and a place for its settings
+function partFold(key, name, open) {
+
+    const fold = h("div", { class: "subgroup" + (open ? "" : " shut"), "data-part": key });
+    fold.append(h("button", { class: "partHead", type: "button", "aria-expanded": open ? "true" : "false",
+                              onclick: function () {
+        fold.classList.toggle("shut");
+        this.setAttribute("aria-expanded", fold.classList.contains("shut") ? "false" : "true");
+        localStorage.setItem("mvg.parts", JSON.stringify(
+            Array.from(document.querySelectorAll(".subgroup:not(.shut)")).map(function (el) {
+                return el.dataset.part;
+            })));
+    } }, h("span", { text: name }), h("span", { class: "count" })), h("div", { class: "partRows" }));
+
+    if (PLACING.test(name)) {
+        fold.firstElementChild.title = name === "Part shown"
+            ? "Set on the picture with Choose the part shown: these are the numbers it comes to"
+            : "Set by dragging in the preview: these are the numbers it comes to";
+    }
+
+    return fold;
+}
+
 function showSettings() {
 
     const box = $("groups");
@@ -9070,32 +9096,34 @@ function showSettings() {
             }
 
             // A part of the group starts: its heading, to fold it by, and
-            // its settings under it
+            // its settings under it. A part within a part ("Fog/Placement")
+            // is built into the one it is in, which is the last thing there
+            // when the settings of each stand together
             if ((item.part || "") !== part) {
                 part = item.part || "";
                 into = rows;
+                let key = group.name;
 
-                if (part) {
-                    const key = group.name + "/" + part;
-                    const fold = h("div", { class: "subgroup" + (open.includes(key) ? "" : " shut"),
-                                            "data-part": key });
-                    into = h("div", { class: "partRows" });
-                    fold.append(h("button", { class: "partHead", type: "button",
-                                              "aria-expanded": open.includes(key) ? "true" : "false",
-                                              onclick: function () {
-                        fold.classList.toggle("shut");
-                        this.setAttribute("aria-expanded", fold.classList.contains("shut") ? "false" : "true");
-                        localStorage.setItem("mvg.parts", JSON.stringify(
-                            Array.from(document.querySelectorAll(".subgroup:not(.shut)")).map(function (el) {
-                                return el.dataset.part;
-                            })));
-                    } }, h("span", { text: part }), h("span", { class: "count" })), into);
-                    rows.append(fold);
+                for (const name of part ? part.split("/") : []) {
+                    key += "/" + name;
+                    let fold = into.lastElementChild;
+
+                    if (!fold || fold.dataset.part !== key) {
+                        fold = partFold(key, name, open.includes(key));
+                        into.append(fold);
+                    }
+
+                    into = fold.lastElementChild;
                 }
             }
 
-            // A setting in a part is named with it where it stands alone
-            const named = part ? part + ": " + item.label.charAt(0).toLowerCase() + item.label.slice(1) : item.label;
+            // A setting in a part is named with it where it stands alone.
+            // Not with a part that only says its settings place something:
+            // their own names say what
+            const lead = part.split("/").filter(function (name) {
+                return name && !PLACING.test(name);
+            }).join(": ");
+            const named = lead ? lead + ": " + item.label.charAt(0).toLowerCase() + item.label.slice(1) : item.label;
             const row = h("div", { class: "row", "data-dest": item.dest,
                                    "data-find": (named + " " + item.flag + " " + item.help + " " +
                                                  Object.values(item.names || {}).join(" ")).toLowerCase(),
