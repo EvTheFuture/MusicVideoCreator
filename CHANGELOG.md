@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.115 (2026-12-14)
+
+- Wave: `--wave-blur` puts what is behind the wave's area out of focus, as through frosted glass
+  (px at 1080p, 0 - 60, default 0): the background under the curve, up to the wave's line.
+  "Blur behind the wave" under Wave in the GUI.
+
 ## 0.9.114 (2026-12-14)
 
 - The picture's lights: light can be painted in. `--living-lights-add` is a second mask, with a

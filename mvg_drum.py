@@ -2554,6 +2554,11 @@ def build_parser():
                    help="the wave's tallest peak, px at 1080p (default 236)")
     p.add_argument("--wave-opacity", type=float,
                    help="opacity of the wave, 0 - 1 (default: as --spectrum-opacity)")
+    p.add_argument("--wave-blur", type=float, default=0.0, metavar="PX",
+                   help="with the wave: how much what is behind the wave's area is out of focus, as through "
+                        "frosted glass, px at 1080p, 0 - 60 (default 0: as sharp as the rest). The background "
+                        "and its living lights under the curve, up to the wave's line; for a wave that is to "
+                        "stand clear of a sharp or busy picture. On top of --background-blur")
     p.add_argument("--wave-progress", nargs="?", type=float, const=0.35, default=0.0, metavar="OPACITY",
                    help="with the wave: a lighter fill of the wave from the left showing how far the song "
                         "has played, a progress bar; OPACITY 0 - 1 (default 0.35 when given)")
@@ -3570,7 +3575,7 @@ def main(argv=None):
         "palette": palette(opts.cover, opts.cover_crop), "edge": edge_colours(opts.cover, opts.cover_crop),
         "specColor": opts.spectrum_color,
         "waveOpacity": opts.spectrum_opacity if opts.wave_opacity is None else opts.wave_opacity,
-        "waveHeight": max(20.0, opts.wave_height),
+        "waveHeight": max(20.0, opts.wave_height), "waveBlur": max(0.0, min(60.0, opts.wave_blur)),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
         "avatarMirror": opts.avatar_mirror,
         "titleX": max(-2000.0, min(2000.0, opts.title_x)), "titleY": max(-2000.0, min(2000.0, opts.title_y)),

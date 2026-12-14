@@ -23,9 +23,17 @@ body {
     color: #fff;
 }
 
-#bg, #living, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #coverLiving, #coverFx, #panel, #time,
+#bg, #living, #waveGlass, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #coverLiving, #coverFx, #panel, #time,
 #intro, #fade {
     position: absolute;
+}
+
+/* What is behind the wave's area out of focus (--wave-blur): a pane under
+   the wave, cut to the wave's shape frame by frame, that blurs what shows
+   through it */
+#waveGlass {
+    display: none;
+    pointer-events: none;
 }
 
 /* The spores and the fog in the cover's picture (--spores-on, --fog-on):
@@ -223,6 +231,7 @@ body {
 <body>
 <img id="bg">
 <canvas id="living"></canvas>
+<div id="waveGlass"></div>
 <canvas id="wave"></canvas>
 <canvas id="fx"></canvas>
 <canvas id="bars"></canvas>
@@ -3837,6 +3846,39 @@ if (hasWave) {
     place(waveLayer.c, 0, H - waveLayer.c.height);
 }
 
+// --wave-blur: the pane that blurs what is behind the wave's area. It
+// reaches further up than the wave's canvas (glassOver), as a blur takes
+// in what is around a place and what is over the pane's edge is not there
+// to take: the wave's highest peak then still has the picture above it
+const waveGlass = document.getElementById("waveGlass");
+const glassBlur = hasWave ? CFG.waveBlur * H / 1080 : 0;
+const glassOver = Math.ceil(glassBlur * 3);
+
+if (glassBlur > 0) {
+    waveGlass.style.display = "block";
+    waveGlass.style.backdropFilter = "blur(" + glassBlur.toFixed(2) + "px)";
+    place(waveGlass, 0, H - waveLayer.c.height - glassOver, W, waveLayer.c.height + glassOver);
+}
+
+// The pane cut to the wave's area: under the same smooth line through the
+// points as the wave is drawn with (curve), down to the frame's bottom
+function cutGlass(pts) {
+
+    const y = function (v) {
+        return (v + glassOver).toFixed(1);
+    };
+    let path = "M0," + y(spec.height) + " L" + pts[0][0].toFixed(1) + "," + y(pts[0][1]);
+
+    for (let i = 1; i < pts.length - 1; i++) {
+        path += " Q" + pts[i][0].toFixed(1) + "," + y(pts[i][1]) + " "
+            + ((pts[i][0] + pts[i + 1][0]) / 2).toFixed(1) + "," + y((pts[i][1] + pts[i + 1][1]) / 2);
+    }
+
+    const last = pts[pts.length - 1];
+    waveGlass.style.clipPath = "path('" + path + " L" + last[0].toFixed(1) + "," + y(last[1])
+        + " L" + spec.width + "," + y(spec.height) + " Z')";
+}
+
 // Bars under the cover: soft halo, the bar, its peak cap, a faint reflection
 function drawBars() {
 
@@ -3922,6 +3964,10 @@ function drawWave() {
     const scale = specBase * 0.92;
     const pts = wavePoints(level, scale);
     const across = sg.createLinearGradient(0, 0, spec.width, 0);
+
+    if (glassBlur > 0) {
+        cutGlass(pts);
+    }
 
     across.addColorStop(0, rgba(specColor(1), 1));
     across.addColorStop(0.5, rgba(specColor(0), 1));

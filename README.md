@@ -19,7 +19,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.114, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.115, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -582,6 +582,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--no-wave-head` | no line at the end of the progress fill |
 | `--wave-head-width PX`, `--wave-head-opacity N`, `--wave-head-height PX`, `--wave-head-color #rrggbb` | that line's width (3), opacity (twice the fill's), a height of its own instead of as tall as the wave where it stands, and its colour (a light tint of the wave's) |
 | `--wave-opacity` | opacity of the wave, 0 - 1, default as `--spectrum-opacity` |
+| `--wave-blur` | how much what is behind the wave's area is out of focus, as through frosted glass: px at 1080p, 0 - 60 (default 0, as sharp as the rest). It takes the background and its living lights under the curve, up to the wave's line, on top of `--background-blur`, and is not faded by the wave's opacity; for a wave that is to stand clear of a sharp or busy picture. "Blur behind the wave" under Wave in the GUI |
 | `--gain` | spectrum height on top of the auto gain, below 1 for shorter bars |
 | `--smooth` | spectrum smoothing, 0 lively to 1 calm, default 0.7 (slower rise and fall, neighbouring bands blended) |
 
