@@ -2085,6 +2085,18 @@ class Library:
         else:
             data["renamed"] = {"title": title, "from": first}
 
+        # The title it had till now is remembered with the song: a video
+        # rendered under it has its name from it (see old_videos)
+        was = str(self.summary(song)["title"])
+        saved = song_state(path)
+        former = [t for t in saved.get("former_titles", []) if isinstance(t, str) and t not in (title, was)]
+
+        if was != title:
+            former.append(was)
+
+        saved["former_titles"] = former[-20:]
+        keep_state(path, saved)
+
         # (written beside and moved into place, so a write cut short
         # leaves the song as it was)
         aside = os.path.join(path, ".song.json.new")
@@ -2106,7 +2118,93 @@ class Library:
             name = want
             ANALYSES.pop(song, None)
 
-        return {"id": name, "was": song, "title": title, "songs": self.songs()}
+        return {"id": name, "was": song, "title": title, "songs": self.songs(),
+                "old_videos": self.old_videos(os.path.join(self.root, name))}
+
+    def old_videos(self, path):
+        """The videos in a song's folder that are still named for a title
+        the song had before: what a render is called unless it is given a
+        name, <title>.mp4, of each earlier title (the ones a Rename left
+        behind, and the one Mureka has where the song has one of its own).
+        A video given a name of its own is not among them. Each with its
+        size, what it would be called by the song's title of now, and
+        whether that name is taken (by a video rendered since, or by an
+        earlier one of these)."""
+
+        saved = song_state(path)
+
+        try:
+
+            with open(os.path.join(path, "song.json"), encoding="utf-8") as fh:
+                data = json.load(fh)
+
+            title = mvg_drum.song_info(os.path.join(path, "song.json"))[0]
+        except (OSError, ValueError, AttributeError):
+            return []
+
+        note = data.get("renamed") if isinstance(data, dict) and isinstance(data.get("renamed"), dict) else {}
+        titles = [t for t in saved.get("former_titles", []) if isinstance(t, str)] + [str(note.get("from") or "")]
+        own = mvg_drum.slug(title) + ".mp4"
+        found = []
+
+        for earlier in titles:
+            name = mvg_drum.slug(earlier) + ".mp4" if earlier.strip() else ""
+
+            if name and name != own and name not in [f["name"] for f in found] and os.path.isfile(os.path.join(path, name)):
+                found.append({"name": name, "size": os.path.getsize(os.path.join(path, name)), "to": own,
+                              "taken": bool(found) or os.path.lexists(os.path.join(path, own))})
+
+        return found
+
+    def old_videos_do(self, song, what):
+        """The videos still named for an earlier title of the song (see
+        old_videos) given the name of now (what: rename), or deleted
+        (delete). One is not renamed onto a video that has that name
+        already, nor two onto one name: those stay and are told. The notes
+        of the renders follow. Refused while a video of the song is
+        rendered. Returns what was done and what is left."""
+
+        path = self.folder(song)
+
+        if what not in ("rename", "delete"):
+            raise Fault("Rename or delete, nothing else")
+
+        for job in list(Job.jobs.values()):
+
+            if job.song == song and job.kind == "render" and job.state in ("running", "stopping"):
+                raise Fault("%s is being rendered: stop that first" % self.summary(song)["title"], 409)
+
+        saved = song_state(path)
+        renders = [r for r in saved.get("renders", []) if isinstance(r, str)]
+        log = saved.get("render_log") if isinstance(saved.get("render_log"), dict) else {}
+        done = []
+        left = []
+
+        for video in self.old_videos(path):
+            name = video["name"]
+
+            if what == "delete":
+                os.unlink(os.path.join(path, name))
+                renders = [r for r in renders if r != name]
+                log.pop(name, None)
+                done.append(name)
+            elif os.path.lexists(os.path.join(path, video["to"])):
+                left.append(name)
+            else:
+                os.rename(os.path.join(path, name), os.path.join(path, video["to"]))
+                renders = [video["to"] if r == name else r for r in renders]
+
+                if name in log:
+                    log[video["to"]] = log.pop(name)
+
+                done.append(name)
+
+        saved["renders"] = renders
+        saved["render_log"] = {r: log[r] for r in renders if r in log}
+        keep_state(path, saved)
+
+        return {"done": done, "left": left, "to": mvg_drum.slug(self.summary(song)["title"]) + ".mp4",
+                "old_videos": self.old_videos(path)}
 
     def songs(self):
         """Every song folder, by title; the page sorts them its own way."""
@@ -2147,7 +2245,8 @@ class Library:
 
         out = []
         auto = os.path.basename(mvg_drum.cover_file(path))
-        made = set(renders) | {mvg_drum.slug(title) + ".mp4"}
+        old = {video["name"] for video in self.old_videos(path)}
+        made = set(renders) | {mvg_drum.slug(title) + ".mp4"} | old
 
         for name in sorted(os.listdir(path)):
             full = os.path.join(path, name)
@@ -2165,6 +2264,8 @@ class Library:
                 item["origin"] = "yours"
             elif re.fullmatch(r"poster(-\w+)?\.(jpg|png)", name):
                 item.update(origin="made", what="YouTube thumbnail")
+            elif name in old:
+                item.update(origin="made", what="A rendered video, still named for the song's earlier title")
             elif name in ("snapshot.png", "chrome.log") or name in made:
                 item.update(origin="made", what=item["what"] or "A rendered video")
             elif stem == "cover" and ext in PICTURES:
@@ -2383,6 +2484,7 @@ class Library:
         # The title it has at Mureka, where it was given another here
         note = data.get("renamed") if isinstance(data, dict) and isinstance(data.get("renamed"), dict) else {}
         out["mureka_title"] = str(note.get("from") or "")
+        out["old_videos"] = self.old_videos(path)
 
         return out
 
@@ -3018,6 +3120,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, lib.remove(song))
             elif what == "/api/rename":
                 self.reply(200, lib.rename(song, body.get("title")))
+            elif what == "/api/oldvideos":
+                self.reply(200, lib.old_videos_do(song, body.get("do")))
             elif what == "/api/command":
                 cmd, _ = lib.command(song, body, self.render_extra(song, body))
                 self.reply(200, {"command": say(cmd)})

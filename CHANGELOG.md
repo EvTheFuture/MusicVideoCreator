@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.141 (2026-12-16)
+
+- GUI: a video still named for a title the song had before is told. Right after a rename a
+  window names it and asks: give it the name of now, delete it, or leave it. Left, it is told
+  on in the song's menu ("A video has the old name...", and Old name among what is known of the
+  song) and in the song's files. A renamed video keeps what is noted of its render. Where a
+  video with the name of now is there already, rendered since, the old one can only be deleted
+  or left. A video given a name of its own is not counted. Works for songs renamed with the
+  version before this one too.
+
 ## 0.9.140 (2026-12-16)
 
 - GUI: Rename in a song's menu in the list. The song gets a name of its own here: in the list,

@@ -1695,6 +1695,10 @@ dialog p {
     margin-top: 12px;
 }
 
+#ask #askOther {
+    color: var(--bad);
+}
+
 #ask .tools {
     justify-content: flex-end;
     margin: 18px 0 0;
@@ -3437,6 +3441,7 @@ dialog p {
     <input class="field" id="askInput" type="text" maxlength="200" autocomplete="off" spellcheck="false" hidden>
     <div class="tools">
         <button class="btn main" id="askYes"></button>
+        <button class="btn" id="askOther" hidden></button>
         <button class="btn" id="askNo">Cancel</button>
     </div>
 </dialog>
@@ -3739,6 +3744,8 @@ function ask(text, more, yes) {
     $("askMore").textContent = more;
     $("askYes").textContent = yes;
     $("askInput").hidden = true;
+    $("askOther").hidden = true;
+    $("askNo").textContent = "Cancel";
     box.returnValue = "";
     box.showModal();
     $("askNo").focus();
@@ -3749,6 +3756,36 @@ function ask(text, more, yes) {
         }, { once: true });
     });
 }
+
+// The same window with two things to do and a way to do neither: "yes"
+// for the first, "other" for the second (the one that cannot be undone,
+// shown as such), "" for neither, whose button says no
+async function askWhich(text, more, yes, other, no) {
+
+    const box = $("ask");
+    $("askText").textContent = text;
+    $("askMore").textContent = more;
+    $("askYes").textContent = yes;
+    $("askOther").textContent = other;
+    $("askOther").hidden = false;
+    $("askNo").textContent = no;
+    $("askInput").hidden = true;
+    box.returnValue = "";
+    box.showModal();
+    $("askNo").focus();
+
+    return new Promise(function (resolve) {
+        box.addEventListener("close", function () {
+            $("askOther").hidden = true;
+            $("askNo").textContent = "Cancel";
+            resolve(box.returnValue);
+        }, { once: true });
+    });
+}
+
+$("askOther").addEventListener("click", function () {
+    $("ask").close("other");
+});
 
 // The same window asking for a line of text, with what there is now to
 // start from: the text as given (Enter gives it too), or null when the
@@ -3762,6 +3799,8 @@ function askFor(text, more, yes, now) {
     $("askYes").textContent = yes;
     line.hidden = false;
     line.value = now || "";
+    $("askOther").hidden = true;
+    $("askNo").textContent = "Cancel";
     box.returnValue = "";
     box.showModal();
     line.focus();
@@ -4090,6 +4129,58 @@ async function renameSong(song, brief) {
 
     showSongs();
     toast("Renamed " + brief.title + " to " + res.title);
+
+    // Videos rendered under the name it had: said at once
+    if (res.old_videos.length) {
+        await oldVideos(res.id, res.old_videos);
+    }
+}
+
+// The videos of a song that are still named for a title it had before
+// (videos: each with its name, size and the name it would have now): asked
+// what is to become of them, the name of now, deleted, or left as they
+// are, and that done. id: the song's
+async function oldVideos(id, videos) {
+
+    const one = videos.length === 1;
+    const names = videos.map(function (v) {
+        return v.name + " (" + megabytes(v.size) + ")";
+    }).join(", ");
+    const them = one ? "it" : "them";
+    const head = one ? "A video still has the song's old name" : videos.length + " videos still have the song's old names";
+    const free = videos.filter(function (v) {
+        return !v.taken;
+    });
+    let which = "";
+
+    // None can have the name of now where a video rendered since has it:
+    // deleted or left then
+    if (free.length) {
+        which = await askWhich(head, names + (one ? " was" : " were") + " rendered when the song had another name. "
+            + "Rename " + (one ? "it" : free[0].name) + " to " + free[0].to
+            + (one ? "" : " (the others stay as they are: two files cannot have one name)") + ", delete " + them
+            + ", or leave " + them + ". A deleted video cannot be brought back.", "Rename", "Delete", "Leave");
+    } else if (await ask(head, names + (one ? " was" : " were") + " rendered when the song had another name. There is "
+                         + "a video named " + videos[0].to + " already, rendered since, so " + (one ? "this one" : "these")
+                         + " can only be deleted or left. A deleted video cannot be brought back.", "Delete")) {
+        which = "other";
+    }
+
+    if (!which) {
+        return;
+    }
+
+    const res = await call("/api/oldvideos", { song: id, do: which === "yes" ? "rename" : "delete" });
+
+    if (S.song && S.song.id === id) {
+        await reloadSong();
+    }
+
+    const did = res.done.length ? (which === "yes" ? "Renamed " + res.done.join(", ") + " to " + res.to
+        : "Deleted " + res.done.join(", ")) : "";
+    const stays = res.left.length ? res.left.join(", ") + (res.left.length === 1 ? " stays" : " stay") + ": there is a video named "
+        + res.to + " already" : "";
+    toast([did, stays].filter(Boolean).join(". ") || "Nothing to do");
 }
 
 // No song open: as before one was chosen
@@ -6066,6 +6157,13 @@ async function songMenu(song, x, y, from) {
     item("Rename", function () {
         renameSong(song, brief).catch(fail);
     });
+
+    if (brief.old_videos.length) {
+        item(brief.old_videos.length === 1 ? "A video has the old name\u2026" : brief.old_videos.length + " videos have old names\u2026",
+             function () {
+            oldVideos(song.id, brief.old_videos).catch(fail);
+        });
+    }
     item(brief.link ? "Copy link to Mureka" : "No link to Mureka known", function () {
         copyText(brief.link, "the link to Mureka").catch(fail);
     }, !brief.link);
@@ -6132,6 +6230,12 @@ async function songMenu(song, x, y, from) {
 
     if (brief.mureka_title) {
         facts.prepend(h("dt", { text: "On Mureka" }), h("dd", { text: brief.mureka_title }));
+    }
+
+    if (brief.old_videos.length) {
+        facts.append(h("dt", { text: "Old name" }), h("dd", { text: brief.old_videos.map(function (v) {
+            return v.name;
+        }).join(", ") }));
     }
 
     menu.append(facts);

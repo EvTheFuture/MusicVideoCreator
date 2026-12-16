@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.140, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.141, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -62,7 +62,7 @@ always the current one.
   by when it was marked published, and can leave the published ones out.
   A right click on a song opens its menu: rename it (a name of its own here, in the list, in its
   video unless that has a title set, and in the names of new video files; its folder is named for it,
-  the song on Mureka keeps its name and fetching it again keeps this one), copy its link to Mureka or open it there, copy the link to
+  the song on Mureka keeps its name and fetching it again keeps this one), see and settle the videos still named for a title it had before (give them the name of now, or delete them), copy its link to Mureka or open it there, copy the link to
   its cover (and moving cover) at Mureka, copy the cover picture itself to the clipboard to paste
   elsewhere, More info, the Published mark, Delete from this computer (the song's folder with everything in it, after a warning; the song on Mureka stays), and at a glance whether and when it was rendered, how long that took, which part
   of the song the video is, and when the song was added.
