@@ -150,6 +150,29 @@ def song_dir(sid, title, root="songs"):
     return target
 
 
+def own_title(out, sid, root="songs"):
+    """The name of its own a song fetched before was given (the front end's
+    Rename), as its song.json notes it (renamed), else nothing. Looked for
+    in out, or in the song's folder under root, whatever title that is
+    named for."""
+
+    places = [out] if out else [os.path.join(root, sid)] + sorted(glob.glob(os.path.join(root, sid + "-*")))
+
+    for place in places:
+
+        try:
+
+            with open(os.path.join(place, "song.json"), encoding="utf-8") as fh:
+                note = json.load(fh).get("renamed")
+        except (OSError, ValueError, AttributeError):
+            continue
+
+        if isinstance(note, dict) and str(note.get("title") or "").strip():
+            return str(note["title"]).strip()
+
+    return ""
+
+
 def full_url(path):
     """Paths on Mureka's file host become whole addresses."""
 
@@ -369,6 +392,15 @@ def fetch(link, out=None, audio=True, keep=True, video=True, root="songs"):
 
     data = res["data"]
     song = data.get("song") if isinstance(data.get("song"), dict) else data
+
+    # A name of one's own the song was given here stays through the fetch,
+    # with the title Mureka has now noted beside it
+    own = own_title(out, sid, root)
+
+    if own:
+        data["renamed"] = {"title": own, "from": song.get("title", "")}
+        song["title"] = own
+
     out = out or song_dir(sid, song.get("title", ""), root)
     os.makedirs(out, exist_ok=True)
     print("%s: %s -> %s" % (sid, song.get("title", "?"), out), file=sys.stderr)

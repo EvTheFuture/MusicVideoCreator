@@ -2031,6 +2031,83 @@ class Library:
 
         return {"songs": self.songs()}
 
+    def rename(self, song, title):
+        """A song under a name of one's own, in place of the one it has at
+        Mureka. The name is the song's title wherever it is shown: in the
+        list, in its video unless that has a title set, in the names of
+        new video files. It is written into song.json with a note of the
+        title it replaces (renamed), by which a later fetch from Mureka
+        keeps it (see mvg_song.fetch); the name Mureka has, given again,
+        takes the note away. The folder is named for the title like any
+        other, so the song's id for the page changes with it. Refused
+        while a video of it is rendered or it is being fetched; a look for
+        its notes and beats under way is stopped. Returns the new id and
+        the songs."""
+
+        path = self.folder(song)
+        title = " ".join(str(title or "").split())
+
+        if not title:
+            raise Fault("A song needs a name")
+
+        if len(title) > 200:
+            raise Fault("That name is too long: 200 characters at most")
+
+        for job in list(Job.jobs.values()):
+
+            if job.song != song or job.state not in ("running", "stopping"):
+                continue
+
+            if job.kind != "analyse":
+                raise Fault("%s is being %s: stop that first" % (self.summary(song)["title"],
+                                                                 "rendered" if job.kind == "render" else "fetched"), 409)
+
+            job.stop()
+
+            try:
+                job.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                job.proc.kill()
+
+        with open(os.path.join(path, "song.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+
+        if not isinstance(data, dict):
+            raise Fault("The song's details are not understood")
+
+        part = data.get("song") if isinstance(data.get("song"), dict) else data
+        note = data.get("renamed") if isinstance(data.get("renamed"), dict) else {}
+        first = str(note.get("from") if "from" in note else part.get("title") or "")
+        part["title"] = title
+
+        if title == first:
+            data.pop("renamed", None)
+        else:
+            data["renamed"] = {"title": title, "from": first}
+
+        # (written beside and moved into place, so a write cut short
+        # leaves the song as it was)
+        aside = os.path.join(path, ".song.json.new")
+
+        with open(aside, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, indent=2)
+
+        os.replace(aside, os.path.join(path, "song.json"))
+
+        # The folder by its title, as a fetch names it: only one that has
+        # the song's id in front, and not onto another folder
+        name = song
+        m = re.match(r"(\d{6,})(?:-|$)", song)
+        safe = mvg_song.safe_name(title)
+        want = m.group(1) + ("-" + safe if safe else "") if m else song
+
+        if want != song and not os.path.lexists(os.path.join(self.root, want)):
+            os.rename(path, os.path.join(self.root, want))
+            name = want
+            ANALYSES.pop(song, None)
+
+        return {"id": name, "was": song, "title": title, "songs": self.songs()}
+
     def songs(self):
         """Every song folder, by title; the page sorts them its own way."""
 
@@ -2302,6 +2379,10 @@ class Library:
                    files=files, bytes=size,
                    cover_link=picture if picture.startswith("http") else "",
                    moving_link=moving if moving.startswith("http") else "")
+
+        # The title it has at Mureka, where it was given another here
+        note = data.get("renamed") if isinstance(data, dict) and isinstance(data.get("renamed"), dict) else {}
+        out["mureka_title"] = str(note.get("from") or "")
 
         return out
 
@@ -2935,6 +3016,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, lib.publish(song, body.get("published")))
             elif what == "/api/delete":
                 self.reply(200, lib.remove(song))
+            elif what == "/api/rename":
+                self.reply(200, lib.rename(song, body.get("title")))
             elif what == "/api/command":
                 cmd, _ = lib.command(song, body, self.render_extra(song, body))
                 self.reply(200, {"command": say(cmd)})

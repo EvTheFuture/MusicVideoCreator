@@ -1690,6 +1690,11 @@ dialog p {
     font-weight: 600;
 }
 
+#ask #askInput {
+    width: 100%;
+    margin-top: 12px;
+}
+
 #ask .tools {
     justify-content: flex-end;
     margin: 18px 0 0;
@@ -3429,6 +3434,7 @@ dialog p {
 <dialog id="ask" aria-labelledby="askText">
     <p id="askText"></p>
     <p id="askMore"></p>
+    <input class="field" id="askInput" type="text" maxlength="200" autocomplete="off" spellcheck="false" hidden>
     <div class="tools">
         <button class="btn main" id="askYes"></button>
         <button class="btn" id="askNo">Cancel</button>
@@ -3732,6 +3738,7 @@ function ask(text, more, yes) {
     $("askText").textContent = text;
     $("askMore").textContent = more;
     $("askYes").textContent = yes;
+    $("askInput").hidden = true;
     box.returnValue = "";
     box.showModal();
     $("askNo").focus();
@@ -3742,6 +3749,39 @@ function ask(text, more, yes) {
         }, { once: true });
     });
 }
+
+// The same window asking for a line of text, with what there is now to
+// start from: the text as given (Enter gives it too), or null when the
+// window is left without
+function askFor(text, more, yes, now) {
+
+    const box = $("ask");
+    const line = $("askInput");
+    $("askText").textContent = text;
+    $("askMore").textContent = more;
+    $("askYes").textContent = yes;
+    line.hidden = false;
+    line.value = now || "";
+    box.returnValue = "";
+    box.showModal();
+    line.focus();
+    line.select();
+
+    return new Promise(function (resolve) {
+        box.addEventListener("close", function () {
+            line.hidden = true;
+            resolve(box.returnValue === "yes" ? line.value : null);
+        }, { once: true });
+    });
+}
+
+$("askInput").addEventListener("keydown", function (ev) {
+
+    if (ev.key === "Enter") {
+        ev.preventDefault();
+        $("ask").close("yes");
+    }
+});
 
 $("askYes").addEventListener("click", function () {
     $("ask").close("yes");
@@ -4013,6 +4053,43 @@ async function deleteSong(song, brief) {
 
     showSongs();
     toast("Deleted " + brief.title + " from this computer");
+}
+
+// A song under a name of one's own, from its menu in the list. The name
+// is the song's here from then on (the list, its video's title unless one
+// is set, the names of new video files); its folder is named for it, so
+// the open song is opened again under its new id. What was changed and
+// not kept yet is kept first, while the folder still has its old name
+async function renameSong(song, brief) {
+
+    const more = "Its name here: in this list, in its video (unless the video has a title of its own set) and in "
+        + "the names of new video files. Its folder is named for it too. The song on Mureka keeps its name, and "
+        + "fetching it again keeps this one."
+        + (brief.mureka_title ? " On Mureka it is called " + brief.mureka_title + ": give that name to go back to it." : "");
+    const given = await askFor("Rename " + brief.title, more, "Rename", brief.title);
+    const title = given === null ? "" : given.trim().replace(/\s+/g, " ");
+
+    if (!title || title === brief.title) {
+        return;
+    }
+
+    const open = !!S.song && S.song.id === song.id;
+
+    if (open && unkept) {
+        unkept = false;
+        await call("/api/remember", request());
+    }
+
+    const res = await call("/api/rename", { song: song.id, title: title });
+    S.songs = res.songs;
+
+    if (open) {
+        localStorage.setItem("mvg.song", res.id);
+        await openSong(res.id);
+    }
+
+    showSongs();
+    toast("Renamed " + brief.title + " to " + res.title);
 }
 
 // No song open: as before one was chosen
@@ -5986,6 +6063,9 @@ async function songMenu(song, x, y, from) {
 
     menu.append(h("header", null, h("b", { text: brief.title }),
         h("span", { text: [brief.artist, brief.length ? clock(brief.length, 0) : ""].filter(Boolean).join(", ") })));
+    item("Rename", function () {
+        renameSong(song, brief).catch(fail);
+    });
     item(brief.link ? "Copy link to Mureka" : "No link to Mureka known", function () {
         copyText(brief.link, "the link to Mureka").catch(fail);
     }, !brief.link);
@@ -6049,6 +6129,11 @@ async function songMenu(song, x, y, from) {
                  h("dt", { text: "Added here" }), h("dd", { text: dayOf(brief.added) }),
                  h("dt", { text: "Cover" }), h("dd", { text: brief.moving ? "moving cover from Mureka" : brief.picture || "none" }),
                  h("dt", { text: "Folder" }), h("dd", { text: brief.folder }));
+
+    if (brief.mureka_title) {
+        facts.prepend(h("dt", { text: "On Mureka" }), h("dd", { text: brief.mureka_title }));
+    }
+
     menu.append(facts);
 
     // At the pointer, moved in where it would reach over the window's edge

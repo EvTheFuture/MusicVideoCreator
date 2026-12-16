@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.140 (2026-12-16)
+
+- GUI: Rename in a song's menu in the list. The song gets a name of its own here: in the list,
+  in its video (unless the video has a title set) and in the names of new video files, and its
+  folder is named for it. The song on Mureka is not touched, and fetching it again keeps the
+  name, where a fetch used to write Mureka's title back. The menu then also tells what the
+  song is called on Mureka; that name, given again, takes one's own away.
+
 ## 0.9.139 (2026-12-16)
 
 - `--wave-color` and `--wave-color-2`: the wave in a colour of one's own. It had the three
