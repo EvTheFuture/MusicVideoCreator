@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.158 (2026-12-16)
+
+- GUI: a right click on a light box opens its menu: add or remove a keyframe at the time shown
+  (one box at a time, so only the start box or only the end box can move), go to the previous,
+  next, first or last keyframe (into the round before or after where they go round), go round
+  with the video or every so many seconds or not, and remove all of the box's keyframes, which
+  leaves it where it is.
+
 ## 0.9.157 (2026-12-16)
 
 - `--beats-keys-loop`: the light boxes' keyframes go round, every so many seconds or with the

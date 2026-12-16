@@ -3074,7 +3074,7 @@ dialog p {
                     <span class="barRule"></span>
                     <label id="boxesKeysLabel" hidden title="The boxes of the pair touched last moving through the song: while on, dragging a box sets where it is at the time the preview is at (a keyframe), and between keyframes it goes there smoothly. Turned on, each box gets a keyframe of where it is now; turned off, all of the pair's keyframes go"><input type="checkbox" id="boxesKeys"> <span id="boxesKeysName">Keyframes</span></label>
                     <span id="boxesKeyList" class="keyList" hidden title="The keyframes of the pair touched last, by time: click one to go there"></span>
-                    <label id="boxesLoopLabel" hidden title="The keyframes of every pair going round: after the round's end they start over, from the last keyframe on to the first as smoothly as between the others. With the video: a round as long as the background video's (its crossfade and pingpong counted), so the boxes keep to what the video shows. Keyframes are then at times within the first round.">Go round <select class="field" id="boxesLoop">
+                    <label id="boxesLoopLabel" hidden title="The keyframes of every pair going round: after the round's end they start over, from the last keyframe on to the first as smoothly as between the others. With the video: a round as long as the background video's (its crossfade and pingpong counted), so the boxes keep to what the video shows. Keyframes are then at times within the first round. Right click a box for its keyframes">Go round <select class="field" id="boxesLoop">
                         <option value="">No</option>
                         <option value="video">With the video</option>
                         <option value="time">Every</option>
@@ -7611,6 +7611,141 @@ function showKeysLoop() {
         : way === "time" ? "s" : "";
 }
 
+// A box's keyframes written as its setting; none left, the box is where it
+// is now and its own setting says so
+function boxKeysSet(pair, which, keys) {
+
+    const d = pairDests(pair + 1);
+    const values = {};
+    values[d[which + "Keys"]] = keysText(keys);
+
+    if (!keys.length) {
+        values[d[which]] = LB.edit[pair][which].map(short3).join(",");
+    }
+
+    pickSet(values);
+    showBoxes();
+}
+
+// The menu of a light box, at the pointer, through the song menu's window:
+// its keyframes, to add and take away and to go between, and the round
+// they go
+function boxMenu(pair, which, x, y, from) {
+
+    if (pair !== LB.at) {
+        LB.at = pair;
+        showBoxes();
+    }
+
+    const E = LB.edit[pair];
+    const keys = (E[which + "Keys"] || []).slice();
+    const now = keyTime();
+    const here = keyAt(keys, now);
+    const loop = keysLoopNow();
+    const inRound = keys.filter(function (k) {
+        return !(loop > 0 && k[0] >= loop);
+    });
+    const menu = $("songMenu");
+    menu.textContent = "";
+
+    const item = function (text, run, off, danger) {
+        const b = h("button", { type: "button", role: "menuitem", text: text, onclick: function () {
+            closeSongMenu();
+            run();
+        } });
+        b.disabled = !!off;
+
+        if (danger) {
+            b.classList.add("danger");
+        }
+
+        menu.append(b);
+    };
+    const gap = function () {
+        menu.append(h("hr", { class: "soft" }));
+    };
+
+    // The song's times of the keyframes before and after the time the
+    // preview is at, going round into the round before or after; null
+    // where there is none in the song
+    const before = inRound.filter(function (k) {
+        return k[0] < now - KEY_NEAR;
+    });
+    const after = inRound.filter(function (k) {
+        return k[0] > now + KEY_NEAR;
+    });
+    const length = S.song ? S.song.length : 0;
+    const within = function (t) {
+        return t >= 0 && t <= length ? t : null;
+    };
+    const previous = before.length ? keySongTime(before[before.length - 1][0])
+        : loop > 0 && inRound.length ? within(keySongTime(inRound[inRound.length - 1][0]) - loop) : null;
+    const next = after.length ? keySongTime(after[0][0])
+        : loop > 0 && inRound.length ? within(keySongTime(inRound[0][0]) + loop) : null;
+    const name = (which === "from" ? "Start box" : "End box") + (LB.edit.length > 1 ? " of pair " + (pair + 1) : "");
+
+    menu.append(h("header", null, h("b", { text: name }),
+        h("span", { text: !keys.length ? "No keyframes: it stays where it is"
+            : keys.length + (keys.length === 1 ? " keyframe" : " keyframes") + (here >= 0 ? ", one at " : ", none at ")
+              + clock(now, 1) + (loop > 0 ? " of a " + clock(loop, 1) + " round" : "") })));
+
+    item("Add keyframe here", function () {
+        keySet(keys, now, E[which].slice());
+        boxKeysSet(pair, which, keys);
+    }, here >= 0);
+    item("Remove keyframe here", function () {
+        keys.splice(here, 1);
+        boxKeysSet(pair, which, keys);
+    }, here < 0);
+    gap();
+    item("Go to previous keyframe", function () {
+        seek(previous);
+    }, previous === null);
+    item("Go to next keyframe", function () {
+        seek(next);
+    }, next === null);
+    item("Go to first keyframe", function () {
+        seek(keySongTime(inRound[0][0]));
+    }, !inRound.length);
+    item("Go to last keyframe", function () {
+        seek(keySongTime(inRound[inRound.length - 1][0]));
+    }, !inRound.length);
+    gap();
+
+    // The round: the last keyframe going on to the first
+    const way = String(valueOf("beats_keys_loop") || "").trim().toLowerCase();
+    item((way === "video" ? "\u2713 " : "") + "Go round with the video", function () {
+        pickSet({ beats_keys_loop: way === "video" ? null : "video" });
+        showBoxes();
+    }, !keys.length);
+    item((Number(way) > 0 ? "\u2713 Go round every " + clock(Number(way), 1) : "Go round every\u2026"), function () {
+        askFor("Go round every", "Seconds a round of the keyframes takes: after it they start over, from the last "
+               + "keyframe on to the first.", "Go round", String(Number(way) > 0 ? Number(way) : Math.max(1, Math.round(S.time))))
+            .then(function (text) {
+
+                if (text !== null && text !== undefined && Number(text) > 0) {
+                    pickSet({ beats_keys_loop: String(Number(text)) });
+                    showBoxes();
+                }
+            }).catch(fail);
+    }, !keys.length);
+    item("Don't go round", function () {
+        pickSet({ beats_keys_loop: null });
+        showBoxes();
+    }, !way || way === "0");
+    gap();
+    item("Remove all of its keyframes", function () {
+        boxKeysSet(pair, which, []);
+    }, !keys.length, true);
+
+    menu.hidden = false;
+    const box = menu.getBoundingClientRect();
+    menu.style.left = Math.max(4, Math.min(x, window.innerWidth - box.width - 4)) + "px";
+    menu.style.top = Math.max(4, Math.min(y, window.innerHeight - box.height - 4)) + "px";
+    menu.from = from;
+    menu.querySelector("button:not(:disabled)").focus();
+}
+
 // Boxes with keyframes go where their keys have them as the preview's
 // time goes on
 function followKeys() {
@@ -8350,6 +8485,18 @@ $("boxesRemove").addEventListener("click", function () {
             }
         });
     }
+
+    // A box's menu: its keyframes
+    view.addEventListener("contextmenu", function (ev) {
+        const el = ev.target.closest(".lightBox");
+
+        if (!el || LB.drag) {
+            return;
+        }
+
+        ev.preventDefault();
+        boxMenu(Number(el.dataset.pair), el.dataset.box, ev.clientX, ev.clientY, el);
+    });
 
     // A point back to its box's middle; a pull point taken away
     view.addEventListener("dblclick", function (ev) {
