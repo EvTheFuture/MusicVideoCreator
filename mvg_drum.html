@@ -423,10 +423,10 @@ panel.style.transform = "translateY(-50%)";
 
 const titleEl = document.getElementById("title");
 titleEl.textContent = CFG.title;
-titleEl.style.fontSize = Math.round(CFG.lyricSize * 1.6) + "px";
+titleEl.style.fontSize = Math.round(CFG.lyricSize * 1.6 * CFG.titleScale) + "px";
 
 const artistEl = document.getElementById("artist");
-artistEl.style.fontSize = Math.round(CFG.lyricSize * 0.85) + "px";
+artistEl.style.fontSize = Math.round(CFG.lyricSize * 0.85 * CFG.artistScale) + "px";
 artistEl.style.marginBottom = Math.round(CFG.lyricSize * 1.3) + "px";
 document.getElementById("artistName").textContent = CFG.artist;
 
@@ -2886,8 +2886,9 @@ function fitRows() {
 // The title wraps to two lines, then shrinks until it fits them
 function fitTitle() {
 
-    let size = Math.round(CFG.lyricSize * 1.6);
-    const least = Math.round(CFG.lyricSize * 0.9);
+    // (--title-scale: the size it starts from and the least alike)
+    let size = Math.round(CFG.lyricSize * 1.6 * CFG.titleScale);
+    const least = Math.round(CFG.lyricSize * 0.9 * CFG.titleScale);
     titleEl.style.fontSize = size + "px";
 
     while (size > least && (titleEl.scrollHeight > size * 2.25 || titleEl.scrollWidth > titleEl.clientWidth + 1)) {
@@ -2921,21 +2922,28 @@ function shadeTitle() {
         return;
     }
 
+    // As large as the text with some room round it, times
+    // --title-shade-width and --title-shade-height about its middle, and
+    // moved from there by --title-shade-x and --title-shade-y
     const unit = CFG.lyricSize;
+    const box = CFG.titleShadeBox;
     const padX = unit * 0.75;
     const padY = unit * 0.5;
     const blur = CFG.titleShadeSoft * unit * 1.5;
     const rim = Math.ceil(blur * 3);
-    const w = Math.ceil(all.width + 2 * padX);
-    const h = Math.ceil(all.height + 2 * padY);
+    const w = Math.max(4, Math.ceil((all.width + 2 * padX) * box[0]));
+    const h = Math.max(4, Math.ceil((all.height + 2 * padY) * box[1]));
+    const left = all.left + all.width / 2 - w / 2 + box[2] * H / 1080;
+    const top = all.top + all.height / 2 - h / 2 + box[3] * H / 1080;
     const at = panel.getBoundingClientRect();
     titleShade.width = w + 2 * rim;
     titleShade.height = h + 2 * rim;
-    titleShade.style.left = Math.round(all.left - padX - rim - at.left) + "px";
-    titleShade.style.top = Math.round(all.top - padY - rim - at.top) + "px";
+    titleShade.style.left = Math.round(left - rim - at.left) + "px";
+    titleShade.style.top = Math.round(top - rim - at.top) + "px";
     titleShade.style.display = "block";
+    shadeBox = [left, top, w, h];
     const ctx = titleShade.getContext("2d");
-    const round = Math.min(unit * 0.6, h / 2);
+    const round = Math.min(unit * 0.6, h / 2, w / 2);
     ctx.filter = blur > 0.5 ? "blur(" + blur.toFixed(2) + "px)" : "none";
     ctx.fillStyle = "rgba(0, 0, 0, " + CFG.titleShade.toFixed(3) + ")";
     ctx.beginPath();
@@ -2946,7 +2954,33 @@ function shadeTitle() {
     ctx.arcTo(rim, rim, rim + w, rim, round);
     ctx.closePath();
     ctx.fill();
+
+    // --title-shade-fade: clear at each side named, coming in from it over
+    // --title-shade-fade-length of the area, slowly at first and at last
+    ctx.filter = "none";
+    ctx.globalCompositeOperation = "destination-in";
+
+    for (const side of CFG.titleShadeFade) {
+        const across = side === "left" || side === "right";
+        const span = (across ? w : h) * CFG.titleShadeFadeLength;
+        const edge = side === "left" ? rim : side === "right" ? rim + w : side === "top" ? rim : rim + h;
+        const inner = side === "left" || side === "top" ? edge + span : edge - span;
+        const grad = across ? ctx.createLinearGradient(inner, 0, edge, 0) : ctx.createLinearGradient(0, inner, 0, edge);
+
+        for (let k = 0; k <= 8; k++) {
+            const f = k / 8;
+            grad.addColorStop(f, "rgba(0, 0, 0, " + (1 - f * f * (3 - 2 * f)).toFixed(4) + ")");
+        }
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, titleShade.width, titleShade.height);
+    }
+
+    ctx.globalCompositeOperation = "source-over";
 }
+
+// Where the dark area is in the frame, for a handle to move and size it by
+let shadeBox = null;
 
 // ---------------------------------------------------------------- random
 
@@ -6705,6 +6739,15 @@ window.lightsLayout = function () {
     if (artistEl.getBoundingClientRect().height > 0) {
         out.parts.artist = held(artistEl);
     }
+
+    // The dark area behind the title, with its width and height as set;
+    // the title's and the by-line's text sizes as set
+    if (shadeBox) {
+        out.parts.titleShade = [shadeBox[0] / W, shadeBox[1] / H, shadeBox[2] / W, shadeBox[3] / H];
+        out.sizes.titleShade = [CFG.titleShadeBox[0], CFG.titleShadeBox[1]];
+    }
+
+    out.scales = { title: CFG.titleScale, artist: CFG.artistScale };
 
     // The bars under the cover, with their width and height as they are set
     if (hasBars) {

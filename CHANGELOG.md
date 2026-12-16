@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.151 (2026-12-16)
+
+- The dark area behind the title can be sized (`--title-shade-width`, `--title-shade-height`,
+  about its middle), moved from the text (`--title-shade-x`, `--title-shade-y`; it still goes
+  with the text) and faded out to any of its sides (`--title-shade-fade top,bottom,left,right`,
+  over `--title-shade-fade-length` of it). In the GUI it is dragged and sized in the preview.
+- `--title-scale` and `--artist-scale`: the title's and the by-line's text sizes. In the GUI the
+  two have a square at their corner in the preview to size them by, as the other things have.
+
 ## 0.9.150 (2026-12-16)
 
 - GUI fix: the help under the settings flickered up and down many times a second with the

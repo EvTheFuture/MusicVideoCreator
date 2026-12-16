@@ -132,7 +132,7 @@ UNSEEN = {"living_lights_mask", "living_lights_add"}
 HIDDEN.add("fx_speed")
 
 # Options that take one or several of their choices, comma separated
-MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
+MULTI = {"title_shade_fade": ["top", "bottom", "left", "right"], "spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
          "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh", "spores", "fog"],
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "spores_on": ["background", "cover"], "fog_on": ["background", "cover"],
@@ -277,7 +277,10 @@ for _dest in ("spores_on", "spores_count", "spores_size", "spores_opacity", "spo
 
 # How blurred the background's motes are: where there are any
 SHOWN["gpu_api"] = when([("gpu", "on", None)])
-SHOWN["title_shade_soft"] = when([("title_shade", "gt", 0)])
+# The dark area's own settings while there is one
+for _dest in ("title_shade_soft", "title_shade_fade", "title_shade_fade_length", "title_shade_width",
+              "title_shade_height", "title_shade_x", "title_shade_y"):
+    SHOWN[_dest] = when([("title_shade", "gt", 0)])
 SHOWN["spores_blur"] = when([("fx", "has", "spores"), ("spores_on", "has", "background")])
 
 SHOWN["living_lights_sensitivity"] = when(
@@ -395,7 +398,9 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
 # places are not among them: those are only set by their numbers)
 PLACED = {
     "Placement": ("cover_right", "cover_down", "title_x", "title_y", "artist_x", "artist_y", "vinyl_size", "vinyl_x",
-                  "vinyl_y", "viz_width", "viz_height", "viz_x", "viz_y", "bars_width", "bars_height", "bars_x", "bars_y"),
+                  "vinyl_y", "viz_width", "viz_height", "viz_x", "viz_y", "bars_width", "bars_height", "bars_x", "bars_y",
+                  "title_shade_width", "title_shade_height", "title_shade_x", "title_shade_y", "title_scale",
+                  "artist_scale"),
     "Part shown": ("cover_x", "cover_y", "cover_zoom", "background_x", "background_y", "background_zoom"),
     "Stars/Placement": ("stars_x", "stars_y"),
     "Fog/Placement": tuple("fog_" + _what for _what in FOG_PATH),
@@ -443,7 +448,9 @@ GROUP_SETS = [
                                 ["no_lyrics", "lyric_size", "font", "panel"],
                                 ["drum", "ahead", "fit_min", "keep_semicolons"],
                                 ["lyrics_offset", "bpm"],
-                                ["title_shade", "title_shade_soft"],
+                                ["title_shade", "title_shade_soft"], ["title_shade_fade", "title_shade_fade_length"],
+                                ["title_shade_width", "title_shade_height", "title_shade_x", "title_shade_y"],
+                                ["title_scale", "artist_scale"],
                                 ["title_x", "title_y"], ["artist_x", "artist_y"]]),
     ("Record", panel_is("vinyl"), [["vinyl_rpm", "vinyl_warp"], ["vinyl_size", "vinyl_x", "vinyl_y"]]),
     ("Large spectrum", panel_is("visualizer"), [["viz_style", "viz_bar"],
@@ -529,6 +536,9 @@ RANGES = {
     "vinyl_x": (-1, 1, 0.001), "vinyl_y": (-1, 1, 0.001), "notes_travel": (2, 20, 0.5), "notes_sensitivity": (0, 1, 0.05),
     "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5), "notes_opacity": (0, 1, 0.05), "notes_pop": (0, 1, 0.05), "notes_early": (0, 5, 0.1),
     "title_shade": (0, 1, 0.05), "title_shade_soft": (0, 1, 0.05),
+    "title_shade_fade_length": (0.1, 1, 0.05), "title_shade_width": (0.3, 4, 0.01), "title_shade_height": (0.3, 4, 0.01),
+    "title_shade_x": (-1920, 1920, 1), "title_shade_y": (-1080, 1080, 1), "title_scale": (0.3, 3, 0.01),
+    "artist_scale": (0.3, 3, 0.01),
     "title_x": (-1920, 1920, 1), "title_y": (-1080, 1080, 1), "artist_x": (-1920, 1920, 1),
     "artist_y": (-1080, 1080, 1), "cover_right": (-1, 1, 0.001), "cover_down": (-1, 1, 0.001),
     "beats_chance_1": (0, 1, 0.05), "beats_chance_2": (0, 1, 0.05),
@@ -554,6 +564,9 @@ LABELS = {
     "viz_color_2": "Colour, high end", "viz_opacity": "Opacity", "vinyl_size": "Record size",
     "vinyl_x": "Record moved right", "vinyl_y": "Record moved down", "notes_sensitivity": "Notes sensitivity", "notes_travel": "Notes take", "notes_wave": "Staff waves",
     "title_shade": "Dark area behind title and by-line", "title_shade_soft": "Its edge, how soft",
+    "title_shade_fade": "It fades out to", "title_shade_fade_length": "Fade length", "title_shade_width": "Its width",
+    "title_shade_height": "Its height", "title_shade_x": "It moved right", "title_shade_y": "It moved down",
+    "title_scale": "Title size", "artist_scale": "By-line size",
     "title_x": "Title, to the right", "title_y": "Title, down", "artist_x": "By-line, to the right",
     "artist_y": "By-line, down", "cover_right": "Cover moved right", "cover_down": "Cover moved down", "no_lyrics": "Lyrics",
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out", "notes_early": "Notes come early",
@@ -818,6 +831,7 @@ BLANK["spores_blur"] = "same"
 BLANK["wave_progress_blur"] = "same"
 BLANK["intro_saturation"] = "same"
 BLANK["intro_blur"] = "same"
+UNITS.update({"title_shade_x": "px", "title_shade_y": "px", "title_scale": "x", "artist_scale": "x"})
 BLANK["intro_darken"] = "same"
 UNITS["intro_blur"] = "px"
 BLANK["intro_vibrance"] = "same"

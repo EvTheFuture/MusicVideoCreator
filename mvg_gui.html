@@ -2875,8 +2875,9 @@ dialog p {
                 <span class="note" id="shotNote">No preview yet</span>
                 <div class="moveGrip" data-part="cover" hidden title="Drag the cover to move it; what is drawn around it goes with it. A double click puts it back"></div>
                 <div class="moveGrip point" data-part="stars" hidden title="Where the stars come from: drag it to move the place. A double click puts it back at the cover's middle"><span class="pointName">Stars</span></div>
-                <div class="moveGrip" data-part="title" hidden title="Drag the title to move it, the by-line with it. A double click puts it back"></div>
-                <div class="moveGrip" data-part="artist" hidden title="Drag the by-line to move it for itself. A double click puts it back under the title"></div>
+                <div class="moveGrip" data-part="titleShade" hidden title="Drag the dark area to move it from the title, the square at its corner to make it wider and higher. A double click puts it back round the title, as large as the title needs"><span class="grip"></span></div>
+                <div class="moveGrip" data-part="title" hidden title="Drag the title to move it, the by-line with it; the square at its corner sizes its text. A double click puts it back"><span class="grip"></span></div>
+                <div class="moveGrip" data-part="artist" hidden title="Drag the by-line to move it for itself; the square at its corner sizes its text. A double click puts it back under the title"><span class="grip"></span></div>
                 <div class="moveGrip round" data-part="vinyl" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
                 <div class="moveGrip" data-part="bars" hidden title="Drag the bars to move them, the square at their corner to make them wider and higher. A double click puts them back under the cover, as large as they are unless said"><span class="grip"></span></div>
                 <div class="moveGrip sizer" data-sizer="wave" hidden><span class="grip" title="Pull it up or down: how high the wave is. A double click puts it back as high as it is unless said"></span></div>
@@ -8314,8 +8315,10 @@ function snapShow(space, guides) {
 const MOVERS = {
     cover: { x: "cover_right", y: "cover_down", per: "part" },
     stars: { x: "stars_x", y: "stars_y", per: "part" },
-    title: { x: "title_x", y: "title_y", per: "px" },
-    artist: { x: "artist_x", y: "artist_y", per: "px" },
+    title: { x: "title_x", y: "title_y", per: "px", size: "title_scale", left: true },
+    artist: { x: "artist_x", y: "artist_y", per: "px", size: "artist_scale", left: true },
+    titleShade: { x: "title_shade_x", y: "title_shade_y", per: "px", wide: "title_shade_width",
+                  high: "title_shade_height" },
     vinyl: { x: "vinyl_x", y: "vinyl_y", per: "part", size: "vinyl_size" },
     viz: { x: "viz_x", y: "viz_y", per: "part", wide: "viz_width", high: "viz_height" },
     bars: { x: "bars_x", y: "bars_y", per: "px", wide: "bars_width", high: "bars_height" },
@@ -8331,6 +8334,7 @@ const MOVERS = {
 };
 const GRIP = { held: null, wait: {} };
 const MOVER_NAMES = { cover: "the cover", stars: "the stars' point", title: "the title", artist: "the by-line",
+                     titleShade: "the dark area behind the title",
                      vinyl: "the record", viz: "the spectrum", bars: "the bars", fogFrom: "the fog's start", fogTo: "the fog's end",
                      fogBend: "the fog's bend", fogCoverFrom: "the cover fog's start",
                      fogCoverTo: "the cover fog's end", fogCoverBend: "the cover fog's bend" };
@@ -8412,11 +8416,14 @@ function partShown(part) {
 
     const at = layout && layout.parts && layout.parts[part];
 
-    // (its width and height as they are set, where it has the two)
+    // (its width and height as they are set, where it has the two; its
+    // one size, where it has that, as a text has)
     const own = layout && layout.sizes && layout.sizes[part];
+    const scale = mover.size && layout && layout.scales ? layout.scales[part] : null;
 
-    return at && at[2] > 0 && at[3] > 0 ? { box: [at[0] * w, at[1] * h, at[2] * w, at[3] * h], size: 1,
-                                            sizes: part === "viz" ? layout.vizSize : own || null } : null;
+    return at && at[2] > 0 && at[3] > 0 ? { box: [at[0] * w, at[1] * h, at[2] * w, at[3] * h], size: scale || 1,
+                                            sizes: scale ? null : part === "viz" ? layout.vizSize : own || null }
+        : null;
 }
 
 // The fog's paths between their handles as they are now, the
@@ -8889,8 +8896,11 @@ function gripDrag(ev) {
             }
         }
 
-        const side = held.from[2] * held.times;
-        held.now = [cx - side / 2, cy - side / 2, side, side];
+        // (both ways alike: a round thing stays round, a text keeps its
+        // shape, grown from its left end where it is one)
+        const wide = held.from[2] * held.times;
+        const high = held.from[3] * held.times;
+        held.now = [MOVERS[held.part].left ? held.from[0] : cx - wide / 2, cy - high / 2, wide, high];
     } else {
         held.now = [held.from[0] + ev.clientX - held.x, held.from[1] + ev.clientY - held.y, held.from[2], held.from[3]];
 
@@ -8926,8 +8936,12 @@ function gripDrop() {
     const mover = MOVERS[held.part];
     const w = $("monitor").clientWidth;
     const h = $("monitor").clientHeight;
-    const dx = held.now[0] + held.now[2] / 2 - held.from[0] - held.from[2] / 2;
-    const dy = held.now[1] + held.now[3] / 2 - held.from[1] - held.from[3] / 2;
+
+    // (a text sized grows from its left end, the rows it is in keeping
+    // their middle: moved by where the frame's left went, to stay there)
+    const dx = held.sizing && mover.left ? held.now[0] - held.from[0]
+        : held.now[0] + held.now[2] / 2 - held.from[0] - held.from[2] / 2;
+    const dy = held.sizing && mover.left ? 0 : held.now[1] + held.now[3] / 2 - held.from[1] - held.from[3] / 2;
     const values = {};
 
     // What is placed in parts of the cover goes by the cover as it is shown

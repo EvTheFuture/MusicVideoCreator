@@ -1691,6 +1691,27 @@ def box_point(text):
     return [max(0.0, min(1.0, x)), max(0.0, min(1.0, y))]
 
 
+def shade_sides(text):
+    """--title-shade-fade: none, or one or several of top, bottom, left and
+    right, comma separated."""
+
+    sides = []
+
+    for part in text.replace(" ", "").split(","):
+
+        if part in ("", "none"):
+            continue
+
+        if part not in ("top", "bottom", "left", "right"):
+            raise argparse.ArgumentTypeError("%r: use none, or top, bottom, left, right or several of them, "
+                                             "like bottom,right" % part)
+
+        if part not in sides:
+            sides.append(part)
+
+    return sides
+
+
 def time_parts(text):
     """--time: none, or one or several of elapsed, remaining and total,
     comma separated. Earlier names are taken too: left for remaining, both
@@ -3653,6 +3674,30 @@ def build_parser():
     p.add_argument("--title-shade-soft", type=float, default=0.6, metavar="N",
                    help="how softly that area ends: 0 a plate with round corners, 1 a cloud that fades out with "
                         "no edge to see (default 0.6)")
+    p.add_argument("--title-shade-width", type=float, default=1.0, metavar="TIMES",
+                   help="how wide the dark area is, 0.3 - 4 times what the title and the by-line need "
+                        "(default 1), about its middle")
+    p.add_argument("--title-shade-height", type=float, default=1.0, metavar="TIMES",
+                   help="how high the dark area is, 0.3 - 4 times what the title and the by-line need "
+                        "(default 1), about its middle")
+    p.add_argument("--title-shade-x", type=float, default=0.0, metavar="PX",
+                   help="move the dark area right from where the title and the by-line are, px at 1080p; less "
+                        "than 0 moves it left (default 0). It goes with them where they are moved")
+    p.add_argument("--title-shade-y", type=float, default=0.0, metavar="PX",
+                   help="move the dark area down from where the title and the by-line are, px at 1080p "
+                        "(default 0)")
+    p.add_argument("--title-shade-fade", type=shade_sides, default=[], metavar="SIDES",
+                   help="the sides the dark area fades out to, none (default) or one or several of top, bottom, "
+                        "left and right, comma separated: dark at the other side, clear at these")
+    p.add_argument("--title-shade-fade-length", type=float, default=0.5, metavar="N",
+                   help="how far into the dark area a fade reaches from its side, 0.1 - 1 of it (default 0.5: "
+                        "from its middle)")
+    p.add_argument("--title-scale", type=float, default=1.0, metavar="TIMES",
+                   help="the title's text size, 0.3 - 3 times what --lyric-size gives it (default 1). A long "
+                        "title is still made smaller to fit its row")
+    p.add_argument("--artist-scale", type=float, default=1.0, metavar="TIMES",
+                   help="the by-line's text size (the creator's name and picture), 0.3 - 3 times what "
+                        "--lyric-size gives it (default 1)")
     p.add_argument("--artist-x", type=float, default=0.0, metavar="PX",
                    help="move the by-line (the creator's picture and name) to the right for itself, px at 1080p, "
                         "besides what --title-x moves it with the title (default 0)")
@@ -4289,6 +4334,11 @@ def main(argv=None):
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
         "avatarMirror": opts.avatar_mirror,
         "titleShade": max(0.0, min(1.0, opts.title_shade)), "titleShadeSoft": max(0.0, min(1.0, opts.title_shade_soft)),
+        "titleShadeBox": [max(0.3, min(4.0, opts.title_shade_width)), max(0.3, min(4.0, opts.title_shade_height)),
+                          max(-2000.0, min(2000.0, opts.title_shade_x)), max(-2000.0, min(2000.0, opts.title_shade_y))],
+        "titleShadeFade": opts.title_shade_fade,
+        "titleShadeFadeLength": max(0.1, min(1.0, opts.title_shade_fade_length)),
+        "titleScale": max(0.3, min(3.0, opts.title_scale)), "artistScale": max(0.3, min(3.0, opts.artist_scale)),
         "titleX": max(-2000.0, min(2000.0, opts.title_x)), "titleY": max(-2000.0, min(2000.0, opts.title_y)),
         "artistX": max(-2000.0, min(2000.0, opts.artist_x)), "artistY": max(-2000.0, min(2000.0, opts.artist_y)),
         "coverRight": max(-2.0, min(2.0, opts.cover_right)), "coverDown": max(-2.0, min(2.0, opts.cover_down)),
