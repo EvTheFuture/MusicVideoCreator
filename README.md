@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.141, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.142, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -154,7 +154,9 @@ always the current one.
   the song's creator at Mureka, unless given), the creator's picture (size, zoom and place in its
   circle, mirrored, corner, ring style, colour, width and light strength, where the light comes from) and the picture (any picture or video in the folder, at a
   moment of the video, and which part shows, chosen with a frame on the picture as for the video's
-  background). Its look can be kept as a thumbnail preset (above its settings) and given to other
+  background). The pictures to choose from are shown small right under the thumbnail: the video's
+  cover first, then every picture and video the song has been given, as a cover or as a
+  background; a click takes one. Its look can be kept as a thumbnail preset (above its settings) and given to other
   songs' thumbnails, their words and pictures kept; presets are in `~/.config/mvg/poster-presets.json`.
   The thumbnail presets work as the video's: the list to use one, Update and Delete beside it for
   the one in use. The round arrow at the end of a setting's name puts that setting back to its default; pointing at

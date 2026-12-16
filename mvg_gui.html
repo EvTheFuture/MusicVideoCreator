@@ -1128,6 +1128,28 @@ h1, h2, h3 {
 
 /* ------------------------------------------------------------ files */
 
+/* The thumbnail's picture, to choose by sight right under the thumbnail:
+   the video's cover and every picture or video the song has been given,
+   as a cover or as a background. Smaller than the Video tab's cards */
+#posterPictures {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 8px;
+    margin: 12px 0 14px;
+}
+
+#posterPictures .card .pic {
+    height: 66px;
+}
+
+#posterPictures .card .txt {
+    padding: 5px 8px 6px;
+}
+
+#posterPictures .card b {
+    font-size: 12px;
+}
+
 #covers, #backs {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -3004,6 +3026,7 @@ dialog p {
                 </div>
                 <p id="posterError" hidden></p>
 
+                <div id="posterPictures" role="group" aria-label="The thumbnail's picture"></div>
                 <p id="posterWarn" hidden></p>
                 <div class="tools" id="posterPresetRow">
                     <select class="field" id="posterPreset" aria-label="Thumbnail presets"></select>
@@ -4463,6 +4486,41 @@ function showPoster() {
 
     for (const f of choices) {
         sel.append(h("option", { value: f.name, text: f.name + (f.cover === "video" ? " (video)" : "") }));
+    }
+
+    // The same choice by sight, under the thumbnail: the video's cover
+    // first (the one chosen on the Video tab, else the song's own), then
+    // every picture and video the song has, whatever it was added for
+    const cards = $("posterPictures");
+    const own = choices.find(function (f) {
+        return f.name === S.cover;
+    }) || choices.find(function (f) {
+        return f.auto;
+    });
+    cards.textContent = "";
+
+    for (const f of [null].concat(choices)) {
+        const name = f ? f.name : "";
+        const shown = f || own;
+        const card = h("button", { class: "card", type: "button", "aria-pressed": (p.picture || "") === name ? "true" : "false",
+                                   title: f ? f.name : "The cover as the video has it: follows what is chosen on the Video tab",
+                                   onclick: function () {
+            posterSet("picture", name);
+        } });
+        const pic = h("div", { class: "pic" });
+
+        if (shown) {
+            pic.style.backgroundImage = "url('" + media(shown.name, "thumb") + "')";
+        }
+
+        card.append(pic);
+
+        if (shown && shown.cover === "video") {
+            card.append(h("span", { class: "tag", text: "video" }));
+        }
+
+        card.append(h("div", { class: "txt" }, h("b", { text: f ? f.name : "The video's cover" })));
+        cards.append(card);
     }
 
     for (const el of form.querySelectorAll("[data-key]")) {

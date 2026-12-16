@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.142 (2026-12-16)
+
+- GUI: the thumbnail's picture is chosen by sight. Right under the thumbnail there is a row of
+  small pictures: the video's cover, then every picture and video the song has been given, as a
+  cover or as a background. A click makes one the thumbnail's picture. The choice was there
+  before, as a list of file names at the end of the thumbnail's settings, which stays.
+
 ## 0.9.141 (2026-12-16)
 
 - GUI: a video still named for a title the song had before is told. Right after a rename a
