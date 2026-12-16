@@ -3183,6 +3183,18 @@ def build_parser():
                         "spores, the stars on top")
     p.add_argument("--spectrum-opacity", type=float, default=0.7,
                    help="opacity of the bars and the ring, 0 - 1, lower is more subtle (default 0.7)")
+    p.add_argument("--bars-width", type=float, default=1.0, metavar="TIMES",
+                   help="how wide the bars under the cover (--spectrum bars) are, 0.2 - 3 times the cover's width "
+                        "(default 1); they grow about their middle, and their colours stay those of the cover's "
+                        "bottom edge, spread over them")
+    p.add_argument("--bars-height", type=float, default=1.0, metavar="TIMES",
+                   help="how high the bars can reach, 0.2 - 3 times what the room under the cover gives them "
+                        "(default 1), about their middle")
+    p.add_argument("--bars-x", type=float, default=0.0, metavar="PX",
+                   help="move the bars to the right, px at 1080p; less than 0 moves them left (default 0). The "
+                        "cover stays, and so does the time where it is under the cover")
+    p.add_argument("--bars-y", type=float, default=0.0, metavar="PX",
+                   help="move the bars down, px at 1080p; less than 0 moves them up (default 0)")
     p.add_argument("--wave-height", type=float, default=236,
                    help="the wave's tallest peak, px at 1080p (default 236)")
     p.add_argument("--wave-opacity", type=float,
@@ -4180,6 +4192,8 @@ def main(argv=None):
         "cover": loop["cover"] + first if loop else url(still), "loop": loop, "bgLoop": back,
         "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": shown, "panel": opts.panel, "panels": opts.panels, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)),
+        "barsWidth": max(0.2, min(3.0, opts.bars_width)), "barsHeight": max(0.2, min(3.0, opts.bars_height)),
+        "barsX": max(-2000.0, min(2000.0, opts.bars_x)), "barsY": max(-2000.0, min(2000.0, opts.bars_y)),
         "vizWidth": max(0.2, min(3.0, opts.viz_width)), "vizHeight": max(0.2, min(3.0, opts.viz_height)),
         "vizX": max(-2.0, min(2.0, opts.viz_x)), "vizY": max(-2.0, min(2.0, opts.viz_y)),
         "vizColors": [opts.viz_color_1, opts.viz_color_2], "vizOpacity": max(0.0, min(1.0, opts.viz_opacity)),

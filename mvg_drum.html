@@ -4054,13 +4054,21 @@ const timeUnderCover = CFG.time.filter(function (part) {
 const timeRoom = timeUnderCover.length
     ? Math.round(Math.max.apply(null, timeUnderCover) * H / 1080 + H * 0.014) : 0;
 
+// The bars: as wide as the cover, under it (past the ring where there is
+// one), as high as the room down to the frame's bottom gives them.
+// --bars-width and --bars-height make them wider and higher about their
+// middle, --bars-x and --bars-y move them (px at 1080p)
 if (hasBars) {
     const top = coverY + coverH + Math.round(hasRing ? ringRest + ringReach * 1.1 + H * 0.012 : H * 0.025);
-    barsLayer.c.width = coverW;
-    barsLayer.c.height = Math.max(Math.round(H * 0.05),
-                                  Math.min(Math.round(H * 0.15), H - top - Math.round(H * 0.01) - timeRoom));
-    barsLayer.base = Math.round(barsLayer.c.height * 0.76);
-    place(barsLayer.c, coverX, top);
+    const tall = Math.max(Math.round(H * 0.05),
+                          Math.min(Math.round(H * 0.15), H - top - Math.round(H * 0.01) - timeRoom));
+    const wide = Math.max(8, Math.round(coverW * CFG.barsWidth));
+    const high = Math.max(8, Math.round(tall * CFG.barsHeight));
+    barsLayer.c.width = wide;
+    barsLayer.c.height = high;
+    barsLayer.base = Math.round(high * 0.76);
+    place(barsLayer.c, coverX + Math.round((coverW - wide) / 2 + CFG.barsX * H / 1080),
+          top + Math.round((tall - high) / 2 + CFG.barsY * H / 1080));
 }
 
 if (hasWave) {
@@ -4336,7 +4344,10 @@ function drawBars() {
     sg.globalCompositeOperation = "lighter";
 
     for (let b = 0; b < BANDS; b++) {
-        const c = edgeColours ? tint(edgeColour(coverX + (b + 0.5) * slot, coverY + coverH + 1, ringEdge)) : specColor(b / (BANDS - 1));
+        // (the colour of the cover's bottom edge above where the band
+        // would stand at the cover's width, wherever the bars are)
+        const c = edgeColours ? tint(edgeColour(coverX + (b + 0.5) * coverW / BANDS, coverY + coverH + 1, ringEdge))
+            : specColor(b / (BANDS - 1));
         const h = Math.max(3, barHeight(level[b]) * top);
         const x = b * slot + (slot - bw) / 2;
         const r = bw / 2;
@@ -6687,6 +6698,13 @@ window.lightsLayout = function () {
 
     if (artistEl.getBoundingClientRect().height > 0) {
         out.parts.artist = held(artistEl);
+    }
+
+    // The bars under the cover, with their width and height as they are set
+    if (hasBars) {
+        const b = barsLayer.c.getBoundingClientRect();
+        out.parts.bars = [b.left / W, b.top / H, b.width / W, b.height / H];
+        out.sizes.bars = [CFG.barsWidth, CFG.barsHeight];
     }
 
     // The wave and the ring, each as far as it reaches and with the

@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.146, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.147, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -174,6 +174,7 @@ always the current one.
   The square at a frame's corner sizes the thing around its middle: the words (30 % to 200 % of
   the largest that fits, on the lines they have), the by-line's text, the creator's picture and
   the cover. A larger creator's picture takes more room from the words, as its Size always did.
+- The bars under the cover are dragged and sized in the preview like the large spectrum.
 - The wave and the ring round the cover are sized in the preview too: each has a small square on its
   edge, the wave's on its top (pull it up or down: its height), the ring's on the side its bars reach
   to (pull it out or in: how far they reach). A double click on the square puts the size back.
@@ -769,6 +770,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--cover-right`, `--cover-down` | 0, 0 | the cover moved from its place at the left, in parts of the frame's width and height (negative: left, up). What is drawn around it (the bars, the ring, the glow) goes with it; the title and the lyrics stay. In the GUI the cover is dragged in the preview |
 | `--artist-x`, `--artist-y` | 0, 0 | the by-line moved for itself, px at 1080p, besides what `--title-x` and `--title-y` move it with the title. In the GUI the title (with the by-line) and the by-line are dragged in the preview; a double click puts a thing back |
 | `--viz-style`, `--viz-bar` | mirror, 0.62 | the large spectrum (`--panel visualizer`): its bars mirrored above and below a middle line, or `up` from its lower edge; how much of its room a bar fills, 0.1 - 1. How many bars it has is `--bands` |
+| `--bars-width`, `--bars-height`, `--bars-x`, `--bars-y` | 1, 1, 0, 0 | the bars under the cover (`--spectrum bars`): 0.2 - 3 times as wide as the cover and as high as the room under it gives them, growing about their middle, and moved right and down, px at 1080p. Their colours stay those of the cover's bottom edge, spread over them. In the GUI they are dragged in the preview, the square at their corner sizes them, and a double click puts them back |
 | `--viz-width`, `--viz-height`, `--viz-x`, `--viz-y` | 1, 1, 0, 0 | its size, 0.2 - 3 times its place's width and a third of the frame's height (about its middle), and how far it is moved right and down, in parts of the frame. In the GUI it is dragged in the preview and made wider and higher by the square at its corner; a double click puts it back |
 | `--viz-color-1`, `--viz-color-2`, `--viz-opacity` | the cover's, 1 | the bars' colour at the spectrum's low and high end, going from the one to the other (one alone: all bars), and how much it shows, 0 - 1 |
 | `--vinyl-size`, `--vinyl-x`, `--vinyl-y` | 1, 0, 0 | the record's size, 0.3 - 3 times what its place under the title gives it (it grows about its middle, the title stays where it is), and how far it is moved right and down, in parts of the frame's width and height (negative: left, up). In the GUI the record is dragged in the preview and sized by the square at its corner; a double click puts it back |

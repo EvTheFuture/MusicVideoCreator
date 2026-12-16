@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.147 (2026-12-16)
+
+- The bars under the cover can be moved and sized: `--bars-x` and `--bars-y` (px at 1080p),
+  `--bars-width` and `--bars-height` (0.2 - 3 times, about their middle). Their colours stay
+  those of the cover's bottom edge, spread over the bars wherever they are. In the GUI they are
+  dragged in the preview, the square at their corner makes them wider and higher, and a double
+  click puts them back; the numbers are under Bars, Placement.
+
 ## 0.9.146 (2026-12-16)
 
 - GUI: the wave and the ring round the cover are sized with the mouse on the preview, as the

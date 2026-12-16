@@ -394,7 +394,7 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
 # places are not among them: those are only set by their numbers)
 PLACED = {
     "Placement": ("cover_right", "cover_down", "title_x", "title_y", "artist_x", "artist_y", "vinyl_size", "vinyl_x",
-                  "vinyl_y", "viz_width", "viz_height", "viz_x", "viz_y"),
+                  "vinyl_y", "viz_width", "viz_height", "viz_x", "viz_y", "bars_width", "bars_height", "bars_x", "bars_y"),
     "Part shown": ("cover_x", "cover_y", "cover_zoom", "background_x", "background_y", "background_zoom"),
     "Stars/Placement": ("stars_x", "stars_y"),
     "Fog/Placement": tuple("fog_" + _what for _what in FOG_PATH),
@@ -477,6 +477,7 @@ GROUP_SETS = [
     ("Total time", when([("time", "has", "total")]), [["total_position", "total_align"],
                                                        ["total_x", "total_y", "total_size"]]),
     ("Spectrum", None, [["spectrum", "spectrum_opacity", "spectrum_color"], ["bands", "gain", "smooth"]]),
+    ("Bars", when([("spectrum", "has", "bars")]), [["bars_width", "bars_height"], ["bars_x", "bars_y"]]),
     ("Ring", when([("spectrum", "has", "ring")]), [["ring_from", "ring_mirror"],
                                                    ["ring_length", "ring_rest", "ring_offset"],
                                                    ["ring_depth", "ring_shadow"]]),
@@ -522,6 +523,7 @@ RANGES = {
     "wave_opacity": (0, 1, 0.05), "wave_blur": (0, 60, 1), "wave_progress_blur": (0, 60, 1), "wave_progress": (0, 1, 0.05), "wave_head_width": (0.5, 40, 0.5),
     "wave_head_opacity": (0, 1, 0.05), "wave_head_height": (4, 400, 2), "fps": (12, 60, 1), "jobs": (1, 32, 1),
     "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "vinyl_warp": (0, 1, 0.05), "viz_width": (0.2, 3, 0.01), "viz_height": (0.2, 3, 0.01),
+    "bars_width": (0.2, 3, 0.01), "bars_height": (0.2, 3, 0.01), "bars_x": (-1920, 1920, 1), "bars_y": (-1080, 1080, 1),
     "viz_x": (-1, 1, 0.001), "viz_y": (-1, 1, 0.001), "viz_opacity": (0, 1, 0.05), "viz_bar": (0.1, 1, 0.01), "vinyl_size": (0.3, 3, 0.01),
     "vinyl_x": (-1, 1, 0.001), "vinyl_y": (-1, 1, 0.001), "notes_travel": (2, 20, 0.5), "notes_sensitivity": (0, 1, 0.05),
     "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5), "notes_opacity": (0, 1, 0.05), "notes_pop": (0, 1, 0.05), "notes_early": (0, 5, 0.1),
@@ -546,7 +548,7 @@ RANGES = {
 # Names shown where the option's own name says too little
 LABELS = {
     "cover_aspect": "Aspect ratio", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
-    "panel": "Instead of lyrics", "vinyl_rpm": "Record speed", "vinyl_warp": "Record warp", "viz_style": "Bars", "viz_width": "Width", "viz_height": "Height",
+    "panel": "Instead of lyrics", "vinyl_rpm": "Record speed", "vinyl_warp": "Record warp", "viz_style": "Bars", "viz_width": "Width", "viz_height": "Height", "bars_width": "Width", "bars_height": "Height", "bars_x": "Moved right", "bars_y": "Moved down",
     "viz_x": "Moved right", "viz_y": "Moved down", "viz_bar": "Bar's width", "viz_color_1": "Colour, low end",
     "viz_color_2": "Colour, high end", "viz_opacity": "Opacity", "vinyl_size": "Record size",
     "vinyl_x": "Record moved right", "vinyl_y": "Record moved down", "notes_sensitivity": "Notes sensitivity", "notes_travel": "Notes take", "notes_wave": "Staff waves",
@@ -675,7 +677,7 @@ UNITS = {
     "cover_fade": "s", "background_fade": "s", "background_blur": "px", "cover_shadow_size": "px", "cover_shadow_y": "px", "still_background": "s", "lyric_size": "px", "ahead": "ms", "lyrics_offset": "ms",
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
-    "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "glow_turn": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
+    "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "glow_turn": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "bars_x": "px", "bars_y": "px", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
     "living_lights_strength": "x", "living_lights_glow": "x", "spores_size": "x", "spores_life": "s",
     "spores_rise": "x", "spores_drift": "x", "spores_push": "x", "fog_travel": "s",
     "beats_size": "x", "beats_kick_brightness": "x", "beats_snare_brightness": "x", "beats_hat_brightness": "x",

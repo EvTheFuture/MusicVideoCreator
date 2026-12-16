@@ -2868,6 +2868,7 @@ dialog p {
                 <div class="moveGrip" data-part="title" hidden title="Drag the title to move it, the by-line with it. A double click puts it back"></div>
                 <div class="moveGrip" data-part="artist" hidden title="Drag the by-line to move it for itself. A double click puts it back under the title"></div>
                 <div class="moveGrip round" data-part="vinyl" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
+                <div class="moveGrip" data-part="bars" hidden title="Drag the bars to move them, the square at their corner to make them wider and higher. A double click puts them back under the cover, as large as they are unless said"><span class="grip"></span></div>
                 <div class="moveGrip sizer" data-sizer="wave" hidden><span class="grip" title="Pull it up or down: how high the wave is. A double click puts it back as high as it is unless said"></span></div>
                 <div class="moveGrip sizer" data-sizer="ring" hidden><span class="grip" title="Pull it out or in: how far the ring's bars reach from the cover. A double click puts it back as far as they reach unless said"></span></div>
                 <div class="moveGrip" data-part="viz" hidden title="Drag the spectrum to move it, the square at its corner to make it wider and higher. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
@@ -8307,6 +8308,7 @@ const MOVERS = {
     artist: { x: "artist_x", y: "artist_y", per: "px" },
     vinyl: { x: "vinyl_x", y: "vinyl_y", per: "part", size: "vinyl_size" },
     viz: { x: "viz_x", y: "viz_y", per: "part", wide: "viz_width", high: "viz_height" },
+    bars: { x: "bars_x", y: "bars_y", per: "px", wide: "bars_width", high: "bars_height" },
     fogFrom: { x: "fog_from_x", y: "fog_from_y", per: "part", wide: "fog_from_size", high: "fog_from_height",
                shape: true },
     fogTo: { x: "fog_to_x", y: "fog_to_y", per: "part", wide: "fog_to_size", high: "fog_to_height", shape: true },
@@ -8319,7 +8321,7 @@ const MOVERS = {
 };
 const GRIP = { held: null, wait: {} };
 const MOVER_NAMES = { cover: "the cover", stars: "the stars' point", title: "the title", artist: "the by-line",
-                     vinyl: "the record", viz: "the spectrum", fogFrom: "the fog's start", fogTo: "the fog's end",
+                     vinyl: "the record", viz: "the spectrum", bars: "the bars", fogFrom: "the fog's start", fogTo: "the fog's end",
                      fogBend: "the fog's bend", fogCoverFrom: "the cover fog's start",
                      fogCoverTo: "the cover fog's end", fogCoverBend: "the cover fog's bend" };
 
