@@ -1632,7 +1632,7 @@ def beats_cfg(opts):
                       "throw": max(0.0, min(3.0, opts.beats_gravity_throw)),
                       "spread": max(0.0, min(360.0, opts.beats_gravity_spread)),
                       "viaRandom": max(0.0, min(1.0, opts.beats_via_random)), "pace": opts.beats_pace,
-                      "keysLoop": keys_loop_seconds(opts),
+                      "keysLoop": keys_loop_seconds(opts), "keysFrom": max(0.0, opts.beats_keys_loop_from),
                       "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
             "colours": light_colours(opts, ""),
             "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
@@ -4183,6 +4183,14 @@ def build_parser():
                         "background video (a --background video, else the cover's, its crossfade and "
                         "pingpong counted), so the boxes keep to what the video shows. Keyframes are then "
                         "at times within the first round; any later are left out (default off)")
+    p.add_argument("--beats-keys-loop-from", type=float, default=0.0, metavar="SECONDS",
+                   help="where the round of --beats-keys-loop starts, seconds into the song (default 0). The "
+                        "keyframes before it are passed once, as an opening; from it on the keyframes of the "
+                        "round go round: those from it up to --beats-keys-loop seconds later, the end of the "
+                        "round being the start again (a keyframe there is left out: the box is where the "
+                        "round's first keyframe has it). For a smooth way in, have a keyframe at this time. "
+                        "With --beats-keys-loop video the round keeps to the video where it starts where one "
+                        "of the video's does: at 0 or a whole number of the video's rounds")
     p.add_argument("--beats-via-random", type=float, default=0.3, metavar="PART",
                    help="how much each light's pull from the --beats-via points is its own, 0 - 1 (default "
                         "0.3: between 0.7 and 1.3 times the point's pull, at random), so the lights do not all "

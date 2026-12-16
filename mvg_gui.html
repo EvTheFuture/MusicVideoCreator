@@ -947,6 +947,19 @@ h1, h2, h3 {
     cursor: pointer;
 }
 
+/* The round of keyframes that go round: tinted, its start and end edged */
+.keyList button.inLoop {
+    background: rgba(217, 201, 138, 0.1);
+}
+
+.keyList button.loopFrom {
+    border-left: 3px solid #d9c98a;
+}
+
+.keyList button.loopTo {
+    border-right: 3px solid #d9c98a;
+}
+
 .keyList button.past {
     opacity: 0.45;
     text-decoration: line-through;
@@ -7298,9 +7311,9 @@ function showBoxes() {
             const d = pairDests(n);
             const fromKeys = keysOf(d.fromKeys);
             const toKeys = keysOf(d.toKeys);
-            LB.edit.push({ from: keyedBox(numbersOf(d.from, 4), fromKeys, S.time, keysLoopNow()),
+            LB.edit.push({ from: keyedBox(numbersOf(d.from, 4), fromKeys, S.time, keysLoopNow(), keysFromNow()),
                            fromAt: numbersOf(d.fromAt, 2),
-                           to: keyedBox(numbersOf(d.to, 4), toKeys, S.time, keysLoopNow()), toAt: numbersOf(d.toAt, 2),
+                           to: keyedBox(numbersOf(d.to, 4), toKeys, S.time, keysLoopNow(), keysFromNow()), toAt: numbersOf(d.toAt, 2),
                            via: viaOf(d.via), fromKeys: fromKeys, toKeys: toKeys });
         }
 
@@ -7418,34 +7431,45 @@ function placePulls() {
 // A box where it is at a moment by its keyframes, as mvg_lights.js has it
 // (keyedBox): each number on a smooth curve through the keys, still at the
 // first and last; without keys the box as it is set
-function keyedBox(box, keys, t, loop) {
+function keyedBox(box, keys, t, loop, from) {
 
     if (!keys || !keys.length) {
         return box;
     }
 
-    // Going round (--beats-keys-loop): the time within the round, and the
-    // keys of the round with the last two a round earlier before them and
-    // the first two a round later after them, so the way from the last key
-    // on to the first is as smooth as the others. Keys past the round's
-    // end are left out
+    // Going round (--beats-keys-loop) from a time (--beats-keys-loop-from):
+    // the keys of the round are those from its start up to a round later,
+    // its end being its start again. In it: the time within the round, and
+    // the round's keys with its last two a round earlier before them and
+    // its first two a round later after them, so the way from the last key
+    // on to the first is as smooth as the others. Before it: the keys up
+    // to the round's end as they are, an opening passed once. Keys past
+    // the round's end are left out
     if (loop > 0) {
+        const start = from > 0 ? from : 0;
+        const end = start + loop;
         const round = keys.filter(function (k) {
-            return k[0] < loop;
+            return k[0] >= start && k[0] < end;
         });
         const m = round.length;
 
-        if (m === 1) {
-            return round[0].slice(1);
-        }
+        if (t < start || !m) {
+            keys = keys.filter(function (k) {
+                return k[0] < end;
+            });
 
-        if (m > 1) {
+            if (!keys.length) {
+                return box;
+            }
+        } else if (m === 1) {
+            return round[0].slice(1);
+        } else {
             const moved = function (k, by) {
                 return [k[0] + by].concat(k.slice(1));
             };
             keys = [moved(round[m - 2], -loop), moved(round[m - 1], -loop)].concat(
                 round, [moved(round[0], loop), moved(round[1], loop)]);
-            t = ((t % loop) + loop) % loop;
+            t = start + (((t - start) % loop) + loop) % loop;
         }
     }
 
@@ -7503,19 +7527,100 @@ function keysLoopNow() {
     return Number(v) > 0 ? Number(v) : 0;
 }
 
+// Where the round starts (Round starts at), seconds
+function keysFromNow() {
+
+    return Math.max(0, Number(valueOf("beats_keys_loop_from")) || 0);
+}
+
 // The preview's time as the keyframes have it: within the round where
-// they go round
+// they go round and the preview is past its start
 function keyTime() {
 
     const loop = keysLoopNow();
+    const from = keysFromNow();
 
-    return loop > 0 ? ((S.time % loop) + loop) % loop : S.time;
+    return loop > 0 && S.time >= from ? from + (((S.time - from) % loop) + loop) % loop : S.time;
 }
 
-// The song's time of a keyframe's time: in the round the preview is in
+// The song's time of a keyframe's time: in the round the preview is in,
+// for a keyframe of the round
 function keySongTime(t) {
 
-    return keysLoopNow() > 0 ? S.time - keyTime() + t : t;
+    return keysLoopNow() > 0 && S.time >= keysFromNow() && t >= keysFromNow() ? S.time - keyTime() + t : t;
+}
+
+// Every time in the song a keyframe of these times is passed, in order:
+// those of the opening once, those of the round in every round, none of
+// those past its end
+function keyPassings(times) {
+
+    const loop = keysLoopNow();
+    const from = keysFromNow();
+    const length = S.song ? S.song.length : 0;
+    const out = [];
+
+    for (const t of times) {
+
+        if (!(loop > 0) || t < from) {
+            out.push(t);
+        } else if (t < from + loop - KEY_NEAR) {
+
+            for (let at = t; at <= length + KEY_NEAR && out.length < 100000; at += loop) {
+                out.push(at);
+            }
+        }
+    }
+
+    return out.sort(function (a, b) {
+        return a - b;
+    });
+}
+
+// Every keyframe time of all the boxes of all the pairs
+function allKeyTimes() {
+
+    const out = [];
+
+    for (const pair of LB.edit || []) {
+
+        for (const k of (pair.fromKeys || []).concat(pair.toKeys || [])) {
+            out.push(k[0]);
+        }
+    }
+
+    return out;
+}
+
+// The round starting at a keyframe: what comes before it is an opening
+// passed once. Where no round is set yet it ends at the last keyframe,
+// which is then where the round's first one is again
+function loopFrom(t) {
+
+    const values = { beats_keys_loop_from: t > 0 ? t : null };
+
+    if (!(keysLoopNow() > 0) && String(valueOf("beats_keys_loop") || "") !== "video") {
+        const last = Math.max.apply(null, allKeyTimes().concat([t]));
+
+        if (last > t + KEY_NEAR) {
+            values.beats_keys_loop = short3(last - t);
+        }
+    }
+
+    pickSet(values);
+    showBoxes();
+}
+
+// The round ending at a keyframe: there the boxes are where the round's
+// first keyframe has them, and the next keyframe is the round's second
+function loopBackAt(t) {
+
+    const from = keysFromNow();
+
+    if (t > from + KEY_NEAR) {
+        pickSet({ beats_keys_loop: short3(t - from) });
+        showBoxes();
+    }
 }
 
 // The keyframe at a time, its number, or -1 where there is none. Keyframes
@@ -7583,20 +7688,43 @@ function showKeyList() {
     list.textContent = "";
 
     const loop = keysLoopNow();
+    const from = keysFromNow();
+    const end = from + loop;
 
     for (const t of times) {
         const go = h("button", { type: "button", text: keyClock(t) });
         go.classList.toggle("now", Math.abs(t - keyTime()) < KEY_NEAR);
+        go.title = "Click to go there; right click for its menu: the round starting or ending here";
 
-        // A keyframe after the end of the round is left out
-        go.classList.toggle("past", loop > 0 && t >= loop);
+        // The round: its first keyframe, those in it, its end (where the
+        // first is again), and after it those left out
+        if (loop > 0) {
+            const first = Math.abs(t - from) < KEY_NEAR;
+            const last = Math.abs(t - end) < KEY_NEAR;
+            go.classList.toggle("loopFrom", first);
+            go.classList.toggle("inLoop", t >= from - KEY_NEAR && t < end - KEY_NEAR);
+            go.classList.toggle("loopTo", last);
+            go.classList.toggle("past", t > end + KEY_NEAR);
 
-        if (loop > 0 && t >= loop) {
-            go.title = "After the end of the round (" + clock(loop, 1) + "): left out while the keyframes go round";
+            if (first) {
+                go.title = "The round starts here. " + go.title;
+            } else if (last) {
+                go.title = "The round's end: the boxes are where they are at " + keyClock(from)
+                    + " again, and go on as from there. " + go.title;
+            } else if (t > end + KEY_NEAR) {
+                go.title = "After the round's end (" + keyClock(end) + "): left out while the keyframes go round. "
+                    + go.title;
+            } else if (t < from) {
+                go.title = "Before the round: passed once. " + go.title;
+            }
         }
 
         go.addEventListener("click", function () {
             seek(keySongTime(t));
+        });
+        go.addEventListener("contextmenu", function (ev) {
+            ev.preventDefault();
+            keyChipMenu(t, ev.clientX, ev.clientY, this);
         });
         list.append(go);
     }
@@ -7622,8 +7750,85 @@ function showKeysLoop() {
     }
 
     const round = keysLoopNow();
-    $("boxesLoopNote").textContent = way === "video" ? (round > 0 ? clock(round, 1) : live.layout ? "no video" : "")
-        : way === "time" ? "s" : "";
+    const from = keysFromNow();
+    $("boxesLoopNote").textContent = (way === "video" ? (round > 0 ? clock(round, 1) : live.layout ? "no video" : "")
+        : way === "time" ? "s" : "") + (way && from > 0 ? ", from " + keyClock(from) : "");
+}
+
+// The menu of a keyframe time in the list: going there, the round starting
+// or ending there, and the pair's keyframes there taken away
+function keyChipMenu(t, x, y, from) {
+
+    const at = Math.min(LB.at, LB.edit.length - 1);
+    const E = LB.edit[at];
+    const loop = keysLoopNow();
+    const start = keysFromNow();
+    const menu = $("songMenu");
+    menu.textContent = "";
+
+    const item = function (text, run, off, danger) {
+        const b = h("button", { type: "button", role: "menuitem", text: text, onclick: function () {
+            closeSongMenu();
+            run();
+        } });
+        b.disabled = !!off;
+
+        if (danger) {
+            b.classList.add("danger");
+        }
+
+        menu.append(b);
+    };
+
+    menu.append(h("header", null, h("b", { text: "Keyframe " + keyClock(t) }),
+        h("span", { text: (LB.edit.length > 1 ? "Pair " + (at + 1) + ", " : "")
+            + (!(loop > 0) ? "the keyframes do not go round"
+               : t < start - KEY_NEAR ? "before the round, passed once"
+               : Math.abs(t - start - loop) < KEY_NEAR ? "the round's end, where it starts again"
+               : t > start + loop ? "after the round's end, left out" : "in the round") })));
+    item("Go here", function () {
+        seek(keySongTime(t));
+    });
+    menu.append(h("hr", { class: "soft" }));
+    item("Round starts here", function () {
+        loopFrom(t);
+    }, loop > 0 && Math.abs(t - start) < KEY_NEAR);
+    item("Round ends here (back to its start)", function () {
+        loopBackAt(t);
+    }, t <= start + KEY_NEAR);
+    item("Don't go round", function () {
+        pickSet({ beats_keys_loop: null, beats_keys_loop_from: null });
+        showBoxes();
+    }, !(loop > 0) && String(valueOf("beats_keys_loop") || "") !== "video");
+    menu.append(h("hr", { class: "soft" }));
+    item("Remove the keyframes here", function () {
+        const d = pairDests(at + 1);
+        const values = {};
+
+        for (const which of ["from", "to"]) {
+            const keys = (E[which + "Keys"] || []).slice();
+            const k = keyAt(keys, t);
+
+            if (k >= 0) {
+                keys.splice(k, 1);
+                values[d[which + "Keys"]] = keysText(keys);
+
+                if (!keys.length) {
+                    values[d[which]] = E[which].map(short3).join(",");
+                }
+            }
+        }
+
+        pickSet(values);
+        showBoxes();
+    }, false, true);
+
+    menu.hidden = false;
+    const box = menu.getBoundingClientRect();
+    menu.style.left = Math.max(4, Math.min(x, window.innerWidth - box.width - 4)) + "px";
+    menu.style.top = Math.max(4, Math.min(y, window.innerHeight - box.height - 4)) + "px";
+    menu.from = from;
+    menu.querySelector("button:not(:disabled)").focus();
 }
 
 // A box's keyframes written as its setting; none left, the box is where it
@@ -7658,7 +7863,7 @@ function boxMenu(pair, which, x, y, from) {
     const here = keyAt(keys, now);
     const loop = keysLoopNow();
     const inRound = keys.filter(function (k) {
-        return !(loop > 0 && k[0] >= loop);
+        return !(loop > 0 && k[0] >= keysFromNow() + loop - KEY_NEAR);
     });
     const menu = $("songMenu");
     menu.textContent = "";
@@ -7683,26 +7888,24 @@ function boxMenu(pair, which, x, y, from) {
     // The song's times of the keyframes before and after the time the
     // preview is at, going round into the round before or after; null
     // where there is none in the song
-    const before = inRound.filter(function (k) {
-        return k[0] < now - KEY_NEAR;
+    const passings = keyPassings(keys.map(function (k) {
+        return k[0];
+    }));
+    const before = passings.filter(function (t) {
+        return t < S.time - KEY_NEAR;
     });
-    const after = inRound.filter(function (k) {
-        return k[0] > now + KEY_NEAR;
+    const after = passings.filter(function (t) {
+        return t > S.time + KEY_NEAR;
     });
-    const length = S.song ? S.song.length : 0;
-    const within = function (t) {
-        return t >= 0 && t <= length ? t : null;
-    };
-    const previous = before.length ? keySongTime(before[before.length - 1][0])
-        : loop > 0 && inRound.length ? within(keySongTime(inRound[inRound.length - 1][0]) - loop) : null;
-    const next = after.length ? keySongTime(after[0][0])
-        : loop > 0 && inRound.length ? within(keySongTime(inRound[0][0]) + loop) : null;
+    const previous = before.length ? before[before.length - 1] : null;
+    const next = after.length ? after[0] : null;
     const name = (which === "from" ? "Start box" : "End box") + (LB.edit.length > 1 ? " of pair " + (pair + 1) : "");
 
     menu.append(h("header", null, h("b", { text: name }),
         h("span", { text: !keys.length ? "No keyframes: it stays where it is"
             : keys.length + (keys.length === 1 ? " keyframe" : " keyframes") + (here >= 0 ? ", one at " : ", none at ")
-              + keyClock(now) + (loop > 0 ? " of a " + clock(loop, 1) + " round" : "") })));
+              + keyClock(now) + (loop > 0 ? " of a " + clock(loop, 1) + " round"
+                                     + (keysFromNow() > 0 ? " from " + keyClock(keysFromNow()) : "") : "") })));
 
     item("Add keyframe here", function () {
         keySet(keys, now, E[which].slice());
@@ -7744,8 +7947,14 @@ function boxMenu(pair, which, x, y, from) {
                 }
             }).catch(fail);
     }, !keys.length);
+    item("Round starts at this keyframe", function () {
+        loopFrom(now);
+    }, here < 0 || (loop > 0 && Math.abs(now - keysFromNow()) < KEY_NEAR));
+    item("Round ends at this keyframe (back to its start)", function () {
+        loopBackAt(now);
+    }, here < 0 || now <= keysFromNow() + KEY_NEAR);
     item("Don't go round", function () {
-        pickSet({ beats_keys_loop: null });
+        pickSet({ beats_keys_loop: null, beats_keys_loop_from: null });
         showBoxes();
     }, !way || way === "0");
     gap();
@@ -7776,7 +7985,7 @@ function followKeys() {
         for (const which of ["from", "to"]) {
 
             if ((pair[which + "Keys"] || []).length) {
-                pair[which] = keyedBox(pair[which], pair[which + "Keys"], S.time, keysLoopNow());
+                pair[which] = keyedBox(pair[which], pair[which + "Keys"], S.time, keysLoopNow(), keysFromNow());
                 any = true;
             }
         }

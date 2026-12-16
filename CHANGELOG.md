@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.160 (2026-12-16)
+
+- `--beats-keys-loop-from`: the round of the light boxes' keyframes can start later than 0: the
+  keyframes before it are an opening passed once, and the end of the round is its start again
+  (a keyframe at 3.54 s and a round ending at 18.54 s: at 18.54 the boxes are where they are at
+  3.54 and go on to the keyframe after it).
+- GUI: right click a keyframe in the list (or a box at a keyframe) for "Round starts here" and
+  "Round ends here"; the round's keyframes are tinted, its first and last edged. The list's menu
+  also goes there and removes the pair's keyframes at that time. Previous and next keyframe go
+  through every round.
+
 ## 0.9.159 (2026-12-16)
 
 - Light box keyframes can be as close together as wanted: they are kept to the millisecond (they

@@ -89,9 +89,9 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
         if (boxed) {
             const kept = lightPair(beat);
-            then = Object.assign({}, kept, { from: keyedBox(kept.from, kept.fromKeys, beat.t, boxed.keysLoop),
-                                             to: keyedBox(kept.to, kept.toKeys, beat.t, boxed.keysLoop) });
-            pair = Object.assign({}, then, { to: keyedBox(kept.to, kept.toKeys, sec, boxed.keysLoop) });
+            then = Object.assign({}, kept, { from: keyedBox(kept.from, kept.fromKeys, beat.t, boxed.keysLoop, boxed.keysFrom),
+                                             to: keyedBox(kept.to, kept.toKeys, beat.t, boxed.keysLoop, boxed.keysFrom) });
+            pair = Object.assign({}, then, { to: keyedBox(kept.to, kept.toKeys, sec, boxed.keysLoop, boxed.keysFrom) });
             const ux = rand();
             const uy = rand();
             const ex = aroundPoint(followed(ux, rand(), boxed.follow), pair.toAt[0]);
@@ -255,34 +255,45 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 // the line between the keys either side (none at the first and last, so
 // it sets off and comes to rest slowly). Before the first key and after
 // the last it is there; without keys it is the box as it is set
-function keyedBox(box, keys, t, loop) {
+function keyedBox(box, keys, t, loop, from) {
 
     if (!keys || !keys.length) {
         return box;
     }
 
-    // Going round (--beats-keys-loop): the time within the round, and the
-    // keys of the round with the last two a round earlier before them and
-    // the first two a round later after them, so the way from the last key
-    // on to the first is as smooth as the others. Keys past the round's
-    // end are left out
+    // Going round (--beats-keys-loop) from a time (--beats-keys-loop-from):
+    // the keys of the round are those from its start up to a round later,
+    // its end being its start again. In it: the time within the round, and
+    // the round's keys with its last two a round earlier before them and
+    // its first two a round later after them, so the way from the last key
+    // on to the first is as smooth as the others. Before it: the keys up
+    // to the round's end as they are, an opening passed once. Keys past
+    // the round's end are left out
     if (loop > 0) {
+        const start = from > 0 ? from : 0;
+        const end = start + loop;
         const round = keys.filter(function (k) {
-            return k[0] < loop;
+            return k[0] >= start && k[0] < end;
         });
         const m = round.length;
 
-        if (m === 1) {
-            return round[0].slice(1);
-        }
+        if (t < start || !m) {
+            keys = keys.filter(function (k) {
+                return k[0] < end;
+            });
 
-        if (m > 1) {
+            if (!keys.length) {
+                return box;
+            }
+        } else if (m === 1) {
+            return round[0].slice(1);
+        } else {
             const moved = function (k, by) {
                 return [k[0] + by].concat(k.slice(1));
             };
             keys = [moved(round[m - 2], -loop), moved(round[m - 1], -loop)].concat(
                 round, [moved(round[0], loop), moved(round[1], loop)]);
-            t = ((t % loop) + loop) % loop;
+            t = start + (((t - start) % loop) + loop) % loop;
         }
     }
 

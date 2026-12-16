@@ -305,7 +305,7 @@ SHOWN["beats_after_intro"] = [alt + [["no_intro", "off", None]] for alt in LIGHT
 # places and distances of before
 for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow", "beats_pairs",
               "beats_gravity", "beats_life_distance", "beats_pace", "beats_via", "beats_via_random",
-              "beats_from_keys", "beats_to_keys", "beats_keys_loop"):
+              "beats_from_keys", "beats_to_keys", "beats_keys_loop", "beats_keys_loop_from"):
     SHOWN[_dest] = [alt + [["beats_no_boxes", "off", None]] for alt in LIGHTS]
 
 # The pairs of boxes after the first, each where there are that many, and
@@ -394,7 +394,7 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
     "beats_life_distance",
     "beats_gravity", "beats_2_gravity", "beats_3_gravity", "beats_4_gravity", "beats_gravity_throw",
     "beats_gravity_ground", "beats_2_gravity_ground", "beats_3_gravity_ground", "beats_4_gravity_ground",
-    "beats_gravity_spread", "beats_keys_loop", "beats_pace", "beats_via", "beats_via_random", "beats_from_keys", "beats_to_keys",
+    "beats_gravity_spread", "beats_keys_loop", "beats_keys_loop_from", "beats_pace", "beats_via", "beats_via_random", "beats_from_keys", "beats_to_keys",
     "beats_2_via", "beats_3_via", "beats_4_via", "beats_2_from_keys", "beats_3_from_keys", "beats_4_from_keys",
     "beats_2_to_keys", "beats_3_to_keys", "beats_4_to_keys", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
     "beats_random_to_x", "beats_random_to_y")})
@@ -479,7 +479,8 @@ GROUP_SETS = [
            for n in (2, 3, 4)]
         + [["beats_gravity_throw", "beats_gravity_spread"],
            ["beats_follow", "beats_life_distance"],
-           ["beats_pace", "beats_via_random", "beats_keys_loop"],
+           ["beats_pace", "beats_via_random"],
+           ["beats_keys_loop", "beats_keys_loop_from"],
            ["beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y"],
            ["beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]]),
     ("Words", panel_is("words"), [["words", "words_every"]]),
@@ -589,7 +590,7 @@ LABELS = {
     "beats_gravity_throw": "Gravity, throw", "beats_gravity_spread": "Gravity, directions",
     "beats_pace": "Pace", "beats_via": "Pull points", "beats_via_random": "Pull varies",
     "beats_from_keys": "Start box keyframes", "beats_to_keys": "End box keyframes",
-    "beats_keys_loop": "Keyframes go round",
+    "beats_keys_loop": "Keyframes go round", "beats_keys_loop_from": "Round starts at",
     "beats_gravity_ground": "Gravity like the ground's",
     "beats_no_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
     "beats_to_box": "End box", "beats_to_point": "End box, most at", "beats_follow": "End follows start",
@@ -690,6 +691,7 @@ for _lead, _where in (("fog_", ""), ("fog_cover_", "Cover: ")):
 RANGES["beats_pairs"] = (1, 4, 1)
 RANGES["beats_gravity_throw"] = (0, 3, 0.05)
 RANGES["beats_via_random"] = (0, 1, 0.05)
+RANGES["beats_keys_loop_from"] = (0, 600, 0.01)
 RANGES["beats_life_distance"] = (0, 1, 0.05)
 RANGES["beats_gravity_spread"] = (0, 360, 5)
 
@@ -837,6 +839,7 @@ for _lead in ("fog_", "fog_cover_"):
         BLANK[_lead + _end + "_height"] = "same"
 
 UNITS["fog_lights_soft"] = "x"
+UNITS["beats_keys_loop_from"] = "s"
 UNITS["fog_turbulence"] = "x"
 UNITS["fog_soft"] = "x"
 UNITS["spores_blur"] = "px"
