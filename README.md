@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.132, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.133, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -588,7 +588,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--ring-shadow` | 0 - 1 (default 0.6): a soft shadow of the cover all round, darkening the bars where they come out from under it |
 | `--ring-length` | how much a ring bar grows past its rest position at full level, px at 1080p (default 80); bars towards the lyrics stop short of them. With `--ring-from center` the perspective stretches them further (`--ring-depth`) |
 | `--bands` | spectrum bands, 8 to 128 (default 48, 64 for the wave alone): bars under the cover, points of the wave; the ring has 4 bars per band. Few bands: wide calm bars, many: fine detail (the lowest bands of a 2048 point FFT are only 11 Hz wide, so past about 80 the bass bands repeat) |
-| `--spectrum-color edge\|gradient` | `edge` (default): ring and bars take the cover's colour where they leave it (192 samples per edge from a thin strip), made vivid (same hue, more saturation, a brightness that reads on the dark frame), so they read as the artwork carried on outwards; `gradient`: the accent colour gradient. The wave keeps the gradient |
+| `--spectrum-color edge\|background\|gradient` | `edge` (default): ring and bars take the cover's colour where they leave it (192 samples per edge from a thin strip), made vivid (same hue, more saturation, a brightness that reads on the dark frame), so they read as the artwork carried on outwards; `background`: they take the background's colour where it shows just outside the cover instead (a strip round it, 96 samples per edge, made vivid the same way, dimmed with `--background-opacity`), read from the picture the frame shows, so they follow a background that moves; with a `--background` of its own they then belong to it and not to the cover; `gradient`: the accent colour gradient. The wave keeps the gradient |
 | `--spectrum-opacity` | opacity of the bars and the ring, 0 - 1, default 0.7; lower is more subtle |
 | `--wave-height` | the wave's tallest peak, px at 1080p (default 236) |
 | `--wave-progress [OPACITY]` | with `wave`: a lighter fill of the wave's area from the left showing how far the song has played, a progress bar with a line at its end; a strip of it stays visible under a silent wave. OPACITY 0 - 1, 0.35 when given without a value |

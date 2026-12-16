@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.133 (2026-12-16)
+
+- `--spectrum-color background`: the ring and the bars in the colours of the background where it
+  shows just outside the cover, not of the cover's own edge. Read from the background's picture as
+  the frame shows it, so the colours follow a background video frame by frame; with a
+  `--background` of its own the ring then goes with that picture. In the GUI: Colours, among the
+  Spectrum settings.
+
 ## 0.9.132 (2026-12-15)
 
 - Stars: a star's trail no longer vanishes when its head leaves the frame. A star started anew

@@ -3213,9 +3213,11 @@ def build_parser():
     p.add_argument("--wave-head-color", type=colour, default="auto", metavar="COLOUR",
                    help="colour of that line as #rrggbb or #rgb (default auto: a light tint of the wave's "
                         "colours)")
-    p.add_argument("--spectrum-color", choices=["edge", "gradient"], default="edge",
+    p.add_argument("--spectrum-color", choices=["edge", "background", "gradient"], default="edge",
                    help="edge: ring and bars in the colours of the cover's edge where they leave it, an "
-                        "extension of the artwork (default); gradient: the accent colour gradient")
+                        "extension of the artwork (default); background: in the colours of the background "
+                        "where it shows just outside the cover, following a background that moves; gradient: "
+                        "the accent colour gradient")
     p.add_argument("--bands", type=int, default=0,
                    help="spectrum bands, 8 - 128 (default 48, 64 for the wave alone); the ring has 4 bars per "
                         "band round the cover")

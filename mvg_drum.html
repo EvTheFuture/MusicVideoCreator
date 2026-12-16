@@ -3841,7 +3841,75 @@ function edgeColour(x, y) {
     return v < 0.5 ? at(e.top, u) : at(e.bottom, u);
 }
 
-const edgeColours = CFG.specColor === "edge";
+// --spectrum-color background: not the cover's own edge but the background
+// where it shows just outside the cover, in the same four lists, so the
+// ring and the bars take the colours of what they stand on. A background
+// of its own (--background) has nothing of the cover's colours in it, and
+// the cover's then stand out against it
+const backColours = CFG.specColor === "background";
+const edgeColours = CFG.specColor === "edge" || backColours;
+const BACK_EDGE = 96;
+let backEdgePad = null;
+
+function backEdge() {
+
+    // The background's picture as it is shown now: frame sized or not, it
+    // fills the frame
+    if (!bg.naturalWidth || !bg.naturalHeight) {
+        return edge;
+    }
+
+    if (!backEdgePad) {
+        backEdgePad = document.createElement("canvas");
+        backEdgePad.width = BACK_EDGE;
+        backEdgePad.height = BACK_EDGE;
+    }
+
+    // A box a little wider than the cover, kept inside the frame: its
+    // outermost strip is the background just past the cover's edge, the
+    // part of it that is seen there
+    const n = BACK_EDGE;
+    const grow = Math.max(2, Math.round(coverSize * 0.04));
+    const x0 = Math.max(0, coverX - grow);
+    const y0 = Math.max(0, coverY - grow);
+    const x1 = Math.min(W, coverX + coverW + grow);
+    const y1 = Math.min(H, coverY + coverH + grow);
+    const sx = bg.naturalWidth / W;
+    const sy = bg.naturalHeight / H;
+    const ctx = backEdgePad.getContext("2d", { willReadFrequently: true });
+    ctx.imageSmoothingQuality = "high";
+    ctx.clearRect(0, 0, n, n);
+    ctx.drawImage(bg, x0 * sx, y0 * sy, (x1 - x0) * sx, (y1 - y0) * sy, 0, 0, n, n);
+    const px = ctx.getImageData(0, 0, n, n).data;
+
+    // Dimmed towards the base colour as the background is (--background-opacity)
+    const part = Math.max(0, Math.min(1, CFG.bgOpacity));
+    const base = CFG.bgColor;
+    const strip = function (points) {
+        const sum = [0, 0, 0];
+
+        for (const q of points) {
+            const at = (q[1] * n + q[0]) * 4;
+            sum[0] += px[at];
+            sum[1] += px[at + 1];
+            sum[2] += px[at + 2];
+        }
+
+        return sum.map(function (v, k) {
+            return Math.round(base[k] + (v / points.length - base[k]) * part);
+        });
+    };
+    const out = { top: [], bottom: [], left: [], right: [] };
+
+    for (let i = 0; i < n; i++) {
+        out.top.push(strip([[i, 0], [i, 1]]));
+        out.bottom.push(strip([[i, n - 1], [i, n - 2]]));
+        out.left.push(strip([[0, i], [1, i]]));
+        out.right.push(strip([[n - 1, i], [n - 2, i]]));
+    }
+
+    return out;
+}
 
 function vivid(c) {
 
@@ -4763,8 +4831,14 @@ async function showLoop(ms) {
         await Promise.all(waits);
     }
 
-    if (turned && loopEdges) {
+    if (turned && loopEdges && !backColours) {
         edge = loopEdge(i);
+        ringTint();
+    }
+
+    // The background's colours round the cover, of the picture now shown
+    if (backColours && backTurned) {
+        edge = backEdge();
         ringTint();
     }
 
@@ -6498,7 +6572,13 @@ window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), ima
     fitTitle();
     measureSlide();
 
-    // The pictures are there: their lights
+    // The pictures are there: the background's colours round the cover
+    if (backColours) {
+        edge = backEdge();
+        ringTint();
+    }
+
+    // Their lights
     for (const place of Object.keys(livingAt)) {
         livingLook(place);
     }
