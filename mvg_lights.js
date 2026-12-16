@@ -136,9 +136,9 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                 : boxed.pace === "ease" ? u0 * u0 * (3 - 2 * u0) : far > 1e-6 ? (1 - near) / far : u0;
 
             // The way bent through the points it is pulled to (--beats-via),
-            // as far as each pulls this light: the point's pull, more or
-            // less of it at random (--beats-via-random), from numbers of
-            // its own so the rest is as without points
+            // each point for this light somewhere around where it is, as far
+            // out as its spread lets it (--beats-via-random), from numbers
+            // of its own so the rest is as without points
             const bend = pair.via && pair.via.length ? lightBend(pair, beat, sec) : null;
 
             if (pair.gravity) {
@@ -379,19 +379,25 @@ function keyedValues(keys, t, loop, from, ease) {
     return out;
 }
 
-// How much this light is pulled by each of its pair's points (--beats-via):
-// the point's own pull, times 1 more or less its spread at random;
-// a point with keyframes where they have it now (sec), so the lights on
-// their way follow it
+// Where each of its pair's points (--beats-via) is for this light, in px,
+// with its pull: somewhere in a ring about the point as wide as the
+// point's spread has it (its own, else --beats-via-random; at 1 a fifth
+// of the frame's height out), evenly over the ring, so the lights go as a
+// band along the way and not all through the one place. A point with
+// keyframes where they have it now (sec), so the lights on their way
+// follow it
+const VIA_SCATTER = 0.2;
+
 function lightBend(pair, beat, sec) {
 
     const pick = rng(Math.round(beat.t * 1000) * 13 + 29 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
 
     return pair.via.map(function (point) {
         const p = viaAt(point, sec, boxed.keysLoop, boxed.keysFrom, boxed.keysEase);
+        const turn = pick() * Math.PI * 2;
+        const out = (p.length > 3 ? p[3] : boxed.viaRandom) * VIA_SCATTER * H * Math.sqrt(pick());
 
-        // (its own spread where it has one, else --beats-via-random)
-        return [p[0] * W, p[1] * H, p[2] * (1 + (p.length > 3 ? p[3] : boxed.viaRandom) * (2 * pick() - 1))];
+        return [p[0] * W + Math.cos(turn) * out, p[1] * H + Math.sin(turn) * out, p[2]];
     });
 }
 

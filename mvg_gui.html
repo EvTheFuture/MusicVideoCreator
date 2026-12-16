@@ -3127,9 +3127,9 @@ dialog p {
                     <button class="btn" type="button" id="boxesKeyRemove" hidden title="Takes away the keyframes of the pair touched last at the time the preview is at. A box keeps its last one: it stays there">Remove keyframe</button>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="boxesPullAdd" hidden title="A point the way of the pair touched last bends towards, put in the middle of its way: drag it where the lights are to go by. Several are passed in the order they were added. Double click a point to take it away">Add pull point</button>
-                    <label id="boxesSpreadLabel" hidden title="How much the pull of the pull point chosen is each light's own: each takes up to this much less or more of it, at random, so the lights spread around the point. Its own, in place of Pull varies. The scroll wheel over a point changes it too"><span id="boxesSpreadName">Spread</span> <input type="range" id="boxesSpread" min="0" max="1" step="0.05"></label>
+                    <label id="boxesSpreadLabel" hidden title="How far about the pull point chosen the lights go by it: each at a place of its own in a ring about it this wide (at 1 a fifth of the frame's height out), so they go as a band and not all through the one place. 0: all through the point. Its own, in place of Spread about points. The scroll wheel over a point changes it too"><span id="boxesSpreadName">Spread</span> <input type="range" id="boxesSpread" min="0" max="1" step="0.05"></label>
                     <label id="boxesPullLabel" hidden title="How strongly the pull point chosen (the one touched last) pulls the way: 1 through it, 0.5 halfway there from the straight way, 0 not at all, more than 1 past it"><span id="boxesPullName">Pull</span> <input type="range" id="boxesPull" min="0" max="3" step="0.05"></label>
-                    <label id="boxesVaryLabel" hidden title="How much each light's pull is its own: each takes up to this much less or more of each point's pull, at random, so the lights spread around the way. 0: all on one way">Pull varies <input type="range" id="boxesVary" min="0" max="1" step="0.05"></label>
+                    <label id="boxesVaryLabel" hidden title="How far about the pull points the lights go by them, for points without a spread of their own: each light at a place of its own in a ring about the point this wide (at 1 a fifth of the frame's height out). 0: all through the points">Spread about points <input type="range" id="boxesVary" min="0" max="1" step="0.05"></label>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way. Of the pair touched last, where there are several">Swap start and end</button>
                     <button class="btn" type="button" id="boxesAdd" hidden title="One more pair of a start box and an end box, four at most. A light takes one of the pairs that are for its kind of beat: which kinds a pair is for is set under Beat lights, Where they start and go">Add a pair</button>
@@ -7250,15 +7250,14 @@ function viaNums(p) {
         + (p.length > 3 ? "," + short3(p[2]) + "," + short3(p[3]) : Math.abs(p[2] - 1) < 1e-9 ? "" : "," + short3(p[2]));
 }
 
-// The spread every light of the pair takes where its pull point has none
-// of its own (Pull varies)
+// The spread of pull points without one of their own (Spread about points)
 function viaSpread() {
 
     return Math.max(0, Math.min(1, Number(valueOf("beats_via_random")) || 0));
 }
 
 // A moving point's keyframes all of one length, as mvg_drum.py has them:
-// where some have a spread of their own, those without get Pull varies'
+// where some have a spread of their own, those without get the spread of all
 function spreadKeys(keys) {
 
     if (keys.some(function (k) {
@@ -7569,7 +7568,7 @@ function placePulls() {
         el.title = "Pull point " + (one[1] + 1) + (LB.edit.length > 1 ? " of pair " + (one[0] + 1) : "")
             + ", pull " + Number(one[2][2].toFixed(2))
             + ", spread " + Number((one[2].length > 3 ? one[2][3] : viaSpread()).toFixed(2))
-            + (one[2].length > 3 ? "" : " (Pull varies)") + (keys.length ? ", " + keys.length
+            + (one[2].length > 3 ? "" : " (Spread about points)") + (keys.length ? ", " + keys.length
                 + (keys.length === 1 ? " keyframe" : " keyframes") + (keyAt(keys, keyTime()) >= 0 ? ", one here" : "") : "")
             + ": the way bends towards it. Drag it; scroll on it for its spread; double click to take it away; right click "
             + "for its keyframes";
@@ -8467,6 +8466,17 @@ function spreadNumber(n, base) {
 // Ways the lights take, as the boxes and their points are: a sample of
 // starts and ends, spread as the video's lights are (not the very ones of
 // the song), each a line from its start to an arrow at its end
+// How far about a pull point the lights go by it, in parts of the frame's
+// height, as mvg_lights.js has it (VIA_SCATTER): its spread's fifth
+function viaRing(p) {
+
+    return (p.length > 3 ? p[3] : viaSpread()) * 0.2;
+}
+
+// Numbers for the places about the pull points, one base for each point's
+// turn and one for how far out
+const VIA_BASES = [17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79];
+
 function drawFlow() {
 
     const canvas = $("boxFlow");
@@ -8523,10 +8533,10 @@ function drawFlow() {
         let vx = 0;
         let vy = 0;
         const bend = E.via && E.via.length ? E.via.map(function (p, k) {
-            const spread = p.length > 3 ? p[3] : viaSpread();
+            const turn = spreadNumber(n, VIA_BASES[k % 8]) * Math.PI * 2;
+            const out = viaRing(p) * high * Math.sqrt(spreadNumber(n, VIA_BASES[8 + k % 8]));
 
-            return [p[0] * wide, p[1] * high,
-                    p[2] * (1 + spread * (2 * spreadNumber(n, [17, 19, 23, 29, 31, 37, 41, 43][k % 8]) - 1))];
+            return [p[0] * wide + Math.cos(turn) * out, p[1] * high + Math.sin(turn) * out, p[2]];
         }) : null;
 
         if (thrown) {
@@ -8614,6 +8624,26 @@ function drawFlow() {
         ctx.lineTo(tx - ux * 7 + uy * 3, ty - uy * 7 - ux * 3);
         ctx.fill();
     }
+
+    // About each pull point the ring its lights go through, dashed
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(217, 201, 138, 0.7)";
+
+    for (const E of LB.edit) {
+
+        for (const p of E.via || []) {
+            const ring = viaRing(p) * high;
+
+            if (ring > 2) {
+                ctx.beginPath();
+                ctx.arc(p[0] * wide, p[1] * high, ring, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+    }
+
+    ctx.setLineDash([]);
 }
 
 // The boxes as their settings, three decimals of the frame

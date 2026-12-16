@@ -1762,7 +1762,7 @@ def via_points(text):
     end box, none or several, semicolon separated, each X,Y in parts of
     the frame with how strongly it pulls after them, X,Y,PULL (1 unless
     said: the way goes through it; 0.5 halfway there; up to 3), and after
-    that how much the pull is each light's own, X,Y,PULL,SPREAD (0 - 1;
+    that how far about it the lights go by it, X,Y,PULL,SPREAD (0 - 1;
     unless said --beats-via-random). A point that moves: its keyframes,
     SECONDS:X,Y[,PULL[,SPREAD]] separated by |, which go as the boxes'
     keyframes do (--beats-keys-ease, --beats-keys-loop)."""
@@ -4218,7 +4218,8 @@ def build_parser():
                         "other by --beats-via-random. A point that moves is given by its keyframes, "
                         "SECONDS:X,Y[,PULL] separated by |, like 0.5,0.2;0:0.7,0.4|12:0.6,0.1,0.5: it goes "
                         "between them as the boxes go between theirs, and the lights on their way follow it. A "
-                        "fourth number is the point's own spread, as --beats-via-random: X,Y,PULL,SPREAD")
+                        "fourth number is how far about the point the lights go by it, its own "
+                        "--beats-via-random: X,Y,PULL,SPREAD")
     p.add_argument("--beats-from-keys", type=box_keys, default=[], metavar="KEYS",
                    help="the first pair's start box moving through the song: where it is at moments of it, "
                         "SECONDS:L,T,W,H, several separated by semicolons, like 0:0.05,0.6,0.3,0.3;"
@@ -4249,9 +4250,11 @@ def build_parser():
                         "With --beats-keys-loop video the round keeps to the video where it starts where one "
                         "of the video's does: at 0 or a whole number of the video's rounds")
     p.add_argument("--beats-via-random", type=float, default=0.3, metavar="PART",
-                   help="how much each light's pull from the --beats-via points is its own, 0 - 1 (default "
-                        "0.3: between 0.7 and 1.3 times the point's pull, at random), so the lights do not all "
-                        "keep to one way")
+                   help="how far about each --beats-via point the lights go by it, 0 - 1 (default 0.3): each "
+                        "light takes the point at a place of its own in a ring about it this wide, at 1 a fifth "
+                        "of the frame's height out, so the lights go as a band along the way and not all "
+                        "through the one place. 0: all through the point. A point's own is a fourth number of "
+                        "it")
     p.add_argument("--beats-pace", choices=["depth", "even", "faster", "ease"], default="depth",
                    help="how a light between boxes goes over its way when it has no gravity: depth (default) "
                         "fast at first and slower as --beats-depth has it nearing, even at one pace, faster "

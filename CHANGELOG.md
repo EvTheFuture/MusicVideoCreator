@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.165 (2026-12-17)
+
+- A pull point's spread (`--beats-via-random`, a point's own fourth number) is now how far about
+  the point the lights go by it: each light takes the point at a place of its own in a ring
+  about it (at 1 a fifth of the frame's height out), so they go as a band along the way. It was
+  a share of the pull taken more or less at random, which flung the lights far from the way
+  where a point is far off it, and the preview's arrows showed that since 0.9.163. The preview
+  draws each point's ring dashed. In the GUI "Pull varies" is now "Spread about points".
+
 ## 0.9.164 (2026-12-17)
 
 - GUI: Shift with the left or right arrow goes to the light boxes' keyframe before or after (the

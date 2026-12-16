@@ -588,7 +588,7 @@ LABELS = {
     "beats_pairs": "Pairs of boxes", "beats_box_kinds": "Pair 1 is for", "beats_gravity": "Thrown, with gravity",
     "beats_life_distance": "Life by distance",
     "beats_gravity_throw": "Gravity, throw", "beats_gravity_spread": "Gravity, directions",
-    "beats_pace": "Pace", "beats_via": "Pull points", "beats_via_random": "Pull varies",
+    "beats_pace": "Pace", "beats_via": "Pull points", "beats_via_random": "Spread about points",
     "beats_from_keys": "Start box keyframes", "beats_to_keys": "End box keyframes",
     "beats_keys_loop": "Keyframes go round", "beats_keys_loop_from": "Round starts at",
     "beats_keys_ease": "Between keyframes",
