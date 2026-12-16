@@ -2655,6 +2655,7 @@ class Handler(BaseHTTPRequestHandler):
     preview = None
     picker_preview = None
     live = None
+    picker_live = None
     local = True
 
     def log_message(self, *args):
@@ -2782,7 +2783,9 @@ class Handler(BaseHTTPRequestHandler):
                 # A live view's page and its files: the view's name in the
                 # address is what lets in, as the page's own requests for
                 # its files carry no key
-                self.send_file(self.live.file(parts[1], parts[2:]))
+                # (the picker's views are kept apart from the preview's)
+                views = self.picker_live if parts[1] in self.picker_live.views else self.live
+                self.send_file(views.file(parts[1], parts[2:]))
             elif not self.allowed(query):
                 raise Fault("Not from this program's page", 403)
             elif parts == ["check"]:
@@ -3181,8 +3184,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def make_live(self, song, body):
         """The whole video's page for the view that follows the song, at
-        the preview's size: its address and the video's frame rate."""
+        the preview's size: its address and the video's frame rate. For the
+        picker of a picture's part (picker in the request) it is made apart
+        from the preview's own, as the two are asked for at the same time
+        and neither is to stop the other."""
 
+        maker = self.picker_live if body.get("picker") else self.live
         settings = clean_settings(body.get("settings"))
         w, h = frame_size(settings)
         height = max(180, min(h, int(body.get("height") or 720)))
@@ -3190,7 +3197,7 @@ class Handler(BaseHTTPRequestHandler):
         cmd, _ = self.library.command(song, body, ["--size=%dx%d" % (width, height)], height / h)
         started = time.time()
         analysis_wait(song)
-        name, said = self.live.make(cmd)
+        name, said = maker.make(cmd)
 
         return dict(said, url="/live/%s/frame.html" % name, seconds=round(time.time() - started, 1))
 
@@ -3371,6 +3378,7 @@ def main():
     Handler.picker_preview = Preview()
     Handler.poster_preview = Preview()
     Handler.live = LiveView()
+    Handler.picker_live = LiveView()
     Handler.local = args.host in ("127.0.0.1", "localhost", "::1")
     server = None
 
@@ -3408,6 +3416,7 @@ def main():
         shutil.rmtree(Handler.preview.folder, ignore_errors=True)
         shutil.rmtree(Handler.picker_preview.folder, ignore_errors=True)
         shutil.rmtree(Handler.live.folder, ignore_errors=True)
+        shutil.rmtree(Handler.picker_live.folder, ignore_errors=True)
 
 
 if __name__ == "__main__":

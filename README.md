@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.136, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.137, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -117,9 +117,13 @@ always the current one.
   its picture in the middle of the page, with a frame in the video's shape over it. The part inside
   the frame becomes the background: drag the frame to move it, pull its corner, scroll or use Zoom
   to make it smaller. Beside the picture is what comes of it: the video's frame at the playhead
-  with the part as the frame has it now, drawn anew while the frame is moved (one picture after
-  the other, as fast as they are drawn), so the choice is seen where it is made. The cover's
-  picker has the same, the thumbnail's shows the thumbnail a moment after the frame is let go.
+  with the part as the frame has it now, so the choice is seen where it is made. For the
+  background it follows the frame as it is moved, without waiting: the video's own page runs
+  there, as in Video live, and the browser itself cuts, blurs and colours the part for it. That
+  drawing is close to the program's, not the same to the last level (no grain, the vibrance only
+  roughly); when the frame is let go, the page is made anew with the program's own background.
+  The cover's picker gets pictures from the program one after the other while its frame is
+  moved, the thumbnail's shows the thumbnail a moment after the frame is let go.
   A video plays there; with "One still frame as the background" it stands on
   the frame its slider chooses and follows the slider as it moves.
 - **The cover's shape and part**: Aspect ratio among the Cover settings is the cover's shape, from a

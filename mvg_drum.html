@@ -4781,6 +4781,10 @@ const backLoop = CFG.bgLoop || (loop && loop.bg
 let loopEdges = null;
 let loopShown = -1;
 let backShown = -1;
+
+// A background handed in from outside in place of the video's own (see
+// backShow): its pictures are not taken back by the frames that follow
+let backOver = 0;
 let introShown = -1;
 
 // Which of a loop's pictures the frame at ms shows
@@ -4827,7 +4831,7 @@ async function showLoop(ms) {
         return "/" + String(i).padStart(6, "0") + ".jpg";
     };
     const i = loop ? loopIndex(loop, ms) : -1;
-    const j = backLoop ? loopIndex(backLoop, ms) : -1;
+    const j = backLoop && !backOver ? loopIndex(backLoop, ms) : backShown;
     const turned = i !== loopShown;
     const waits = [];
 
@@ -4847,7 +4851,7 @@ async function showLoop(ms) {
     }
 
     // The same picture with the title card's colours, while that shows
-    if (introLook && backLoop && backLoop.intro && ms / 1000 < CFG.intro && j !== introShown) {
+    if (introLook && backLoop && !backOver && backLoop.intro && ms / 1000 < CFG.intro && j !== introShown) {
         introShown = j;
         bgIntro.src = backLoop.intro + name(j);
         waits.push(bgIntro.decode());
@@ -6467,6 +6471,64 @@ window.live = async function (sec) {
     }
 
     return i;
+};
+
+// Another picture as the background, at once and in this page alone: for
+// the GUI's picker of the background's part, which draws the part chosen
+// itself while its frame is moved and has the video's frame shown with it
+// without the background being made anew by the program each time.
+// picture: a canvas in the frame's shape with the background as it is to
+// look. All that goes by the background follows it (the ring's colours,
+// the living lights, the blur behind the wave), and the frame last shown
+// is drawn again. The title card's own colours are not kept apart
+window.backShow = async function (picture) {
+
+    while (liveBusy) {
+        await new Promise(function (ok) {
+            setTimeout(ok, 4);
+        });
+    }
+
+    liveBusy = true;
+
+    try {
+        const blob = await new Promise(function (ok) {
+            picture.toBlob(ok, "image/jpeg", 0.92);
+        });
+        const was = backOver ? bg.src : "";
+        const url = URL.createObjectURL(blob);
+        backOver++;
+        bg.src = url;
+        const waits = [bg.decode()];
+
+        if (bgIntro.getAttribute("src")) {
+            bgIntro.src = url;
+            waits.push(bgIntro.decode());
+        }
+
+        await Promise.all(waits);
+
+        if (was) {
+            URL.revokeObjectURL(was);
+        }
+
+        backShown = "own " + backOver;
+
+        if (backColours) {
+            ringEdge = backEdge();
+            ringTint();
+        }
+
+        if (living) {
+            livingLook("background");
+        }
+
+        if (liveAt >= 0) {
+            await frame(frameMs(liveAt));
+        }
+    } finally {
+        liveBusy = false;
+    }
 };
 
 // Where the beat lights are in the frame, for a view of the lights alone

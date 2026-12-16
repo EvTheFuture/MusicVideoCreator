@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.137 (2026-12-16)
+
+- GUI: choosing the background's part shows the result at once, while the frame is moved. Each
+  picture came from the program, a second or so apart, because a picture means a browser started
+  and a background cut and blurred by ffmpeg. Now the video's own page runs in the picker, as in
+  Video live, and the browser draws the background for it: the part inside the frame, blurred,
+  darkened and coloured as the settings say. That takes a few hundredths of a second. It is
+  close to the program's background, not the same to the last level (another kind of blur, no
+  grain, the vibrance only roughly), so when the frame is let go the page is made anew and shows
+  the program's own. The cover's and the thumbnail's pickers are as they were.
+
 ## 0.9.136 (2026-12-16)
 
 - GUI: the window of "Choose the part shown" is as wide as the browser's window lets it be, and
