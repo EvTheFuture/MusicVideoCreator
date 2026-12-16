@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.144, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.145, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -324,6 +324,7 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--background-zoom` | enlarges the cover before the background is cut from it, 1 (default: it just fills the frame) to 8: a smaller part fills the background, and it can be moved both ways |
 | `--background-opacity N` | how much of the blurred background shows over the base colour, 0 - 1 (default 1): lower dims a background that is too bright. Only the background: cover, spectrum and text keep their strength |
 | `--background-color #rrggbb` | the base colour under the background, which it is dimmed towards (default black) |
+| `--title-shade N`, `--title-shade-soft N` | a dark area behind the title and the by-line, for a background they are hard to read on: how dark, 0 none (default) to 1 black, and how softly it ends, 0 a plate with round corners to 1 a cloud with no edge to see (default 0.6). One area for the two, as large as their text with some room round it, wherever `--title-x`, `--title-y` and the by-line's own have moved them; it comes in with the title after the title card |
 | `--title-x`, `--title-y` | move the title and the by-line under it right and down, px at 1080p (less than 0: left and up), such as to line the title up with the cover's top; what is under them keeps its place (default 0) |
 | `--avatar-mirror` | the creator's picture beside the name (and on the title card) mirrored, facing the other way; the thumbnail has its own |
 | `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's or video's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle or where the next say |

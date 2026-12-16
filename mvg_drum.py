@@ -3611,6 +3611,12 @@ def build_parser():
     p.add_argument("--title-y", type=float, default=0.0, metavar="PX",
                    help="move the title and the by-line down, px at 1080p; less than 0 moves them up, such as "
                         "to line the title up with the cover's top (default 0)")
+    p.add_argument("--title-shade", type=float, default=0.0, metavar="N",
+                   help="a dark area behind the title and the by-line, for a background they are hard to read "
+                        "on: how dark it is, 0 none (default) to 1 black")
+    p.add_argument("--title-shade-soft", type=float, default=0.6, metavar="N",
+                   help="how softly that area ends: 0 a plate with round corners, 1 a cloud that fades out with "
+                        "no edge to see (default 0.6)")
     p.add_argument("--artist-x", type=float, default=0.0, metavar="PX",
                    help="move the by-line (the creator's picture and name) to the right for itself, px at 1080p, "
                         "besides what --title-x moves it with the title (default 0)")
@@ -4244,6 +4250,7 @@ def main(argv=None):
         "waveProgressBlur": None if opts.wave_progress_blur is None else max(0.0, min(60.0, opts.wave_progress_blur)),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
         "avatarMirror": opts.avatar_mirror,
+        "titleShade": max(0.0, min(1.0, opts.title_shade)), "titleShadeSoft": max(0.0, min(1.0, opts.title_shade_soft)),
         "titleX": max(-2000.0, min(2000.0, opts.title_x)), "titleY": max(-2000.0, min(2000.0, opts.title_y)),
         "artistX": max(-2000.0, min(2000.0, opts.artist_x)), "artistY": max(-2000.0, min(2000.0, opts.artist_y)),
         "coverRight": max(-2.0, min(2.0, opts.cover_right)), "coverDown": max(-2.0, min(2.0, opts.cover_down)),

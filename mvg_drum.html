@@ -191,6 +191,15 @@ body {
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
 }
 
+/* --title-shade: the dark area behind the title and the by-line, a
+   picture of its own under them (drawn once, see shadeTitle) */
+#titleShade {
+    display: none;
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+}
+
 #title {
     font-weight: 700;
     line-height: 1.1;
@@ -249,6 +258,7 @@ body {
 <canvas id="coverLiving"></canvas>
 <canvas id="coverFx"></canvas>
 <div id="panel">
+    <canvas id="titleShade"></canvas>
     <div id="title"></div>
     <div id="artist"><img id="avatar"><span id="artistName"></span></div>
     <div id="lightsAt"><canvas id="lights"></canvas></div>
@@ -2884,6 +2894,58 @@ function fitTitle() {
         size -= 2;
         titleEl.style.fontSize = size + "px";
     }
+}
+
+// --title-shade: a dark area behind the title and the by-line, so they
+// read on a background that is bright or busy there. One area for the two,
+// as wide and tall as their text (the creator's picture counted in) with
+// some room round it, wherever they have been moved. --title-shade-soft
+// is how it ends: a plate with round corners, or more and more of a cloud
+// without an edge. Drawn once into a picture of its own and laid under
+// the text: a blur of the page's would be worked out again for every
+// frame, this costs a frame nothing
+const titleShade = document.getElementById("titleShade");
+
+function shadeTitle() {
+
+    if (!(CFG.titleShade > 0)) {
+        return;
+    }
+
+    const by = artistEl.style.display !== "none";
+    const all = union([titleEl.style.display === "none" ? null : textBox(titleEl),
+                       by ? textBox(document.getElementById("artistName")) : null,
+                       by ? shown(document.getElementById("avatar")) : null]);
+
+    if (!all) {
+        return;
+    }
+
+    const unit = CFG.lyricSize;
+    const padX = unit * 0.75;
+    const padY = unit * 0.5;
+    const blur = CFG.titleShadeSoft * unit * 1.5;
+    const rim = Math.ceil(blur * 3);
+    const w = Math.ceil(all.width + 2 * padX);
+    const h = Math.ceil(all.height + 2 * padY);
+    const at = panel.getBoundingClientRect();
+    titleShade.width = w + 2 * rim;
+    titleShade.height = h + 2 * rim;
+    titleShade.style.left = Math.round(all.left - padX - rim - at.left) + "px";
+    titleShade.style.top = Math.round(all.top - padY - rim - at.top) + "px";
+    titleShade.style.display = "block";
+    const ctx = titleShade.getContext("2d");
+    const round = Math.min(unit * 0.6, h / 2);
+    ctx.filter = blur > 0.5 ? "blur(" + blur.toFixed(2) + "px)" : "none";
+    ctx.fillStyle = "rgba(0, 0, 0, " + CFG.titleShade.toFixed(3) + ")";
+    ctx.beginPath();
+    ctx.moveTo(rim + round, rim);
+    ctx.arcTo(rim + w, rim, rim + w, rim + h, round);
+    ctx.arcTo(rim + w, rim + h, rim, rim + h, round);
+    ctx.arcTo(rim, rim + h, rim, rim, round);
+    ctx.arcTo(rim, rim, rim + w, rim, round);
+    ctx.closePath();
+    ctx.fill();
 }
 
 // ---------------------------------------------------------------- random
@@ -6207,6 +6269,7 @@ window.frame = async function (ms) {
         intro.style.opacity = sec >= CFG.intro ? "0" : "1";
         titleEl.style.opacity = hand.toFixed(3);
         artistEl.style.opacity = (0.9 * hand).toFixed(3);
+        titleShade.style.opacity = hand.toFixed(3);
 
         if (!mainParts.length) {
             mainParts.push(fx, waveLayer.c, barsLayer.c, cover, panel, timeEl);
@@ -6686,6 +6749,7 @@ window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), ima
 
     fitTitle();
     measureSlide();
+    shadeTitle();
 
     // The pictures are there: the background's colours round the cover
     if (backColours) {

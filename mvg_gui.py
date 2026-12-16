@@ -276,6 +276,7 @@ for _dest in ("spores_on", "spores_count", "spores_size", "spores_opacity", "spo
 
 # How blurred the background's motes are: where there are any
 SHOWN["gpu_api"] = when([("gpu", "on", None)])
+SHOWN["title_shade_soft"] = when([("title_shade", "gt", 0)])
 SHOWN["spores_blur"] = when([("fx", "has", "spores"), ("spores_on", "has", "background")])
 
 SHOWN["living_lights_sensitivity"] = when(
@@ -441,6 +442,7 @@ GROUP_SETS = [
                                 ["no_lyrics", "lyric_size", "font", "panel"],
                                 ["drum", "ahead", "fit_min", "keep_semicolons"],
                                 ["lyrics_offset", "bpm"],
+                                ["title_shade", "title_shade_soft"],
                                 ["title_x", "title_y"], ["artist_x", "artist_y"]]),
     ("Record", panel_is("vinyl"), [["vinyl_rpm", "vinyl_warp"], ["vinyl_size", "vinyl_x", "vinyl_y"]]),
     ("Large spectrum", panel_is("visualizer"), [["viz_style", "viz_bar"],
@@ -523,6 +525,7 @@ RANGES = {
     "viz_x": (-1, 1, 0.001), "viz_y": (-1, 1, 0.001), "viz_opacity": (0, 1, 0.05), "viz_bar": (0.1, 1, 0.01), "vinyl_size": (0.3, 3, 0.01),
     "vinyl_x": (-1, 1, 0.001), "vinyl_y": (-1, 1, 0.001), "notes_travel": (2, 20, 0.5), "notes_sensitivity": (0, 1, 0.05),
     "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5), "notes_opacity": (0, 1, 0.05), "notes_pop": (0, 1, 0.05), "notes_early": (0, 5, 0.1),
+    "title_shade": (0, 1, 0.05), "title_shade_soft": (0, 1, 0.05),
     "title_x": (-1920, 1920, 1), "title_y": (-1080, 1080, 1), "artist_x": (-1920, 1920, 1),
     "artist_y": (-1080, 1080, 1), "cover_right": (-1, 1, 0.001), "cover_down": (-1, 1, 0.001),
     "beats_chance_1": (0, 1, 0.05), "beats_chance_2": (0, 1, 0.05),
@@ -547,6 +550,7 @@ LABELS = {
     "viz_x": "Moved right", "viz_y": "Moved down", "viz_bar": "Bar's width", "viz_color_1": "Colour, low end",
     "viz_color_2": "Colour, high end", "viz_opacity": "Opacity", "vinyl_size": "Record size",
     "vinyl_x": "Record moved right", "vinyl_y": "Record moved down", "notes_sensitivity": "Notes sensitivity", "notes_travel": "Notes take", "notes_wave": "Staff waves",
+    "title_shade": "Dark area behind title and by-line", "title_shade_soft": "Its edge, how soft",
     "title_x": "Title, to the right", "title_y": "Title, down", "artist_x": "By-line, to the right",
     "artist_y": "By-line, down", "cover_right": "Cover moved right", "cover_down": "Cover moved down", "no_lyrics": "Lyrics",
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out", "notes_early": "Notes come early",

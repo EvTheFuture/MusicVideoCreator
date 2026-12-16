@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.145 (2026-12-16)
+
+- `--title-shade` and `--title-shade-soft`: a dark area behind the title and the by-line, for
+  backgrounds they are hard to read on. The first is how dark it is (0, the default, is none),
+  the second how it ends: a plate with round corners at 0, more and more of a soft cloud up
+  to 1. It is as large as the two texts and follows them where they are moved. In the GUI:
+  "Dark area behind title and by-line" and "Its edge, how soft", under Title and lyrics.
+
 ## 0.9.144 (2026-12-16)
 
 - GUI: a song's menu in the list is in groups with a faint line between them: the song here
