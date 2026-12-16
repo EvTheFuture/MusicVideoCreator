@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.166 (2026-12-17)
+
+- GUI: Shift and the scroll wheel over a pull point change its pull, 0.1 a notch (0 - 3); the
+  wheel alone still changes its spread. A wheel a browser turns sideways with Shift counts too.
+
 ## 0.9.165 (2026-12-17)
 
 - A pull point's spread (`--beats-via-random`, a point's own fourth number) is now how far about

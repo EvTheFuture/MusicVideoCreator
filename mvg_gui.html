@@ -3128,7 +3128,7 @@ dialog p {
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="boxesPullAdd" hidden title="A point the way of the pair touched last bends towards, put in the middle of its way: drag it where the lights are to go by. Several are passed in the order they were added. Double click a point to take it away">Add pull point</button>
                     <label id="boxesSpreadLabel" hidden title="How far about the pull point chosen the lights go by it: each at a place of its own in a ring about it this wide (at 1 a fifth of the frame's height out), so they go as a band and not all through the one place. 0: all through the point. Its own, in place of Spread about points. The scroll wheel over a point changes it too"><span id="boxesSpreadName">Spread</span> <input type="range" id="boxesSpread" min="0" max="1" step="0.05"></label>
-                    <label id="boxesPullLabel" hidden title="How strongly the pull point chosen (the one touched last) pulls the way: 1 through it, 0.5 halfway there from the straight way, 0 not at all, more than 1 past it"><span id="boxesPullName">Pull</span> <input type="range" id="boxesPull" min="0" max="3" step="0.05"></label>
+                    <label id="boxesPullLabel" hidden title="How strongly the pull point chosen (the one touched last) pulls the way: 1 through it, 0.5 halfway there from the straight way, 0 not at all, more than 1 past it. Shift and the scroll wheel over a point change it too"><span id="boxesPullName">Pull</span> <input type="range" id="boxesPull" min="0" max="3" step="0.05"></label>
                     <label id="boxesVaryLabel" hidden title="How far about the pull points the lights go by them, for points without a spread of their own: each light at a place of its own in a ring about the point this wide (at 1 a fifth of the frame's height out). 0: all through the points">Spread about points <input type="range" id="boxesVary" min="0" max="1" step="0.05"></label>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way. Of the pair touched last, where there are several">Swap start and end</button>
@@ -7570,7 +7570,7 @@ function placePulls() {
             + ", spread " + Number((one[2].length > 3 ? one[2][3] : viaSpread()).toFixed(2))
             + (one[2].length > 3 ? "" : " (Spread about points)") + (keys.length ? ", " + keys.length
                 + (keys.length === 1 ? " keyframe" : " keyframes") + (keyAt(keys, keyTime()) >= 0 ? ", one here" : "") : "")
-            + ": the way bends towards it. Drag it; scroll on it for its spread; double click to take it away; right click "
+            + ": the way bends towards it. Drag it; scroll on it for its spread, with Shift for its pull; double click to take it away; right click "
             + "for its keyframes";
         el.classList.toggle("chosen", !!LB.pull && LB.pull.pair === one[0] && LB.pull.n === one[1]);
         el.classList.toggle("other", LB.edit.length > 1 && one[0] !== LB.at);
@@ -9179,8 +9179,9 @@ $("boxesRemove").addEventListener("click", function () {
 
     // The scroll wheel over a pull point: its spread, a twentieth a notch of
     // a mouse wheel (a touchpad's many small steps added up to the same),
-    // up for more. Shown beside it as it changes, saved when the wheel
-    // stops
+    // up for more; with Shift its pull, a tenth a notch. Shown beside it as
+    // it changes, saved when the wheel stops. (With Shift held a browser
+    // may turn the wheel sideways, so either way counts)
     let wheelSum = 0;
     let wheelSave = 0;
     let wheelTip = 0;
@@ -9195,7 +9196,8 @@ $("boxesRemove").addEventListener("click", function () {
         const n = Number(ev.target.dataset.n);
         const E = LB.edit[pair];
         const p = E.via[n];
-        wheelSum -= ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 800 : 1);
+        const turned = Math.abs(ev.deltaY) >= Math.abs(ev.deltaX) ? ev.deltaY : ev.deltaX;
+        wheelSum -= turned * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 800 : 1);
         const steps = Math.trunc(wheelSum / 100);
 
         if (!steps) {
@@ -9204,14 +9206,20 @@ $("boxesRemove").addEventListener("click", function () {
 
         wheelSum -= steps * 100;
         const before = p.slice();
-        p[3] = Math.round(Math.max(0, Math.min(1, (p.length > 3 ? p[3] : viaSpread()) + steps * 0.05)) * 100) / 100;
+
+        if (ev.shiftKey) {
+            p[2] = Math.round(Math.max(0, Math.min(3, p[2] + steps * 0.1)) * 100) / 100;
+        } else {
+            p[3] = Math.round(Math.max(0, Math.min(1, (p.length > 3 ? p[3] : viaSpread()) + steps * 0.05)) * 100) / 100;
+        }
+
         LB.pull = { pair: pair, n: n };
         pullKeyHere(E, n, before);
         placeBoxes();
 
         // How much it is now, beside the point
         const tip = $("pullTip");
-        tip.textContent = "Spread " + p[3].toFixed(2);
+        tip.textContent = ev.shiftKey ? "Pull " + p[2].toFixed(2) : "Spread " + p[3].toFixed(2);
         tip.style.left = p[0] * 100 + "%";
         tip.style.top = p[1] * 100 + "%";
         tip.hidden = false;
