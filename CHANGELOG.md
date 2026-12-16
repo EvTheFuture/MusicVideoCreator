@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.150 (2026-12-16)
+
+- GUI fix: the help under the settings flickered up and down many times a second with the
+  settings scrolled to their end. The box grew with a longer text, the settings over it moved up
+  under the pointer, which then pointed at a setting with a shorter text, and back. The box now
+  keeps one height, six lines; the few longer texts scroll inside it.
+
 ## 0.9.149 (2026-12-16)
 
 - `--bars-layer under|over`: the bars under the cover, as before, or over it. Moved onto the

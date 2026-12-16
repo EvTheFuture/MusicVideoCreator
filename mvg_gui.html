@@ -2701,12 +2701,22 @@ dialog p {
     outline-offset: 1px;
 }
 
+/* Of one height whatever it says: grown with a longer text, it took room
+   from the settings over it, which moved them under the pointer, which
+   pointed at another setting with a shorter text, and so on many times a
+   second. A text longer than it has room for scrolls inside it (the
+   pointer can go there: it is not a setting, so the text stays) */
 #hint {
+    box-sizing: border-box;
+    flex: none;
+    height: calc(6 * 1.45 * 12px + 22px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 10px 16px 12px;
     border-top: 1px solid var(--line);
     background: var(--ink);
-    min-height: 74px;
     font-size: 12px;
+    line-height: 1.45;
     color: var(--dim);
 }
 
@@ -9540,6 +9550,7 @@ function hint(item) {
 
     $("hint").textContent = "";
     $("hint").append(h("b", { text: item.flag }), item.help);
+    $("hint").scrollTop = 0;
 }
 
 // A choice as it is shown: by its name where it has one of its own, the
