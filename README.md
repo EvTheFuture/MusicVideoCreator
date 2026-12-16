@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.137, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.138, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -123,7 +123,9 @@ always the current one.
   drawing is close to the program's, not the same to the last level (no grain, the vibrance only
   roughly); when the frame is let go, the page is made anew with the program's own background.
   The cover's picker gets pictures from the program one after the other while its frame is
-  moved, the thumbnail's shows the thumbnail a moment after the frame is let go.
+  moved, the thumbnail's shows the thumbnail a moment after the frame is let go. The bar under
+  the frame is the place in the song it is of: it starts at the playhead and is moved to see
+  the choice elsewhere in the song, without leaving the window and without moving the playhead.
   A video plays there; with "One still frame as the background" it stands on
   the frame its slider chooses and follows the slider as it moves.
 - **The cover's shape and part**: Aspect ratio among the Cover settings is the cover's shape, from a

@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.138 (2026-12-16)
+
+- GUI: a bar under the frame in "Choose the part shown" moves it through the song, to see what
+  the part chosen looks like in other places without closing the window. It starts where the
+  playhead is and leaves the playhead alone. For the background's part the frame of another
+  place is drawn at once; the cover's picker asks the program for the picture of that place.
+
 ## 0.9.137 (2026-12-16)
 
 - GUI: choosing the background's part shows the result at once, while the frame is moved. Each

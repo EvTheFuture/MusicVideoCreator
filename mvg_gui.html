@@ -1721,10 +1721,34 @@ dialog p {
 
 /* (no wider than its height has room for: --pick-shape is its width by
    its height, set with the shape when the window opens) */
+#pickSide {
+    flex: 1 1 480px;
+    max-width: calc((94vh - 290px) * var(--pick-shape, 1.7778));
+}
+
+/* Under it, the place in the song its frame is of: to see what the part
+   chosen looks like elsewhere in the song without leaving the window */
+#pickSeekRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+#pickSeek {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--copper);
+}
+
+#pickSeekText {
+    min-width: 92px;
+    text-align: right;
+    color: var(--dim);
+}
+
 #pickResult {
     position: relative;
-    flex: 1 1 480px;
-    max-width: calc((94vh - 250px) * var(--pick-shape, 1.7778));
     margin: 0;
     line-height: 0;
     background: #000;
@@ -3288,11 +3312,17 @@ dialog p {
             <img id="pickImage" alt="The cover the background is cut from" draggable="false">
             <div id="pickBox"><span id="pickLabel">Background</span><i id="pickGrip" title="Pull to make the frame smaller or larger"></i></div>
         </div>
-        <figure id="pickResult" title="What comes of it: drawn anew while the frame is moved">
-            <img id="pickShot" alt="The frame as the part chosen gives it">
-            <div id="pickLive"></div>
-            <figcaption class="note" id="pickShotNote">Drawing</figcaption>
-        </figure>
+        <div id="pickSide">
+            <figure id="pickResult" title="What comes of it: drawn anew while the frame is moved">
+                <img id="pickShot" alt="The frame as the part chosen gives it">
+                <div id="pickLive"></div>
+                <figcaption class="note" id="pickShotNote">Drawing</figcaption>
+            </figure>
+            <label id="pickSeekRow" title="The place in the song the frame beside the picture is of">
+                <input type="range" id="pickSeek" min="0" max="1" step="0.1" value="0" aria-label="Place in the song">
+                <span class="num" id="pickSeekText"></span>
+            </label>
+        </div>
     </div>
     <div class="tools" id="pickTools">
         <label id="pickStillLabel"><input type="checkbox" id="pickStill"> One still frame as the background</label>
@@ -9883,7 +9913,7 @@ function showFiles() {
 // The picker chooses the part of a picture for the video's background, or
 // for the thumbnail (mode "poster"), each in its own frame shape and with
 // its own settings
-const pick = { mode: "video", name: "", video: false, x: 0.5, y: 0.5, zoom: 1, max: 4, note: "" };
+const pick = { mode: "video", name: "", video: false, x: 0.5, y: 0.5, zoom: 1, max: 4, note: "", time: 0 };
 
 const PICK_TEXT = {
     video: ["The background's part of its picture", "Background",
@@ -10005,7 +10035,7 @@ function pickAsk() {
     const tall = $("pickResult").clientHeight * (window.devicePixelRatio || 1);
     const height = Math.max(288, Math.min(720, Math.ceil(tall / 72) * 72));
 
-    return Object.assign(request(), { settings: settings, time: S.time, height: height, picker: true });
+    return Object.assign(request(), { settings: settings, time: pick.time, height: height, picker: true });
 }
 
 function pickSaid(text, busy) {
@@ -10097,7 +10127,7 @@ async function pickLiveAsk() {
         $("pickLive").append(frame);
         await loaded;
         await frame.contentWindow.ready;
-        await frame.contentWindow.live(S.time);
+        await frame.contentWindow.live(pick.time);
 
         if (run !== pickLive.run || !$("pickDialog").open || pick.mode !== "video") {
             frame.remove();
@@ -10114,10 +10144,12 @@ async function pickLiveAsk() {
         pickLive.part = part;
         frame = null;
         pickLiveFit();
-        pickSaid("The frame at " + clock(S.time, 1), false);
+        pickSaid("The frame at " + clock(pick.time, 1), false);
 
-        // The frame was moved on while this was made: that part now
+        // The frame was moved on while this was made, or another place
+        // in the song chosen: those now
         pickCut();
+        pickSeekGo();
     } catch (err) {
 
         if (frame) {
@@ -10256,6 +10288,66 @@ async function pickCut() {
     }
 }
 
+// The place in the song the picker's frame is of: the playhead's when the
+// window opens, then its own, moved by the bar under the frame. The
+// video's page draws the frame of another place at once; the program's
+// pictures are asked for anew with it
+function pickSeekShow() {
+
+    const total = S.song ? S.song.length || 0 : 0;
+    $("pickSeekRow").hidden = pick.mode === "poster" || !total;
+    $("pickSeek").max = String(Math.max(1, Math.floor(total * 10) / 10));
+    $("pickSeek").value = String(pick.time);
+    $("pickSeekText").textContent = clock(pick.time, 1) + " / " + clock(total, 0);
+}
+
+async function pickSeekGo() {
+
+    const view = pickLive.view;
+
+    if (!view || !view.contentWindow || !view.contentWindow.live || pick.mode !== "video") {
+        pickDraw();
+
+        return;
+    }
+
+    if (pickLive.seeking) {
+        pickLive.seekAgain = true;
+
+        return;
+    }
+
+    pickLive.seeking = true;
+
+    try {
+
+        do {
+            pickLive.seekAgain = false;
+            const at = pick.time;
+
+            // (it draws nothing while it is at another drawing, and says
+            // the same when it has this frame already: asked a few times)
+            for (let tries = 0; tries < 8 && pickLive.view === view; tries++) {
+
+                if (await view.contentWindow.live(at) >= 0) {
+                    break;
+                }
+
+                await new Promise(function (ok) {
+                    setTimeout(ok, 25);
+                });
+            }
+        } while (pickLive.seekAgain && pickLive.view === view);
+
+        pickSaid("The frame at " + clock(pick.time, 1), false);
+    } catch (err) {
+
+        // (a page that went away meanwhile: the next one is asked for the place)
+    } finally {
+        pickLive.seeking = false;
+    }
+}
+
 async function pickDraw() {
 
     if (!S.song || !$("pickDialog").open) {
@@ -10311,7 +10403,7 @@ async function pickDraw() {
         pickLook.url = URL.createObjectURL(blob);
         $("pickShot").src = pickLook.url;
         pickLook.shown = asked;
-        pickSaid("The frame at " + clock(S.time, 1), false);
+        pickSaid("The frame at " + clock(pick.time, 1), false);
     } catch (err) {
         pickLook.shown = "";
         pickSaid("Could not be drawn: " + String(err.message).split("\n")[0].slice(0, 90), false);
@@ -11452,6 +11544,11 @@ $("pickVideo").addEventListener("error", function () {
 
 $("pickImage").addEventListener("load", placeBox);
 $("posterShot").addEventListener("load", pickMirror);
+$("pickSeek").addEventListener("input", function () {
+    pick.time = parseFloat(this.value) || 0;
+    pickSeekShow();
+    pickSeekGo();
+});
 window.addEventListener("resize", pickLiveFit);
 
 // Drag the frame to move it, pull its corner to size it: it follows the
@@ -11578,6 +11675,8 @@ function openPicker(mode) {
     const tall = parseInt(size[1], 10) || 9;
     $("pickResult").style.aspectRatio = wide + " / " + tall;
     $("pickResult").style.setProperty("--pick-shape", String(wide / tall));
+    pick.time = S.time;
+    pickSeekShow();
     $("pickShot").removeAttribute("src");
     pickLook.shown = "";
     pickLiveDrop();
