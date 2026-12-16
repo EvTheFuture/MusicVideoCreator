@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.153 (2026-12-16)
+
+- Boxes: areas of colour over the picture, as many as wanted, each anywhere and as large as
+  wanted (`--boxes`, a JSON list). Each is in the frame, over the background or over the cover
+  and the spectrum, or goes with the title; each has its darkness, colour, softness, corners and
+  the sides it fades out to. The dark area behind the title is now one of these: `--title-shade`
+  and its options still make it, and settings kept in the GUI with them are turned into a box.
+- GUI: a Boxes row under the preview adds a box, chooses one (or click it in the preview),
+  changes its place and look, and removes it; each box is dragged and sized in the preview like
+  the other things. The title's dark area left the settings pane for it.
+
 ## 0.9.152 (2026-12-16)
 
 - `--bars-shadow`, `--bars-shadow-blur`, `--bars-shadow-x`, `--bars-shadow-y`: a shadow under

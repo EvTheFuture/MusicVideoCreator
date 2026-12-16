@@ -191,13 +191,16 @@ body {
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
 }
 
-/* --title-shade: the dark area behind the title and the by-line, a
-   picture of its own under them (drawn once, see shadeTitle) */
-#titleShade {
-    display: none;
+/* --boxes: boxes of colour over the picture, each a picture of its own
+   (drawn once, see drawBoxes). One that follows the title is in the
+   title's place, under its text */
+.box {
     position: absolute;
-    z-index: -1;
     pointer-events: none;
+}
+
+#panel > .box {
+    z-index: -1;
 }
 
 #title {
@@ -259,7 +262,6 @@ body {
 <canvas id="coverLiving"></canvas>
 <canvas id="coverFx"></canvas>
 <div id="panel">
-    <canvas id="titleShade"></canvas>
     <div id="title"></div>
     <div id="artist"><img id="avatar"><span id="artistName"></span></div>
     <div id="lightsAt"><canvas id="lights"></canvas></div>
@@ -2898,55 +2900,76 @@ function fitTitle() {
     }
 }
 
-// --title-shade: a dark area behind the title and the by-line, so they
-// read on a background that is bright or busy there. One area for the two,
-// as wide and tall as their text (the creator's picture counted in) with
-// some room round it, wherever they have been moved. --title-shade-soft
-// is how it ends: a plate with round corners, or more and more of a cloud
-// without an edge. Drawn once into a picture of its own and laid under
-// the text: a blur of the page's would be worked out again for every
-// frame, this costs a frame nothing
-const titleShade = document.getElementById("titleShade");
+// --boxes: boxes of colour laid over the picture, as many as there are,
+// for text to read on a background that is bright or busy there. Each is
+// a picture of its own, drawn once: a plate with round corners as dark as
+// said, softened at its edge (soft: a plate at 0, more and more of a cloud
+// to 1), and clear towards each side it fades out to. One that follows
+// the title (and --title-shade, which is such a box) is as large as the
+// title and the by-line need, times its w and h, about their middle, and
+// moved by its x and y; it is in the title's place, under its text, and
+// comes in with it. One in the frame has its own place and size, px at
+// 1080p, over the background (layer back) or over the cover and the
+// spectrum (front), and comes in with the layout. A blur of the page's
+// would be worked out again for every frame; these cost a frame nothing
+const boxEls = [];
+const boxAt = [];
+const titleBoxes = [];
 
-function shadeTitle() {
+function drawBox(box, n) {
 
-    if (!(CFG.titleShade > 0)) {
-        return;
-    }
-
-    const by = artistEl.style.display !== "none";
-    const all = union([titleEl.style.display === "none" ? null : textBox(titleEl),
-                       by ? textBox(document.getElementById("artistName")) : null,
-                       by ? shown(document.getElementById("avatar")) : null]);
-
-    if (!all) {
-        return;
-    }
-
-    // As large as the text with some room round it, times
-    // --title-shade-width and --title-shade-height about its middle, and
-    // moved from there by --title-shade-x and --title-shade-y
+    const el = document.createElement("canvas");
+    el.className = "box";
     const unit = CFG.lyricSize;
-    const box = CFG.titleShadeBox;
-    const padX = unit * 0.75;
-    const padY = unit * 0.5;
-    const blur = CFG.titleShadeSoft * unit * 1.5;
+    const s = H / 1080;
+    let left;
+    let top;
+    let w;
+    let h;
+
+    if (box.follow === "title") {
+        const by = artistEl.style.display !== "none";
+        const all = union([titleEl.style.display === "none" ? null : textBox(titleEl),
+                           by ? textBox(document.getElementById("artistName")) : null,
+                           by ? shown(document.getElementById("avatar")) : null]);
+
+        if (!all) {
+            return;
+        }
+
+        w = Math.max(4, Math.ceil((all.width + 2 * unit * 0.75) * box.w));
+        h = Math.max(4, Math.ceil((all.height + 2 * unit * 0.5) * box.h));
+        left = all.left + all.width / 2 - w / 2 + box.x * s;
+        top = all.top + all.height / 2 - h / 2 + box.y * s;
+    } else {
+        w = Math.max(4, Math.round(box.w * s));
+        h = Math.max(4, Math.round(box.h * s));
+        left = box.x * s;
+        top = box.y * s;
+    }
+
+    const blur = box.soft * unit * 1.5;
     const rim = Math.ceil(blur * 3);
-    const w = Math.max(4, Math.ceil((all.width + 2 * padX) * box[0]));
-    const h = Math.max(4, Math.ceil((all.height + 2 * padY) * box[1]));
-    const left = all.left + all.width / 2 - w / 2 + box[2] * H / 1080;
-    const top = all.top + all.height / 2 - h / 2 + box[3] * H / 1080;
-    const at = panel.getBoundingClientRect();
-    titleShade.width = w + 2 * rim;
-    titleShade.height = h + 2 * rim;
-    titleShade.style.left = Math.round(left - rim - at.left) + "px";
-    titleShade.style.top = Math.round(top - rim - at.top) + "px";
-    titleShade.style.display = "block";
-    shadeBox = [left, top, w, h];
-    const ctx = titleShade.getContext("2d");
-    const round = Math.min(unit * 0.6, h / 2, w / 2);
+    el.width = w + 2 * rim;
+    el.height = h + 2 * rim;
+    boxAt[n] = [left, top, w, h];
+
+    // Where it goes among the page's layers
+    if (box.follow === "title") {
+        const at = panel.getBoundingClientRect();
+        panel.prepend(el);
+        place(el, Math.round(left - rim - at.left), Math.round(top - rim - at.top));
+        titleBoxes.push(el);
+    } else {
+        document.getElementById(box.layer === "front" ? "panel" : "waveGlass").before(el);
+        place(el, Math.round(left - rim), Math.round(top - rim));
+    }
+
+    boxEls.push(el);
+    const ctx = el.getContext("2d");
+    const round = Math.min(box.round < 0 ? unit * 0.6 : box.round * s, h / 2, w / 2);
     ctx.filter = blur > 0.5 ? "blur(" + blur.toFixed(2) + "px)" : "none";
-    ctx.fillStyle = "rgba(0, 0, 0, " + CFG.titleShade.toFixed(3) + ")";
+    ctx.fillStyle = "rgba(" + box.color.join(", ") + ", " + box.dark.toFixed(3) + ")";
     ctx.beginPath();
     ctx.moveTo(rim + round, rim);
     ctx.arcTo(rim + w, rim, rim + w, rim + h, round);
@@ -2956,14 +2979,14 @@ function shadeTitle() {
     ctx.closePath();
     ctx.fill();
 
-    // --title-shade-fade: clear at each side named, coming in from it over
-    // --title-shade-fade-length of the area, slowly at first and at last
+    // Clear at each side it fades out to, coming in from it over its
+    // fade_length, slowly at first and at last
     ctx.filter = "none";
     ctx.globalCompositeOperation = "destination-in";
 
-    for (const side of CFG.titleShadeFade) {
+    for (const side of box.fade) {
         const across = side === "left" || side === "right";
-        const span = (across ? w : h) * CFG.titleShadeFadeLength;
+        const span = (across ? w : h) * box.fade_length;
         const edge = side === "left" ? rim : side === "right" ? rim + w : side === "top" ? rim : rim + h;
         const inner = side === "left" || side === "top" ? edge + span : edge - span;
         const grad = across ? ctx.createLinearGradient(inner, 0, edge, 0) : ctx.createLinearGradient(0, inner, 0, edge);
@@ -2974,14 +2997,16 @@ function shadeTitle() {
         }
 
         ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, titleShade.width, titleShade.height);
+        ctx.fillRect(0, 0, el.width, el.height);
     }
 
     ctx.globalCompositeOperation = "source-over";
 }
 
-// Where the dark area is in the frame, for a handle to move and size it by
-let shadeBox = null;
+function drawBoxes() {
+
+    CFG.boxes.forEach(drawBox);
+}
 
 // ---------------------------------------------------------------- random
 
@@ -6381,10 +6406,20 @@ window.frame = async function (ms) {
         intro.style.opacity = sec >= CFG.intro ? "0" : "1";
         titleEl.style.opacity = hand.toFixed(3);
         artistEl.style.opacity = (0.9 * hand).toFixed(3);
-        titleShade.style.opacity = hand.toFixed(3);
+        for (const el of titleBoxes) {
+            el.style.opacity = hand.toFixed(3);
+        }
 
         if (!mainParts.length) {
             mainParts.push(fx, waveLayer.c, barsLayer.c, barsShadow, cover, panel, timeEl);
+
+            // (the boxes in the frame: those with the title come in with it)
+            for (const el of boxEls) {
+
+                if (!titleBoxes.includes(el)) {
+                    mainParts.push(el);
+                }
+            }
 
             if (CFG.glow) {
                 mainParts.push(coverShade, glowLayer);
@@ -6801,12 +6836,17 @@ window.lightsLayout = function () {
         out.parts.artist = held(artistEl);
     }
 
-    // The dark area behind the title, with its width and height as set;
-    // the title's and the by-line's text sizes as set
-    if (shadeBox) {
-        out.parts.titleShade = [shadeBox[0] / W, shadeBox[1] / H, shadeBox[2] / W, shadeBox[3] / H];
-        out.sizes.titleShade = [CFG.titleShadeBox[0], CFG.titleShadeBox[1]];
-    }
+    // The boxes, each with its width and height as set (px at 1080p, or
+    // times for one with the title); the title's and the by-line's text
+    // sizes as set
+    CFG.boxes.forEach(function (box, n) {
+
+        if (boxAt[n]) {
+            const b = boxAt[n];
+            out.parts["box" + n] = [b[0] / W, b[1] / H, b[2] / W, b[3] / H];
+            out.sizes["box" + n] = [box.w, box.h];
+        }
+    });
 
     out.scales = { title: CFG.titleScale, artist: CFG.artistScale };
 
@@ -6893,7 +6933,7 @@ window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), ima
 
     fitTitle();
     measureSlide();
-    shadeTitle();
+    drawBoxes();
 
     // The pictures are there: the background's colours round the cover
     if (backColours) {

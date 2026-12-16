@@ -1691,6 +1691,100 @@ def box_point(text):
     return [max(0.0, min(1.0, x)), max(0.0, min(1.0, y))]
 
 
+# What a box (--boxes) is unless said: where it is, how large, how it looks
+BOX_DEFAULT = {"follow": "frame", "layer": "back", "x": 760.0, "y": 340.0, "w": 400.0, "h": 220.0, "dark": 0.6,
+               "soft": 0.4, "color": "#000000", "round": 24.0, "fade": [], "fade_length": 0.5}
+
+
+def box_list(text):
+    """--boxes: a JSON list of boxes, each an object with any of the keys
+    of BOX_DEFAULT; the others take their defaults. follow: frame (x, y,
+    w, h are its left, top, width and height, px at 1080p) or title (x, y
+    move it from the title and the by-line, px at 1080p, and w, h are
+    times what they need, as --title-shade-width and -height). layer:
+    back (over the background, under all else) or front (over the cover
+    and the spectrum, under the title and the lyrics); a box that follows
+    the title is right under the title. Each value is kept within its
+    range."""
+
+    text = (text or "").strip()
+
+    if text in ("", "none", "[]"):
+        return []
+
+    try:
+        given = json.loads(text)
+    except ValueError as err:
+        raise argparse.ArgumentTypeError("--boxes is a JSON list of boxes: %s" % err)
+
+    if not isinstance(given, list):
+        raise argparse.ArgumentTypeError("--boxes is a JSON list of boxes, like [{\"x\": 100, \"y\": 80}]")
+
+    boxes = []
+
+    for one in given[:40]:
+
+        if not isinstance(one, dict):
+            raise argparse.ArgumentTypeError("each box in --boxes is a JSON object")
+
+        box = dict(BOX_DEFAULT)
+        title = one.get("follow") == "title"
+
+        if title:
+            box.update(w=1.0, h=1.0, x=0.0, y=0.0)
+
+        for key, value in one.items():
+
+            if key not in BOX_DEFAULT:
+                continue
+
+            if key in ("follow", "layer", "color"):
+                box[key] = str(value)
+            elif key == "fade":
+                box[key] = shade_sides(",".join(value) if isinstance(value, list) else str(value))
+            else:
+
+                try:
+                    box[key] = float(value)
+                except (TypeError, ValueError):
+                    raise argparse.ArgumentTypeError("box %s: %r is not a number" % (key, value))
+
+        box["follow"] = "title" if title else "frame"
+        box["layer"] = box["layer"] if box["layer"] in ("back", "front") else "back"
+        box["color"] = "#%02x%02x%02x" % tuple(colour(box["color"]) or (0, 0, 0))
+        top = 4.0 if title else 4000.0
+        low = 0.3 if title else 4.0
+        box["w"] = max(low, min(top, box["w"]))
+        box["h"] = max(low, min(top, box["h"]))
+        box["x"] = max(-4000.0, min(4000.0, box["x"]))
+        box["y"] = max(-4000.0, min(4000.0, box["y"]))
+        box["dark"] = max(0.0, min(1.0, box["dark"]))
+        box["soft"] = max(0.0, min(1.0, box["soft"]))
+        box["round"] = max(0.0, min(500.0, box["round"]))
+        box["fade_length"] = max(0.1, min(1.0, box["fade_length"]))
+        boxes.append(box)
+
+    return boxes
+
+
+def all_boxes(opts):
+    """The boxes to draw: those of --boxes, and the dark area behind the
+    title of --title-shade where that is set, as a box that follows the
+    title (the way the two were said before there were boxes)."""
+
+    boxes = list(opts.boxes)
+
+    if opts.title_shade > 0:
+        boxes.append(dict(BOX_DEFAULT, follow="title", layer="back", dark=max(0.0, min(1.0, opts.title_shade)),
+                          soft=max(0.0, min(1.0, opts.title_shade_soft)), round=-1.0,
+                          w=max(0.3, min(4.0, opts.title_shade_width)), h=max(0.3, min(4.0, opts.title_shade_height)),
+                          x=max(-2000.0, min(2000.0, opts.title_shade_x)),
+                          y=max(-2000.0, min(2000.0, opts.title_shade_y)), fade=list(opts.title_shade_fade),
+                          fade_length=max(0.1, min(1.0, opts.title_shade_fade_length))))
+
+    return boxes
+
+
 def shade_sides(text):
     """--title-shade-fade: none, or one or several of top, bottom, left and
     right, comma separated."""
@@ -3683,6 +3777,15 @@ def build_parser():
     p.add_argument("--title-y", type=float, default=0.0, metavar="PX",
                    help="move the title and the by-line down, px at 1080p; less than 0 moves them up, such as "
                         "to line the title up with the cover's top (default 0)")
+    p.add_argument("--boxes", type=box_list, default=[], metavar="JSON",
+                   help="boxes of colour laid over the picture, as many as wanted, each anywhere and as large as "
+                        "wanted, darkening (or colouring) what is behind them, for text to read on: a JSON list "
+                        "of objects with the keys follow (frame, or title: it goes with the title and the "
+                        "by-line), layer (back: over the background, or front: over the cover and the "
+                        "spectrum), x, y, w, h (px at 1080p; for follow title, x and y move it from the text and "
+                        "w and h are times what the text needs), dark (0 - 1), soft (0 - 1), color (#rrggbb), "
+                        "round (corners, px at 1080p), fade (sides it fades out to: top, bottom, left, right) "
+                        "and fade_length (0.1 - 1). Unset keys take their defaults")
     p.add_argument("--title-shade", type=float, default=0.0, metavar="N",
                    help="a dark area behind the title and the by-line, for a background they are hard to read "
                         "on: how dark it is, 0 none (default) to 1 black")
@@ -4352,11 +4455,7 @@ def main(argv=None):
         "waveProgressBlur": None if opts.wave_progress_blur is None else max(0.0, min(60.0, opts.wave_progress_blur)),
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
         "avatarMirror": opts.avatar_mirror,
-        "titleShade": max(0.0, min(1.0, opts.title_shade)), "titleShadeSoft": max(0.0, min(1.0, opts.title_shade_soft)),
-        "titleShadeBox": [max(0.3, min(4.0, opts.title_shade_width)), max(0.3, min(4.0, opts.title_shade_height)),
-                          max(-2000.0, min(2000.0, opts.title_shade_x)), max(-2000.0, min(2000.0, opts.title_shade_y))],
-        "titleShadeFade": opts.title_shade_fade,
-        "titleShadeFadeLength": max(0.1, min(1.0, opts.title_shade_fade_length)),
+        "boxes": [dict(b, color=list(colour(b["color"]) or (0, 0, 0))) for b in all_boxes(opts)],
         "titleScale": max(0.3, min(3.0, opts.title_scale)), "artistScale": max(0.3, min(3.0, opts.artist_scale)),
         "titleX": max(-2000.0, min(2000.0, opts.title_x)), "titleY": max(-2000.0, min(2000.0, opts.title_y)),
         "artistX": max(-2000.0, min(2000.0, opts.artist_x)), "artistY": max(-2000.0, min(2000.0, opts.artist_y)),
