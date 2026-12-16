@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.139 (2026-12-16)
+
+- `--wave-color` and `--wave-color-2`: the wave in a colour of one's own. It had the three
+  colours made from the cover's strongest one and no way to say otherwise. The first is its
+  line, the filling under it and the part played; the second, where given, the line's two ends,
+  running into the first in the middle. In the GUI: Colour and Colour at the line's ends, among
+  the Wave settings.
+
 ## 0.9.138 (2026-12-16)
 
 - GUI: a bar under the frame in "Choose the part shown" moves it through the song, to see what

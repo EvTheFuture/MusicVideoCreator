@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.138, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.139, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -604,6 +604,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--wave-progress [OPACITY]` | with `wave`: a lighter fill of the wave's area from the left showing how far the song has played, a progress bar with a line at its end; a strip of it stays visible under a silent wave. OPACITY 0 - 1, 0.35 when given without a value |
 | `--no-wave-head` | no line at the end of the progress fill |
 | `--wave-head-width PX`, `--wave-head-opacity N`, `--wave-head-height PX`, `--wave-head-color #rrggbb` | that line's width (3), opacity (twice the fill's), a height of its own instead of as tall as the wave where it stands, and its colour (a light tint of the wave's) |
+| `--wave-color #rrggbb`, `--wave-color-2 #rrggbb` | the wave's colour, in place of the three colours made from the cover's strongest one: its line, the filling under it and the part played. With the second, the line runs from the first in the middle to the second at its two ends; the first alone gives a wave all in one colour |
 | `--wave-opacity` | opacity of the wave, 0 - 1, default as `--spectrum-opacity` |
 | `--wave-blur` | how much what is behind the wave's area is out of focus, as through frosted glass: px at 1080p, 0 - 60 (default 0, as sharp as the rest). It takes the background and its living lights under the curve, up to the wave's line, on top of `--background-blur`, and the moving background (`--fx`: stars, bokeh, spores, fog) where it is in that area, a star or mote sharp above the line and soft below it, and is not faded by the wave's opacity; for a wave that is to stand clear of a sharp or busy picture. "Blur behind the wave" under Wave in the GUI |
 | `--wave-progress-blur` | with `--wave-progress`: the same blur for the part of the wave played so far, px at 1080p, 0 - 60 (default: as `--wave-blur`, the same all along). It takes that blur's place there, so it can be more or less: more and the picture goes out of focus as the song is played, less (or 0) and it clears, and with `--wave-blur` 0 only the played part is blurred. The moving background goes by it the same way. "Blur behind the fill" under Wave in the GUI, shown with a progress fill |
