@@ -780,6 +780,34 @@ h1, h2, h3 {
     border-color: var(--copper);
 }
 
+/* A thing that is sized and not moved (the wave, the ring round the
+   cover): its frame lets the pointer through to what lies under it, the
+   cover for one, and only the square on its edge is taken hold of. The
+   square is always there, faint, as nothing else tells of it; the frame
+   shows while the square is pointed at or held */
+.moveGrip.sizer {
+    z-index: 2;
+    cursor: default;
+    pointer-events: none;
+}
+
+.moveGrip.sizer .grip {
+    pointer-events: auto;
+    opacity: 0.5;
+}
+
+.moveGrip.sizer .grip:hover, .moveGrip.sizer.held .grip {
+    opacity: 1;
+}
+
+.moveGrip.sizer:hover {
+    border-color: transparent;
+}
+
+.moveGrip.sizer:has(.grip:hover), .moveGrip.sizer.held {
+    border-color: var(--copper);
+}
+
 .moveGrip .grip {
     position: absolute;
     right: 0;
@@ -2840,6 +2868,8 @@ dialog p {
                 <div class="moveGrip" data-part="title" hidden title="Drag the title to move it, the by-line with it. A double click puts it back"></div>
                 <div class="moveGrip" data-part="artist" hidden title="Drag the by-line to move it for itself. A double click puts it back under the title"></div>
                 <div class="moveGrip round" data-part="vinyl" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
+                <div class="moveGrip sizer" data-sizer="wave" hidden><span class="grip" title="Pull it up or down: how high the wave is. A double click puts it back as high as it is unless said"></span></div>
+                <div class="moveGrip sizer" data-sizer="ring" hidden><span class="grip" title="Pull it out or in: how far the ring's bars reach from the cover. A double click puts it back as far as they reach unless said"></span></div>
                 <div class="moveGrip" data-part="viz" hidden title="Drag the spectrum to move it, the square at its corner to make it wider and higher. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
                 <canvas id="fogFlow" hidden></canvas>
                 <div class="moveGrip round fogEnd" data-part="fogFrom" hidden title="Where the fog starts and how large it is there: drag the name or the middle to move it, the square at its corner to make it wider and higher: a circle or any ellipse. A double click puts it back"><span class="pointName">Fog starts</span><i class="fogMiddle"></i><span class="grip"></span></div>
@@ -8510,9 +8540,186 @@ function reachGrips(el, at) {
     }
 }
 
+// ---- things sized with the mouse and not moved: the wave, the ring
+//
+// Each has one measure (dest), in px of a 1080p frame, and a square on
+// the edge that the measure moves: the wave's on its top, pulled up and
+// down, the ring's on the side of its reach, pulled out and in. The frame
+// follows the pointer while the square is held; let go, the measure is set
+// and the frame stays until the picture drawn with it is there
+const SIZERS = { wave: { dest: "wave_height", way: "up" }, ring: { dest: "ring_length", way: "out" } };
+const SIZER = { held: null, wait: {} };
+
+// What the picture shown says of one: its frame in the preview, px, and
+// its measure as set; null when it is not there
+function sizerShown(kind) {
+
+    const field = S.byDest[SIZERS[kind].dest];
+
+    if (!S.song || checking() || !field || !ruleHolds(field.when)) {
+        return null;
+    }
+
+    let layout = live.layout;
+
+    if (videoShown()) {
+
+        try {
+            layout = vlive.view.contentWindow.lightsLayout();
+        } catch (err) {
+            layout = null;
+        }
+    }
+
+    const at = layout && layout.parts && layout.parts[kind];
+    const size = layout && layout.sizes ? layout.sizes[kind] : null;
+    const w = $("monitor").clientWidth;
+    const h = $("monitor").clientHeight;
+
+    return at && size ? { box: [at[0] * w, at[1] * h, at[2] * w, at[3] * h], size: size } : null;
+}
+
+// A measure kept within what its setting takes
+function sizerWithin(kind, value) {
+
+    const field = S.byDest[SIZERS[kind].dest];
+    const low = field && field.min !== null && field.min !== undefined ? field.min : 1;
+    const high = field && field.max !== null && field.max !== undefined ? field.max : 2000;
+
+    return Math.max(low, Math.min(high, value));
+}
+
+function placeSizers() {
+
+    const wide = $("monitor").clientWidth;
+    const high = $("monitor").clientHeight;
+
+    for (const el of document.querySelectorAll(".moveGrip[data-sizer]")) {
+        const kind = el.dataset.sizer;
+        const shown = sizerShown(kind);
+        const wait = SIZER.wait[kind];
+
+        if (wait && (!shown || JSON.stringify(shown) !== wait.was || Date.now() > wait.until)) {
+            delete SIZER.wait[kind];
+        }
+
+        const held = SIZER.held && SIZER.held.kind === kind ? SIZER.held : null;
+        const at = held ? held.now : SIZER.wait[kind] ? SIZER.wait[kind].now : shown ? shown.box : null;
+        el.hidden = !at;
+
+        if (!at) {
+            continue;
+        }
+
+        el.style.left = at[0] + "px";
+        el.style.top = at[1] + "px";
+        el.style.width = at[2] + "px";
+        el.style.height = at[3] + "px";
+
+        // The square: in the middle of the wave's top edge; on the ring's
+        // right side at half its height, or on its left where the right
+        // is past the preview
+        const grip = el.querySelector(".grip");
+        const side = 13;
+        let x = at[2] / 2 - side / 2;
+        let y = -side / 2;
+        let cursor = "ns-resize";
+
+        if (SIZERS[kind].way === "out") {
+            const left = held ? held.left : at[0] + at[2] > wide - 4;
+            el.dataset.left = left ? "1" : "";
+            x = left ? -side / 2 : at[2] - side / 2;
+            y = Math.max(8 - at[1], Math.min(high - 8 - side - at[1], at[3] / 2 - side / 2));
+            cursor = "ew-resize";
+        }
+
+        grip.style.left = (x - 1.5) + "px";
+        grip.style.top = (y - 1.5) + "px";
+        grip.style.right = "auto";
+        grip.style.bottom = "auto";
+        grip.style.cursor = cursor;
+    }
+}
+
+function sizerDrag(ev) {
+
+    const held = SIZER.held;
+
+    if (!held) {
+        return;
+    }
+
+    held.moved = true;
+
+    // The measure by how far the pointer went, a pixel of the preview
+    // being 1080 of the preview's height in the video's measure
+    const per = 1080 / $("monitor").clientHeight;
+    const way = SIZERS[held.kind].way;
+    const went = way === "up" ? held.y - ev.clientY : (ev.clientX - held.x) * (held.left ? -1 : 1);
+    held.value = sizerWithin(held.kind, held.size + went * per);
+    const more = (held.value - held.size) / per;
+    const from = held.from;
+    held.now = way === "up" ? [from[0], from[1] - more, from[2], from[3] + more]
+        : [from[0] - more, from[1] - more, from[2] + 2 * more, from[3] + 2 * more];
+}
+
+function sizerDrop() {
+
+    const held = SIZER.held;
+
+    if (!held) {
+        return;
+    }
+
+    SIZER.held = null;
+    held.el.classList.remove("held");
+    window.removeEventListener("pointermove", sizerDrag);
+    window.removeEventListener("pointerup", sizerDrop);
+    window.removeEventListener("pointercancel", sizerDrop);
+
+    if (!held.moved || Math.round(held.value) === Math.round(held.size)) {
+        return;
+    }
+
+    const values = {};
+    values[SIZERS[held.kind].dest] = Math.round(held.value);
+    SIZER.wait[held.kind] = { now: held.now, was: held.was, until: Date.now() + 15000 };
+    pickSet(values);
+}
+
+for (const el of document.querySelectorAll(".moveGrip[data-sizer]")) {
+    el.querySelector(".grip").addEventListener("pointerdown", function (ev) {
+
+        const kind = el.dataset.sizer;
+        const shown = sizerShown(kind);
+
+        if (ev.button !== 0 || !shown) {
+            return;
+        }
+
+        ev.preventDefault();
+        el.classList.add("held");
+        window.addEventListener("pointermove", sizerDrag);
+        window.addEventListener("pointerup", sizerDrop);
+        window.addEventListener("pointercancel", sizerDrop);
+        const from = SIZER.wait[kind] ? SIZER.wait[kind].now : shown.box;
+        SIZER.held = { kind: kind, el: el, x: ev.clientX, y: ev.clientY, from: from, now: from.slice(),
+                       size: shown.size, value: shown.size, left: el.dataset.left === "1",
+                       was: JSON.stringify(shown), moved: false };
+    });
+    el.querySelector(".grip").addEventListener("dblclick", function () {
+
+        const values = {};
+        values[SIZERS[el.dataset.sizer].dest] = null;
+        delete SIZER.wait[el.dataset.sizer];
+        pickSet(values);
+    });
+}
+
 function placeGrips() {
 
     requestAnimationFrame(placeGrips);
+    placeSizers();
     const fogAt = {};
     let fogThere = false;
 

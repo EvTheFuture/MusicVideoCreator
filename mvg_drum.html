@@ -6689,6 +6689,22 @@ window.lightsLayout = function () {
         out.parts.artist = held(artistEl);
     }
 
+    // The wave and the ring, each as far as it reaches and with the
+    // measure that says so as it is set, for a handle to size it by: the
+    // wave's band up from the frame's bottom (--wave-height), and the
+    // cover's frame out to where the ring's longest bar ends
+    // (--ring-length past where the bars start)
+    if (hasWave) {
+        out.parts.wave = [0, 1 - CFG.waveHeight / 1080, 1, CFG.waveHeight / 1080];
+        out.sizes.wave = CFG.waveHeight;
+    }
+
+    if (hasRing) {
+        const far = ringRest + ringReach;
+        out.parts.ring = [(at.left - far) / W, (at.top - far) / H, (at.width + 2 * far) / W, (at.height + 2 * far) / H];
+        out.sizes.ring = CFG.ringLength;
+    }
+
     // The record: its middle and how far out it reaches, in parts of the
     // frame's width and height, and its size as it is set, for a handle
     // to move and size it by

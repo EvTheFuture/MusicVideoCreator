@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.146 (2026-12-16)
+
+- GUI: the wave and the ring round the cover are sized with the mouse on the preview, as the
+  large spectrum and the record are. Each has a small square on its edge: the wave's in the
+  middle of its top, pulled up or down for its height, the ring's beside the cover where its
+  bars end, pulled out or in for how far they reach. The frame follows while the square is
+  held, and a double click on it puts the size back. Also in Video live.
+
 ## 0.9.145 (2026-12-16)
 
 - `--title-shade` and `--title-shade-soft`: a dark area behind the title and the by-line, for

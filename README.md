@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.145, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.146, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -174,6 +174,9 @@ always the current one.
   The square at a frame's corner sizes the thing around its middle: the words (30 % to 200 % of
   the largest that fits, on the lines they have), the by-line's text, the creator's picture and
   the cover. A larger creator's picture takes more room from the words, as its Size always did.
+- The wave and the ring round the cover are sized in the preview too: each has a small square on its
+  edge, the wave's on its top (pull it up or down: its height), the ring's on the side its bars reach
+  to (pull it out or in: how far they reach). A double click on the square puts the size back.
 - Snapping: what is dragged in the preview or on the thumbnail lines up with what else is there.
   When its left edge, middle or right edge comes within a few pixels of the left edge, middle or
   right edge of another thing, or of the picture itself, it goes there, and so up and down with
