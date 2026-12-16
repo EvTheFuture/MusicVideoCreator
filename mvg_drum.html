@@ -23,7 +23,7 @@ body {
     color: #fff;
 }
 
-#bg, #bgIntro, #living, #waveGlass, #wave, #fx, #bars, #lightsBox, #coverShade, #glow, #cover, #coverLiving, #coverFx, #panel, #time,
+#bg, #bgIntro, #living, #waveGlass, #wave, #fx, #barsShadow, #bars, #lightsBox, #coverShade, #glow, #cover, #coverLiving, #coverFx, #panel, #time,
 #intro, #fade {
     position: absolute;
 }
@@ -250,6 +250,7 @@ body {
 <canvas id="waveGlass"></canvas>
 <canvas id="wave"></canvas>
 <canvas id="fx"></canvas>
+<canvas id="barsShadow"></canvas>
 <canvas id="bars"></canvas>
 <canvas id="lightsBox"></canvas>
 <div id="coverShade"></div>
@@ -3857,6 +3858,26 @@ function fromHsl(h, s, l) {
 const hue = toHsl(accent)[0];
 const specStops = [fromHsl(hue, 0.9, 0.58), fromHsl((hue + 35) % 360, 0.9, 0.64), fromHsl((hue + 70) % 360, 0.85, 0.74)];
 
+// --spectrum-color custom: the ring's and the bars' colour of a band, u 0
+// at the lowest, 1 at the highest, from the one colour to the other; the
+// accent gradient's where none is custom
+function bandColor(u) {
+
+    const own = CFG.specCustom;
+
+    if (!own) {
+        return specColor(u);
+    }
+
+    const one = own[0] || specStops[0];
+    const two = own[1] || one;
+    const f = Math.max(0, Math.min(1, u));
+
+    return one.map(function (v, n) {
+        return Math.round(v + (two[n] - v) * f);
+    });
+}
+
 function specColor(u) {
 
     const x = Math.max(0, Math.min(1, u)) * (specStops.length - 1);
@@ -3923,10 +3944,22 @@ function layer(id, show) {
 
 const barsLayer = layer("bars", hasBars);
 
+// --bars-shadow: a shadow of each band, under the bars, as dark as said,
+// as soft (blur) and moved (x, y) as said, px at 1080p. A picture of its
+// own under the bars' (see shadowBars), larger than theirs by what the
+// shadow reaches, so none of it is cut off at their edges
+const barsShadow = document.getElementById("barsShadow");
+const barsShadowG = barsShadow.getContext("2d");
+const shadowOf = CFG.barsShadow;
+const hasBarsShadow = hasBars && shadowOf[0] > 0;
+const barsShadowRim = hasBarsShadow ? Math.ceil((shadowOf[1] * 2 + Math.max(Math.abs(shadowOf[2]), Math.abs(shadowOf[3])))
+                                                 * H / 1080) + 2 : 0;
+barsShadow.style.display = hasBarsShadow ? "block" : "none";
+
 // --bars-layer over: the bars in front of the cover and of what is drawn
 // on it (its lights, spores and fog), under the title and the lyrics
 if (CFG.barsOver) {
-    document.getElementById("panel").before(barsLayer.c);
+    document.getElementById("panel").before(barsShadow, barsLayer.c);
 }
 const waveLayer = layer("wave", hasWave);
 const specAlpha = Math.max(0, Math.min(1, CFG.specOpacity));
@@ -3935,6 +3968,7 @@ const specAlpha = Math.max(0, Math.min(1, CFG.specOpacity));
 // (on the effects canvas, shared with stars and glow) scales its own alpha
 const waveAlpha = Math.max(0, Math.min(1, CFG.waveOpacity));
 barsLayer.c.style.opacity = specAlpha;
+barsShadow.style.opacity = specAlpha;
 waveLayer.c.style.opacity = waveAlpha;
 
 // The cover's colour at its edge nearest to a point outside it: the ring
@@ -4107,8 +4141,15 @@ if (hasBars) {
     barsLayer.c.width = wide;
     barsLayer.c.height = high;
     barsLayer.base = Math.round(high * 0.76);
-    place(barsLayer.c, coverX + Math.round((coverW - wide) / 2 + CFG.barsX * H / 1080),
-          top + Math.round((tall - high) / 2 + CFG.barsY * H / 1080));
+    const barsLeft = coverX + Math.round((coverW - wide) / 2 + CFG.barsX * H / 1080);
+    const barsTop = top + Math.round((tall - high) / 2 + CFG.barsY * H / 1080);
+    place(barsLayer.c, barsLeft, barsTop);
+
+    if (hasBarsShadow) {
+        barsShadow.width = wide + 2 * barsShadowRim;
+        barsShadow.height = high + 2 * barsShadowRim;
+        place(barsShadow, barsLeft - barsShadowRim, barsTop - barsShadowRim);
+    }
 }
 
 if (hasWave) {
@@ -4387,7 +4428,7 @@ function drawBars() {
         // (the colour of the cover's bottom edge above where the band
         // would stand at the cover's width, wherever the bars are)
         const c = edgeColours ? tint(edgeColour(coverX + (b + 0.5) * coverW / BANDS, coverY + coverH + 1, ringEdge))
-            : specColor(b / (BANDS - 1));
+            : bandColor(b / (BANDS - 1));
         const h = Math.max(3, barHeight(level[b]) * top);
         const x = b * slot + (slot - bw) / 2;
         const r = bw / 2;
@@ -4416,6 +4457,22 @@ function drawBars() {
     }
 
     sg.globalCompositeOperation = "source-over";
+}
+
+// The bars' shadow: of the bars as they are drawn now, in black as dark as
+// said, softened and moved. Drawn off the picture with the shadow moved
+// back onto it, so only the shadow lands, not the bars a second time
+function shadowBars() {
+
+    const g2 = barsShadowG;
+    const far = barsShadow.width + 50;
+    g2.clearRect(0, 0, barsShadow.width, barsShadow.height);
+    g2.shadowColor = "rgba(0, 0, 0, " + shadowOf[0].toFixed(3) + ")";
+    g2.shadowBlur = shadowOf[1] * H / 1080;
+    g2.shadowOffsetX = far + shadowOf[2] * H / 1080;
+    g2.shadowOffsetY = shadowOf[3] * H / 1080;
+    g2.drawImage(barsLayer.c, barsShadowRim - far, barsShadowRim);
+    g2.shadowColor = "transparent";
 }
 
 // Points of the mirrored wave: bass in the middle, highs out to the sides
@@ -4755,7 +4812,7 @@ function drawRing(erase) {
         // How far the tip reaches past the cover's edge: the rest position
         // in silence, plus the level; counted here from the outline point
         const len = ringRest + barHeight(lev[b]) * reach - ringGap;
-        const c = edgeColours ? ringColours[i] : specColor(b / (BANDS - 1));
+        const c = edgeColours ? ringColours[i] : bandColor(b / (BANDS - 1));
         const width = Math.max(2, 2 * (coverW + coverH) / count * 0.55);
 
         // Out from the edge, or along the line from the cover's centre
@@ -4893,6 +4950,10 @@ function drawSpectrum() {
     if (hasBars) {
         use(barsLayer);
         drawBars();
+
+        if (hasBarsShadow) {
+            shadowBars();
+        }
     }
 
     if (hasWave) {
@@ -6323,7 +6384,7 @@ window.frame = async function (ms) {
         titleShade.style.opacity = hand.toFixed(3);
 
         if (!mainParts.length) {
-            mainParts.push(fx, waveLayer.c, barsLayer.c, cover, panel, timeEl);
+            mainParts.push(fx, waveLayer.c, barsLayer.c, barsShadow, cover, panel, timeEl);
 
             if (CFG.glow) {
                 mainParts.push(coverShade, glowLayer);
@@ -6344,7 +6405,7 @@ window.frame = async function (ms) {
         }
 
         for (const el of mainParts) {
-            const base = el === waveLayer.c ? waveAlpha : el === barsLayer.c ? specAlpha : 1;
+            const base = el === waveLayer.c ? waveAlpha : el === barsLayer.c || el === barsShadow ? specAlpha : 1;
             el.style.opacity = (base * p).toFixed(3);
         }
 

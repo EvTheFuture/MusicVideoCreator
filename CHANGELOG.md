@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.152 (2026-12-16)
+
+- `--bars-shadow`, `--bars-shadow-blur`, `--bars-shadow-x`, `--bars-shadow-y`: a shadow under
+  each band of the bars, how dark, how soft and where it falls. In the GUI: under Bars.
+- `--spectrum-color custom` with `--spectrum-color-1` and `--spectrum-color-2`: the bars and the
+  ring in colours of one's own, from the first at the low bands to the second at the high ones.
+  In the GUI: Colours under Spectrum, then the two colours.
+
 ## 0.9.151 (2026-12-16)
 
 - The dark area behind the title can be sized (`--title-shade-width`, `--title-shade-height`,

@@ -3226,6 +3226,14 @@ def build_parser():
     p.add_argument("--bars-height", type=float, default=1.0, metavar="TIMES",
                    help="how high the bars can reach, 0.2 - 3 times what the room under the cover gives them "
                         "(default 1), about their middle")
+    p.add_argument("--bars-shadow", type=float, default=0.0, metavar="N",
+                   help="a shadow under each band of the bars, how dark: 0 none (default) - 1 black")
+    p.add_argument("--bars-shadow-blur", type=float, default=8.0, metavar="PX",
+                   help="how soft the bars' shadow is, px at 1080p, 0 sharp - 60 (default 8)")
+    p.add_argument("--bars-shadow-x", type=float, default=0.0, metavar="PX",
+                   help="how far right the bars' shadow falls, px at 1080p; less than 0 left (default 0)")
+    p.add_argument("--bars-shadow-y", type=float, default=4.0, metavar="PX",
+                   help="how far down the bars' shadow falls, px at 1080p; less than 0 up (default 4)")
     p.add_argument("--bars-layer", choices=["under", "over"], default="under",
                    help="whether the bars are drawn under the cover (default), hidden where they are moved onto "
                         "it, or over it, in front of the cover and what is drawn on it")
@@ -3270,11 +3278,18 @@ def build_parser():
     p.add_argument("--wave-color-2", type=colour, default=None, metavar="#rrggbb",
                    help="a second colour for the wave's line, at its two ends, running into --wave-color in the "
                         "middle (default: the line all in --wave-color)")
-    p.add_argument("--spectrum-color", choices=["edge", "background", "gradient"], default="edge",
+    p.add_argument("--spectrum-color", choices=["edge", "background", "gradient", "custom"], default="edge",
                    help="edge: ring and bars in the colours of the cover's edge where they leave it, an "
                         "extension of the artwork (default); background: in the colours of the background "
                         "where it shows just outside the cover, following a background that moves; gradient: "
-                        "the accent colour gradient")
+                        "the accent colour gradient; custom: --spectrum-color-1 at the low bands going over to "
+                        "--spectrum-color-2 at the high ones")
+    p.add_argument("--spectrum-color-1", type=colour, default=None, metavar="#rrggbb",
+                   help="with --spectrum-color custom: the colour of the low bands, the bass (default: the "
+                        "accent gradient's first)")
+    p.add_argument("--spectrum-color-2", type=colour, default=None, metavar="#rrggbb",
+                   help="with --spectrum-color custom: the colour of the high bands (default: as "
+                        "--spectrum-color-1, all in one colour)")
     p.add_argument("--bands", type=int, default=0,
                    help="spectrum bands, 8 - 128 (default 48, 64 for the wave alone); the ring has 4 bars per "
                         "band round the cover")
@@ -4262,6 +4277,10 @@ def main(argv=None):
         "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": shown, "panel": opts.panel, "panels": opts.panels, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)),
         "barsWidth": max(0.2, min(3.0, opts.bars_width)), "barsHeight": max(0.2, min(3.0, opts.bars_height)),
+        "barsShadow": [max(0.0, min(1.0, opts.bars_shadow)), max(0.0, min(60.0, opts.bars_shadow_blur)),
+                       max(-200.0, min(200.0, opts.bars_shadow_x)), max(-200.0, min(200.0, opts.bars_shadow_y))],
+        "specCustom": [opts.spectrum_color_1, opts.spectrum_color_2 or opts.spectrum_color_1]
+        if opts.spectrum_color == "custom" else None,
         "barsOver": opts.bars_layer == "over", "barsX": max(-2000.0, min(2000.0, opts.bars_x)), "barsY": max(-2000.0, min(2000.0, opts.bars_y)),
         "vizWidth": max(0.2, min(3.0, opts.viz_width)), "vizHeight": max(0.2, min(3.0, opts.viz_height)),
         "vizX": max(-2.0, min(2.0, opts.viz_x)), "vizY": max(-2.0, min(2.0, opts.viz_y)),
