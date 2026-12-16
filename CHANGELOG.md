@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.159 (2026-12-16)
+
+- Light box keyframes can be as close together as wanted: they are kept to the millisecond (they
+  were written to the hundredth), and the GUI takes a keyframe at the time shown only where it is
+  that very time (it took any within a twentieth of a second, so a new one near it changed that
+  one instead). The list labels them with as many decimals as tell them apart. No more limit of
+  64 keyframes a box.
+
 ## 0.9.158 (2026-12-16)
 
 - GUI: a right click on a light box opens its menu: add or remove a keyframe at the time shown

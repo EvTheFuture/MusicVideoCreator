@@ -7188,14 +7188,14 @@ function keysOf(dest) {
 
     return out.sort(function (a, b) {
         return a[0] - b[0];
-    }).slice(0, 64);
+    });
 }
 
 // Keyframes as their setting: none is no setting
 function keysText(list) {
 
     return list.length ? list.map(function (k) {
-        return String(Number(k[0].toFixed(2))) + ":" + k.slice(1).map(short3).join(",");
+        return short3(k[0]) + ":" + k.slice(1).map(short3).join(",");
     }).join(";") : null;
 }
 
@@ -7518,9 +7518,24 @@ function keySongTime(t) {
     return keysLoopNow() > 0 ? S.time - keyTime() + t : t;
 }
 
-// The keyframe at a time (within a twentieth of a second), its number, or
-// -1 where there is none
-const KEY_NEAR = 0.05;
+// The keyframe at a time, its number, or -1 where there is none. Keyframes
+// are kept to the millisecond, so any two a millisecond or more apart are
+// two; the same time within half of one is the same keyframe
+const KEY_NEAR = 0.0005;
+
+// A keyframe's time as a clock with as many decimals as it needs, a tenth
+// of a second at least, so keyframes close together read apart
+function keyClock(t) {
+
+    for (const digits of [1, 2]) {
+
+        if (Math.abs(Number(t.toFixed(digits)) - t) < KEY_NEAR) {
+            return clock(t, digits);
+        }
+    }
+
+    return clock(t, 3);
+}
 
 function keyAt(keys, t) {
 
@@ -7570,7 +7585,7 @@ function showKeyList() {
     const loop = keysLoopNow();
 
     for (const t of times) {
-        const go = h("button", { type: "button", text: clock(t, 1) });
+        const go = h("button", { type: "button", text: keyClock(t) });
         go.classList.toggle("now", Math.abs(t - keyTime()) < KEY_NEAR);
 
         // A keyframe after the end of the round is left out
@@ -7687,7 +7702,7 @@ function boxMenu(pair, which, x, y, from) {
     menu.append(h("header", null, h("b", { text: name }),
         h("span", { text: !keys.length ? "No keyframes: it stays where it is"
             : keys.length + (keys.length === 1 ? " keyframe" : " keyframes") + (here >= 0 ? ", one at " : ", none at ")
-              + clock(now, 1) + (loop > 0 ? " of a " + clock(loop, 1) + " round" : "") })));
+              + keyClock(now) + (loop > 0 ? " of a " + clock(loop, 1) + " round" : "") })));
 
     item("Add keyframe here", function () {
         keySet(keys, now, E[which].slice());

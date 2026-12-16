@@ -1796,7 +1796,7 @@ def box_keys(text):
 
     keys.sort(key=lambda key: key[0])
 
-    return keys[:64]
+    return keys
 
 
 def box_point(text):
