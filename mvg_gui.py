@@ -478,7 +478,7 @@ GROUP_SETS = [
     ("Total time", when([("time", "has", "total")]), [["total_position", "total_align"],
                                                        ["total_x", "total_y", "total_size"]]),
     ("Spectrum", None, [["spectrum", "spectrum_opacity", "spectrum_color"], ["bands", "gain", "smooth"]]),
-    ("Bars", when([("spectrum", "has", "bars")]), [["bars_width", "bars_height"], ["bars_x", "bars_y"]]),
+    ("Bars", when([("spectrum", "has", "bars")]), [["bars_layer"], ["bars_width", "bars_height"], ["bars_x", "bars_y"]]),
     ("Ring", when([("spectrum", "has", "ring")]), [["ring_from", "ring_mirror"],
                                                    ["ring_length", "ring_rest", "ring_offset"],
                                                    ["ring_depth", "ring_shadow"]]),
@@ -549,7 +549,7 @@ RANGES = {
 # Names shown where the option's own name says too little
 LABELS = {
     "cover_aspect": "Aspect ratio", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
-    "panel": "Instead of lyrics", "vinyl_rpm": "Record speed", "vinyl_warp": "Record warp", "viz_style": "Bars", "viz_width": "Width", "viz_height": "Height", "bars_width": "Width", "bars_height": "Height", "bars_x": "Moved right", "bars_y": "Moved down",
+    "panel": "Instead of lyrics", "vinyl_rpm": "Record speed", "vinyl_warp": "Record warp", "viz_style": "Bars", "viz_width": "Width", "viz_height": "Height", "bars_layer": "Under or over the cover", "bars_width": "Width", "bars_height": "Height", "bars_x": "Moved right", "bars_y": "Moved down",
     "viz_x": "Moved right", "viz_y": "Moved down", "viz_bar": "Bar's width", "viz_color_1": "Colour, low end",
     "viz_color_2": "Colour, high end", "viz_opacity": "Opacity", "vinyl_size": "Record size",
     "vinyl_x": "Record moved right", "vinyl_y": "Record moved down", "notes_sensitivity": "Notes sensitivity", "notes_travel": "Notes take", "notes_wave": "Staff waves",

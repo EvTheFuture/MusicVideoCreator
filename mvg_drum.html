@@ -3888,6 +3888,12 @@ function layer(id, show) {
 }
 
 const barsLayer = layer("bars", hasBars);
+
+// --bars-layer over: the bars in front of the cover and of what is drawn
+// on it (its lights, spores and fog), under the title and the lyrics
+if (CFG.barsOver) {
+    document.getElementById("panel").before(barsLayer.c);
+}
 const waveLayer = layer("wave", hasWave);
 const specAlpha = Math.max(0, Math.min(1, CFG.specOpacity));
 

@@ -3205,6 +3205,9 @@ def build_parser():
     p.add_argument("--bars-height", type=float, default=1.0, metavar="TIMES",
                    help="how high the bars can reach, 0.2 - 3 times what the room under the cover gives them "
                         "(default 1), about their middle")
+    p.add_argument("--bars-layer", choices=["under", "over"], default="under",
+                   help="whether the bars are drawn under the cover (default), hidden where they are moved onto "
+                        "it, or over it, in front of the cover and what is drawn on it")
     p.add_argument("--bars-x", type=float, default=0.0, metavar="PX",
                    help="move the bars to the right, px at 1080p; less than 0 moves them left (default 0). The "
                         "cover stays, and so does the time where it is under the cover")
@@ -4214,7 +4217,7 @@ def main(argv=None):
         "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": shown, "panel": opts.panel, "panels": opts.panels, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)),
         "barsWidth": max(0.2, min(3.0, opts.bars_width)), "barsHeight": max(0.2, min(3.0, opts.bars_height)),
-        "barsX": max(-2000.0, min(2000.0, opts.bars_x)), "barsY": max(-2000.0, min(2000.0, opts.bars_y)),
+        "barsOver": opts.bars_layer == "over", "barsX": max(-2000.0, min(2000.0, opts.bars_x)), "barsY": max(-2000.0, min(2000.0, opts.bars_y)),
         "vizWidth": max(0.2, min(3.0, opts.viz_width)), "vizHeight": max(0.2, min(3.0, opts.viz_height)),
         "vizX": max(-2.0, min(2.0, opts.viz_x)), "vizY": max(-2.0, min(2.0, opts.viz_y)),
         "vizColors": [opts.viz_color_1, opts.viz_color_2], "vizOpacity": max(0.0, min(1.0, opts.viz_opacity)),

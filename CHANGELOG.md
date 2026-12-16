@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.149 (2026-12-16)
+
+- `--bars-layer under|over`: the bars under the cover, as before, or over it. Moved onto the
+  cover they were hidden behind it; over, they are in front of the cover and of what is drawn on
+  it, and under the title and the lyrics. In the GUI: "Under or over the cover" under Bars.
+
 ## 0.9.148 (2026-12-16)
 
 - `--intro-blur` and `--intro-darken`: the background under the title card with its own blur and
