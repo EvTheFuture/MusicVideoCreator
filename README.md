@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.147, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.148, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -403,11 +403,14 @@ Viewers decide in the first seconds whether to stay, and YouTube's retention rep
   when that leaves less than 2 s. `--intro-saturation` (0 - 3 times) and `--intro-vibrance` (-2 - 2)
   give the background other colours under the card than it has after it, each as
   `--background-saturation` and `--background-vibrance` unless said: a grey or pale picture under
-  the title that takes colour as the song's layout comes in, or the other way. Where either
-  differs, the colours go over to the background's own in that same last stretch, with the same
-  ease in and out. The background is then made twice, with each set of colours, and the two are
+  the title that takes colour as the song's layout comes in, or the other way. `--intro-blur`
+  (px at 1080p, 0 - 100) and `--intro-darken` (0 - 1) do the same for its blur and darkening,
+  each as `--background-blur` and `--background-darken` unless said: the picture sharp and bright
+  under the title, going soft and dark behind the cover and lyrics. Where any differs, the look
+  goes over to the background's own in that same last stretch, with the same ease in and out (the
+  two pictures are mixed, so a blur comes in as a mix of sharp and soft rather than growing). The background is then made twice, with each set of colours, and the two are
   mixed: for a still picture that is one more picture, for a moving background a second set of
-  its pictures. "Title card saturation" and "Title card vibrance" under Opening and end in the GUI
+  its pictures. "Title card blur", "Title card darken", "Title card saturation" and "Title card vibrance" under Opening and end in the GUI
 - `--fade-out` (default 3 s): picture to black and the song faded out at the end
 
 `--time` shows the song's time as up to three stamps, comma separated: `elapsed` (1:23), `remaining`

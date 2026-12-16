@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.148 (2026-12-16)
+
+- `--intro-blur` and `--intro-darken`: the background under the title card with its own blur and
+  darkening, beside `--intro-saturation` and `--intro-vibrance`. Each is as the background's
+  unless set. Where the look differs it goes over to the background's own as the layout comes
+  in, with the same ease in and out, for a picture, a background video and a cover video alike.
+  In the GUI: "Title card blur" and "Title card darken" under Opening and end.
+
 ## 0.9.147 (2026-12-16)
 
 - The bars under the cover can be moved and sized: `--bars-x` and `--bars-y` (px at 1080p),

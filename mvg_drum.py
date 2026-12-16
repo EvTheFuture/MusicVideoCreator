@@ -940,12 +940,13 @@ def chain(*filters):
     return ",".join(f for f in filters if f)
 
 
-def backdrop_blur(opts):
+def backdrop_blur(opts, blur=None):
     """The background out of focus, as an ffmpeg filter after scaling to
     the frame (--background-blur, px at 1080p, scaled with the frame so
-    every size shows the same picture). Empty for none."""
+    every size shows the same picture; blur: another amount, the title
+    card's). Empty for none."""
 
-    blur = max(0.0, min(100.0, opts.background_blur))
+    blur = max(0.0, min(100.0, opts.background_blur if blur is None else blur))
 
     return "boxblur=%d:2" % max(2, round(blur * opts.height / 1080)) if blur > 0 else ""
 
@@ -954,18 +955,18 @@ def backdrop_colours(opts, colours=None):
     """The background darkened, its colours a little deeper with it
     (--background-darken), and its colours made stronger or weaker
     (--background-saturation, --background-vibrance), as an ffmpeg filter.
-    colours: another saturation and vibrance than those, for the pictures
-    under the title card (--intro-saturation, --intro-vibrance). Empty
-    where none is asked for."""
+    colours: the title card's look in their place (see intro_look: its
+    darkening, saturation and vibrance are used here). Empty where none is
+    asked for."""
 
-    dark = max(0.0, min(1.0, opts.background_darken))
+    dark = max(0.0, min(1.0, colours[1] if colours else opts.background_darken))
 
     # How strong its colours are: all of them alike (--background-saturation)
     # or the dull ones more than the strong (--background-vibrance), each
     # down as well as up. The darkening's own deepening counts in with the
     # first. (The red and blue weights are said in full: the filter's own
     # have been the wrong way round)
-    strong, vivid = colours or (opts.background_saturation, opts.background_vibrance)
+    strong, vivid = colours[2:] if colours else (opts.background_saturation, opts.background_vibrance)
     strong = max(0.0, min(3.0, strong))
     vivid = max(-2.0, min(2.0, vivid))
     eq = []
@@ -982,47 +983,61 @@ def backdrop_colours(opts, colours=None):
 
 def backdrop(opts, colours=None):
     """The look of the background, as an ffmpeg filter after scaling to the
-    frame: blurred, then its colours. Empty where none is asked for: the
+    frame: blurred, then its colours (colours: the title card's look, see
+    intro_look, in their place). Empty where none is asked for: the
     picture as it is."""
 
-    return chain(backdrop_blur(opts), backdrop_colours(opts, colours))
+    return chain(backdrop_blur(opts, colours[0] if colours else None), backdrop_colours(opts, colours))
 
 
-def intro_colours(opts, intro):
-    """The background's saturation and vibrance under the title card where
-    they are other than its own (--intro-saturation, --intro-vibrance; each
-    as the background's unless said), None where they are the same or
+def intro_look(opts, intro):
+    """The background's look under the title card where it is another
+    than its own: its blur, darkening, saturation and vibrance
+    (--intro-blur, --intro-darken, --intro-saturation, --intro-vibrance;
+    each as the background's unless said), None where all are the same or
     there is no title card: no pictures of their own are made then."""
 
     if intro <= 0:
         return None
 
-    own = (max(0.0, min(3.0, opts.background_saturation)), max(-2.0, min(2.0, opts.background_vibrance)))
-    card = (own[0] if opts.intro_saturation is None else max(0.0, min(3.0, opts.intro_saturation)),
-            own[1] if opts.intro_vibrance is None else max(-2.0, min(2.0, opts.intro_vibrance)))
+    own = (max(0.0, min(100.0, opts.background_blur)), max(0.0, min(1.0, opts.background_darken)),
+           max(0.0, min(3.0, opts.background_saturation)), max(-2.0, min(2.0, opts.background_vibrance)))
+    card = (own[0] if opts.intro_blur is None else max(0.0, min(100.0, opts.intro_blur)),
+            own[1] if opts.intro_darken is None else max(0.0, min(1.0, opts.intro_darken)),
+            own[2] if opts.intro_saturation is None else max(0.0, min(3.0, opts.intro_saturation)),
+            own[3] if opts.intro_vibrance is None else max(-2.0, min(2.0, opts.intro_vibrance)))
 
     return None if card == own else card
 
 
 def backdrop_both(opts, moving):
     """A filter graph's end that makes the background twice from one
-    stream, [b]: as it is, [g], and with the title card's colours, [h].
-    Cut and blurred once, the colours apart."""
+    stream, [b]: as it is, [g], and with the title card's look, [h]. Cut
+    once; blurred once too where the two are blurred alike, the colours
+    apart."""
 
+    look = opts.intro_colours
+    cut = backdrop_cut(opts, "format=yuv444p,")
     end = chain(backdrop_grain(opts, moving), "scale=out_range=pc")
+    card = chain(backdrop_grain(opts, moving, look[0]), "scale=out_range=pc")
+
+    if look[0] == max(0.0, min(100.0, opts.background_blur)):
+        return ("[b]%s,split[b1][b2];[b1]%s[g];[b2]%s[h]"
+                % (chain(cut, backdrop_blur(opts)), chain(backdrop_colours(opts), end),
+                   chain(backdrop_colours(opts, look), card)))
 
     return ("[b]%s,split[b1][b2];[b1]%s[g];[b2]%s[h]"
-            % (chain(backdrop_cut(opts, "format=yuv444p,"), backdrop_blur(opts)),
-               chain(backdrop_colours(opts), end), chain(backdrop_colours(opts, opts.intro_colours), end)))
+            % (cut, chain(backdrop(opts), end), chain(backdrop(opts, look), card)))
 
 
-def backdrop_grain(opts, moving):
+def backdrop_grain(opts, moving, blur=None):
     """Grain over a blurred background, where the quality asks for it: it
     hides the bands a soft gradient gets when encoded. It changes with each
     frame of a moving one (still grain over a moving picture looks like
-    dirt on the glass). None over a background shown sharp."""
+    dirt on the glass). None over a background shown sharp. blur: the
+    title card's, for its pictures."""
 
-    if not opts.grain or opts.background_blur <= 0:
+    if not opts.grain or (opts.background_blur if blur is None else blur) <= 0:
         return ""
 
     return "noise=alls=%d:allf=%s" % (opts.grain, "t+u" if moving else "u")
@@ -1088,7 +1103,7 @@ def prepare(opts, work):
             under = os.path.join(work, "bg_intro.jpg")
             subprocess.run(["ffmpeg", "-v", "error", "-y"] + seek + ["-i", source, "-vf",
                             chain(backdrop_cut(opts), backdrop(opts, opts.intro_colours),
-                                  backdrop_grain(opts, False)),
+                                  backdrop_grain(opts, False, opts.intro_colours[0])),
                             "-frames:v", "1", "-q:v", "1", under], check=True)
 
     pcm = ""
@@ -3576,9 +3591,15 @@ def build_parser():
     p.add_argument("--intro-length", type=float, default=4, help="intro card seconds (default 4)")
     p.add_argument("--intro-saturation", type=float, metavar="TIMES",
                    help="the background's saturation while the title card shows, 0 - 3 times (default: as "
-                        "--background-saturation). Where it or --intro-vibrance is another than the "
-                        "background's own, the colours go over to those as the layout comes in at the title "
-                        "card's end, slowly at first and at last")
+                        "--background-saturation). Where it, --intro-vibrance, --intro-blur or --intro-darken "
+                        "is another than the background's own, the look goes over to the background's as the "
+                        "layout comes in at the title card's end, slowly at first and at last")
+    p.add_argument("--intro-blur", type=float, metavar="PX",
+                   help="the background's blur while the title card shows, px at 1080p, 0 - 100 (default: as "
+                        "--background-blur); see --intro-saturation")
+    p.add_argument("--intro-darken", type=float, metavar="N",
+                   help="how much the background is darkened while the title card shows, 0 - 1 (default: as "
+                        "--background-darken); see --intro-saturation")
     p.add_argument("--intro-vibrance", type=float, metavar="AMOUNT",
                    help="the background's vibrance while the title card shows, -2 - 2 (default: as "
                         "--background-vibrance); see --intro-saturation")
@@ -4128,7 +4149,7 @@ def main(argv=None):
             print("no intro: the first line is sung at %.1f s" % (shown[0]["t"] / 1000), file=sys.stderr)
             intro = 0.0
 
-    opts.intro_colours = intro_colours(opts, intro)
+    opts.intro_colours = intro_look(opts, intro)
 
     # Each worker is a Chromium (a few threads) plus an encoder; parts of
     # at least 4 s so the warm-up does not outweigh the work
