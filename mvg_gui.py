@@ -1731,6 +1731,10 @@ class Fault(Exception):
         self.status = status
 
 
+# Where a video's address on YouTube may be: the site under its names
+YOUTUBE_HOSTS = ("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
+
+
 class Library:
     """The songs folder: its songs, their files, settings and lyrics."""
 
@@ -1812,7 +1816,8 @@ class Library:
         return {"id": name, "title": title or name, "artist": artist, "added": self.added(path, saved),
                 "picture": os.path.basename(picture) if picture else "",
                 "moving": os.path.exists(os.path.join(path, mvg_song.MUREKA_VIDEO)),
-                "published": bool(saved.get("published")), "published_at": float(saved.get("published_at") or 0)}
+                "published": bool(saved.get("published")), "published_at": float(saved.get("published_at") or 0),
+                "youtube": str(saved.get("youtube") or "")}
 
     def added(self, path, saved):
         """When a song came here: as noted in its folder, else the age of
@@ -1957,6 +1962,45 @@ class Library:
             saved["published_at"] = time.time()
         else:
             saved.pop("published_at", None)
+
+        keep_state(path, saved)
+
+        return self.summary(song)
+
+    def youtube(self, song, link):
+        """The address of a song's video on YouTube, a note of one's own
+        kept with the song as its Published mark is; an empty one takes it
+        away. Only an address at YouTube is taken (youtube.com with its
+        www, m and music, and youtu.be), with https in front where it came
+        without. A song that gets one counts as published: it is marked
+        so, if it was not."""
+
+        path = self.folder(song)
+        link = "".join(str(link or "").split())
+        saved = song_state(path)
+
+        if not link:
+            saved.pop("youtube", None)
+            keep_state(path, saved)
+
+            return self.summary(song)
+
+        if "://" not in link:
+            link = "https://" + link
+
+        parts = urllib.parse.urlsplit(link)
+        host = (parts.hostname or "").lower()
+
+        if parts.scheme not in ("http", "https") or host not in YOUTUBE_HOSTS or len(link) > 300 \
+                or not (parts.path.strip("/") or parts.query):
+            raise Fault("That is not the address of a video on YouTube: one at youtube.com or youtu.be is taken")
+
+        saved["youtube"] = link
+        saved.setdefault("added", self.added(path, saved))
+
+        if not saved.get("published"):
+            saved["published"] = True
+            saved["published_at"] = time.time()
 
         keep_state(path, saved)
 
@@ -3116,6 +3160,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, avatars())
             elif what == "/api/published":
                 self.reply(200, lib.publish(song, body.get("published")))
+            elif what == "/api/youtube":
+                self.reply(200, lib.youtube(song, body.get("link")))
             elif what == "/api/delete":
                 self.reply(200, lib.remove(song))
             elif what == "/api/rename":

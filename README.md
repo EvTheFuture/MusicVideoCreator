@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.142, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.143, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -67,7 +67,11 @@ always the current one.
   elsewhere, More info, the Published mark, Delete from this computer (the song's folder with everything in it, after a warning; the song on Mureka stays), and at a glance whether and when it was rendered, how long that took, which part
   of the song the video is, and when the song was added.
 - **Published**, beside the open song's title: a tick box of your own for the songs whose video is
-  out, with the day it was ticked. **More info** there shows what Mureka told of the song: the style
+  out, with the day it was ticked. Ticking it asks for the video's address on YouTube, which is
+  kept with the song (the question can be left; the mark stays). With a link the row shows
+  On YouTube, which opens it, and Edit to change it or take it away; the song's menu in the list
+  opens, copies and changes it too. Only an address at youtube.com or youtu.be is taken, and a
+  song given one counts as published. **More info** there shows what Mureka told of the song: the style
   prompt and the lyrics, each with a Copy button, whether it is a remix and of what as far as Mureka
   says, genres, moods, model and dates, and every other field as it came.
 - **Preview** in the middle: a still of the video at the playhead, drawn by `mvg_drum.py --snapshot`

@@ -502,6 +502,20 @@ h1, h2, h3 {
     align-self: center;
 }
 
+/* Beside the mark, the video's address on YouTube once it is known */
+#youtubeLink, #youtubeSet {
+    align-self: center;
+    white-space: nowrap;
+}
+
+#publishedBox {
+    white-space: nowrap;
+}
+
+#youtubeLink {
+    color: var(--copper);
+}
+
 #publishedBox input, #listTools input {
     accent-color: var(--good);
 }
@@ -2804,6 +2818,8 @@ dialog p {
                 <button class="btn" id="toInfo" title="The style prompt, the lyrics, where the song comes from and the rest of what Mureka told of it">More info</button>
                 <label id="publishedBox" title="A note of your own: tick it when this song's video is out, to keep track of which ones are">
                     <input type="checkbox" id="published"> Published <span class="dim" id="publishedWhen"></span></label>
+                <a id="youtubeLink" target="_blank" rel="noopener" hidden title="Opens the song's video on YouTube">On YouTube</a>
+                <button class="btn quiet" type="button" id="youtubeSet" hidden title="The address of this song's video on YouTube, kept with the song">Add YouTube link</button>
                 <button class="btn main" id="toRender" title="Renders the video as the Render tab has it set, the part of the song and the file's name, and shows its progress there">Render video</button>
             </div>
 
@@ -3975,7 +3991,20 @@ function showPublished() {
         return s.id === S.song.id;
     });
     $("published").checked = !!(row && row.published);
-    $("publishedWhen").textContent = row && row.published ? dayOf(row.published_at) : "";
+    // The video's address on YouTube: a link once there is one, and the
+    // way to give or change it, offered when the song is out. The link
+    // takes the day's place in the row, which is short of room; the day
+    // is told when the link is pointed at
+    const link = row ? row.youtube : "";
+    const day = row && row.published ? dayOf(row.published_at) : "";
+    $("publishedWhen").textContent = link ? "" : day;
+    $("youtubeLink").hidden = !link;
+    $("youtubeLink").href = link || "#";
+    $("youtubeLink").title = "Opens the song's video on YouTube" + (day ? ". Marked published " + day : "");
+    $("youtubeSet").hidden = !(row && (row.published || link));
+    $("youtubeSet").textContent = link ? "Edit" : "Add YouTube link";
+    $("youtubeSet").title = link ? "Change the address of this song's video on YouTube, or take it away"
+        : "The address of this song's video on YouTube, kept with the song";
 }
 
 // ---------------------------------------------------------------- more info
@@ -4052,6 +4081,11 @@ async function showInfo(id) {
 
     if (info.link) {
         box.append(h("p", { style: "margin-top:10px" }, h("a", { href: info.link, target: "_blank", rel: "noopener", text: info.link })));
+    }
+
+    if (info.youtube) {
+        box.append(h("p", { style: "margin-top:6px" }, "On YouTube: ",
+                     h("a", { href: info.youtube, target: "_blank", rel: "noopener", text: info.youtube })));
     }
 
     if (info.lyrics) {
@@ -4235,11 +4269,62 @@ function setPublished(id, flag) {
     });
 }
 
+// The address of a song's video on YouTube, asked for and kept with the
+// song (now: the one it has); an empty one takes it away. Of the open
+// song or of another in the list
+async function youtubeAsk(id, title, now) {
+
+    const given = await askFor((now ? "The YouTube link of " : "Add the YouTube link of ") + title,
+                               "The address of its video on YouTube, as the browser or YouTube's Share gives it. It is "
+                               + "kept with the song here, to open or copy later."
+                               + (now ? " Empty it to take the link away." : ""), "Keep", now);
+
+    if (given === null || given.trim() === (now || "")) {
+        return;
+    }
+
+    const row = await call("/api/youtube", { song: id, link: given.trim() });
+    S.songs = S.songs.map(function (s) {
+        return s.id === row.id ? row : s;
+    });
+    showSongs();
+
+    if (S.song) {
+        showPublished();
+    }
+
+    toast(row.youtube ? "Kept the YouTube link of " + title : "Took the YouTube link of " + title + " away");
+}
+
+function songRow(id) {
+
+    return S.songs.find(function (s) {
+        return s.id === id;
+    }) || {};
+}
+
+// Ticked: the song is out, so its address on YouTube is asked for at once,
+// unless it has one. Leaving the question keeps the mark without a link
 $("published").addEventListener("change", function () {
-    setPublished(S.song.id, this.checked).catch(function (err) {
+
+    const id = S.song.id;
+    const title = S.song.title;
+    const ticked = this.checked;
+    setPublished(id, ticked).then(function () {
+
+        if (ticked && !songRow(id).youtube) {
+            return youtubeAsk(id, title, "");
+        }
+
+        return null;
+    }).catch(function (err) {
         showPublished();
         fail(err);
     });
+});
+
+$("youtubeSet").addEventListener("click", function () {
+    youtubeAsk(S.song.id, S.song.title, songRow(S.song.id).youtube || "").catch(fail);
 });
 
 // ---------------------------------------------------------------- thumbnail
@@ -6248,7 +6333,27 @@ async function songMenu(song, x, y, from) {
         openTemplates([song.id]);
     });
     item(brief.published ? "Remove the Published mark" : "Mark as published", function () {
-        setPublished(song.id, !brief.published).catch(fail);
+        setPublished(song.id, !brief.published).then(function () {
+
+            if (!brief.published && !brief.youtube) {
+                return youtubeAsk(song.id, brief.title, "");
+            }
+
+            return null;
+        }).catch(fail);
+    });
+
+    if (brief.youtube) {
+        item("Open on YouTube", function () {
+            window.open(brief.youtube, "_blank", "noopener");
+        });
+        item("Copy YouTube link", function () {
+            copyText(brief.youtube, "the YouTube link").catch(fail);
+        });
+    }
+
+    item(brief.youtube ? "Change the YouTube link\u2026" : "Add the YouTube link\u2026", function () {
+        youtubeAsk(song.id, brief.title, brief.youtube).catch(fail);
     });
     item("Delete from this computer", function () {
         deleteSong(song, brief).catch(fail);
@@ -6282,6 +6387,7 @@ async function songMenu(song, x, y, from) {
     }
 
     facts.append(h("dt", { text: "Published" }), h("dd", { text: brief.published ? dayOf(brief.published_at) : "no" }),
+                 h("dt", { text: "YouTube" }), h("dd", { text: brief.youtube || "no link yet" }),
                  h("dt", { text: "Added here" }), h("dd", { text: dayOf(brief.added) }),
                  h("dt", { text: "Cover" }), h("dd", { text: brief.moving ? "moving cover from Mureka" : brief.picture || "none" }),
                  h("dt", { text: "Folder" }), h("dd", { text: brief.folder }));

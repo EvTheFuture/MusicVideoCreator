@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.143 (2026-12-16)
+
+- GUI: a published song can have its YouTube link. Ticking Published asks for the video's
+  address (leaving the question keeps the mark without one). Beside the title the link then
+  shows as On YouTube, with Edit to change it or take it away; the song's menu in the list has
+  Open on YouTube, Copy YouTube link and Add or Change the YouTube link, and More info shows it.
+  Only addresses at youtube.com (also m. and music.) and youtu.be are taken. A song given a
+  link is marked published if it was not. Kept in the song's folder with its other notes.
+
 ## 0.9.142 (2026-12-16)
 
 - GUI: the thumbnail's picture is chosen by sight. Right under the thumbnail there is a row of
