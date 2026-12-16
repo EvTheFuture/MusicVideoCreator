@@ -1703,12 +1703,64 @@ dialog p {
     text-align: left;
 }
 
+/* The picture and, beside it, what comes of the part chosen: the video's
+   frame (or the thumbnail) drawn with it, so that the choice is seen where
+   it is made. Under each other where the window is narrow */
+#pickPanes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 12px;
+}
+
+#pickResult {
+    position: relative;
+    flex: 1 1 380px;
+    max-width: 640px;
+    margin: 0;
+    line-height: 0;
+    background: #000;
+    border-radius: var(--radius);
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+}
+
+#pickResult img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* (no picture yet: not the browser's mark for a missing one) */
+#pickResult img:not([src]) {
+    visibility: hidden;
+}
+
+#pickResult .note {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: rgba(15, 20, 27, 0.78);
+    font-size: 12px;
+    line-height: 1.3;
+    color: var(--dim);
+}
+
+#pickResult.busy .note {
+    color: var(--copper);
+}
+
 /* The cover as it is, with the frame the background is cut from over it */
 #pick {
     position: relative;
     display: inline-block;
-    margin-bottom: 12px;
-    max-width: 100%;
+    flex: 0 1 auto;
+    max-width: min(100%, 600px);
     line-height: 0;
     background: #000;
     border-radius: var(--radius);
@@ -3199,10 +3251,16 @@ dialog p {
         <button class="btn main" id="pickDone">Done</button>
     </header>
     <p id="pickAbout"></p>
-    <div id="pick">
-        <video id="pickVideo" muted loop playsinline preload="auto"></video>
-        <img id="pickImage" alt="The cover the background is cut from" draggable="false">
-        <div id="pickBox"><span id="pickLabel">Background</span><i id="pickGrip" title="Pull to make the frame smaller or larger"></i></div>
+    <div id="pickPanes">
+        <div id="pick">
+            <video id="pickVideo" muted loop playsinline preload="auto"></video>
+            <img id="pickImage" alt="The cover the background is cut from" draggable="false">
+            <div id="pickBox"><span id="pickLabel">Background</span><i id="pickGrip" title="Pull to make the frame smaller or larger"></i></div>
+        </div>
+        <figure id="pickResult" title="What comes of it: drawn anew while the frame is moved">
+            <img id="pickShot" alt="The frame as the part chosen gives it">
+            <figcaption class="note" id="pickShotNote">Drawing</figcaption>
+        </figure>
     </div>
     <div class="tools" id="pickTools">
         <label id="pickStillLabel"><input type="checkbox" id="pickStill"> One still frame as the background</label>
@@ -9846,6 +9904,7 @@ function pickCommit() {
         showPoster();
         remember();
         posterSoon();
+        pickSaid("Drawing", true);
     } else if (pick.mode === "cover") {
         pickSet({ cover_x: pick.x, cover_y: pick.y, cover_zoom: pick.zoom });
     } else {
@@ -9884,9 +9943,130 @@ function pickFrame(zoom) {
 }
 
 // The frame drawn at x and y of the room it has to move in
+// What comes of the part chosen, shown in the picker itself, beside the
+// picture: the video's frame at the playhead with the part as the picker
+// has it now, also while its frame is still held and the settings have not
+// got it yet. One is drawn at a time; a part chosen meanwhile is drawn when
+// that one is there, so that the picture follows the frame as closely as
+// drawing allows and none is drawn for a place already left. The program
+// makes these apart from the preview's own pictures, which are asked for
+// at the same time when the frame is let go.
+// The thumbnail's is the thumbnail as it is drawn beside its settings, a
+// moment after the frame is let go
+const pickLook = { busy: false, wanted: "", shown: "", url: "" };
+
+function pickAsk() {
+
+    const settings = Object.assign({}, S.settings);
+    const part = pick.mode === "cover"
+        ? { cover_x: pick.x, cover_y: pick.y, cover_zoom: pick.zoom }
+        : { background_x: pick.x, background_y: pick.y, background_zoom: pick.zoom };
+
+    for (const dest of Object.keys(part)) {
+
+        if (S.byDest[dest]) {
+            settings[dest] = part[dest];
+        }
+    }
+
+    // As sharp as its place on this screen shows, in steps, and no larger
+    // than the preview's largest: a small one is drawn sooner
+    const tall = $("pickResult").clientHeight * (window.devicePixelRatio || 1);
+    const height = Math.max(288, Math.min(720, Math.ceil(tall / 72) * 72));
+
+    return Object.assign(request(), { settings: settings, time: S.time, height: height, picker: true });
+}
+
+function pickSaid(text, busy) {
+
+    $("pickShotNote").textContent = text;
+    $("pickResult").classList.toggle("busy", busy);
+}
+
+async function pickDraw() {
+
+    if (!S.song || !$("pickDialog").open) {
+        return;
+    }
+
+    if (pick.mode === "poster") {
+        pickMirror();
+
+        return;
+    }
+
+    const asked = JSON.stringify(pickAsk());
+
+    if (asked === pickLook.shown || asked === pickLook.wanted && pickLook.busy) {
+        return;
+    }
+
+    pickLook.wanted = asked;
+
+    // The one under way asks for this when it is done
+    if (pickLook.busy) {
+        return;
+    }
+
+    pickLook.busy = true;
+    pickSaid("Drawing", true);
+
+    try {
+        const res = await fetch("/api/preview", {
+            method: "POST",
+            headers: { "X-MVG-Key": KEY, "Content-Type": "application/json" },
+            body: asked,
+        });
+
+        if (!res.ok) {
+            const data = await res.json().catch(function () {
+                return {};
+            });
+            throw new Error(data.error || "The picture failed");
+        }
+
+        const blob = await res.blob();
+        URL.revokeObjectURL(pickLook.url);
+        pickLook.url = URL.createObjectURL(blob);
+        $("pickShot").src = pickLook.url;
+        pickLook.shown = asked;
+        pickSaid("The frame at " + clock(S.time, 1), false);
+    } catch (err) {
+        pickLook.shown = "";
+        pickSaid("Could not be drawn: " + String(err.message).split("\n")[0].slice(0, 90), false);
+    } finally {
+        pickLook.busy = false;
+    }
+
+    // Moved on meanwhile: that one now
+    if (pickLook.wanted !== asked) {
+        pickDraw();
+    }
+}
+
+// The thumbnail's picture beside its picker: the one drawn beside the
+// thumbnail's settings, whenever that is drawn anew
+function pickMirror() {
+
+    if (!$("pickDialog").open || pick.mode !== "poster") {
+        return;
+    }
+
+    const made = $("posterShot").getAttribute("src");
+
+    if (made) {
+        $("pickShot").src = made;
+    }
+
+    pickSaid($("posterBig").classList.contains("busy") ? "Drawing" : "The thumbnail", $("posterBig").classList.contains("busy"));
+}
+
 function placeBox() {
 
     const frame = pickFrame(pick.zoom);
+
+    // What comes of the part as it is now, beside the picture
+    pickDraw();
 
     if (!frame) {
         return null;
@@ -10989,6 +11169,7 @@ $("pickVideo").addEventListener("error", function () {
 });
 
 $("pickImage").addEventListener("load", placeBox);
+$("posterShot").addEventListener("load", pickMirror);
 
 // Drag the frame to move it, pull its corner to size it: it follows the
 // pointer, the settings and the preview when it is let go
@@ -11107,6 +11288,13 @@ function openPicker(mode) {
         return;
     }
 
+    // What comes of it has the frame's shape, and starts empty: no
+    // picture of another song or of another of the three
+    const size = String(mode === "poster" ? "1280x720" : S.settings.size || "1920x1080").split("x");
+    $("pickResult").style.aspectRatio = (parseInt(size[0], 10) || 16) + " / " + (parseInt(size[1], 10) || 9);
+    $("pickShot").removeAttribute("src");
+    pickLook.shown = "";
+    pickSaid("Drawing", true);
     $("pickDialog").showModal();
     showPicker();
 }

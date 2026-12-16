@@ -2653,6 +2653,7 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     library = None
     preview = None
+    picker_preview = None
     live = None
     local = True
 
@@ -3142,8 +3143,12 @@ class Handler(BaseHTTPRequestHandler):
         return {"files": [{"name": n, "size": os.path.getsize(os.path.join(path, n))} for n in names]}
 
     def make_preview(self, song, body):
-        """One frame of the video as the settings make it, as a PNG."""
+        """One frame of the video as the settings make it, as a PNG. For
+        the picker of a picture's part (picker in the request) it is made
+        apart from the preview's own: the two are asked for at the same
+        time, and neither is to stop the other."""
 
+        maker = self.picker_preview if body.get("picker") else self.preview
         settings = clean_settings(body.get("settings"))
         w, h = frame_size(settings)
         height = max(180, min(h, int(body.get("height") or 720)))
@@ -3152,7 +3157,7 @@ class Handler(BaseHTTPRequestHandler):
 
         # Where the beat lights are in this frame, for the live view of
         # the lights alone: written beside the picture and sent with it
-        places = tempfile.NamedTemporaryFile(prefix="lights-", suffix=".json", dir=self.preview.folder, delete=False)
+        places = tempfile.NamedTemporaryFile(prefix="lights-", suffix=".json", dir=maker.folder, delete=False)
         places.close()
         cmd, _ = self.library.command(song, body, ["--snapshot=%.3f" % at, "--size=%dx%d" % (width, height),
                                                    "--layout=" + places.name], height / h)
@@ -3160,7 +3165,7 @@ class Handler(BaseHTTPRequestHandler):
         analysis_wait(song)
 
         try:
-            png = self.preview.make(cmd)
+            png = maker.make(cmd)
             layout = read_json(places.name, None)
         finally:
             os.unlink(places.name)
@@ -3363,6 +3368,7 @@ def main():
     update_kept()
     Handler.library = Library(args.songs)
     Handler.preview = Preview()
+    Handler.picker_preview = Preview()
     Handler.poster_preview = Preview()
     Handler.live = LiveView()
     Handler.local = args.host in ("127.0.0.1", "localhost", "::1")
@@ -3400,6 +3406,7 @@ def main():
             job.stop()
 
         shutil.rmtree(Handler.preview.folder, ignore_errors=True)
+        shutil.rmtree(Handler.picker_preview.folder, ignore_errors=True)
         shutil.rmtree(Handler.live.folder, ignore_errors=True)
 
 

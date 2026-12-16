@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.134, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.135, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -116,7 +116,11 @@ always the current one.
   show it as it is. "Choose the part shown" there (or under the backgrounds on the Video tab) opens
   its picture in the middle of the page, with a frame in the video's shape over it. The part inside
   the frame becomes the background: drag the frame to move it, pull its corner, scroll or use Zoom
-  to make it smaller. A video plays there; with "One still frame as the background" it stands on
+  to make it smaller. Beside the picture is what comes of it: the video's frame at the playhead
+  with the part as the frame has it now, drawn anew while the frame is moved (one picture after
+  the other, as fast as they are drawn), so the choice is seen where it is made. The cover's
+  picker has the same, the thumbnail's shows the thumbnail a moment after the frame is let go.
+  A video plays there; with "One still frame as the background" it stands on
   the frame its slider chooses and follows the slider as it moves.
 - **The cover's shape and part**: Aspect ratio among the Cover settings is the cover's shape, from a
   list (the picture's own, 1:1, 4:5, 16:9 and others) or typed as width:height. "Choose the part

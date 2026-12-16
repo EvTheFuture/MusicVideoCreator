@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.135 (2026-12-16)
+
+- GUI: "Choose the part shown" shows what comes of the choice in its own window, beside the
+  picture: the video's frame at the playhead with the part as the frame has it now. It is drawn
+  anew while the frame is dragged, sized or zoomed, before it is let go, one picture after the
+  other as fast as they are drawn. Before, the result was only in the preview behind the window,
+  to be looked at after closing it. For the background's part and the cover's; the thumbnail's
+  picker shows the thumbnail a moment after the frame is let go. The program draws these apart
+  from the preview's own pictures, so neither stops the other.
+
 ## 0.9.134 (2026-12-16)
 
 - `--spectrum-color background`: a black or grey background no longer gives a ring in strong
