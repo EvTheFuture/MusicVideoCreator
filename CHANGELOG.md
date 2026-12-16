@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.163 (2026-12-17)
+
+- A pull point's own spread: a fourth number in `--beats-via` (`X,Y,PULL,SPREAD`, in keyframes
+  too), in place of `--beats-via-random` for that point. In the GUI the scroll wheel over a point
+  changes it, 0.05 a notch (a touchpad's small steps added up), shown beside the point; Spread in
+  the row for the point chosen. The preview's arrows spread as the lights do.
+- GUI: in a pair with keyframes, a box or pull point without any that is moved (or whose pull or
+  spread is changed) gets keyframes by itself: one where it was at the keyframe in effect, one
+  where it is put now.
+
 ## 0.9.162 (2026-12-16)
 
 - Pull points can move, each with keyframes of its own: in `--beats-via` a point is

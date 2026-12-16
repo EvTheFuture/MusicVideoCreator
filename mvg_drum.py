@@ -1665,6 +1665,17 @@ def box_pairs(opts):
                       "ground": mine["gravity_ground"], "via": mine["via"], "fromKeys": mine["from_keys"],
                       "toKeys": mine["to_keys"]})
 
+    # A moving pull point's keyframes all of one length: where some say
+    # the spread and some do not, those that do not have --beats-via-random
+    spread = max(0.0, min(1.0, opts.beats_via_random))
+
+    for pair in pairs:
+
+        for point in pair["via"]:
+
+            if isinstance(point, dict) and any(len(k) > 4 for k in point["keys"]):
+                point["keys"] = [k if len(k) > 4 else k + [spread] for k in point["keys"]]
+
     return pairs
 
 
@@ -1750,9 +1761,11 @@ def via_points(text):
     """--beats-via: points the lights' way bends towards on its way to the
     end box, none or several, semicolon separated, each X,Y in parts of
     the frame with how strongly it pulls after them, X,Y,PULL (1 unless
-    said: the way goes through it; 0.5 halfway there; up to 3). A point
-    that moves: its keyframes, SECONDS:X,Y[,PULL] separated by |, which go
-    as the boxes' keyframes do (--beats-keys-ease, --beats-keys-loop)."""
+    said: the way goes through it; 0.5 halfway there; up to 3), and after
+    that how much the pull is each light's own, X,Y,PULL,SPREAD (0 - 1;
+    unless said --beats-via-random). A point that moves: its keyframes,
+    SECONDS:X,Y[,PULL[,SPREAD]] separated by |, which go as the boxes'
+    keyframes do (--beats-keys-ease, --beats-keys-loop)."""
 
     def one(part):
         try:
@@ -1760,13 +1773,19 @@ def via_points(text):
         except ValueError:
             nums = []
 
-        if len(nums) not in (2, 3):
-            raise argparse.ArgumentTypeError("%r: use X,Y or X,Y,PULL in parts of the frame, points separated by "
-                                             "semicolons, like 0.5,0.2;0.7,0.4,0.6, a moving one as keyframes "
-                                             "SECONDS:X,Y[,PULL] separated by |, like 0:0.5,0.2|8:0.6,0.4" % part)
+        if len(nums) not in (2, 3, 4):
+            raise argparse.ArgumentTypeError("%r: use X,Y, X,Y,PULL or X,Y,PULL,SPREAD in parts of the frame, "
+                                             "points separated by semicolons, like 0.5,0.2;0.7,0.4,0.6, a moving "
+                                             "one as keyframes SECONDS:X,Y[,PULL[,SPREAD]] separated by |, like "
+                                             "0:0.5,0.2|8:0.6,0.4" % part)
 
-        return [max(-2.0, min(3.0, nums[0])), max(-2.0, min(3.0, nums[1])),
-                max(0.0, min(3.0, nums[2] if len(nums) == 3 else 1.0))]
+        point = [max(-2.0, min(3.0, nums[0])), max(-2.0, min(3.0, nums[1])),
+                 max(0.0, min(3.0, nums[2] if len(nums) >= 3 else 1.0))]
+
+        if len(nums) == 4:
+            point.append(max(0.0, min(1.0, nums[3])))
+
+        return point
 
     points = []
 
@@ -4198,7 +4217,8 @@ def build_parser():
                         "them, like 0.5,0.2;0.7,0.4,0.6. A smooth way through them, each light's a little "
                         "other by --beats-via-random. A point that moves is given by its keyframes, "
                         "SECONDS:X,Y[,PULL] separated by |, like 0.5,0.2;0:0.7,0.4|12:0.6,0.1,0.5: it goes "
-                        "between them as the boxes go between theirs, and the lights on their way follow it")
+                        "between them as the boxes go between theirs, and the lights on their way follow it. A "
+                        "fourth number is the point's own spread, as --beats-via-random: X,Y,PULL,SPREAD")
     p.add_argument("--beats-from-keys", type=box_keys, default=[], metavar="KEYS",
                    help="the first pair's start box moving through the song: where it is at moments of it, "
                         "SECONDS:L,T,W,H, several separated by semicolons, like 0:0.05,0.6,0.3,0.3;"

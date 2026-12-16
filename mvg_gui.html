@@ -986,6 +986,20 @@ h1, h2, h3 {
     box-shadow: 0 0 0 2px #e5a46a;
 }
 
+/* A pull point's spread as the wheel changes it, beside the point */
+#pullTip {
+    position: absolute;
+    margin: -30px 0 0 12px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(15, 20, 27, 0.9);
+    color: #d9c98a;
+    font-size: 11px;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 4;
+}
+
 .pullPoint.chosen {
     outline: 2px solid #fff;
 }
@@ -3022,6 +3036,7 @@ dialog p {
                 <div class="snapLines" id="snapVideo"></div>
                 <div id="boxes" hidden>
                     <canvas id="boxFlow"></canvas>
+                    <span id="pullTip" hidden></span>
                 </div>
                 <canvas id="maskPaint" hidden></canvas>
                 <pre id="shotError" hidden></pre>
@@ -3103,7 +3118,7 @@ dialog p {
                         <option value="ease">Easing into and out of each</option>
                         <option value="straight">Straight</option>
                     </select></label>
-                    <span id="boxesKeyList" class="keyList" hidden title="The keyframes of the pair touched last, by time: click one to go there"></span>
+                    <span id="boxesKeyList" class="keyList" hidden title="The keyframes of the pair touched last, by time: click one to go there."></span>
                     <label id="boxesLoopLabel" hidden title="The keyframes of every pair going round: after the round's end they start over, from the last keyframe on to the first as smoothly as between the others. With the video: a round as long as the background video's (its crossfade and pingpong counted), so the boxes keep to what the video shows. Keyframes are then at times within the first round. Right click a box for its keyframes">Go round <select class="field" id="boxesLoop">
                         <option value="">No</option>
                         <option value="video">With the video</option>
@@ -3112,6 +3127,7 @@ dialog p {
                     <button class="btn" type="button" id="boxesKeyRemove" hidden title="Takes away the keyframes of the pair touched last at the time the preview is at. A box keeps its last one: it stays there">Remove keyframe</button>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="boxesPullAdd" hidden title="A point the way of the pair touched last bends towards, put in the middle of its way: drag it where the lights are to go by. Several are passed in the order they were added. Double click a point to take it away">Add pull point</button>
+                    <label id="boxesSpreadLabel" hidden title="How much the pull of the pull point chosen is each light's own: each takes up to this much less or more of it, at random, so the lights spread around the point. Its own, in place of Pull varies. The scroll wheel over a point changes it too"><span id="boxesSpreadName">Spread</span> <input type="range" id="boxesSpread" min="0" max="1" step="0.05"></label>
                     <label id="boxesPullLabel" hidden title="How strongly the pull point chosen (the one touched last) pulls the way: 1 through it, 0.5 halfway there from the straight way, 0 not at all, more than 1 past it"><span id="boxesPullName">Pull</span> <input type="range" id="boxesPull" min="0" max="3" step="0.05"></label>
                     <label id="boxesVaryLabel" hidden title="How much each light's pull is its own: each takes up to this much less or more of each point's pull, at random, so the lights spread around the way. 0: all on one way">Pull varies <input type="range" id="boxesVary" min="0" max="1" step="0.05"></label>
                     <span class="barRule"></span>
@@ -7182,8 +7198,17 @@ function viaOf(dest) {
     const point = function (text) {
         const nums = text.split(",").map(Number);
 
-        return (nums.length === 2 || nums.length === 3) && nums.every(isFinite)
-            ? [nums[0], nums[1], nums.length === 3 ? Math.max(0, Math.min(3, nums[2])) : 1] : null;
+        if (nums.length < 2 || nums.length > 4 || !nums.every(isFinite)) {
+            return null;
+        }
+
+        const p = [nums[0], nums[1], nums.length > 2 ? Math.max(0, Math.min(3, nums[2])) : 1];
+
+        if (nums.length === 4) {
+            p.push(Math.max(0, Math.min(1, nums[3])));
+        }
+
+        return p;
     };
 
     for (const part of String(valueOf(dest) || "").replace(/\s/g, "").split(";")) {
@@ -7205,7 +7230,7 @@ function viaOf(dest) {
             }
 
             if (keys.length) {
-                out.push({ keys: keys.sort(function (a, b) {
+                out.push({ keys: spreadKeys(keys).sort(function (a, b) {
                     return a[0] - b[0];
                 }) });
             }
@@ -7217,10 +7242,38 @@ function viaOf(dest) {
     return out.slice(0, 8);
 }
 
-// One pull point's numbers as the setting writes them
+// One pull point's numbers as the setting writes them: its spread, where
+// it has one of its own, after its pull
 function viaNums(p) {
 
-    return short3(p[0]) + "," + short3(p[1]) + (Math.abs(p[2] - 1) < 1e-9 ? "" : "," + short3(p[2]));
+    return short3(p[0]) + "," + short3(p[1])
+        + (p.length > 3 ? "," + short3(p[2]) + "," + short3(p[3]) : Math.abs(p[2] - 1) < 1e-9 ? "" : "," + short3(p[2]));
+}
+
+// The spread every light of the pair takes where its pull point has none
+// of its own (Pull varies)
+function viaSpread() {
+
+    return Math.max(0, Math.min(1, Number(valueOf("beats_via_random")) || 0));
+}
+
+// A moving point's keyframes all of one length, as mvg_drum.py has them:
+// where some have a spread of their own, those without get Pull varies'
+function spreadKeys(keys) {
+
+    if (keys.some(function (k) {
+        return k.length > 4;
+    })) {
+
+        for (const k of keys) {
+
+            if (k.length < 5) {
+                k.push(viaSpread());
+            }
+        }
+    }
+
+    return keys;
 }
 
 // Pull points as their setting, those with keyframes as them: none is no
@@ -7514,9 +7567,12 @@ function placePulls() {
         const keys = (LB.edit[one[0]].viaKeys || [])[one[1]] || [];
         el.classList.toggle("keyed", keys.length > 0);
         el.title = "Pull point " + (one[1] + 1) + (LB.edit.length > 1 ? " of pair " + (one[0] + 1) : "")
-            + ", pull " + Number(one[2][2].toFixed(2)) + (keys.length ? ", " + keys.length
+            + ", pull " + Number(one[2][2].toFixed(2))
+            + ", spread " + Number((one[2].length > 3 ? one[2][3] : viaSpread()).toFixed(2))
+            + (one[2].length > 3 ? "" : " (Pull varies)") + (keys.length ? ", " + keys.length
                 + (keys.length === 1 ? " keyframe" : " keyframes") + (keyAt(keys, keyTime()) >= 0 ? ", one here" : "") : "")
-            + ": the way bends towards it. Drag it; double click to take it away; right click for its keyframes";
+            + ": the way bends towards it. Drag it; scroll on it for its spread; double click to take it away; right click "
+            + "for its keyframes";
         el.classList.toggle("chosen", !!LB.pull && LB.pull.pair === one[0] && LB.pull.n === one[1]);
         el.classList.toggle("other", LB.edit.length > 1 && one[0] !== LB.at);
     });
@@ -8029,13 +8085,59 @@ function boxKeysSet(pair, which, keys) {
 
 // A pull point's keyframe at this time where it has keyframes: where it is
 // now, as it is dragged or its pull changed
-function pullKeyHere(pair, n) {
+function pullKeyHere(pair, n, before) {
 
-    const keys = pair.viaKeys ? pair.viaKeys[n] : null;
+    pair.viaKeys = pair.viaKeys || pair.via.map(function () {
+        return null;
+    });
+    let keys = pair.viaKeys[n];
+
+    if (!(keys && keys.length) && before) {
+        keys = autoKeys(pair, before);
+        pair.viaKeys[n] = keys.length ? keys : null;
+    }
 
     if (keys && keys.length) {
+
+        // (a spread of its own given to one keyframe is given to all)
+        if (pair.via[n].length > 3) {
+
+            for (const k of keys) {
+
+                if (k.length < 5) {
+                    k.push(viaSpread());
+                }
+            }
+        }
+
         keySet(keys, keyTime(), pair.via[n].slice());
     }
+}
+
+// A box or a pull point without keyframes changed while its pair has some:
+// it gets them by itself, the first where it was before at the keyframe
+// in effect (or the pair's first, where none is passed yet), so it goes
+// from there to where it is put now. Where the pair has none before now,
+// only the one now
+function autoKeys(pair, before) {
+
+    const times = pairKeyTimes(pair);
+
+    if (!times.length) {
+        return [];
+    }
+
+    const now = keyTime();
+    let at = activeKey(times, S.time);
+
+    if (at === null || at > now - KEY_NEAR) {
+        const earlier = times.filter(function (t) {
+            return t < now - KEY_NEAR;
+        });
+        at = earlier.length ? Math.min.apply(null, earlier) : null;
+    }
+
+    return at === null ? [[now].concat(before)] : [[at].concat(before)];
 }
 
 // A pull point's keyframes written as the pair's setting; none left, the
@@ -8288,11 +8390,13 @@ function showPull() {
     const pair = LB.edit && LB.pull ? LB.edit[LB.pull.pair] : null;
     const point = pair && pair.via ? pair.via[LB.pull.n] : null;
     $("boxesPullLabel").hidden = !point || $("boxesRow").hidden;
+    $("boxesSpreadLabel").hidden = $("boxesPullLabel").hidden;
 
     if (point) {
         $("boxesPullName").textContent = "Pull, point " + (LB.pull.n + 1)
             + (LB.edit.length > 1 ? " of pair " + (LB.pull.pair + 1) : "");
         $("boxesPull").value = point[2];
+        $("boxesSpread").value = point.length > 3 ? point[3] : viaSpread();
     }
 }
 
@@ -8418,8 +8522,11 @@ function drawFlow() {
         let uy = (ty - sy) / far;
         let vx = 0;
         let vy = 0;
-        const bend = E.via && E.via.length ? E.via.map(function (p) {
-            return [p[0] * wide, p[1] * high, p[2]];
+        const bend = E.via && E.via.length ? E.via.map(function (p, k) {
+            const spread = p.length > 3 ? p[3] : viaSpread();
+
+            return [p[0] * wide, p[1] * high,
+                    p[2] * (1 + spread * (2 * spreadNumber(n, [17, 19, 23, 29, 31, 37, 41, 43][k % 8]) - 1))];
         }) : null;
 
         if (thrown) {
@@ -8749,10 +8856,29 @@ $("boxesPull").addEventListener("input", function () {
     const pair = LB.edit && LB.pull ? LB.edit[LB.pull.pair] : null;
 
     if (pair && pair.via && pair.via[LB.pull.n]) {
+        const before = pair.via[LB.pull.n].slice();
         pair.via[LB.pull.n][2] = Number(this.value);
-        pullKeyHere(pair, LB.pull.n);
+        pullKeyHere(pair, LB.pull.n, before);
         placeBoxes();
     }
+});
+
+// The spread of the point chosen, its own from then on
+$("boxesSpread").addEventListener("input", function () {
+
+    const pair = LB.edit && LB.pull ? LB.edit[LB.pull.pair] : null;
+
+    if (pair && pair.via && pair.via[LB.pull.n]) {
+        const p = pair.via[LB.pull.n];
+        const before = p.slice();
+        p[3] = Number(this.value);
+        pullKeyHere(pair, LB.pull.n, before);
+        placeBoxes();
+    }
+});
+$("boxesSpread").addEventListener("change", function () {
+    boxesCommit();
+    showBoxes();
 });
 $("boxesPull").addEventListener("change", function () {
     boxesCommit();
@@ -8823,7 +8949,8 @@ $("boxesRemove").addEventListener("click", function () {
             ev.preventDefault();
             const pair = Number(ev.target.dataset.pair);
             LB.pull = { pair: pair, n: Number(ev.target.dataset.n) };
-            LB.drag = { kind: "pull", pair: pair, n: LB.pull.n, was: JSON.stringify(LB.edit) };
+            LB.drag = { kind: "pull", pair: pair, n: LB.pull.n, was: JSON.stringify(LB.edit),
+                        before: LB.edit[pair].via[LB.pull.n].slice() };
 
             if (pair !== LB.at) {
                 LB.at = pair;
@@ -8889,7 +9016,7 @@ $("boxesRemove").addEventListener("click", function () {
             const p = LB.edit[d.pair].via[d.n];
             p[0] = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
             p[1] = Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height));
-            pullKeyHere(LB.edit[d.pair], d.n);
+            pullKeyHere(LB.edit[d.pair], d.n, d.before);
             placeBoxes();
 
             return;
@@ -8989,7 +9116,12 @@ $("boxesRemove").addEventListener("click", function () {
         }
 
         // A box with keyframes: the drag is its keyframe at this time
-        const keys = d.kind !== "point" ? LB.edit[d.pair][d.which + "Keys"] : null;
+        let keys = d.kind !== "point" ? LB.edit[d.pair][d.which + "Keys"] : null;
+
+        if (d.kind !== "point" && !(keys && keys.length)) {
+            keys = autoKeys(LB.edit[d.pair], d.box);
+            LB.edit[d.pair][d.which + "Keys"] = keys;
+        }
 
         if (keys && keys.length) {
             keySet(keys, keyTime(), b.slice());
@@ -9014,6 +9146,55 @@ $("boxesRemove").addEventListener("click", function () {
             }
         });
     }
+
+    // The scroll wheel over a pull point: its spread, a twentieth a notch of
+    // a mouse wheel (a touchpad's many small steps added up to the same),
+    // up for more. Shown beside it as it changes, saved when the wheel
+    // stops
+    let wheelSum = 0;
+    let wheelSave = 0;
+    let wheelTip = 0;
+    view.addEventListener("wheel", function (ev) {
+
+        if (!ev.target.classList.contains("pullPoint") || LB.drag) {
+            return;
+        }
+
+        ev.preventDefault();
+        const pair = Number(ev.target.dataset.pair);
+        const n = Number(ev.target.dataset.n);
+        const E = LB.edit[pair];
+        const p = E.via[n];
+        wheelSum -= ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 800 : 1);
+        const steps = Math.trunc(wheelSum / 100);
+
+        if (!steps) {
+            return;
+        }
+
+        wheelSum -= steps * 100;
+        const before = p.slice();
+        p[3] = Math.round(Math.max(0, Math.min(1, (p.length > 3 ? p[3] : viaSpread()) + steps * 0.05)) * 100) / 100;
+        LB.pull = { pair: pair, n: n };
+        pullKeyHere(E, n, before);
+        placeBoxes();
+
+        // How much it is now, beside the point
+        const tip = $("pullTip");
+        tip.textContent = "Spread " + p[3].toFixed(2);
+        tip.style.left = p[0] * 100 + "%";
+        tip.style.top = p[1] * 100 + "%";
+        tip.hidden = false;
+        clearTimeout(wheelTip);
+        wheelTip = setTimeout(function () {
+            tip.hidden = true;
+        }, 1200);
+        clearTimeout(wheelSave);
+        wheelSave = setTimeout(function () {
+            boxesCommit();
+            showBoxes();
+        }, 450);
+    }, { passive: false });
 
     // A box's menu, or a pull point's: its keyframes
     view.addEventListener("contextmenu", function (ev) {

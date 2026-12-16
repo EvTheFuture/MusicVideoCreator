@@ -380,7 +380,7 @@ function keyedValues(keys, t, loop, from, ease) {
 }
 
 // How much this light is pulled by each of its pair's points (--beats-via):
-// the point's own pull, times 1 more or less --beats-via-random at random;
+// the point's own pull, times 1 more or less its spread at random;
 // a point with keyframes where they have it now (sec), so the lights on
 // their way follow it
 function lightBend(pair, beat, sec) {
@@ -390,7 +390,8 @@ function lightBend(pair, beat, sec) {
     return pair.via.map(function (point) {
         const p = viaAt(point, sec, boxed.keysLoop, boxed.keysFrom, boxed.keysEase);
 
-        return [p[0] * W, p[1] * H, p[2] * (1 + boxed.viaRandom * (2 * pick() - 1))];
+        // (its own spread where it has one, else --beats-via-random)
+        return [p[0] * W, p[1] * H, p[2] * (1 + (p.length > 3 ? p[3] : boxed.viaRandom) * (2 * pick() - 1))];
     });
 }
 
