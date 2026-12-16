@@ -89,9 +89,9 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
         if (boxed) {
             const kept = lightPair(beat);
-            then = Object.assign({}, kept, { from: keyedBox(kept.from, kept.fromKeys, beat.t, boxed.keysLoop, boxed.keysFrom),
-                                             to: keyedBox(kept.to, kept.toKeys, beat.t, boxed.keysLoop, boxed.keysFrom) });
-            pair = Object.assign({}, then, { to: keyedBox(kept.to, kept.toKeys, sec, boxed.keysLoop, boxed.keysFrom) });
+            then = Object.assign({}, kept, { from: keyedBox(kept.from, kept.fromKeys, beat.t, boxed.keysLoop, boxed.keysFrom, boxed.keysEase),
+                                             to: keyedBox(kept.to, kept.toKeys, beat.t, boxed.keysLoop, boxed.keysFrom, boxed.keysEase) });
+            pair = Object.assign({}, then, { to: keyedBox(kept.to, kept.toKeys, sec, boxed.keysLoop, boxed.keysFrom, boxed.keysEase) });
             const ux = rand();
             const uy = rand();
             const ex = aroundPoint(followed(ux, rand(), boxed.follow), pair.toAt[0]);
@@ -255,7 +255,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 // the line between the keys either side (none at the first and last, so
 // it sets off and comes to rest slowly). Before the first key and after
 // the last it is there; without keys it is the box as it is set
-function keyedBox(box, keys, t, loop, from) {
+function keyedBox(box, keys, t, loop, from, ease) {
 
     if (!keys || !keys.length) {
         return box;
@@ -319,9 +319,25 @@ function keyedBox(box, keys, t, loop, from) {
     const u = (t - a[0]) / span;
     const out = [];
 
+    // Straight (--beats-keys-ease straight): at one pace from key to key
+    if (ease === "straight") {
+
+        for (let k = 1; k <= 4; k++) {
+            out.push(a[k] + (b[k] - a[k]) * u);
+        }
+
+        out[2] = Math.max(0, out[2]);
+        out[3] = Math.max(0, out[3]);
+
+        return out;
+    }
+
+    // Smooth: the pace at a key that of the line between the keys either
+    // side of it. Ease: still at every key, slowing into it and setting off
+    // slowly from it
     for (let k = 1; k <= 4; k++) {
         const slope = function (j) {
-            return j <= 0 || j >= n - 1 ? 0
+            return ease === "ease" || j <= 0 || j >= n - 1 ? 0
                 : (keys[j + 1][k] - keys[j - 1][k]) / Math.max(1e-6, keys[j + 1][0] - keys[j - 1][0]);
         };
         const m0 = slope(i) * span;

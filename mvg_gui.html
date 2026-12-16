@@ -960,6 +960,13 @@ h1, h2, h3 {
     border-right: 3px solid #d9c98a;
 }
 
+/* The keyframe in effect: the box is on its way from it */
+.keyList button.active {
+    background: #d9c98a;
+    border-color: #d9c98a;
+    color: var(--ink);
+}
+
 .keyList button.past {
     opacity: 0.45;
     text-decoration: line-through;
@@ -3086,6 +3093,11 @@ dialog p {
                     </select></label>
                     <span class="barRule"></span>
                     <label id="boxesKeysLabel" hidden title="The boxes of the pair touched last moving through the song: while on, dragging a box sets where it is at the time the preview is at (a keyframe), and between keyframes it goes there smoothly. Turned on, each box gets a keyframe of where it is now; turned off, all of the pair's keyframes go"><input type="checkbox" id="boxesKeys"> <span id="boxesKeysName">Keyframes</span></label>
+                    <label id="boxesEaseLabel" hidden title="How the boxes go from keyframe to keyframe: smooth, on a curve through them that keeps its pace at each; easing, slowing into each keyframe and setting off slowly from it; or straight, at one pace, turning at each">Between <select class="field" id="boxesEase">
+                        <option value="smooth">Smooth, through them</option>
+                        <option value="ease">Easing into and out of each</option>
+                        <option value="straight">Straight</option>
+                    </select></label>
                     <span id="boxesKeyList" class="keyList" hidden title="The keyframes of the pair touched last, by time: click one to go there"></span>
                     <label id="boxesLoopLabel" hidden title="The keyframes of every pair going round: after the round's end they start over, from the last keyframe on to the first as smoothly as between the others. With the video: a round as long as the background video's (its crossfade and pingpong counted), so the boxes keep to what the video shows. Keyframes are then at times within the first round. Right click a box for its keyframes">Go round <select class="field" id="boxesLoop">
                         <option value="">No</option>
@@ -7285,6 +7297,8 @@ function showBoxes() {
     }
 
     $("boxesLoopLabel").hidden = !on || !anyKeys;
+    $("boxesEaseLabel").hidden = !on || !anyKeys;
+    $("boxesEase").value = valueOf("beats_keys_ease") || "smooth";
     showKeysLoop();
     showKeyList();
     $("boxesPace").value = valueOf("beats_pace") || "depth";
@@ -7311,9 +7325,9 @@ function showBoxes() {
             const d = pairDests(n);
             const fromKeys = keysOf(d.fromKeys);
             const toKeys = keysOf(d.toKeys);
-            LB.edit.push({ from: keyedBox(numbersOf(d.from, 4), fromKeys, S.time, keysLoopNow(), keysFromNow()),
+            LB.edit.push({ from: keyedBox(numbersOf(d.from, 4), fromKeys, S.time, keysLoopNow(), keysFromNow(), valueOf("beats_keys_ease")),
                            fromAt: numbersOf(d.fromAt, 2),
-                           to: keyedBox(numbersOf(d.to, 4), toKeys, S.time, keysLoopNow(), keysFromNow()), toAt: numbersOf(d.toAt, 2),
+                           to: keyedBox(numbersOf(d.to, 4), toKeys, S.time, keysLoopNow(), keysFromNow(), valueOf("beats_keys_ease")), toAt: numbersOf(d.toAt, 2),
                            via: viaOf(d.via), fromKeys: fromKeys, toKeys: toKeys });
         }
 
@@ -7431,7 +7445,7 @@ function placePulls() {
 // A box where it is at a moment by its keyframes, as mvg_lights.js has it
 // (keyedBox): each number on a smooth curve through the keys, still at the
 // first and last; without keys the box as it is set
-function keyedBox(box, keys, t, loop, from) {
+function keyedBox(box, keys, t, loop, from, ease) {
 
     if (!keys || !keys.length) {
         return box;
@@ -7495,9 +7509,25 @@ function keyedBox(box, keys, t, loop, from) {
     const u = (t - a[0]) / span;
     const out = [];
 
+    // Straight (--beats-keys-ease straight): at one pace from key to key
+    if (ease === "straight") {
+
+        for (let k = 1; k <= 4; k++) {
+            out.push(a[k] + (b[k] - a[k]) * u);
+        }
+
+        out[2] = Math.max(0, out[2]);
+        out[3] = Math.max(0, out[3]);
+
+        return out;
+    }
+
+    // Smooth: the pace at a key that of the line between the keys either
+    // side of it. Ease: still at every key, slowing into it and setting off
+    // slowly from it
     for (let k = 1; k <= 4; k++) {
         const slope = function (j) {
-            return j <= 0 || j >= n - 1 ? 0
+            return ease === "ease" || j <= 0 || j >= n - 1 ? 0
                 : (keys[j + 1][k] - keys[j - 1][k]) / Math.max(1e-6, keys[j + 1][0] - keys[j - 1][0]);
         };
         const m0 = slope(i) * span;
@@ -7537,10 +7567,48 @@ function keysFromNow() {
 // they go round and the preview is past its start
 function keyTime() {
 
+    return keyTimeAt(S.time);
+}
+
+function keyTimeAt(t) {
+
     const loop = keysLoopNow();
     const from = keysFromNow();
 
-    return loop > 0 && S.time >= from ? from + (((S.time - from) % loop) + loop) % loop : S.time;
+    return loop > 0 && t >= from ? from + (((t - from) % loop) + loop) % loop : t;
+}
+
+// The keyframe in effect at a song time, of these keyframe times: the last
+// one passed, the box on its way from it to the next. In the round, the
+// last of the round passed in this round, or before its first one the
+// round's last (on its way round to the first); none before the first
+// keyframe. Those past the round's end count for nothing
+function activeKey(times, t) {
+
+    const loop = keysLoopNow();
+    const from = keysFromNow();
+    const kt = keyTimeAt(t);
+    const usable = loop > 0 ? times.filter(function (x) {
+        return x < from + loop - KEY_NEAR;
+    }) : times;
+    const latest = function (list) {
+        return list.length ? Math.max.apply(null, list) : null;
+    };
+
+    if (loop > 0 && t >= from) {
+        const round = usable.filter(function (x) {
+            return x >= from - KEY_NEAR;
+        });
+        const passed = round.filter(function (x) {
+            return x <= kt + KEY_NEAR;
+        });
+
+        return passed.length ? latest(passed) : latest(round);
+    }
+
+    return latest(usable.filter(function (x) {
+        return x <= kt + KEY_NEAR;
+    }));
 }
 
 // The song's time of a keyframe's time: in the round the preview is in,
@@ -7690,10 +7758,13 @@ function showKeyList() {
     const loop = keysLoopNow();
     const from = keysFromNow();
     const end = from + loop;
+    const active = activeKey(times, LB.at_time === undefined ? S.time : LB.at_time);
+    LB.active = active;
 
     for (const t of times) {
         const go = h("button", { type: "button", text: keyClock(t) });
         go.classList.toggle("now", Math.abs(t - keyTime()) < KEY_NEAR);
+        go.classList.toggle("active", active !== null && Math.abs(t - active) < KEY_NEAR);
         go.title = "Click to go there; right click for its menu: the round starting or ending here";
 
         // The round: its first keyframe, those in it, its end (where the
@@ -7972,12 +8043,13 @@ function boxMenu(pair, which, x, y, from) {
 
 // Boxes with keyframes go where their keys have them as the preview's
 // time goes on
-function followKeys() {
+function followKeys(at) {
 
     if (!LB.edit || LB.drag || $("boxes").hidden) {
         return;
     }
 
+    const t = at === undefined ? S.time : at;
     let any = false;
 
     for (const pair of LB.edit) {
@@ -7985,17 +8057,50 @@ function followKeys() {
         for (const which of ["from", "to"]) {
 
             if ((pair[which + "Keys"] || []).length) {
-                pair[which] = keyedBox(pair[which], pair[which + "Keys"], S.time, keysLoopNow(), keysFromNow());
+                pair[which] = keyedBox(pair[which], pair[which + "Keys"], t, keysLoopNow(), keysFromNow(),
+                                       valueOf("beats_keys_ease"));
                 any = true;
             }
         }
     }
 
-    if (any) {
-        placeBoxes();
+    if (!any) {
+        return;
+    }
+
+    placeBoxes();
+
+    // The list made anew only where the time is the preview's or the
+    // keyframe in effect has changed, not every frame
+    if (at === undefined) {
+        LB.at_time = undefined;
         showKeyList();
+    } else {
+        const pair = LB.edit[Math.min(LB.at, LB.edit.length - 1)];
+        const times = (pair.fromKeys || []).concat(pair.toKeys || []).map(function (k) {
+            return k[0];
+        });
+
+        if (activeKey(times, t) !== LB.active) {
+            LB.at_time = t;
+            showKeyList();
+            LB.at_time = undefined;
+        }
     }
 }
+
+// While the song plays the boxes with keyframes go with it every screen
+// frame, as the video has them, not only when the player says where it is
+function keysTick() {
+
+    if (S.playing && !$("player").paused) {
+        followKeys($("player").currentTime);
+    }
+
+    requestAnimationFrame(keysTick);
+}
+
+requestAnimationFrame(keysTick);
 
 // The Pull slider for the point chosen, where there is one
 function showPull() {
@@ -8405,6 +8510,12 @@ $("boxesLoopSec").addEventListener("change", function () {
         pickSet({ beats_keys_loop: String(Number(this.value)) });
         showBoxes();
     }
+});
+
+// How the boxes go between keyframes
+$("boxesEase").addEventListener("change", function () {
+    pickSet({ beats_keys_ease: this.value });
+    showBoxes();
 });
 
 // How the lights of pairs without gravity go over their way

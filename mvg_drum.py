@@ -1633,6 +1633,7 @@ def beats_cfg(opts):
                       "spread": max(0.0, min(360.0, opts.beats_gravity_spread)),
                       "viaRandom": max(0.0, min(1.0, opts.beats_via_random)), "pace": opts.beats_pace,
                       "keysLoop": keys_loop_seconds(opts), "keysFrom": max(0.0, opts.beats_keys_loop_from),
+                      "keysEase": opts.beats_keys_ease,
                       "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
             "colours": light_colours(opts, ""),
             "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
@@ -4183,6 +4184,11 @@ def build_parser():
                         "background video (a --background video, else the cover's, its crossfade and "
                         "pingpong counted), so the boxes keep to what the video shows. Keyframes are then "
                         "at times within the first round; any later are left out (default off)")
+    p.add_argument("--beats-keys-ease", choices=["smooth", "ease", "straight"], default="smooth",
+                   help="how the boxes go from keyframe to keyframe (--beats-from-keys and the like): smooth "
+                        "(default) on a curve through them, keeping their pace at each, as slow as their "
+                        "neighbours have them; ease slowing down into each keyframe and setting off slowly "
+                        "from it; straight at one pace from one to the next, turning at each")
     p.add_argument("--beats-keys-loop-from", type=float, default=0.0, metavar="SECONDS",
                    help="where the round of --beats-keys-loop starts, seconds into the song (default 0). The "
                         "keyframes before it are passed once, as an opening; from it on the keyframes of the "

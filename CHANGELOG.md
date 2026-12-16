@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.161 (2026-12-16)
+
+- `--beats-keys-ease smooth|ease|straight`: how the light boxes go between keyframes: on a curve
+  through them (as before), easing into and out of each, or straight. In the GUI: Between.
+- GUI: the keyframe in effect (the last one passed, the box on its way from it) is filled in the
+  keyframe list, in the round too. While the song plays the boxes in the preview follow their
+  keyframes every screen frame; they moved only when the player said where it was, a few times
+  a second, so they went in jumps.
+
 ## 0.9.160 (2026-12-16)
 
 - `--beats-keys-loop-from`: the round of the light boxes' keyframes can start later than 0: the
