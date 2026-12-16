@@ -1171,6 +1171,14 @@ if (boxed) {
     for (const pair of boxed.pairs && boxed.pairs.length ? boxed.pairs : [boxed]) {
         every.push(pair.from, pair.to);
         thrown = thrown || !!pair.gravity;
+
+        // Ways bent through points (--beats-via) and boxes that move
+        // (--beats-from-keys, --beats-to-keys) can go past the boxes and
+        // their keys on curves of their own: the whole frame
+        if ((pair.via && pair.via.length) || (pair.fromKeys && pair.fromKeys.length)
+            || (pair.toKeys && pair.toKeys.length)) {
+            every.push([0, 0, 1, 1]);
+        }
     }
 
     // Lights thrown (--beats-gravity) leave the way between their boxes:

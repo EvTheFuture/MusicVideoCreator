@@ -80,17 +80,31 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         let tx = 0;
         let ty = 0;
 
+        // (the boxes where they are: the start box when the beat is heard,
+        // the end box when it is and now, as boxes with keys move; the
+        // light's life and throw go by the first, its way's end by now)
+        let then = null;
+        let endX = 0;
+        let endY = 0;
+
         if (boxed) {
-            pair = lightPair(beat);
+            const kept = lightPair(beat);
+            then = Object.assign({}, kept, { from: keyedBox(kept.from, kept.fromKeys, beat.t),
+                                             to: keyedBox(kept.to, kept.toKeys, beat.t) });
+            pair = Object.assign({}, then, { to: keyedBox(kept.to, kept.toKeys, sec) });
             const ux = rand();
             const uy = rand();
+            const ex = aroundPoint(followed(ux, rand(), boxed.follow), pair.toAt[0]);
+            const ey = aroundPoint(followed(uy, rand(), boxed.follow), pair.toAt[1]);
             sx = (pair.from[0] + pair.from[2] * aroundPoint(ux, pair.fromAt[0])) * W;
             sy = (pair.from[1] + pair.from[3] * aroundPoint(uy, pair.fromAt[1])) * H;
-            tx = (pair.to[0] + pair.to[2] * aroundPoint(followed(ux, rand(), boxed.follow), pair.toAt[0])) * W;
-            ty = (pair.to[1] + pair.to[3] * aroundPoint(followed(uy, rand(), boxed.follow), pair.toAt[1])) * H;
+            tx = (pair.to[0] + pair.to[2] * ex) * W;
+            ty = (pair.to[1] + pair.to[3] * ey) * H;
+            endX = (then.to[0] + then.to[2] * ex) * W;
+            endY = (then.to[1] + then.to[3] * ey) * H;
 
             if (boxed.byWay > 0) {
-                const part = Math.max(0.2, Math.min(1, Math.hypot(tx - sx, ty - sy) / pairReach(pair)));
+                const part = Math.max(0.2, Math.min(1, Math.hypot(endX - sx, endY - sy) / pairReach(then)));
                 mine = life * (1 - boxed.byWay + boxed.byWay * part);
 
                 if (sec - beat.t >= mine) {
@@ -114,9 +128,18 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
             // All of the way in its life: as the depth has it nearing, with
             // what is left of that way at the end of its life taken out,
-            // which without depth is an even pace
+            // which without depth is an even pace. Or at a pace of its own
+            // (--beats-pace): even, faster and faster, or slow at both ends
             const far = 1 - 1 / (1 + mine * B.depth * 25 / 6);
-            const gone = far > 1e-6 ? (1 - near) / far : since / mine;
+            const u0 = since / mine;
+            const gone = boxed.pace === "even" ? u0 : boxed.pace === "faster" ? u0 * u0
+                : boxed.pace === "ease" ? u0 * u0 * (3 - 2 * u0) : far > 1e-6 ? (1 - near) / far : u0;
+
+            // The way bent through the points it is pulled to (--beats-via),
+            // as far as each pulls this light: the point's pull, more or
+            // less of it at random (--beats-via-random), from numbers of
+            // its own so the rest is as without points
+            const bend = pair.via && pair.via.length ? lightBend(pair, beat, sx, sy, tx, ty) : null;
 
             if (pair.gravity) {
 
@@ -134,12 +157,24 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                 const dx = tx - sx;
                 const dy = ty - sy;
                 const turn = (shot() - 0.5) * boxed.spread * Math.PI / 180;
-                const v = lightThrow(pair, dx, dy, turn, boxed.throw * H * (0.55 + 0.45 * shot()));
+                const v = lightThrow(then, endX - sx, endY - sy, turn, boxed.throw * H * (0.55 + 0.45 * shot()));
                 x = sx + v[0] * u + (dx - v[0]) * u * u;
                 y = sy + v[1] * u + (dy - v[1]) * u * u;
+
+                if (bend) {
+                    const off = bendAt(bend, u, sx, sy, tx, ty);
+                    x += off[0];
+                    y += off[1];
+                }
             } else {
                 x = sx + (tx - sx) * gone;
                 y = sy + (ty - sy) * gone;
+
+                if (bend) {
+                    const off = bendAt(bend, gone, sx, sy, tx, ty);
+                    x += off[0];
+                    y += off[1];
+                }
             }
         } else {
             const side = B.from === "sides" ? (rand() < 0.5 ? "left" : "right") : B.from;
@@ -212,6 +247,101 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
     }
+}
+
+// A box where it is at a moment (t, s) by its keys (--beats-from-keys and
+// the like: [seconds, left, top, width, height], in time order), each of
+// the four on a smooth curve through the keys: its slope at a key that of
+// the line between the keys either side (none at the first and last, so
+// it sets off and comes to rest slowly). Before the first key and after
+// the last it is there; without keys it is the box as it is set
+function keyedBox(box, keys, t) {
+
+    if (!keys || !keys.length) {
+        return box;
+    }
+
+    const n = keys.length;
+
+    if (n === 1 || t <= keys[0][0]) {
+        return keys[0].slice(1);
+    }
+
+    if (t >= keys[n - 1][0]) {
+        return keys[n - 1].slice(1);
+    }
+
+    let i = 0;
+
+    while (i < n - 2 && keys[i + 1][0] <= t) {
+        i++;
+    }
+
+    const a = keys[i];
+    const b = keys[i + 1];
+    const span = Math.max(1e-6, b[0] - a[0]);
+    const u = (t - a[0]) / span;
+    const out = [];
+
+    for (let k = 1; k <= 4; k++) {
+        const slope = function (j) {
+            return j <= 0 || j >= n - 1 ? 0
+                : (keys[j + 1][k] - keys[j - 1][k]) / Math.max(1e-6, keys[j + 1][0] - keys[j - 1][0]);
+        };
+        const m0 = slope(i) * span;
+        const m1 = slope(i + 1) * span;
+        const u2 = u * u;
+        const u3 = u2 * u;
+        out.push((2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b[k]
+                 + (u3 - u2) * m1);
+    }
+
+    out[2] = Math.max(0, out[2]);
+    out[3] = Math.max(0, out[3]);
+
+    return out;
+}
+
+// How much this light is pulled by each of its pair's points (--beats-via):
+// the point's own pull, times 1 more or less --beats-via-random at random
+function lightBend(pair, beat, sx, sy, tx, ty) {
+
+    const pick = rng(Math.round(beat.t * 1000) * 13 + 29 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+
+    return pair.via.map(function (point) {
+        return [point[0] * W, point[1] * H, point[2] * (1 + boxed.viaRandom * (2 * pick() - 1))];
+    });
+}
+
+// How far off the straight way a light is at part g of it (0 - 1), [across,
+// down]: the way is a smooth curve from its start through each point, as
+// far towards it from the straight way as the point pulls (1 through it),
+// to its end, the points at even parts of the way
+function bendAt(bend, g, sx, sy, tx, ty) {
+
+    const n = bend.length;
+    const pts = [[sx, sy]];
+
+    bend.forEach(function (point, k) {
+        const f = (k + 1) / (n + 1);
+        const lx = sx + (tx - sx) * f;
+        const ly = sy + (ty - sy) * f;
+        pts.push([lx + (point[0] - lx) * point[2], ly + (point[1] - ly) * point[2]]);
+    });
+
+    pts.push([tx, ty]);
+    const seg = Math.min(n, Math.floor(g * (n + 1)));
+    const u = Math.max(0, Math.min(1, g * (n + 1) - seg));
+    const p0 = pts[Math.max(0, seg - 1)];
+    const p1 = pts[seg];
+    const p2 = pts[seg + 1];
+    const p3 = pts[Math.min(n + 1, seg + 2)];
+    const at = [0, 1].map(function (k) {
+        return 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * u + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u * u
+                      + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * u * u * u);
+    });
+
+    return [at[0] - (sx + (tx - sx) * g), at[1] - (sy + (ty - sy) * g)];
 }
 
 // Each kind of beat's light: [where it flares up without the boxes, across

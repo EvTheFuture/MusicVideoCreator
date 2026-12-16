@@ -1631,6 +1631,7 @@ def beats_cfg(opts):
                       "byWay": max(0.0, min(1.0, opts.beats_life_distance)),
                       "throw": max(0.0, min(3.0, opts.beats_gravity_throw)),
                       "spread": max(0.0, min(360.0, opts.beats_gravity_spread)),
+                      "viaRandom": max(0.0, min(1.0, opts.beats_via_random)), "pace": opts.beats_pace,
                       "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
             "colours": light_colours(opts, ""),
             "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
@@ -1650,14 +1651,17 @@ def box_pairs(opts):
 
     pairs = [{"from": opts.beats_from_box, "fromAt": opts.beats_from_point, "to": opts.beats_to_box,
               "toAt": opts.beats_to_point, "kinds": opts.beats_box_kinds, "gravity": opts.beats_gravity,
-              "ground": opts.beats_gravity_ground}]
+              "ground": opts.beats_gravity_ground, "via": opts.beats_via, "fromKeys": opts.beats_from_keys,
+              "toKeys": opts.beats_to_keys}]
 
     for n in range(2, max(1, min(4, opts.beats_pairs)) + 1):
         mine = {what: getattr(opts, "beats_%d_%s" % (n, what))
-                for what in ("from_box", "from_point", "to_box", "to_point", "kinds", "gravity", "gravity_ground")}
+                for what in ("from_box", "from_point", "to_box", "to_point", "kinds", "gravity", "gravity_ground",
+                             "via", "from_keys", "to_keys")}
         pairs.append({"from": mine["from_box"], "fromAt": mine["from_point"], "to": mine["to_box"],
                       "toAt": mine["to_point"], "kinds": mine["kinds"], "gravity": mine["gravity"],
-                      "ground": mine["gravity_ground"]})
+                      "ground": mine["gravity_ground"], "via": mine["via"], "fromKeys": mine["from_keys"],
+                      "toKeys": mine["to_keys"]})
 
     return pairs
 
@@ -1677,6 +1681,60 @@ def frame_box(text):
         raise argparse.ArgumentTypeError("%r: the width and the height cannot be less than 0" % text)
 
     return [max(-2.0, min(3.0, left)), max(-2.0, min(3.0, top)), min(5.0, width), min(5.0, height)]
+
+
+def via_points(text):
+    """--beats-via: points the lights' way bends towards on its way to the
+    end box, none or several, semicolon separated, each X,Y in parts of
+    the frame with how strongly it pulls after them, X,Y,PULL (1 unless
+    said: the way goes through it; 0.5 halfway there; up to 3)."""
+
+    points = []
+
+    for part in (text or "").replace(" ", "").split(";"):
+
+        if part in ("", "none"):
+            continue
+
+        try:
+            nums = [float(v) for v in part.split(",")]
+        except ValueError:
+            nums = []
+
+        if len(nums) not in (2, 3):
+            raise argparse.ArgumentTypeError("%r: use X,Y or X,Y,PULL in parts of the frame, points separated by "
+                                             "semicolons, like 0.5,0.2;0.7,0.4,0.6" % part)
+
+        points.append([max(-2.0, min(3.0, nums[0])), max(-2.0, min(3.0, nums[1])),
+                       max(0.0, min(3.0, nums[2] if len(nums) == 3 else 1.0))])
+
+    return points[:8]
+
+
+def box_keys(text):
+    """--beats-from-keys and --beats-to-keys: where a box is at moments of
+    the song, none or several, semicolon separated, each SECONDS:L,T,W,H
+    (the box as --beats-from-box has it). Between them the box goes there
+    on a smooth way, setting off and coming to rest slowly at the first
+    and last; before the first and after the last it stays there."""
+
+    keys = []
+
+    for part in (text or "").replace(" ", "").split(";"):
+
+        if part in ("", "none"):
+            continue
+
+        try:
+            at, box = part.split(":", 1)
+            keys.append([max(0.0, float(at))] + frame_box(box))
+        except (ValueError, argparse.ArgumentTypeError):
+            raise argparse.ArgumentTypeError("%r: use SECONDS:LEFT,TOP,WIDTH,HEIGHT, moments separated by "
+                                             "semicolons, like 12:0.1,0.6,0.3,0.2;30:0.5,0.6,0.3,0.2" % part)
+
+    keys.sort(key=lambda key: key[0])
+
+    return keys[:64]
 
 
 def box_point(text):
@@ -4041,6 +4099,31 @@ def build_parser():
     p.add_argument("--beats-to-point", type=box_point, default=list(BEATS_TO_POINT), metavar="X,Y",
                    help="where in --beats-to-box most lights go, as --beats-from-point (default %s)"
                         % ",".join("%g" % v for v in BEATS_TO_POINT))
+    p.add_argument("--beats-via", type=via_points, default=[], metavar="POINTS",
+                   help="points the way of the first pair's lights bends towards between their boxes: X,Y in "
+                        "parts of the frame, or X,Y,PULL with how strongly (1, the default, through the point; "
+                        "0.5 halfway; up to 3), several separated by semicolons, in the order the lights pass "
+                        "them, like 0.5,0.2;0.7,0.4,0.6. A smooth way through them, each light's a little "
+                        "other by --beats-via-random")
+    p.add_argument("--beats-from-keys", type=box_keys, default=[], metavar="KEYS",
+                   help="the first pair's start box moving through the song: where it is at moments of it, "
+                        "SECONDS:L,T,W,H, several separated by semicolons, like 0:0.05,0.6,0.3,0.3;"
+                        "20:0.4,0.1,0.3,0.3. Between them it goes on a smooth way, setting off and coming to "
+                        "rest slowly at the first and last; where there are any, they say where it is and "
+                        "--beats-from-box does not. A light starts where the box is when its beat is heard")
+    p.add_argument("--beats-to-keys", type=box_keys, default=[], metavar="KEYS",
+                   help="the first pair's end box moving, as --beats-from-keys. A light goes to where the box "
+                        "is while it is on its way, so it follows the box as it moves")
+    p.add_argument("--beats-via-random", type=float, default=0.3, metavar="PART",
+                   help="how much each light's pull from the --beats-via points is its own, 0 - 1 (default "
+                        "0.3: between 0.7 and 1.3 times the point's pull, at random), so the lights do not all "
+                        "keep to one way")
+    p.add_argument("--beats-pace", choices=["depth", "even", "faster", "ease"], default="depth",
+                   help="how a light between boxes goes over its way when it has no gravity: depth (default) "
+                        "fast at first and slower as --beats-depth has it nearing, even at one pace, faster "
+                        "and faster towards its end, ease slow at its start and end and fastest between. With "
+                        "gravity the pull decides: thrown away it slows, turns and goes faster and faster to "
+                        "its end, and with --beats-gravity-throw 0 it only falls, faster and faster")
     p.add_argument("--beats-pairs", type=int, default=1, metavar="N",
                    help="how many pairs of a start box and an end box the lights go by, 1 - 4 (default 1). A "
                         "light takes one of the pairs that are for its kind of beat (--beats-box-kinds and "
@@ -4068,6 +4151,12 @@ def build_parser():
                        help="the lights of pair %d thrown and pulled to their end, as --beats-gravity" % n)
         p.add_argument("--beats-%d-gravity-ground" % n, action="store_true",
                        help="pair %d's gravity that of its whole end box, as --beats-gravity-ground" % n)
+        p.add_argument("--beats-%d-via" % n, type=via_points, default=[], metavar="POINTS",
+                       help="the points pair %d's way bends towards, as --beats-via" % n)
+        p.add_argument("--beats-%d-from-keys" % n, type=box_keys, default=[], metavar="KEYS",
+                       help="pair %d's start box moving, as --beats-from-keys" % n)
+        p.add_argument("--beats-%d-to-keys" % n, type=box_keys, default=[], metavar="KEYS",
+                       help="pair %d's end box moving, as --beats-to-keys" % n)
 
     p.add_argument("--beats-life-distance", type=float, default=0.0, metavar="PART",
                    help="how much a light's life goes by how far it has to go between its boxes, 0 - 1 "

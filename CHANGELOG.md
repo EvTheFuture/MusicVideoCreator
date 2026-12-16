@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.154 (2026-12-16)
+
+- `--beats-pace`: how a light without gravity goes over its way between the boxes: as the depth
+  has it (as before), at one pace, faster and faster, or slow at both ends.
+- `--beats-via` (and `--beats-2-via` to `-4-via`): points the lights' way bends towards, each with
+  how strongly it pulls, the way a smooth curve through them; `--beats-via-random` gives each
+  light more or less of the pull, so they spread around the way. With or without gravity.
+- `--beats-from-keys` and `--beats-to-keys` (and pairs 2 to 4): the boxes moving through the
+  song, placed at moments of it and going smoothly between them. A light starts where its start
+  box is when its beat is heard and follows a moving end box on its way.
+
 ## 0.9.153 (2026-12-16)
 
 - Boxes: areas of colour over the picture, as many as wanted, each anywhere and as large as
