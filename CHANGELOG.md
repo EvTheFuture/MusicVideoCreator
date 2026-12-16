@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.144 (2026-12-16)
+
+- GUI: a song's menu in the list is in groups with a faint line between them: the song here
+  (Rename, More info, Give a template), its links, its cover, its being published, and Delete.
+  Copy YouTube link is right under Copy link to Mureka, the two most often used together, with
+  Open on Mureka and Open on YouTube after them. Where a song has no YouTube link yet the two
+  YouTube items are greyed instead of missing, so every item keeps its place.
+
 ## 0.9.143 (2026-12-16)
 
 - GUI: a published song can have its YouTube link. Ticking Published asks for the video's

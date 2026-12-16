@@ -434,6 +434,13 @@ h1, h2, h3 {
     border-top: 1px solid var(--line);
 }
 
+/* Between its groups of things to do, a fainter and shorter line than the
+   one over what is known of the song */
+#songMenu hr.soft {
+    margin: 4px 14px;
+    opacity: 0.55;
+}
+
 #songMenu button {
     display: block;
     width: 100%;
@@ -6297,6 +6304,13 @@ async function songMenu(song, x, y, from) {
 
     menu.append(h("header", null, h("b", { text: brief.title }),
         h("span", { text: [brief.artist, brief.length ? clock(brief.length, 0) : ""].filter(Boolean).join(", ") })));
+    // What can be done, in groups with a faint line between them: the
+    // song here, its links, its cover, its being published, and last what
+    // cannot be taken back
+    const gap = function () {
+        menu.append(h("hr", { class: "soft" }));
+    };
+
     item("Rename", function () {
         renameSong(song, brief).catch(fail);
     });
@@ -6307,12 +6321,29 @@ async function songMenu(song, x, y, from) {
             oldVideos(song.id, brief.old_videos).catch(fail);
         });
     }
+
+    item("More info", function () {
+        showInfo(song.id).catch(fail);
+    });
+    item("Give a template", function () {
+        openTemplates([song.id]);
+    });
+    gap();
+
+    // (the two links most often wanted together first, one under the other)
     item(brief.link ? "Copy link to Mureka" : "No link to Mureka known", function () {
         copyText(brief.link, "the link to Mureka").catch(fail);
     }, !brief.link);
+    item(brief.youtube ? "Copy YouTube link" : "No YouTube link yet", function () {
+        copyText(brief.youtube, "the YouTube link").catch(fail);
+    }, !brief.youtube);
     item("Open on Mureka", function () {
         window.open(brief.link, "_blank", "noopener");
     }, !brief.link);
+    item("Open on YouTube", function () {
+        window.open(brief.youtube, "_blank", "noopener");
+    }, !brief.youtube);
+    gap();
     item(brief.cover_link ? "Copy link to cover" : "No link to a cover known", function () {
         copyText(brief.cover_link, "the link to the cover").catch(fail);
     }, !brief.cover_link);
@@ -6326,12 +6357,7 @@ async function songMenu(song, x, y, from) {
     item(brief.picture ? "Copy cover to clipboard" : "No cover picture in the folder", function () {
         copyCover(song).catch(fail);
     }, !brief.picture);
-    item("More info", function () {
-        showInfo(song.id).catch(fail);
-    });
-    item("Give a template", function () {
-        openTemplates([song.id]);
-    });
+    gap();
     item(brief.published ? "Remove the Published mark" : "Mark as published", function () {
         setPublished(song.id, !brief.published).then(function () {
 
@@ -6342,19 +6368,10 @@ async function songMenu(song, x, y, from) {
             return null;
         }).catch(fail);
     });
-
-    if (brief.youtube) {
-        item("Open on YouTube", function () {
-            window.open(brief.youtube, "_blank", "noopener");
-        });
-        item("Copy YouTube link", function () {
-            copyText(brief.youtube, "the YouTube link").catch(fail);
-        });
-    }
-
     item(brief.youtube ? "Change the YouTube link\u2026" : "Add the YouTube link\u2026", function () {
         youtubeAsk(song.id, brief.title, brief.youtube).catch(fail);
     });
+    gap();
     item("Delete from this computer", function () {
         deleteSong(song, brief).catch(fail);
     }).classList.add("danger");
