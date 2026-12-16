@@ -188,6 +188,9 @@ LIGHTS = when([("@panel", "is", "notes"), ("notes_no_rhythm", "off", None)],
 TIME = when([("time", "any", None)])
 HEAD = when([("wave_progress", "gt", 0), ("no_wave_head", "off", None)])
 
+# The vignette's look, where there is one
+VIGNETTE = when([("vignette", "gt", 0)])
+
 # The cover's pulse: with the glow unless turned off there, without it when
 # turned on (one switch shown, the one of the two that says it)
 PULSING = when([("glow", "on", None), ("no_pulse", "off", None)], [("glow", "off", None), ("pulse", "on", None)])
@@ -251,6 +254,9 @@ SHOWN = {
     "preset": when([("encoder", "not", "vaapi")]), "crf": when([("encoder", "not", "vaapi")]),
     "qp": when([("encoder", "is", ["auto", "vaapi"])]), "vaapi_device": when([("encoder", "is", ["auto", "vaapi"])]),
 }
+
+for _dest in ("vignette_size", "vignette_soft", "vignette_round", "vignette_color", "vignette_layer"):
+    SHOWN[_dest] = VIGNETTE
 
 # The picture's own lights lit up with the music: their settings with them,
 # which beats count where a drum is followed
@@ -433,6 +439,8 @@ GROUP_SETS = [
                           ["background_saturation", "background_vibrance", "background_color"],
                           ["background_loop", "background_fade", "still_background"],
                           ["background_x", "background_y", "background_zoom"]]),
+    ("Vignette", None, [["vignette", "vignette_size", "vignette_soft"],
+                        ["vignette_round", "vignette_color", "vignette_layer"]]),
     ("Background effects", None, [
         ["fx", "fx_over_text", "fx_over_spectrum"],
         ["stars_speed", "stars_react"],
@@ -592,6 +600,8 @@ LABELS = {
     "beats_from_keys": "Start box keyframes", "beats_to_keys": "End box keyframes",
     "beats_keys_loop": "Keyframes go round", "beats_keys_loop_from": "Round starts at",
     "beats_keys_ease": "Between keyframes",
+    "vignette": "Darkness at the corners", "vignette_size": "Reaches in", "vignette_soft": "Softness",
+    "vignette_round": "Round", "vignette_color": "Colour", "vignette_layer": "Lies over",
     "beats_gravity_ground": "Gravity like the ground's",
     "beats_no_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
     "beats_to_box": "End box", "beats_to_point": "End box, most at", "beats_follow": "End follows start",
@@ -692,6 +702,7 @@ for _lead, _where in (("fog_", ""), ("fog_cover_", "Cover: ")):
 RANGES["beats_pairs"] = (1, 4, 1)
 RANGES["beats_gravity_throw"] = (0, 3, 0.05)
 RANGES["beats_via_random"] = (0, 1, 0.05)
+RANGES.update({_dest: (0, 1, 0.05) for _dest in ("vignette", "vignette_size", "vignette_soft", "vignette_round")})
 RANGES["beats_keys_loop_from"] = (0, 600, 0.01)
 RANGES["beats_life_distance"] = (0, 1, 0.05)
 RANGES["beats_gravity_spread"] = (0, 360, 5)
@@ -818,6 +829,8 @@ def make_schema():
 # little to someone who has not read its help
 CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
                 "pulse_on": {"bass": "Bass", "kicks": "Kick drum"},
+                "vignette_layer": {"background": "The background only", "picture": "All but the text",
+                                   "all": "Everything"},
                 "beats_keys_ease": {"smooth": "Smooth, through them", "ease": "Easing into and out of each",
                                      "straight": "Straight"},
                 "beats_pace": {"depth": "As the depth", "even": "Even", "faster": "Faster and faster",

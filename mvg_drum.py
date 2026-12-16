@@ -3452,6 +3452,24 @@ def build_parser():
     p.add_argument("--background-color", type=colour, default="#000000", metavar="COLOUR",
                    help="the base colour under the background, as #rrggbb or #rgb: what the background is "
                         "dimmed towards with --background-opacity (default #000000, black)")
+    p.add_argument("--vignette", type=float, default=0.0, metavar="AMOUNT",
+                   help="the frame darker towards its edges and corners, how dark at the corners: 0 (none, the "
+                        "default) - 1 (all --vignette-color there)")
+    p.add_argument("--vignette-size", type=float, default=0.5, metavar="PART",
+                   help="how far in from the corners the vignette reaches, 0 - 1: where it is half as dark as at "
+                        "the corners, 0 at the corners themselves, 1 in the middle (default 0.5, halfway)")
+    p.add_argument("--vignette-soft", type=float, default=0.7, metavar="PART",
+                   help="how gradually it comes in, 0 - 1: 0 an edge with a sharp line, 1 from the middle all "
+                        "the way out (default 0.7)")
+    p.add_argument("--vignette-round", type=float, default=0.0, metavar="PART",
+                   help="its shape, 0 - 1: 0 an oval of the frame's shape (default), 1 a circle, darker at the "
+                        "sides than at the top and bottom of a wide frame")
+    p.add_argument("--vignette-color", type=colour, default="#000000", metavar="COLOUR",
+                   help="its colour, #rrggbb or #rgb (default #000000, black: it darkens)")
+    p.add_argument("--vignette-layer", choices=["background", "picture", "all"], default="picture",
+                   help="what it lies over: background, only the background picture; picture (default), all "
+                        "but the title, the lyrics and the time, so they stay as clear; all, everything, the "
+                        "title card too")
     p.add_argument("--avatar", help="the creator's round picture (default: the picture of your own set for the "
                                     "song's creator in ~/.config/mvg/avatars.json, else avatar.* in the song "
                                     "folder, else the creator's picture at Mureka)")
@@ -4682,6 +4700,10 @@ def main(argv=None):
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
         "avatarMirror": opts.avatar_mirror,
         "boxes": [dict(b, color=list(colour(b["color"]) or (0, 0, 0))) for b in all_boxes(opts)],
+        "vignette": {"amount": min(1.0, opts.vignette), "size": max(0.0, min(1.0, opts.vignette_size)),
+                     "soft": max(0.0, min(1.0, opts.vignette_soft)), "round": max(0.0, min(1.0, opts.vignette_round)),
+                     "color": list(opts.vignette_color or (0, 0, 0)),
+                     "layer": opts.vignette_layer} if opts.vignette > 0 else None,
         "titleScale": max(0.3, min(3.0, opts.title_scale)), "artistScale": max(0.3, min(3.0, opts.artist_scale)),
         "titleX": max(-2000.0, min(2000.0, opts.title_x)), "titleY": max(-2000.0, min(2000.0, opts.title_y)),
         "artistX": max(-2000.0, min(2000.0, opts.artist_x)), "artistY": max(-2000.0, min(2000.0, opts.artist_y)),

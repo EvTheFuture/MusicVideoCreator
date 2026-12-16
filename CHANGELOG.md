@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.167 (2026-12-17)
+
+- `--vignette` with `--vignette-size`, `--vignette-soft`, `--vignette-round`, `--vignette-color`
+  and `--vignette-layer`: the frame darker (or tinted) towards its edges, how dark, how far in,
+  how gradually, oval or round, and over the background only, all but the text, or everything.
+  Drawn once, so it costs no time a frame. In the GUI: a Vignette group under Background.
+
 ## 0.9.166 (2026-12-17)
 
 - GUI: Shift and the scroll wheel over a pull point change its pull, 0.1 a notch (0 - 3); the

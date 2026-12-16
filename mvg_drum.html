@@ -3016,6 +3016,55 @@ function drawBoxes() {
     CFG.boxes.forEach(drawBox);
 }
 
+// --vignette: the frame darker (or of --vignette-color) towards its edges,
+// a picture of its own drawn once over what --vignette-layer says. Its
+// darkness goes by how far out a place is on an oval through the frame's
+// corners (a circle with --vignette-round 1): none within, as dark as
+// said beyond, half that at --vignette-size in from the corners, coming
+// in over a band as wide as --vignette-soft has it, slowly at first and
+// at last
+function drawVignette() {
+
+    const v = CFG.vignette;
+
+    if (!v) {
+        return;
+    }
+
+    const el = document.createElement("canvas");
+    el.id = "vignette";
+    el.width = W;
+    el.height = H;
+    el.style.position = "absolute";
+    el.style.left = "0";
+    el.style.top = "0";
+    el.style.pointerEvents = "none";
+    document.getElementById(v.layer === "background" ? "waveGlass" : v.layer === "all" ? "fade" : "panel").before(el);
+    const ctx = el.getContext("2d");
+
+    // The oval's half widths, its edge through the corners at 1: the
+    // frame's shape, or a circle, or between
+    const half = Math.hypot(W, H) / 2;
+    const ax = (W / Math.SQRT2) * (1 - v.round) + half * v.round;
+    const ay = (H / Math.SQRT2) * (1 - v.round) + half * v.round;
+    const mid = 1 - v.size;
+    const band = 0.02 + v.soft * 0.9;
+    const from = mid - band / 2;
+    const to = mid + band / 2;
+    const reach = Math.max(1.5, to + 0.05);
+    ctx.setTransform(ax, 0, 0, ay, W / 2, H / 2);
+    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
+
+    for (let k = 0; k <= 48; k++) {
+        const r = k / 48 * reach;
+        const f = Math.max(0, Math.min(1, (r - from) / Math.max(1e-6, to - from)));
+        grad.addColorStop(k / 48, "rgba(" + v.color.join(", ") + ", " + (v.amount * f * f * (3 - 2 * f)).toFixed(4) + ")");
+    }
+
+    ctx.fillStyle = grad;
+    ctx.fillRect(-W / (2 * ax) - 1, -H / (2 * ay) - 1, W / ax + 2, H / ay + 2);
+}
+
 // ---------------------------------------------------------------- random
 
 // ---------------------------------------------------------------- audio
@@ -6946,6 +6995,7 @@ window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), ima
     fitTitle();
     measureSlide();
     drawBoxes();
+    drawVignette();
 
     // The pictures are there: the background's colours round the cover
     if (backColours) {
