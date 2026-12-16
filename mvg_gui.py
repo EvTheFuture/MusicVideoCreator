@@ -304,7 +304,8 @@ SHOWN["beats_after_intro"] = [alt + [["no_intro", "off", None]] for alt in LIGHT
 # Where they start and go: by the two boxes drawn on the preview, or by the
 # places and distances of before
 for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow", "beats_pairs",
-              "beats_gravity", "beats_life_distance"):
+              "beats_gravity", "beats_life_distance", "beats_pace", "beats_via", "beats_via_random",
+              "beats_from_keys", "beats_to_keys"):
     SHOWN[_dest] = [alt + [["beats_no_boxes", "off", None]] for alt in LIGHTS]
 
 # The pairs of boxes after the first, each where there are that many, and
@@ -313,7 +314,7 @@ SHOWN["beats_box_kinds"] = [alt + [["beats_no_boxes", "off", None], ["beats_pair
 
 for _n in (2, 3, 4):
 
-    for _what in ("kinds", "from_box", "from_point", "to_box", "to_point", "gravity"):
+    for _what in ("kinds", "from_box", "from_point", "to_box", "to_point", "gravity", "via", "from_keys", "to_keys"):
         SHOWN["beats_%d_%s" % (_n, _what)] = [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1]]
                                               for alt in LIGHTS]
 
@@ -393,7 +394,9 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
     "beats_life_distance",
     "beats_gravity", "beats_2_gravity", "beats_3_gravity", "beats_4_gravity", "beats_gravity_throw",
     "beats_gravity_ground", "beats_2_gravity_ground", "beats_3_gravity_ground", "beats_4_gravity_ground",
-    "beats_gravity_spread", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
+    "beats_gravity_spread", "beats_pace", "beats_via", "beats_via_random", "beats_from_keys", "beats_to_keys",
+    "beats_2_via", "beats_3_via", "beats_4_via", "beats_2_from_keys", "beats_3_from_keys", "beats_4_from_keys",
+    "beats_2_to_keys", "beats_3_to_keys", "beats_4_to_keys", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
     "beats_random_to_x", "beats_random_to_y")})
 
 # Where a thing is and how large, and the part of a picture shown, are set
@@ -470,11 +473,13 @@ GROUP_SETS = [
         + [["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2"],
            ["beats_no_boxes", "beats_pairs"],
            ["beats_box_kinds", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
-            "beats_gravity", "beats_gravity_ground"]]
+            "beats_gravity", "beats_gravity_ground", "beats_via", "beats_from_keys", "beats_to_keys"]]
         + [["beats_%d_%s" % (n, what) for what in ("kinds", "from_box", "from_point", "to_box", "to_point",
-                                                   "gravity", "gravity_ground")] for n in (2, 3, 4)]
+                                                   "gravity", "gravity_ground", "via", "from_keys", "to_keys")]
+           for n in (2, 3, 4)]
         + [["beats_gravity_throw", "beats_gravity_spread"],
            ["beats_follow", "beats_life_distance"],
+           ["beats_pace", "beats_via_random"],
            ["beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y"],
            ["beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]]),
     ("Words", panel_is("words"), [["words", "words_every"]]),
@@ -582,6 +587,8 @@ LABELS = {
     "beats_pairs": "Pairs of boxes", "beats_box_kinds": "Pair 1 is for", "beats_gravity": "Thrown, with gravity",
     "beats_life_distance": "Life by distance",
     "beats_gravity_throw": "Gravity, throw", "beats_gravity_spread": "Gravity, directions",
+    "beats_pace": "Pace", "beats_via": "Pull points", "beats_via_random": "Pull varies",
+    "beats_from_keys": "Start box keyframes", "beats_to_keys": "End box keyframes",
     "beats_gravity_ground": "Gravity like the ground's",
     "beats_no_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
     "beats_to_box": "End box", "beats_to_point": "End box, most at", "beats_follow": "End follows start",
@@ -637,7 +644,10 @@ for _n in (2, 3, 4):
                    "beats_%d_to_box" % _n: "Pair %d, end box" % _n,
                    "beats_%d_to_point" % _n: "Pair %d, end, most at" % _n,
                    "beats_%d_gravity" % _n: "Pair %d, with gravity" % _n,
-                   "beats_%d_gravity_ground" % _n: "Pair %d, gravity like the ground's" % _n})
+                   "beats_%d_gravity_ground" % _n: "Pair %d, gravity like the ground's" % _n,
+                   "beats_%d_via" % _n: "Pair %d, pull points" % _n,
+                   "beats_%d_from_keys" % _n: "Pair %d, start box keyframes" % _n,
+                   "beats_%d_to_keys" % _n: "Pair %d, end box keyframes" % _n})
 
 RANGES.update({"living_lights_strength": (0, 3, 0.05), "living_lights_reach": (0, 1, 0.05),
                "living_lights_glow": (0, 3, 0.05), "living_lights_sensitivity": (0, 1, 0.05),
@@ -678,6 +688,7 @@ for _lead, _where in (("fog_", ""), ("fog_cover_", "Cover: ")):
 
 RANGES["beats_pairs"] = (1, 4, 1)
 RANGES["beats_gravity_throw"] = (0, 3, 0.05)
+RANGES["beats_via_random"] = (0, 1, 0.05)
 RANGES["beats_life_distance"] = (0, 1, 0.05)
 RANGES["beats_gravity_spread"] = (0, 360, 5)
 
@@ -803,6 +814,8 @@ def make_schema():
 # little to someone who has not read its help
 CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
                 "pulse_on": {"bass": "Bass", "kicks": "Kick drum"},
+                "beats_pace": {"depth": "As the depth", "even": "Even", "faster": "Faster and faster",
+                               "ease": "Slow at both ends"},
                 "panel": {"vinyl": "record", "visualizer": "spectrum"},
                 "living_lights_cool": {"kick": "Kick", "snare": "Snare", "hat": "Hi-hat", "bass": "Bass",
                                        "none": "Nothing"},

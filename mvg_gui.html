@@ -912,6 +912,30 @@ h1, h2, h3 {
     cursor: grab;
 }
 
+/* A point the lights' way bends towards: a diamond in the colour between
+   the start's and the end's, to drag; the one chosen ringed */
+.pullPoint {
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    margin: -7px 0 0 -7px;
+    box-sizing: border-box;
+    border: 2px solid rgba(15, 20, 27, 0.85);
+    background: #d9c98a;
+    transform: rotate(45deg);
+    pointer-events: auto;
+    cursor: grab;
+    z-index: 3;
+}
+
+.pullPoint.chosen {
+    outline: 2px solid #fff;
+}
+
+.pullPoint.other {
+    opacity: 0.55;
+}
+
 #monitor pre {
     position: absolute;
     inset: 0;
@@ -3008,6 +3032,16 @@ dialog p {
                     <span class="barName">Light boxes</span>
                     <label id="boxesGravityLabel" hidden title="The lights of the pair touched last thrown out of their start box and pulled to their end, like drops of a fountain: they slow down, turn and speed up towards where they end. How hard and in which directions they are thrown is set under Beat lights, Where they start and go"><input type="checkbox" id="boxesGravity"> <span id="boxesGravityName">Gravity</span></label>
                     <label id="boxesGroundLabel" hidden title="The gravity of the pair touched last that of its whole end box, as the ground's: a wide end box pulls straight up or down, a tall one sideways. A light is thrown up from it and falls back, and across it keeps one pace to its place in the box: it never turns back sideways and always lands in the box. Without it each light is pulled to its own place"><input type="checkbox" id="boxesGround"> Like the ground</label>
+                    <label id="boxesPaceLabel" hidden title="How the lights of pairs without gravity go over their way: as the depth has them nearing (fast at first, then slower), at one even pace, faster and faster towards their end, or slow at their start and end and fastest between. With gravity the pull decides: thrown away a light slows, turns and goes faster and faster to its end">Pace <select class="field" id="boxesPace">
+                        <option value="depth">As the depth</option>
+                        <option value="even">Even</option>
+                        <option value="faster">Faster and faster</option>
+                        <option value="ease">Slow at both ends</option>
+                    </select></label>
+                    <span class="barRule"></span>
+                    <button class="btn" type="button" id="boxesPullAdd" hidden title="A point the way of the pair touched last bends towards, put in the middle of its way: drag it where the lights are to go by. Several are passed in the order they were added. Double click a point to take it away">Add pull point</button>
+                    <label id="boxesPullLabel" hidden title="How strongly the pull point chosen (the one touched last) pulls the way: 1 through it, 0.5 halfway there from the straight way, 0 not at all, more than 1 past it"><span id="boxesPullName">Pull</span> <input type="range" id="boxesPull" min="0" max="3" step="0.05"></label>
+                    <label id="boxesVaryLabel" hidden title="How much each light's pull is its own: each takes up to this much less or more of each point's pull, at random, so the lights spread around the way. 0: all on one way">Pull varies <input type="range" id="boxesVary" min="0" max="1" step="0.05"></label>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="boxesSwap" hidden title="The start box where the end box is and the end box where the start box is, each with its point: the lights then go the other way. Of the pair touched last, where there are several">Swap start and end</button>
                     <button class="btn" type="button" id="boxesAdd" hidden title="One more pair of a start box and an end box, four at most. A light takes one of the pairs that are for its kind of beat: which kinds a pair is for is set under Beat lights, Where they start and go">Add a pair</button>
@@ -7036,7 +7070,7 @@ function schedulePreview() {
 // lights) over the preview. edit: the boxes as drawn, in parts of the
 // frame, each [left, top, width, height] with its point [x, y] in parts of
 // the box; drag: what the pointer holds
-const LB = { edit: null, drag: null, at: 0 };
+const LB = { edit: null, drag: null, at: 0, pull: null };
 const GRIPS = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5] };
 
 // The settings a pair of boxes is kept in, the first pair's named as when
@@ -7047,7 +7081,74 @@ function pairDests(n) {
 
     return { from: lead + "from_box", fromAt: lead + "from_point", to: lead + "to_box", toAt: lead + "to_point",
              kinds: n === 1 ? "beats_box_kinds" : lead + "kinds", gravity: lead + "gravity",
-             ground: lead + "gravity_ground" };
+             ground: lead + "gravity_ground", via: lead + "via", fromKeys: lead + "from_keys",
+             toKeys: lead + "to_keys" };
+}
+
+// A pair's settings that are kept as they are written when pairs move up
+// a number, not read as numbers of a box or a point
+const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys"];
+
+// A number as a setting has it: three decimals at most
+function short3(n) {
+
+    return String(Number(Number(n).toFixed(3)));
+}
+
+// A pair's pull points as their setting has them: [x, y, pull] each, in
+// parts of the frame, as mvg_drum.py reads them
+function viaOf(dest) {
+
+    const out = [];
+
+    for (const part of String(valueOf(dest) || "").replace(/\s/g, "").split(";")) {
+        const nums = part.split(",").map(Number);
+
+        if (part && (nums.length === 2 || nums.length === 3) && nums.every(isFinite)) {
+            out.push([nums[0], nums[1], nums.length === 3 ? Math.max(0, Math.min(3, nums[2])) : 1]);
+        }
+    }
+
+    return out.slice(0, 8);
+}
+
+// Pull points as their setting: none is no setting
+function viaText(list) {
+
+    return list.length ? list.map(function (p) {
+        return short3(p[0]) + "," + short3(p[1]) + (Math.abs(p[2] - 1) < 1e-9 ? "" : "," + short3(p[2]));
+    }).join(";") : null;
+}
+
+// A box's keyframes as their setting has them: [seconds, left, top, width,
+// height] each, in time order
+function keysOf(dest) {
+
+    const out = [];
+
+    for (const part of String(valueOf(dest) || "").replace(/\s/g, "").split(";")) {
+        const at = part.split(":");
+        const nums = at.length === 2 ? [Number(at[0])].concat(at[1].split(",").map(Number)) : [];
+
+        if (nums.length === 5 && nums.every(isFinite)) {
+            nums[0] = Math.max(0, nums[0]);
+            nums[3] = Math.max(0, nums[3]);
+            nums[4] = Math.max(0, nums[4]);
+            out.push(nums);
+        }
+    }
+
+    return out.sort(function (a, b) {
+        return a[0] - b[0];
+    }).slice(0, 64);
+}
+
+// Keyframes as their setting: none is no setting
+function keysText(list) {
+
+    return list.length ? list.map(function (k) {
+        return String(Number(k[0].toFixed(2))) + ":" + k.slice(1).map(short3).join(",");
+    }).join(";") : null;
 }
 
 // How many pairs of boxes there are, as the settings are
@@ -7111,6 +7212,18 @@ function showBoxes() {
     $("boxesGravity").checked = on && !!valueOf(pairDests(LB.at + 1).gravity);
     $("boxesGroundLabel").hidden = !$("boxesGravity").checked;
     $("boxesGround").checked = on && !!valueOf(pairDests(LB.at + 1).ground);
+    $("boxesPaceLabel").hidden = !on;
+    $("boxesPace").value = valueOf("beats_pace") || "depth";
+    $("boxesPullAdd").hidden = !on || viaOf(pairDests(LB.at + 1).via).length >= 8;
+    let pulled = false;
+
+    for (let n = 1; n <= count; n++) {
+        pulled = pulled || viaOf(pairDests(n).via).length > 0;
+    }
+
+    $("boxesVaryLabel").hidden = !on || !pulled;
+    $("boxesVary").value = valueOf("beats_via_random");
+    showPull();
     $("boxes").hidden = !(on && $("boxesOn").checked);
 
     if ($("boxes").hidden) {
@@ -7123,7 +7236,8 @@ function showBoxes() {
         for (let n = 1; n <= count; n++) {
             const d = pairDests(n);
             LB.edit.push({ from: numbersOf(d.from, 4), fromAt: numbersOf(d.fromAt, 2),
-                           to: numbersOf(d.to, 4), toAt: numbersOf(d.toAt, 2) });
+                           to: numbersOf(d.to, 4), toAt: numbersOf(d.toAt, 2), via: viaOf(d.via),
+                           fromKeys: keysOf(d.fromKeys), toKeys: keysOf(d.toKeys) });
         }
 
         // A box to take hold of for each, made when their number changes
@@ -7191,7 +7305,91 @@ function placeBoxes() {
         names.push({ where: where, wide: name.offsetWidth });
     }
 
+    placePulls();
     drawFlow();
+}
+
+// The pull points of every pair over the preview, made anew when their
+// number changes; those of other pairs than the one touched last fainter
+function placePulls() {
+
+    const all = [];
+
+    LB.edit.forEach(function (pair, i) {
+        (pair.via || []).forEach(function (p, n) {
+            all.push([i, n, p]);
+        });
+    });
+
+    if (document.querySelectorAll(".pullPoint").length !== all.length) {
+
+        for (const el of document.querySelectorAll(".pullPoint")) {
+            el.remove();
+        }
+
+        for (const [i, n] of all) {
+            $("boxes").append(h("i", { class: "pullPoint", "data-pair": String(i), "data-n": String(n) }));
+        }
+    }
+
+    const els = document.querySelectorAll(".pullPoint");
+
+    all.forEach(function (one, k) {
+        const el = els[k];
+        el.dataset.pair = String(one[0]);
+        el.dataset.n = String(one[1]);
+        el.style.left = one[2][0] * 100 + "%";
+        el.style.top = one[2][1] * 100 + "%";
+        el.title = "Pull point " + (one[1] + 1) + (LB.edit.length > 1 ? " of pair " + (one[0] + 1) : "")
+            + ", pull " + one[2][2] + ": the way bends towards it. Drag it; double click to take it away";
+        el.classList.toggle("chosen", !!LB.pull && LB.pull.pair === one[0] && LB.pull.n === one[1]);
+        el.classList.toggle("other", LB.edit.length > 1 && one[0] !== LB.at);
+    });
+
+    showPull();
+}
+
+// The Pull slider for the point chosen, where there is one
+function showPull() {
+
+    const pair = LB.edit && LB.pull ? LB.edit[LB.pull.pair] : null;
+    const point = pair && pair.via ? pair.via[LB.pull.n] : null;
+    $("boxesPullLabel").hidden = !point || $("boxesRow").hidden;
+
+    if (point) {
+        $("boxesPullName").textContent = "Pull, point " + (LB.pull.n + 1)
+            + (LB.edit.length > 1 ? " of pair " + (LB.pull.pair + 1) : "");
+        $("boxesPull").value = point[2];
+    }
+}
+
+// How far off the straight way a light is at part g of it, as
+// mvg_lights.js has it (bendAt), for points [x, y, pull] in px
+function bendOffset(bend, g, sx, sy, tx, ty) {
+
+    const n = bend.length;
+    const pts = [[sx, sy]];
+
+    bend.forEach(function (point, k) {
+        const f = (k + 1) / (n + 1);
+        const lx = sx + (tx - sx) * f;
+        const ly = sy + (ty - sy) * f;
+        pts.push([lx + (point[0] - lx) * point[2], ly + (point[1] - ly) * point[2]]);
+    });
+
+    pts.push([tx, ty]);
+    const seg = Math.min(n, Math.floor(g * (n + 1)));
+    const u = Math.max(0, Math.min(1, g * (n + 1) - seg));
+    const p0 = pts[Math.max(0, seg - 1)];
+    const p1 = pts[seg];
+    const p2 = pts[seg + 1];
+    const p3 = pts[Math.min(n + 1, seg + 2)];
+    const at = [0, 1].map(function (k) {
+        return 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * u + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u * u
+                      + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * u * u * u);
+    });
+
+    return [at[0] - (sx + (tx - sx) * g), at[1] - (sy + (ty - sy) * g)];
 }
 
 // A place along a box's side from an even number 0 - 1: half of them to
@@ -7285,6 +7483,11 @@ function drawFlow() {
         ctx.moveTo(sx, sy);
         let ux = (tx - sx) / far;
         let uy = (ty - sy) / far;
+        let vx = 0;
+        let vy = 0;
+        const bend = E.via && E.via.length ? E.via.map(function (p) {
+            return [p[0] * wide, p[1] * high, p[2]];
+        }) : null;
 
         if (thrown) {
             // A pair with gravity: the bow a light thrown this way goes
@@ -7292,8 +7495,6 @@ function drawFlow() {
             // where it starts; it comes in along the bow's end
             const turn = (spreadNumber(n, 11) - 0.5) * fan;
             const speed = hard * (0.55 + 0.45 * spreadNumber(n, 13));
-            let vx;
-            let vy;
 
             if (ground) {
                 // (pulled by the whole end box, as the video's page has
@@ -7323,14 +7524,44 @@ function drawFlow() {
             const inX = 2 * (tx - sx) - vx;
             const inY = 2 * (ty - sy) - vy;
             const inFar = Math.hypot(inX, inY);
-            ctx.quadraticCurveTo(sx + vx / 2, sy + vy / 2, tx, ty);
+
+            if (!bend) {
+                ctx.quadraticCurveTo(sx + vx / 2, sy + vy / 2, tx, ty);
+            }
 
             if (inFar > 1e-6) {
                 ux = inX / inFar;
                 uy = inY / inFar;
             }
-        } else {
+        } else if (!bend) {
             ctx.lineTo(tx, ty);
+        }
+
+        // Bent through pull points: the way in short steps, the thrown bow
+        // (or the straight way) with the bend added, as a light with the
+        // points' own pull goes; it comes in along its last step
+        if (bend) {
+            let px = sx;
+            let py = sy;
+            let qx = sx;
+            let qy = sy;
+
+            for (let k = 1; k <= 48; k++) {
+                const g = k / 48;
+                const off = bendOffset(bend, g, sx, sy, tx, ty);
+                px = qx;
+                py = qy;
+                qx = (thrown ? sx + vx * g + (tx - sx - vx) * g * g : sx + (tx - sx) * g) + off[0];
+                qy = (thrown ? sy + vy * g + (ty - sy - vy) * g * g : sy + (ty - sy) * g) + off[1];
+                ctx.lineTo(qx, qy);
+            }
+
+            const lastFar = Math.hypot(qx - px, qy - py);
+
+            if (lastFar > 1e-6) {
+                ux = (qx - px) / lastFar;
+                uy = (qy - py) / lastFar;
+            }
         }
 
         ctx.stroke();
@@ -7362,6 +7593,7 @@ function boxesCommit() {
         values[d.fromAt] = text(pair.fromAt);
         values[d.to] = text(pair.to);
         values[d.toAt] = text(pair.toAt);
+        values[d.via] = viaText(pair.via || []);
     });
 
     pickSet(values);
@@ -7381,6 +7613,9 @@ $("boxesSwap").addEventListener("click", function () {
     values[d.fromAt] = numbersOf(d.toAt, 2).join(",");
     values[d.to] = numbersOf(d.from, 4).join(",");
     values[d.toAt] = numbersOf(d.fromAt, 2).join(",");
+    values[d.via] = viaText(viaOf(d.via).reverse());
+    values[d.fromKeys] = valueOf(d.toKeys) || null;
+    values[d.toKeys] = valueOf(d.fromKeys) || null;
     pickSet(values);
     showBoxes();
 });
@@ -7407,6 +7642,9 @@ $("boxesAdd").addEventListener("click", function () {
     values[d.kinds] = null;
     values[d.gravity] = null;
     values[d.ground] = null;
+    values[d.via] = null;
+    values[d.fromKeys] = null;
+    values[d.toKeys] = null;
     LB.at = count;
     pickSet(values);
     showBoxes();
@@ -7423,6 +7661,59 @@ $("boxesGravity").addEventListener("change", function () {
     const values = {};
     values[pairDests(Math.min(LB.at, pairsCount() - 1) + 1).gravity] = this.checked ? true : null;
     pickSet(values);
+    showBoxes();
+});
+
+// How the lights of pairs without gravity go over their way
+$("boxesPace").addEventListener("change", function () {
+    pickSet({ beats_pace: this.value });
+    showBoxes();
+});
+
+// A pull point for the pair touched last, after its others, and chosen:
+// halfway from the last of them (or from where most lights start) to
+// where most lights end
+$("boxesPullAdd").addEventListener("click", function () {
+
+    if (!boxesInEffect() || LB.drag || !LB.edit) {
+        return;
+    }
+
+    const at = Math.min(LB.at, LB.edit.length - 1);
+    const E = LB.edit[at];
+
+    if ((E.via || []).length >= 8) {
+        return;
+    }
+
+    const last = (E.via || []).length ? E.via[E.via.length - 1]
+        : [E.from[0] + E.from[2] * E.fromAt[0], E.from[1] + E.from[3] * E.fromAt[1]];
+    const x = (last[0] + E.to[0] + E.to[2] * E.toAt[0]) / 2;
+    const y = (last[1] + E.to[1] + E.to[3] * E.toAt[1]) / 2;
+    E.via = (E.via || []).concat([[Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y)), 1]]);
+    LB.pull = { pair: at, n: E.via.length - 1 };
+    boxesCommit();
+    showBoxes();
+});
+
+// The pull of the point chosen: the way follows the slider, the setting
+// when it is let go
+$("boxesPull").addEventListener("input", function () {
+
+    const pair = LB.edit && LB.pull ? LB.edit[LB.pull.pair] : null;
+
+    if (pair && pair.via && pair.via[LB.pull.n]) {
+        pair.via[LB.pull.n][2] = Number(this.value);
+        placeBoxes();
+    }
+});
+$("boxesPull").addEventListener("change", function () {
+    boxesCommit();
+    showBoxes();
+});
+
+$("boxesVary").addEventListener("change", function () {
+    pickSet({ beats_via_random: Number(this.value) });
     showBoxes();
 });
 
@@ -7458,12 +7749,13 @@ $("boxesRemove").addEventListener("click", function () {
 
         for (const what of Object.keys(d)) {
             values[d[what]] = !next ? null
-                : what === "kinds" || what === "gravity" || what === "ground" ? valueOf(next[what])
+                : PAIR_AS_IS.includes(what) ? valueOf(next[what])
                 : numbersOf(next[what], what.endsWith("At") ? 2 : 4).join(",");
         }
     }
 
     LB.at = Math.max(0, Math.min(LB.at, count - 2));
+    LB.pull = null;
     pickSet(values);
     showBoxes();
 });
@@ -7478,6 +7770,27 @@ $("boxesRemove").addEventListener("click", function () {
     const view = $("boxes");
 
     view.addEventListener("pointerdown", function (ev) {
+
+        // A pull point: chosen, and dragged where the way is to bend
+        if (ev.target.classList.contains("pullPoint") && ev.button === 0) {
+            ev.preventDefault();
+            const pair = Number(ev.target.dataset.pair);
+            LB.pull = { pair: pair, n: Number(ev.target.dataset.n) };
+            LB.drag = { kind: "pull", pair: pair, n: LB.pull.n, was: JSON.stringify(LB.edit) };
+
+            if (pair !== LB.at) {
+                LB.at = pair;
+                showBoxes();
+            } else {
+                showPull();
+                placeBoxes();
+            }
+
+            ev.target.setPointerCapture(ev.pointerId);
+
+            return;
+        }
+
         const el = ev.target.closest(".lightBox");
 
         if (!el || ev.button !== 0) {
@@ -7520,6 +7833,16 @@ $("boxesRemove").addEventListener("click", function () {
         }
 
         const r = $("monitor").getBoundingClientRect();
+
+        if (d.kind === "pull") {
+            const p = LB.edit[d.pair].via[d.n];
+            p[0] = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+            p[1] = Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height));
+            placeBoxes();
+
+            return;
+        }
+
         const dx = (ev.clientX - d.x) / r.width;
         const dy = (ev.clientY - d.y) / r.height;
         const b = LB.edit[d.pair][d.which];
@@ -7633,8 +7956,17 @@ $("boxesRemove").addEventListener("click", function () {
         });
     }
 
-    // A point back to its box's middle
+    // A point back to its box's middle; a pull point taken away
     view.addEventListener("dblclick", function (ev) {
+
+        if (ev.target.classList.contains("pullPoint")) {
+            const pair = LB.edit[Number(ev.target.dataset.pair)];
+            pair.via.splice(Number(ev.target.dataset.n), 1);
+            LB.pull = null;
+            boxesCommit();
+
+            return;
+        }
 
         if (ev.target.classList.contains("boxPoint")) {
             const el = ev.target.closest(".lightBox");

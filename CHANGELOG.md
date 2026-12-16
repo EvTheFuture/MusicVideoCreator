@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.155 (2026-12-16)
+
+- GUI, Light boxes row: Pace; Add pull point, which puts a point halfway from the pair's last
+  one to its end; the points dragged in the preview and double clicked to take them away; Pull
+  for the point chosen and Pull varies. The arrows in the preview follow the bent ways. Pull
+  points, keyframes and the pace are also in the settings pane under Where they start and go.
+  Pairs taken away, added or swapped keep, clear or turn round their points and keyframes.
+
 ## 0.9.154 (2026-12-16)
 
 - `--beats-pace`: how a light without gravity goes over its way between the boxes: as the depth
