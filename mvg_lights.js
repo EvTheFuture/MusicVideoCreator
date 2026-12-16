@@ -139,7 +139,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             // as far as each pulls this light: the point's pull, more or
             // less of it at random (--beats-via-random), from numbers of
             // its own so the rest is as without points
-            const bend = pair.via && pair.via.length ? lightBend(pair, beat, sx, sy, tx, ty) : null;
+            const bend = pair.via && pair.via.length ? lightBend(pair, beat, sec) : null;
 
             if (pair.gravity) {
 
@@ -257,8 +257,39 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 // the last it is there; without keys it is the box as it is set
 function keyedBox(box, keys, t, loop, from, ease) {
 
-    if (!keys || !keys.length) {
+    const out = keyedValues(keys, t, loop, from, ease);
+
+    if (!out) {
         return box;
+    }
+
+    out[2] = Math.max(0, out[2]);
+    out[3] = Math.max(0, out[3]);
+
+    return out;
+}
+
+// A pull point where it is at a moment: [x, y, pull] as it is set, or by
+// its keyframes ({keys: [[seconds, x, y, pull], ...]}), which go as the
+// boxes' do; its pull none less than 0
+function viaAt(point, t, loop, from, ease) {
+
+    if (Array.isArray(point)) {
+        return point;
+    }
+
+    const out = keyedValues(point.keys, t, loop, from, ease) || [0.5, 0.5, 0];
+    out[2] = Math.max(0, out[2]);
+
+    return out;
+}
+
+// The numbers keyframes have at a moment (each key [seconds, numbers...],
+// in time order), null where there are none to go by
+function keyedValues(keys, t, loop, from, ease) {
+
+    if (!keys || !keys.length) {
+        return null;
     }
 
     // Going round (--beats-keys-loop) from a time (--beats-keys-loop-from):
@@ -283,7 +314,7 @@ function keyedBox(box, keys, t, loop, from, ease) {
             });
 
             if (!keys.length) {
-                return box;
+                return null;
             }
         } else if (m === 1) {
             return round[0].slice(1);
@@ -322,12 +353,9 @@ function keyedBox(box, keys, t, loop, from, ease) {
     // Straight (--beats-keys-ease straight): at one pace from key to key
     if (ease === "straight") {
 
-        for (let k = 1; k <= 4; k++) {
+        for (let k = 1; k < a.length; k++) {
             out.push(a[k] + (b[k] - a[k]) * u);
         }
-
-        out[2] = Math.max(0, out[2]);
-        out[3] = Math.max(0, out[3]);
 
         return out;
     }
@@ -335,7 +363,7 @@ function keyedBox(box, keys, t, loop, from, ease) {
     // Smooth: the pace at a key that of the line between the keys either
     // side of it. Ease: still at every key, slowing into it and setting off
     // slowly from it
-    for (let k = 1; k <= 4; k++) {
+    for (let k = 1; k < a.length; k++) {
         const slope = function (j) {
             return ease === "ease" || j <= 0 || j >= n - 1 ? 0
                 : (keys[j + 1][k] - keys[j - 1][k]) / Math.max(1e-6, keys[j + 1][0] - keys[j - 1][0]);
@@ -348,20 +376,21 @@ function keyedBox(box, keys, t, loop, from, ease) {
                  + (u3 - u2) * m1);
     }
 
-    out[2] = Math.max(0, out[2]);
-    out[3] = Math.max(0, out[3]);
-
     return out;
 }
 
 // How much this light is pulled by each of its pair's points (--beats-via):
-// the point's own pull, times 1 more or less --beats-via-random at random
-function lightBend(pair, beat, sx, sy, tx, ty) {
+// the point's own pull, times 1 more or less --beats-via-random at random;
+// a point with keyframes where they have it now (sec), so the lights on
+// their way follow it
+function lightBend(pair, beat, sec) {
 
     const pick = rng(Math.round(beat.t * 1000) * 13 + 29 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
 
     return pair.via.map(function (point) {
-        return [point[0] * W, point[1] * H, point[2] * (1 + boxed.viaRandom * (2 * pick() - 1))];
+        const p = viaAt(point, sec, boxed.keysLoop, boxed.keysFrom, boxed.keysEase);
+
+        return [p[0] * W, p[1] * H, p[2] * (1 + boxed.viaRandom * (2 * pick() - 1))];
     });
 }
 

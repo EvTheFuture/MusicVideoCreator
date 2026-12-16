@@ -981,6 +981,11 @@ h1, h2, h3 {
     color: #d9c98a;
 }
 
+/* A pull point with keyframes: ringed in the end box's colour */
+.pullPoint.keyed {
+    box-shadow: 0 0 0 2px #e5a46a;
+}
+
 .pullPoint.chosen {
     outline: 2px solid #fff;
 }
@@ -7168,29 +7173,95 @@ function short3(n) {
     return String(Number(Number(n).toFixed(3)));
 }
 
-// A pair's pull points as their setting has them: [x, y, pull] each, in
-// parts of the frame, as mvg_drum.py reads them
+// A pair's pull points as their setting has them, as mvg_drum.py reads
+// them: [x, y, pull] each in parts of the frame, or for one that moves
+// {keys: [[seconds, x, y, pull], ...]} in time order
 function viaOf(dest) {
 
     const out = [];
+    const point = function (text) {
+        const nums = text.split(",").map(Number);
+
+        return (nums.length === 2 || nums.length === 3) && nums.every(isFinite)
+            ? [nums[0], nums[1], nums.length === 3 ? Math.max(0, Math.min(3, nums[2])) : 1] : null;
+    };
 
     for (const part of String(valueOf(dest) || "").replace(/\s/g, "").split(";")) {
-        const nums = part.split(",").map(Number);
 
-        if (part && (nums.length === 2 || nums.length === 3) && nums.every(isFinite)) {
-            out.push([nums[0], nums[1], nums.length === 3 ? Math.max(0, Math.min(3, nums[2])) : 1]);
+        if (!part) {
+            continue;
+        }
+
+        if (part.includes(":")) {
+            const keys = [];
+
+            for (const key of part.split("|")) {
+                const at = key.split(":");
+                const p = at.length === 2 && isFinite(Number(at[0])) ? point(at[1]) : null;
+
+                if (p) {
+                    keys.push([Math.max(0, Number(at[0]))].concat(p));
+                }
+            }
+
+            if (keys.length) {
+                out.push({ keys: keys.sort(function (a, b) {
+                    return a[0] - b[0];
+                }) });
+            }
+        } else if (point(part)) {
+            out.push(point(part));
         }
     }
 
     return out.slice(0, 8);
 }
 
-// Pull points as their setting: none is no setting
+// One pull point's numbers as the setting writes them
+function viaNums(p) {
+
+    return short3(p[0]) + "," + short3(p[1]) + (Math.abs(p[2] - 1) < 1e-9 ? "" : "," + short3(p[2]));
+}
+
+// Pull points as their setting, those with keyframes as them: none is no
+// setting
 function viaText(list) {
 
     return list.length ? list.map(function (p) {
-        return short3(p[0]) + "," + short3(p[1]) + (Math.abs(p[2] - 1) < 1e-9 ? "" : "," + short3(p[2]));
+        return Array.isArray(p) ? viaNums(p) : p.keys.map(function (k) {
+            return short3(k[0]) + ":" + viaNums(k.slice(1));
+        }).join("|");
     }).join(";") : null;
+}
+
+// A pair's pull points as the setting is to have them: where they are, or
+// their keyframes where they have any
+function viaEntries(pair) {
+
+    return (pair.via || []).map(function (p, n) {
+        const keys = pair.viaKeys ? pair.viaKeys[n] : null;
+
+        return keys && keys.length ? { keys: keys } : p;
+    });
+}
+
+// Every keyframe time of a pair: its boxes' and its pull points'
+function pairKeyTimes(pair) {
+
+    const out = [];
+
+    for (const k of (pair.fromKeys || []).concat(pair.toKeys || [])) {
+        out.push(k[0]);
+    }
+
+    for (const keys of pair.viaKeys || []) {
+
+        for (const k of keys || []) {
+            out.push(k[0]);
+        }
+    }
+
+    return out;
 }
 
 // A box's keyframes as their setting has them: [seconds, left, top, width,
@@ -7325,10 +7396,17 @@ function showBoxes() {
             const d = pairDests(n);
             const fromKeys = keysOf(d.fromKeys);
             const toKeys = keysOf(d.toKeys);
+            const via = viaOf(d.via);
             LB.edit.push({ from: keyedBox(numbersOf(d.from, 4), fromKeys, S.time, keysLoopNow(), keysFromNow(), valueOf("beats_keys_ease")),
                            fromAt: numbersOf(d.fromAt, 2),
                            to: keyedBox(numbersOf(d.to, 4), toKeys, S.time, keysLoopNow(), keysFromNow(), valueOf("beats_keys_ease")), toAt: numbersOf(d.toAt, 2),
-                           via: viaOf(d.via), fromKeys: fromKeys, toKeys: toKeys });
+                           via: via.map(function (p) {
+                               return Array.isArray(p) ? p.slice()
+                                   : viaAt(p, S.time, keysLoopNow(), keysFromNow(), valueOf("beats_keys_ease"));
+                           }),
+                           viaKeys: via.map(function (p) {
+                               return Array.isArray(p) ? null : p.keys;
+                           }), fromKeys: fromKeys, toKeys: toKeys });
         }
 
         // A box to take hold of for each, made when their number changes
@@ -7433,8 +7511,12 @@ function placePulls() {
         el.dataset.n = String(one[1]);
         el.style.left = one[2][0] * 100 + "%";
         el.style.top = one[2][1] * 100 + "%";
+        const keys = (LB.edit[one[0]].viaKeys || [])[one[1]] || [];
+        el.classList.toggle("keyed", keys.length > 0);
         el.title = "Pull point " + (one[1] + 1) + (LB.edit.length > 1 ? " of pair " + (one[0] + 1) : "")
-            + ", pull " + one[2][2] + ": the way bends towards it. Drag it; double click to take it away";
+            + ", pull " + Number(one[2][2].toFixed(2)) + (keys.length ? ", " + keys.length
+                + (keys.length === 1 ? " keyframe" : " keyframes") + (keyAt(keys, keyTime()) >= 0 ? ", one here" : "") : "")
+            + ": the way bends towards it. Drag it; double click to take it away; right click for its keyframes";
         el.classList.toggle("chosen", !!LB.pull && LB.pull.pair === one[0] && LB.pull.n === one[1]);
         el.classList.toggle("other", LB.edit.length > 1 && one[0] !== LB.at);
     });
@@ -7447,8 +7529,39 @@ function placePulls() {
 // first and last; without keys the box as it is set
 function keyedBox(box, keys, t, loop, from, ease) {
 
-    if (!keys || !keys.length) {
+    const out = keyedValues(keys, t, loop, from, ease);
+
+    if (!out) {
         return box;
+    }
+
+    out[2] = Math.max(0, out[2]);
+    out[3] = Math.max(0, out[3]);
+
+    return out;
+}
+
+// A pull point where it is at a moment: [x, y, pull] as it is set, or by
+// its keyframes ({keys: [[seconds, x, y, pull], ...]}), which go as the
+// boxes' do; its pull none less than 0
+function viaAt(point, t, loop, from, ease) {
+
+    if (Array.isArray(point)) {
+        return point;
+    }
+
+    const out = keyedValues(point.keys, t, loop, from, ease) || [0.5, 0.5, 0];
+    out[2] = Math.max(0, out[2]);
+
+    return out;
+}
+
+// The numbers keyframes have at a moment (each key [seconds, numbers...],
+// in time order), null where there are none to go by
+function keyedValues(keys, t, loop, from, ease) {
+
+    if (!keys || !keys.length) {
+        return null;
     }
 
     // Going round (--beats-keys-loop) from a time (--beats-keys-loop-from):
@@ -7473,7 +7586,7 @@ function keyedBox(box, keys, t, loop, from, ease) {
             });
 
             if (!keys.length) {
-                return box;
+                return null;
             }
         } else if (m === 1) {
             return round[0].slice(1);
@@ -7512,12 +7625,9 @@ function keyedBox(box, keys, t, loop, from, ease) {
     // Straight (--beats-keys-ease straight): at one pace from key to key
     if (ease === "straight") {
 
-        for (let k = 1; k <= 4; k++) {
+        for (let k = 1; k < a.length; k++) {
             out.push(a[k] + (b[k] - a[k]) * u);
         }
-
-        out[2] = Math.max(0, out[2]);
-        out[3] = Math.max(0, out[3]);
 
         return out;
     }
@@ -7525,7 +7635,7 @@ function keyedBox(box, keys, t, loop, from, ease) {
     // Smooth: the pace at a key that of the line between the keys either
     // side of it. Ease: still at every key, slowing into it and setting off
     // slowly from it
-    for (let k = 1; k <= 4; k++) {
+    for (let k = 1; k < a.length; k++) {
         const slope = function (j) {
             return ease === "ease" || j <= 0 || j >= n - 1 ? 0
                 : (keys[j + 1][k] - keys[j - 1][k]) / Math.max(1e-6, keys[j + 1][0] - keys[j - 1][0]);
@@ -7537,9 +7647,6 @@ function keyedBox(box, keys, t, loop, from, ease) {
         out.push((2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b[k]
                  + (u3 - u2) * m1);
     }
-
-    out[2] = Math.max(0, out[2]);
-    out[3] = Math.max(0, out[3]);
 
     return out;
 }
@@ -7651,10 +7758,7 @@ function allKeyTimes() {
     const out = [];
 
     for (const pair of LB.edit || []) {
-
-        for (const k of (pair.fromKeys || []).concat(pair.toKeys || [])) {
-            out.push(k[0]);
-        }
+        out.push.apply(out, pairKeyTimes(pair));
     }
 
     return out;
@@ -7740,12 +7844,12 @@ function showKeyList() {
     const pair = LB.edit && !$("boxesRow").hidden ? LB.edit[Math.min(LB.at, LB.edit.length - 1)] : null;
     const times = [];
 
-    for (const k of pair ? (pair.fromKeys || []).concat(pair.toKeys || []) : []) {
+    for (const kt of pair ? pairKeyTimes(pair) : []) {
 
         if (!times.some(function (t) {
-            return Math.abs(t - k[0]) < KEY_NEAR;
+            return Math.abs(t - kt) < KEY_NEAR;
         })) {
-            times.push(k[0]);
+            times.push(kt);
         }
     }
 
@@ -7890,6 +7994,11 @@ function keyChipMenu(t, x, y, from) {
             }
         }
 
+        values[d.via] = viaText(viaEntries(Object.assign({}, E, { viaKeys: (E.viaKeys || []).map(function (keys) {
+            return keys ? keys.filter(function (k) {
+                return Math.abs(k[0] - t) >= KEY_NEAR;
+            }) : keys;
+        }) })));
         pickSet(values);
         showBoxes();
     }, false, true);
@@ -7918,6 +8027,32 @@ function boxKeysSet(pair, which, keys) {
     showBoxes();
 }
 
+// A pull point's keyframe at this time where it has keyframes: where it is
+// now, as it is dragged or its pull changed
+function pullKeyHere(pair, n) {
+
+    const keys = pair.viaKeys ? pair.viaKeys[n] : null;
+
+    if (keys && keys.length) {
+        keySet(keys, keyTime(), pair.via[n].slice());
+    }
+}
+
+// A pull point's keyframes written as the pair's setting; none left, the
+// point is where it is now
+function pullKeysSet(pair, n, keys) {
+
+    const E = LB.edit[pair];
+    const viaKeys = (E.viaKeys || E.via.map(function () {
+        return null;
+    })).slice();
+    viaKeys[n] = keys;
+    const values = {};
+    values[pairDests(pair + 1).via] = viaText(viaEntries(Object.assign({}, E, { viaKeys: viaKeys })));
+    pickSet(values);
+    showBoxes();
+}
+
 // The menu of a light box, at the pointer, through the song menu's window:
 // its keyframes, to add and take away and to go between, and the round
 // they go
@@ -7929,7 +8064,44 @@ function boxMenu(pair, which, x, y, from) {
     }
 
     const E = LB.edit[pair];
-    const keys = (E[which + "Keys"] || []).slice();
+    keyMenu({ name: (which === "from" ? "Start box" : "End box") + (LB.edit.length > 1 ? " of pair " + (pair + 1) : ""),
+              keys: (E[which + "Keys"] || []).slice(), now: E[which],
+              save: function (keys) {
+                  boxKeysSet(pair, which, keys);
+              } }, x, y, from);
+}
+
+// The menu of a pull point: its keyframes, as a box's, and taking it away
+function pullMenu(pair, n, x, y, from) {
+
+    if (pair !== LB.at) {
+        LB.at = pair;
+        showBoxes();
+    }
+
+    LB.pull = { pair: pair, n: n };
+    showPull();
+    placeBoxes();
+    const E = LB.edit[pair];
+    keyMenu({ name: "Pull point " + (n + 1) + (LB.edit.length > 1 ? " of pair " + (pair + 1) : ""),
+              keys: ((E.viaKeys || [])[n] || []).slice(), now: E.via[n],
+              save: function (keys) {
+                  pullKeysSet(pair, n, keys);
+              },
+              more: [["Remove this pull point", function () {
+                  E.via.splice(n, 1);
+                  (E.viaKeys || []).splice(n, 1);
+                  LB.pull = null;
+                  boxesCommit();
+                  showBoxes();
+              }]] }, x, y, from);
+}
+
+// The menu of something with keyframes (what: its name, keys, where it is
+// now, how its keyframes are saved, and things more to do with it)
+function keyMenu(what, x, y, from) {
+
+    const keys = what.keys;
     const now = keyTime();
     const here = keyAt(keys, now);
     const loop = keysLoopNow();
@@ -7970,21 +8142,19 @@ function boxMenu(pair, which, x, y, from) {
     });
     const previous = before.length ? before[before.length - 1] : null;
     const next = after.length ? after[0] : null;
-    const name = (which === "from" ? "Start box" : "End box") + (LB.edit.length > 1 ? " of pair " + (pair + 1) : "");
-
-    menu.append(h("header", null, h("b", { text: name }),
+    menu.append(h("header", null, h("b", { text: what.name }),
         h("span", { text: !keys.length ? "No keyframes: it stays where it is"
             : keys.length + (keys.length === 1 ? " keyframe" : " keyframes") + (here >= 0 ? ", one at " : ", none at ")
               + keyClock(now) + (loop > 0 ? " of a " + clock(loop, 1) + " round"
                                      + (keysFromNow() > 0 ? " from " + keyClock(keysFromNow()) : "") : "") })));
 
     item("Add keyframe here", function () {
-        keySet(keys, now, E[which].slice());
-        boxKeysSet(pair, which, keys);
+        keySet(keys, now, what.now.slice());
+        what.save(keys);
     }, here >= 0);
     item("Remove keyframe here", function () {
         keys.splice(here, 1);
-        boxKeysSet(pair, which, keys);
+        what.save(keys);
     }, here < 0);
     gap();
     item("Go to previous keyframe", function () {
@@ -8030,8 +8200,12 @@ function boxMenu(pair, which, x, y, from) {
     }, !way || way === "0");
     gap();
     item("Remove all of its keyframes", function () {
-        boxKeysSet(pair, which, []);
+        what.save([]);
     }, !keys.length, true);
+
+    for (const [text, run] of what.more || []) {
+        item(text, run, false, true);
+    }
 
     menu.hidden = false;
     const box = menu.getBoundingClientRect();
@@ -8062,6 +8236,14 @@ function followKeys(at) {
                 any = true;
             }
         }
+
+        (pair.viaKeys || []).forEach(function (keys, n) {
+
+            if (keys && keys.length) {
+                pair.via[n] = viaAt({ keys: keys }, t, keysLoopNow(), keysFromNow(), valueOf("beats_keys_ease"));
+                any = true;
+            }
+        });
     }
 
     if (!any) {
@@ -8077,9 +8259,7 @@ function followKeys(at) {
         showKeyList();
     } else {
         const pair = LB.edit[Math.min(LB.at, LB.edit.length - 1)];
-        const times = (pair.fromKeys || []).concat(pair.toKeys || []).map(function (k) {
-            return k[0];
-        });
+        const times = pairKeyTimes(pair);
 
         if (activeKey(times, t) !== LB.active) {
             LB.at_time = t;
@@ -8344,7 +8524,7 @@ function boxesCommit() {
         const d = pairDests(i + 1);
         values[d.fromAt] = text(pair.fromAt);
         values[d.toAt] = text(pair.toAt);
-        values[d.via] = viaText(pair.via || []);
+        values[d.via] = viaText(viaEntries(pair));
 
         // A box with keyframes is where they have it, not where its own
         // setting has it: that is kept for when they are taken away
@@ -8443,7 +8623,7 @@ $("boxesKeys").addEventListener("change", async function () {
         values[d.fromKeys] = keysText([[keyTime()].concat(E.from)]);
         values[d.toKeys] = keysText([[keyTime()].concat(E.to)]);
     } else {
-        const count = (E.fromKeys || []).length + (E.toKeys || []).length;
+        const count = pairKeyTimes(E).length;
 
         if (count > 1 && !await ask("Take away the keyframes?",
                                     count + " keyframes of " + (LB.edit.length > 1 ? "pair " + (at + 1) : "the light boxes")
@@ -8457,6 +8637,9 @@ $("boxesKeys").addEventListener("change", async function () {
         values[d.toKeys] = null;
         values[d.from] = E.from.map(short3).join(",");
         values[d.to] = E.to.map(short3).join(",");
+        values[d.via] = viaText((E.via || []).map(function (p) {
+            return p.slice();
+        }));
     }
 
     pickSet(values);
@@ -8485,6 +8668,15 @@ $("boxesKeyRemove").addEventListener("click", function () {
         }
     }
 
+    // A pull point's too, it too keeping its last
+    const E = LB.edit[at];
+    values[d.via] = viaText(viaEntries(Object.assign({}, E, { viaKeys: (E.viaKeys || []).map(function (keys) {
+        const k = keys ? keyAt(keys, keyTime()) : -1;
+
+        return k >= 0 && keys.length > 1 ? keys.filter(function (x, i) {
+            return i !== k;
+        }) : keys;
+    }) })));
     pickSet(values);
     showBoxes();
 });
@@ -8558,6 +8750,7 @@ $("boxesPull").addEventListener("input", function () {
 
     if (pair && pair.via && pair.via[LB.pull.n]) {
         pair.via[LB.pull.n][2] = Number(this.value);
+        pullKeyHere(pair, LB.pull.n);
         placeBoxes();
     }
 });
@@ -8696,6 +8889,7 @@ $("boxesRemove").addEventListener("click", function () {
             const p = LB.edit[d.pair].via[d.n];
             p[0] = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
             p[1] = Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height));
+            pullKeyHere(LB.edit[d.pair], d.n);
             placeBoxes();
 
             return;
@@ -8821,8 +9015,16 @@ $("boxesRemove").addEventListener("click", function () {
         });
     }
 
-    // A box's menu: its keyframes
+    // A box's menu, or a pull point's: its keyframes
     view.addEventListener("contextmenu", function (ev) {
+
+        if (ev.target.classList.contains("pullPoint") && !LB.drag) {
+            ev.preventDefault();
+            pullMenu(Number(ev.target.dataset.pair), Number(ev.target.dataset.n), ev.clientX, ev.clientY, ev.target);
+
+            return;
+        }
+
         const el = ev.target.closest(".lightBox");
 
         if (!el || LB.drag) {
@@ -8839,6 +9041,7 @@ $("boxesRemove").addEventListener("click", function () {
         if (ev.target.classList.contains("pullPoint")) {
             const pair = LB.edit[Number(ev.target.dataset.pair)];
             pair.via.splice(Number(ev.target.dataset.n), 1);
+            (pair.viaKeys || []).splice(Number(ev.target.dataset.n), 1);
             LB.pull = null;
             boxesCommit();
 

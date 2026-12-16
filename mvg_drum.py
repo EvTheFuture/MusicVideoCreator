@@ -1750,7 +1750,23 @@ def via_points(text):
     """--beats-via: points the lights' way bends towards on its way to the
     end box, none or several, semicolon separated, each X,Y in parts of
     the frame with how strongly it pulls after them, X,Y,PULL (1 unless
-    said: the way goes through it; 0.5 halfway there; up to 3)."""
+    said: the way goes through it; 0.5 halfway there; up to 3). A point
+    that moves: its keyframes, SECONDS:X,Y[,PULL] separated by |, which go
+    as the boxes' keyframes do (--beats-keys-ease, --beats-keys-loop)."""
+
+    def one(part):
+        try:
+            nums = [float(v) for v in part.split(",")]
+        except ValueError:
+            nums = []
+
+        if len(nums) not in (2, 3):
+            raise argparse.ArgumentTypeError("%r: use X,Y or X,Y,PULL in parts of the frame, points separated by "
+                                             "semicolons, like 0.5,0.2;0.7,0.4,0.6, a moving one as keyframes "
+                                             "SECONDS:X,Y[,PULL] separated by |, like 0:0.5,0.2|8:0.6,0.4" % part)
+
+        return [max(-2.0, min(3.0, nums[0])), max(-2.0, min(3.0, nums[1])),
+                max(0.0, min(3.0, nums[2] if len(nums) == 3 else 1.0))]
 
     points = []
 
@@ -1759,17 +1775,30 @@ def via_points(text):
         if part in ("", "none"):
             continue
 
-        try:
-            nums = [float(v) for v in part.split(",")]
-        except ValueError:
-            nums = []
+        # A point with keyframes: kept in time order, as the boxes' are
+        if ":" in part:
+            keys = []
 
-        if len(nums) not in (2, 3):
-            raise argparse.ArgumentTypeError("%r: use X,Y or X,Y,PULL in parts of the frame, points separated by "
-                                             "semicolons, like 0.5,0.2;0.7,0.4,0.6" % part)
+            for key in part.split("|"):
 
-        points.append([max(-2.0, min(3.0, nums[0])), max(-2.0, min(3.0, nums[1])),
-                       max(0.0, min(3.0, nums[2] if len(nums) == 3 else 1.0))])
+                if not key:
+                    continue
+
+                at, _, rest = key.partition(":")
+
+                try:
+                    sec = max(0.0, float(at))
+                except ValueError:
+                    raise argparse.ArgumentTypeError("%r: a keyframe of a pull point is SECONDS:X,Y[,PULL]" % key)
+
+                keys.append([sec] + one(rest))
+
+            if keys:
+                points.append({"keys": sorted(keys, key=lambda k: k[0])})
+
+            continue
+
+        points.append(one(part))
 
     return points[:8]
 
@@ -4167,7 +4196,9 @@ def build_parser():
                         "parts of the frame, or X,Y,PULL with how strongly (1, the default, through the point; "
                         "0.5 halfway; up to 3), several separated by semicolons, in the order the lights pass "
                         "them, like 0.5,0.2;0.7,0.4,0.6. A smooth way through them, each light's a little "
-                        "other by --beats-via-random")
+                        "other by --beats-via-random. A point that moves is given by its keyframes, "
+                        "SECONDS:X,Y[,PULL] separated by |, like 0.5,0.2;0:0.7,0.4|12:0.6,0.1,0.5: it goes "
+                        "between them as the boxes go between theirs, and the lights on their way follow it")
     p.add_argument("--beats-from-keys", type=box_keys, default=[], metavar="KEYS",
                    help="the first pair's start box moving through the song: where it is at moments of it, "
                         "SECONDS:L,T,W,H, several separated by semicolons, like 0:0.05,0.6,0.3,0.3;"

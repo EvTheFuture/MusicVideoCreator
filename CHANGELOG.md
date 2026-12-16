@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.162 (2026-12-16)
+
+- Pull points can move, each with keyframes of its own: in `--beats-via` a point is
+  `SECONDS:X,Y[,PULL]` keyframes separated by `|`. They go as the boxes' keyframes do (easing,
+  going round) and the lights on their way follow the point.
+- GUI: right click a pull point for its keyframes (the same menu as a box's, with Remove this
+  pull point). A point with keyframes is ringed; dragging it or changing its pull then sets its
+  keyframe at the time shown. Its keyframes are in the pair's keyframe list, and Remove keyframe,
+  the list's menu and turning Keyframes off take them too (a point stays where it is).
+
 ## 0.9.161 (2026-12-16)
 
 - `--beats-keys-ease smooth|ease|straight`: how the light boxes go between keyframes: on a curve
