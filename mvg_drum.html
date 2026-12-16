@@ -3772,6 +3772,32 @@ function specColor(u) {
     });
 }
 
+// The wave's own colours where they are given (--wave-color, and
+// --wave-color-2 for the two ends of its line), in the gradient's place:
+// the first in the middle, under the line and for the part played, the
+// second at the ends. One alone: the wave all in it. The second alone:
+// the gradient's first colour in the middle
+const waveStops = CFG.waveColor || CFG.waveColor2 ? (function () {
+
+    const one = CFG.waveColor || specStops[0];
+    const two = CFG.waveColor2 || one;
+
+    return [one, one.map(function (v, n) {
+        return Math.round((v + two[n]) / 2);
+    }), two];
+})() : specStops;
+
+function waveColor(u) {
+
+    const x = Math.max(0, Math.min(1, u)) * (waveStops.length - 1);
+    const i = Math.min(waveStops.length - 2, Math.floor(x));
+    const f = x - i;
+
+    return waveStops[i].map(function (v, n) {
+        return Math.round(v + (waveStops[i + 1][n] - v) * f);
+    });
+}
+
 function barHeight(v) {
 
     return Math.pow(v, 1.25);
@@ -4324,13 +4350,13 @@ function drawWave() {
     const pts = wavePoints(level, scale);
     const across = sg.createLinearGradient(0, 0, spec.width, 0);
 
-    across.addColorStop(0, rgba(specColor(1), 1));
-    across.addColorStop(0.5, rgba(specColor(0), 1));
-    across.addColorStop(1, rgba(specColor(1), 1));
+    across.addColorStop(0, rgba(waveColor(1), 1));
+    across.addColorStop(0.5, rgba(waveColor(0), 1));
+    across.addColorStop(1, rgba(waveColor(1), 1));
 
     const fill = sg.createLinearGradient(0, specBase - scale, 0, spec.height);
-    fill.addColorStop(0, rgba(specColor(0.3), 0.42));
-    fill.addColorStop(1, rgba(specColor(0), 0.02));
+    fill.addColorStop(0, rgba(waveColor(0.3), 0.42));
+    fill.addColorStop(1, rgba(waveColor(0), 0.02));
 
     sg.beginPath();
     sg.moveTo(0, spec.height);
@@ -4348,7 +4374,7 @@ function drawWave() {
     // stands, cut by the wave like the fill, or has a height of its own
     if (CFG.waveProgress > 0 && CFG.total > 0) {
         const x = Math.max(0, Math.min(1, vnow / 1000 / CFG.total)) * spec.width;
-        const tint = lighter(specColor(0.3), 0.55);
+        const tint = lighter(waveColor(0.3), 0.55);
         const played = sg.createLinearGradient(0, specBase - scale, 0, spec.height);
         played.addColorStop(0, rgba(tint, CFG.waveProgress));
         played.addColorStop(1, rgba(tint, CFG.waveProgress * 0.45));

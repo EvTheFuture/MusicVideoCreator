@@ -3213,6 +3213,12 @@ def build_parser():
     p.add_argument("--wave-head-color", type=colour, default="auto", metavar="COLOUR",
                    help="colour of that line as #rrggbb or #rgb (default auto: a light tint of the wave's "
                         "colours)")
+    p.add_argument("--wave-color", type=colour, default=None, metavar="#rrggbb",
+                   help="the wave's colour: its line, the filling under it and the part played (default: three "
+                        "colours next to each other, made from the cover's strongest one)")
+    p.add_argument("--wave-color-2", type=colour, default=None, metavar="#rrggbb",
+                   help="a second colour for the wave's line, at its two ends, running into --wave-color in the "
+                        "middle (default: the line all in --wave-color)")
     p.add_argument("--spectrum-color", choices=["edge", "background", "gradient"], default="edge",
                    help="edge: ring and bars in the colours of the cover's edge where they leave it, an "
                         "extension of the artwork (default); background: in the colours of the background "
@@ -4244,6 +4250,7 @@ def main(argv=None):
         "coverShadow": {"darkness": max(0.0, min(1.0, opts.cover_shadow)),
                         "size": max(0.0, opts.cover_shadow_size), "y": opts.cover_shadow_y},
         "bgOpacity": max(0.0, min(1.0, opts.background_opacity)), "bgColor": opts.background_color or [0, 0, 0],
+        "waveColor": opts.wave_color, "waveColor2": opts.wave_color_2,
         "waveHead": {"width": 0.0 if opts.no_wave_head else max(0.0, opts.wave_head_width),
                      "opacity": None if opts.wave_head_opacity is None else max(0.0, min(1.0, opts.wave_head_opacity)),
                      "height": None if opts.wave_head_height is None else max(0.0, opts.wave_head_height),
