@@ -3813,9 +3813,9 @@ waveLayer.c.style.opacity = waveAlpha;
 // and the bars then read as the artwork carried on outwards
 let edge = CFG.edge;
 
-function edgeColour(x, y) {
+function edgeColour(x, y, from) {
 
-    const e = edge;
+    const e = from || edge;
     const n = e.top.length;
     const at = function (list, f) {
         const v = Math.max(0, Math.min(n - 1, f * (n - 1)));
@@ -3851,12 +3851,17 @@ const edgeColours = CFG.specColor === "edge" || backColours;
 const BACK_EDGE = 96;
 let backEdgePad = null;
 
+// Those colours, in the layout of the cover's edge colours: for the ring
+// and the bars alone. The cover's own stay what they are for the rest
+// (a glow in the cover's colours)
+let ringEdge = null;
+
 function backEdge() {
 
     // The background's picture as it is shown now: frame sized or not, it
     // fills the frame
     if (!bg.naturalWidth || !bg.naturalHeight) {
-        return edge;
+        return null;
     }
 
     if (!backEdgePad) {
@@ -3915,6 +3920,28 @@ function vivid(c) {
 
     const hsl = toHsl(c);
     const sat = Math.min(1, hsl[1] * 1.5 + 0.15);
+    const lit = Math.max(0.45, Math.min(0.66, hsl[2] * 1.1));
+
+    return fromHsl(hsl[0], sat, lit);
+}
+
+// The same for a colour of the background, which is often next to black
+// or grey where the cover's edge seldom is: only as much colour as there
+// is in it. A dark colour's hue is a matter of a few levels between its
+// channels, which HSL calls well saturated; made vivid as it stands, a
+// black background gave a ring in strong colours that are nowhere in the
+// picture. So by the spread between the channels: under 5 levels of 255
+// no colour at all (a grey bar), from 30 on all of it
+function tint(c) {
+
+    if (!backColours) {
+        return vivid(c);
+    }
+
+    const hsl = toHsl(c);
+    const spread = (Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2])) / 255;
+    const sure = Math.max(0, Math.min(1, (spread - 0.02) / 0.1));
+    const sat = Math.min(1, hsl[1] * 1.5 + 0.15) * sure;
     const lit = Math.max(0.45, Math.min(0.66, hsl[2] * 1.1));
 
     return fromHsl(hsl[0], sat, lit);
@@ -4221,7 +4248,7 @@ function drawBars() {
     sg.globalCompositeOperation = "lighter";
 
     for (let b = 0; b < BANDS; b++) {
-        const c = edgeColours ? vivid(edgeColour(coverX + (b + 0.5) * slot, coverY + coverH + 1)) : specColor(b / (BANDS - 1));
+        const c = edgeColours ? tint(edgeColour(coverX + (b + 0.5) * slot, coverY + coverH + 1, ringEdge)) : specColor(b / (BANDS - 1));
         const h = Math.max(3, barHeight(level[b]) * top);
         const x = b * slot + (slot - bw) / 2;
         const r = bw / 2;
@@ -4456,7 +4483,7 @@ if (hasRing) {
 function ringTint() {
 
     for (let i = 0; i < ring.length; i++) {
-        ringColours[i] = vivid(edgeColour(ring[i][0], ring[i][1]));
+        ringColours[i] = tint(edgeColour(ring[i][0], ring[i][1], ringEdge));
     }
 }
 
@@ -4831,14 +4858,14 @@ async function showLoop(ms) {
         await Promise.all(waits);
     }
 
-    if (turned && loopEdges && !backColours) {
+    if (turned && loopEdges) {
         edge = loopEdge(i);
         ringTint();
     }
 
     // The background's colours round the cover, of the picture now shown
     if (backColours && backTurned) {
-        edge = backEdge();
+        ringEdge = backEdge();
         ringTint();
     }
 
@@ -6574,7 +6601,7 @@ window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), ima
 
     // The pictures are there: the background's colours round the cover
     if (backColours) {
-        edge = backEdge();
+        ringEdge = backEdge();
         ringTint();
     }
 

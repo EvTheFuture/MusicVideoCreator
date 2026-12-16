@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.134 (2026-12-16)
+
+- `--spectrum-color background`: a black or grey background no longer gives a ring in strong
+  colours that are nowhere in the picture (green under a night sky). A dark colour's hue hangs on
+  a few levels between its channels, and making it vivid blew that up. The ring now gets only as
+  much colour as the background has there: grey bars over black, full colour where it has some.
+- The same choice also coloured the glow round the cover (`--glow-colors cover`) by the
+  background. The glow is in the cover's colours again, whatever the ring's are.
+
 ## 0.9.133 (2026-12-16)
 
 - `--spectrum-color background`: the ring and the bars in the colours of the background where it
