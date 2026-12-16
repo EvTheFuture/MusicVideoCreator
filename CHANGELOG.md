@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.168 (2026-12-17)
+
+- Fix: a box with the title (the dark area behind it, `--title-shade` too) came in only when the
+  title card's sliding title had landed, all at once. It now comes in with the rest of the
+  layout as the title card goes.
+
 ## 0.9.167 (2026-12-17)
 
 - `--vignette` with `--vignette-size`, `--vignette-soft`, `--vignette-round`, `--vignette-color`

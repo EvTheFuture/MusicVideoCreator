@@ -2915,10 +2915,11 @@ function fitTitle() {
 // to 1), and clear towards each side it fades out to. One that follows
 // the title (and --title-shade, which is such a box) is as large as the
 // title and the by-line need, times its w and h, about their middle, and
-// moved by its x and y; it is in the title's place, under its text, and
-// comes in with it. One in the frame has its own place and size, px at
-// 1080p, over the background (layer back) or over the cover and the
-// spectrum (front), and comes in with the layout. A blur of the page's
+// moved by its x and y; it is in the title's place, under its text. One in
+// the frame has its own place and size, px at 1080p, over the background
+// (layer back) or over the cover and the spectrum (front). Either comes in
+// with the layout as the title card goes, not with the title's text, which
+// takes over from the sliding one only once that has landed A blur of the page's
 // would be worked out again for every frame; these cost a frame nothing
 const boxEls = [];
 const boxAt = [];
@@ -6463,9 +6464,6 @@ window.frame = async function (ms) {
         intro.style.opacity = sec >= CFG.intro ? "0" : "1";
         titleEl.style.opacity = hand.toFixed(3);
         artistEl.style.opacity = (0.9 * hand).toFixed(3);
-        for (const el of titleBoxes) {
-            el.style.opacity = hand.toFixed(3);
-        }
 
         if (!mainParts.length) {
             mainParts.push(fx, waveLayer.c, barsLayer.c, barsShadow, cover, panel, timeEl);
