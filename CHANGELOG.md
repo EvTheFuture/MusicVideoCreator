@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.136 (2026-12-16)
+
+- GUI: the window of "Choose the part shown" is as wide as the browser's window lets it be, and
+  what comes of the choice gets the room: about 1170 px wide in a 1920 px window, where it had
+  under 600. The picture to choose in keeps about a third.
+
 ## 0.9.135 (2026-12-16)
 
 - GUI: "Choose the part shown" shows what comes of the choice in its own window, beside the

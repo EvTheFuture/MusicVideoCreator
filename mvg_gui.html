@@ -1695,8 +1695,12 @@ dialog p {
     margin: 18px 0 0;
 }
 
+/* As wide as the window lets it be: the picture needs little room to be
+   steered by, what comes of it is looked at closely and gets the rest */
 #pickDialog {
     text-align: center;
+    width: min(1900px, 96vw);
+    max-width: none;
 }
 
 #pickDialog header, #pickDialog p {
@@ -1715,10 +1719,12 @@ dialog p {
     margin-bottom: 12px;
 }
 
+/* (no wider than its height has room for: --pick-shape is its width by
+   its height, set with the shape when the window opens) */
 #pickResult {
     position: relative;
-    flex: 1 1 380px;
-    max-width: 640px;
+    flex: 1 1 480px;
+    max-width: calc((94vh - 250px) * var(--pick-shape, 1.7778));
     margin: 0;
     line-height: 0;
     background: #000;
@@ -1760,7 +1766,7 @@ dialog p {
     position: relative;
     display: inline-block;
     flex: 0 1 auto;
-    max-width: min(100%, 600px);
+    max-width: min(100%, max(480px, 32vw));
     line-height: 0;
     background: #000;
     border-radius: var(--radius);
@@ -11291,7 +11297,10 @@ function openPicker(mode) {
     // What comes of it has the frame's shape, and starts empty: no
     // picture of another song or of another of the three
     const size = String(mode === "poster" ? "1280x720" : S.settings.size || "1920x1080").split("x");
-    $("pickResult").style.aspectRatio = (parseInt(size[0], 10) || 16) + " / " + (parseInt(size[1], 10) || 9);
+    const wide = parseInt(size[0], 10) || 16;
+    const tall = parseInt(size[1], 10) || 9;
+    $("pickResult").style.aspectRatio = wide + " / " + tall;
+    $("pickResult").style.setProperty("--pick-shape", String(wide / tall));
     $("pickShot").removeAttribute("src");
     pickLook.shown = "";
     pickSaid("Drawing", true);
