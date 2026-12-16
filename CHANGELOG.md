@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.164 (2026-12-17)
+
+- GUI: Shift with the left or right arrow goes to the light boxes' keyframe before or after (the
+  pair touched last, its pull points' too, through every round where they go round). The arrows
+  alone still move half a second.
+
 ## 0.9.163 (2026-12-17)
 
 - A pull point's own spread: a fourth number in `--beats-via` (`X,Y,PULL,SPREAD`, in keyframes

@@ -3118,7 +3118,7 @@ dialog p {
                         <option value="ease">Easing into and out of each</option>
                         <option value="straight">Straight</option>
                     </select></label>
-                    <span id="boxesKeyList" class="keyList" hidden title="The keyframes of the pair touched last, by time: click one to go there."></span>
+                    <span id="boxesKeyList" class="keyList" hidden title="The keyframes of the pair touched last, by time: click one to go there. Shift and the left or right arrow go to the one before or after"></span>
                     <label id="boxesLoopLabel" hidden title="The keyframes of every pair going round: after the round's end they start over, from the last keyframe on to the first as smoothly as between the others. With the video: a round as long as the background video's (its crossfade and pingpong counted), so the boxes keep to what the video shows. Keyframes are then at times within the first round. Right click a box for its keyframes">Go round <select class="field" id="boxesLoop">
                         <option value="">No</option>
                         <option value="video">With the video</option>
@@ -14695,6 +14695,32 @@ document.addEventListener("keydown", function (ev) {
         if (key === "z" || key === "y") {
             ev.preventDefault();
             undoStep(key === "y" || ev.shiftKey ? 1 : -1);
+
+            return;
+        }
+    }
+
+    // Shift with the left and right arrows: to the keyframe before or after
+    // of the light boxes' pair touched last (its boxes' and its pull
+    // points'), through every round where they go round
+    if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") && ev.shiftKey && S.song && !typing && !ev.ctrlKey
+        && !ev.metaKey && !ev.altKey && !(tag === "INPUT" && ["range", "radio"].includes(ev.target.type))
+        && !ev.target.isContentEditable && !document.querySelector("dialog[open]") && LB.edit && !$("boxes").hidden) {
+        const pair = LB.edit[Math.min(LB.at, LB.edit.length - 1)];
+        const passings = keyPassings(pairKeyTimes(pair));
+        const now = S.playing ? $("player").currentTime : S.time;
+        const go = ev.key === "ArrowLeft" ? passings.filter(function (t) {
+            return t < now - KEY_NEAR;
+        }).pop() : passings.find(function (t) {
+            return t > now + KEY_NEAR;
+        });
+
+        if (passings.length) {
+            ev.preventDefault();
+
+            if (go !== undefined) {
+                seek(go);
+            }
 
             return;
         }
