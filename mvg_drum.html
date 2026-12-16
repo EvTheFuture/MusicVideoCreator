@@ -6858,6 +6858,10 @@ window.lightsLayout = function () {
 
     out.scales = { title: CFG.titleScale, artist: CFG.artistScale };
 
+    // How long a round of the light boxes' keyframes takes, as worked out
+    // here (one round of the video, for --beats-keys-loop video)
+    out.keysLoop = boxed ? boxed.keysLoop || 0 : 0;
+
     // The bars under the cover, with their width and height as they are set
     if (hasBars) {
         const b = barsLayer.c.getBoundingClientRect();

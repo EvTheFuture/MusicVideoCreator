@@ -947,6 +947,15 @@ h1, h2, h3 {
     cursor: pointer;
 }
 
+.keyList button.past {
+    opacity: 0.45;
+    text-decoration: line-through;
+}
+
+#boxesLoopSec {
+    width: 70px;
+}
+
 .keyList button.now {
     border-color: #d9c98a;
     color: #d9c98a;
@@ -3065,6 +3074,11 @@ dialog p {
                     <span class="barRule"></span>
                     <label id="boxesKeysLabel" hidden title="The boxes of the pair touched last moving through the song: while on, dragging a box sets where it is at the time the preview is at (a keyframe), and between keyframes it goes there smoothly. Turned on, each box gets a keyframe of where it is now; turned off, all of the pair's keyframes go"><input type="checkbox" id="boxesKeys"> <span id="boxesKeysName">Keyframes</span></label>
                     <span id="boxesKeyList" class="keyList" hidden title="The keyframes of the pair touched last, by time: click one to go there"></span>
+                    <label id="boxesLoopLabel" hidden title="The keyframes of every pair going round: after the round's end they start over, from the last keyframe on to the first as smoothly as between the others. With the video: a round as long as the background video's (its crossfade and pingpong counted), so the boxes keep to what the video shows. Keyframes are then at times within the first round.">Go round <select class="field" id="boxesLoop">
+                        <option value="">No</option>
+                        <option value="video">With the video</option>
+                        <option value="time">Every</option>
+                    </select> <input class="field" type="number" id="boxesLoopSec" min="0.5" step="0.5" hidden aria-label="Seconds a round takes"> <span id="boxesLoopNote" class="dim"></span></label>
                     <button class="btn" type="button" id="boxesKeyRemove" hidden title="Takes away the keyframes of the pair touched last at the time the preview is at. A box keeps its last one: it stays there">Remove keyframe</button>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="boxesPullAdd" hidden title="A point the way of the pair touched last bends towards, put in the middle of its way: drag it where the lights are to go by. Several are passed in the order they were added. Double click a point to take it away">Add pull point</button>
@@ -7051,6 +7065,12 @@ async function preview() {
             live.layout = null;
         }
 
+        // A round of the keyframes as long as the video's is known now
+        if (!$("boxesRow").hidden) {
+            showKeysLoop();
+            followKeys();
+        }
+
         if (!live.data || !live.data.track) {
             liveAsk();
         }
@@ -7245,6 +7265,14 @@ function showBoxes() {
     $("boxesKeysLabel").hidden = !on;
     $("boxesKeysName").textContent = count > 1 ? "Keyframes, pair " + (LB.at + 1) : "Keyframes";
     $("boxesKeys").checked = keyed;
+    let anyKeys = false;
+
+    for (let n = 1; n <= count; n++) {
+        anyKeys = anyKeys || keysOf(pairDests(n).fromKeys).length + keysOf(pairDests(n).toKeys).length > 0;
+    }
+
+    $("boxesLoopLabel").hidden = !on || !anyKeys;
+    showKeysLoop();
     showKeyList();
     $("boxesPace").value = valueOf("beats_pace") || "depth";
     $("boxesPullAdd").hidden = !on || viaOf(pairDests(LB.at + 1).via).length >= 8;
@@ -7270,8 +7298,9 @@ function showBoxes() {
             const d = pairDests(n);
             const fromKeys = keysOf(d.fromKeys);
             const toKeys = keysOf(d.toKeys);
-            LB.edit.push({ from: keyedBox(numbersOf(d.from, 4), fromKeys, S.time), fromAt: numbersOf(d.fromAt, 2),
-                           to: keyedBox(numbersOf(d.to, 4), toKeys, S.time), toAt: numbersOf(d.toAt, 2),
+            LB.edit.push({ from: keyedBox(numbersOf(d.from, 4), fromKeys, S.time, keysLoopNow()),
+                           fromAt: numbersOf(d.fromAt, 2),
+                           to: keyedBox(numbersOf(d.to, 4), toKeys, S.time, keysLoopNow()), toAt: numbersOf(d.toAt, 2),
                            via: viaOf(d.via), fromKeys: fromKeys, toKeys: toKeys });
         }
 
@@ -7311,7 +7340,7 @@ function placeBoxes() {
         name.textContent = (!several ? (el.dataset.box === "from" ? "Lights start" : "Lights end")
             : (el.dataset.box === "from" ? "Start " : "End ") + (pair + 1)
               + (kinds.length && kinds.length < 3 ? ": " + kinds.join(", ") : ""))
-            + (!keys.length ? "" : keyAt(keys, S.time) >= 0 ? ", keyframe" : keys.length > 1 ? ", moving" : "");
+            + (!keys.length ? "" : keyAt(keys, keyTime()) >= 0 ? ", keyframe" : keys.length > 1 ? ", moving" : "");
         el.style.left = b[0] * 100 + "%";
         el.style.top = b[1] * 100 + "%";
         el.style.width = b[2] * 100 + "%";
@@ -7389,10 +7418,35 @@ function placePulls() {
 // A box where it is at a moment by its keyframes, as mvg_lights.js has it
 // (keyedBox): each number on a smooth curve through the keys, still at the
 // first and last; without keys the box as it is set
-function keyedBox(box, keys, t) {
+function keyedBox(box, keys, t, loop) {
 
     if (!keys || !keys.length) {
         return box;
+    }
+
+    // Going round (--beats-keys-loop): the time within the round, and the
+    // keys of the round with the last two a round earlier before them and
+    // the first two a round later after them, so the way from the last key
+    // on to the first is as smooth as the others. Keys past the round's
+    // end are left out
+    if (loop > 0) {
+        const round = keys.filter(function (k) {
+            return k[0] < loop;
+        });
+        const m = round.length;
+
+        if (m === 1) {
+            return round[0].slice(1);
+        }
+
+        if (m > 1) {
+            const moved = function (k, by) {
+                return [k[0] + by].concat(k.slice(1));
+            };
+            keys = [moved(round[m - 2], -loop), moved(round[m - 1], -loop)].concat(
+                round, [moved(round[0], loop), moved(round[1], loop)]);
+            t = ((t % loop) + loop) % loop;
+        }
     }
 
     const n = keys.length;
@@ -7434,6 +7488,34 @@ function keyedBox(box, keys, t) {
     out[3] = Math.max(0, out[3]);
 
     return out;
+}
+
+// How long a round of the keyframes takes (Keyframes go round), seconds,
+// 0 for none: as set, or for video as the last preview worked it out
+function keysLoopNow() {
+
+    const v = String(valueOf("beats_keys_loop") || "").trim().toLowerCase();
+
+    if (v === "video") {
+        return live.layout && live.layout.keysLoop > 0 ? live.layout.keysLoop : 0;
+    }
+
+    return Number(v) > 0 ? Number(v) : 0;
+}
+
+// The preview's time as the keyframes have it: within the round where
+// they go round
+function keyTime() {
+
+    const loop = keysLoopNow();
+
+    return loop > 0 ? ((S.time % loop) + loop) % loop : S.time;
+}
+
+// The song's time of a keyframe's time: in the round the preview is in
+function keySongTime(t) {
+
+    return keysLoopNow() > 0 ? S.time - keyTime() + t : t;
 }
 
 // The keyframe at a time (within a twentieth of a second), its number, or
@@ -7485,18 +7567,48 @@ function showKeyList() {
     list.hidden = !times.length;
     list.textContent = "";
 
+    const loop = keysLoopNow();
+
     for (const t of times) {
         const go = h("button", { type: "button", text: clock(t, 1) });
-        go.classList.toggle("now", Math.abs(t - S.time) < KEY_NEAR);
+        go.classList.toggle("now", Math.abs(t - keyTime()) < KEY_NEAR);
+
+        // A keyframe after the end of the round is left out
+        go.classList.toggle("past", loop > 0 && t >= loop);
+
+        if (loop > 0 && t >= loop) {
+            go.title = "After the end of the round (" + clock(loop, 1) + "): left out while the keyframes go round";
+        }
+
         go.addEventListener("click", function () {
-            seek(t);
+            seek(keySongTime(t));
         });
         list.append(go);
     }
 
     $("boxesKeyRemove").hidden = !times.some(function (t) {
-        return Math.abs(t - S.time) < KEY_NEAR;
+        return Math.abs(t - keyTime()) < KEY_NEAR;
     });
+}
+
+// Going round as set: no, with the video (with its round's length as the
+// last preview had it), or every so many seconds
+function showKeysLoop() {
+
+    const v = String(valueOf("beats_keys_loop") || "").trim().toLowerCase();
+    const sec = Number(v) > 0 ? Number(v) : 0;
+    const way = v === "video" ? "video" : sec > 0 ? "time" : "";
+
+    $("boxesLoop").value = way;
+    $("boxesLoopSec").hidden = $("boxesLoop").value !== "time";
+
+    if (sec > 0 && document.activeElement !== $("boxesLoopSec")) {
+        $("boxesLoopSec").value = sec;
+    }
+
+    const round = keysLoopNow();
+    $("boxesLoopNote").textContent = way === "video" ? (round > 0 ? clock(round, 1) : live.layout ? "no video" : "")
+        : way === "time" ? "s" : "";
 }
 
 // Boxes with keyframes go where their keys have them as the preview's
@@ -7514,7 +7626,7 @@ function followKeys() {
         for (const which of ["from", "to"]) {
 
             if ((pair[which + "Keys"] || []).length) {
-                pair[which] = keyedBox(pair[which], pair[which + "Keys"], S.time);
+                pair[which] = keyedBox(pair[which], pair[which + "Keys"], S.time, keysLoopNow());
                 any = true;
             }
         }
@@ -7864,8 +7976,8 @@ $("boxesKeys").addEventListener("change", async function () {
     const values = {};
 
     if (this.checked) {
-        values[d.fromKeys] = keysText([[S.time].concat(E.from)]);
-        values[d.toKeys] = keysText([[S.time].concat(E.to)]);
+        values[d.fromKeys] = keysText([[keyTime()].concat(E.from)]);
+        values[d.toKeys] = keysText([[keyTime()].concat(E.to)]);
     } else {
         const count = (E.fromKeys || []).length + (E.toKeys || []).length;
 
@@ -7901,7 +8013,7 @@ $("boxesKeyRemove").addEventListener("click", function () {
 
     for (const which of ["from", "to"]) {
         const keys = (LB.edit[at][which + "Keys"] || []).slice();
-        const k = keyAt(keys, S.time);
+        const k = keyAt(keys, keyTime());
 
         if (k >= 0 && keys.length > 1) {
             keys.splice(k, 1);
@@ -7911,6 +8023,29 @@ $("boxesKeyRemove").addEventListener("click", function () {
 
     pickSet(values);
     showBoxes();
+});
+
+// The keyframes going round: with the video, every so many seconds (the
+// song's time at first, a round to be shortened), or not
+$("boxesLoop").addEventListener("change", function () {
+
+    if (this.value === "time") {
+        const sec = Number($("boxesLoopSec").value) > 0 ? Number($("boxesLoopSec").value)
+            : Math.max(1, Math.round(S.time)) || 10;
+        $("boxesLoopSec").value = sec;
+        pickSet({ beats_keys_loop: String(sec) });
+    } else {
+        pickSet({ beats_keys_loop: this.value || null });
+    }
+
+    showBoxes();
+});
+$("boxesLoopSec").addEventListener("change", function () {
+
+    if (Number(this.value) > 0) {
+        pickSet({ beats_keys_loop: String(Number(this.value)) });
+        showBoxes();
+    }
 });
 
 // How the lights of pairs without gravity go over their way
@@ -8193,7 +8328,7 @@ $("boxesRemove").addEventListener("click", function () {
         const keys = d.kind !== "point" ? LB.edit[d.pair][d.which + "Keys"] : null;
 
         if (keys && keys.length) {
-            keySet(keys, S.time, b.slice());
+            keySet(keys, keyTime(), b.slice());
         }
 
         snapShow("video", guides);

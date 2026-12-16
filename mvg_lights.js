@@ -89,9 +89,9 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
         if (boxed) {
             const kept = lightPair(beat);
-            then = Object.assign({}, kept, { from: keyedBox(kept.from, kept.fromKeys, beat.t),
-                                             to: keyedBox(kept.to, kept.toKeys, beat.t) });
-            pair = Object.assign({}, then, { to: keyedBox(kept.to, kept.toKeys, sec) });
+            then = Object.assign({}, kept, { from: keyedBox(kept.from, kept.fromKeys, beat.t, boxed.keysLoop),
+                                             to: keyedBox(kept.to, kept.toKeys, beat.t, boxed.keysLoop) });
+            pair = Object.assign({}, then, { to: keyedBox(kept.to, kept.toKeys, sec, boxed.keysLoop) });
             const ux = rand();
             const uy = rand();
             const ex = aroundPoint(followed(ux, rand(), boxed.follow), pair.toAt[0]);
@@ -255,10 +255,35 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 // the line between the keys either side (none at the first and last, so
 // it sets off and comes to rest slowly). Before the first key and after
 // the last it is there; without keys it is the box as it is set
-function keyedBox(box, keys, t) {
+function keyedBox(box, keys, t, loop) {
 
     if (!keys || !keys.length) {
         return box;
+    }
+
+    // Going round (--beats-keys-loop): the time within the round, and the
+    // keys of the round with the last two a round earlier before them and
+    // the first two a round later after them, so the way from the last key
+    // on to the first is as smooth as the others. Keys past the round's
+    // end are left out
+    if (loop > 0) {
+        const round = keys.filter(function (k) {
+            return k[0] < loop;
+        });
+        const m = round.length;
+
+        if (m === 1) {
+            return round[0].slice(1);
+        }
+
+        if (m > 1) {
+            const moved = function (k, by) {
+                return [k[0] + by].concat(k.slice(1));
+            };
+            keys = [moved(round[m - 2], -loop), moved(round[m - 1], -loop)].concat(
+                round, [moved(round[0], loop), moved(round[1], loop)]);
+            t = ((t % loop) + loop) % loop;
+        }
     }
 
     const n = keys.length;

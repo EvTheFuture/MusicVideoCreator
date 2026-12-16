@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.157 (2026-12-16)
+
+- `--beats-keys-loop`: the light boxes' keyframes go round, every so many seconds or with the
+  background video (`video`: one round of it, crossfade and pingpong counted), the last keyframe
+  going on smoothly to the first. In the GUI: Go round in the Light boxes row; keyframes are set
+  at the time within the round, and those past its end are struck through.
+
 ## 0.9.156 (2026-12-16)
 
 - GUI, Light boxes row: Keyframes for the pair touched last. Turned on, each box gets a

@@ -1632,6 +1632,7 @@ def beats_cfg(opts):
                       "throw": max(0.0, min(3.0, opts.beats_gravity_throw)),
                       "spread": max(0.0, min(360.0, opts.beats_gravity_spread)),
                       "viaRandom": max(0.0, min(1.0, opts.beats_via_random)), "pace": opts.beats_pace,
+                      "keysLoop": keys_loop_seconds(opts),
                       "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
             "colours": light_colours(opts, ""),
             "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
@@ -1681,6 +1682,67 @@ def frame_box(text):
         raise argparse.ArgumentTypeError("%r: the width and the height cannot be less than 0" % text)
 
     return [max(-2.0, min(3.0, left)), max(-2.0, min(3.0, top)), min(5.0, width), min(5.0, height)]
+
+
+def keys_loop(text):
+    """--beats-keys-loop: off (or 0), video, or seconds."""
+
+    word = (text or "").strip().lower()
+
+    if word in ("", "off", "none", "no"):
+        return 0.0
+
+    if word == "video":
+        return "video"
+
+    try:
+        sec = float(word)
+    except ValueError:
+        raise argparse.ArgumentTypeError("%r: use off, video or a number of seconds" % text)
+
+    if sec < 0:
+        raise argparse.ArgumentTypeError("%r: the seconds a round of the keyframes takes, 0 for none" % text)
+
+    return sec
+
+
+def video_round(path, mode, fade, fps):
+    """How long one round of a looping video takes in the video, seconds, as
+    the frame page plays it: its frames at the video's rate less those a
+    crossfade of its end into its start takes (--background-fade, with
+    repeat), or there and back with pingpong."""
+
+    count = max(1, round(probe_duration(path) * fps))
+    n = count - (min(int(fade * fps + 0.5), count // 3) if mode == "repeat" else 0)
+
+    return (2 * n - 2 if mode == "pingpong" and n > 1 else n) / fps
+
+
+def keys_loop_seconds(opts):
+    """--beats-keys-loop as seconds, 0 for none. video: one round of what
+    moves behind the lights: a --background video, else the cover's video
+    (which the background is made from unless it is a still frame of it).
+    Without a video there is no round and the keyframes do not loop."""
+
+    if opts.beats_keys_loop != "video":
+        return float(opts.beats_keys_loop or 0)
+
+    def is_video(path):
+        return bool(path) and os.path.isfile(path) and os.path.splitext(path)[1].lower() in VIDEO_TYPES
+
+    try:
+
+        if is_video(opts.background):
+            return round(video_round(opts.background, opts.background_loop, opts.background_fade, opts.fps), 4)
+
+        if is_video(opts.cover):
+            return round(video_round(opts.cover, opts.cover_loop, opts.cover_fade, opts.fps), 4)
+    except (subprocess.CalledProcessError, ValueError, OSError):
+        pass
+
+    print("--beats-keys-loop video: there is no video to loop with, the keyframes do not loop", file=sys.stderr)
+
+    return 0.0
 
 
 def via_points(text):
@@ -4114,6 +4176,13 @@ def build_parser():
     p.add_argument("--beats-to-keys", type=box_keys, default=[], metavar="KEYS",
                    help="the first pair's end box moving, as --beats-from-keys. A light goes to where the box "
                         "is while it is on its way, so it follows the box as it moves")
+    p.add_argument("--beats-keys-loop", type=keys_loop, default=0.0, metavar="SECONDS|video",
+                   help="the boxes' keyframes (--beats-from-keys and the like, every pair's) going round: after "
+                        "this many seconds they start over, the way from the last keyframe going on to the "
+                        "first, as smoothly as between the others. video: as long as one round of the "
+                        "background video (a --background video, else the cover's, its crossfade and "
+                        "pingpong counted), so the boxes keep to what the video shows. Keyframes are then "
+                        "at times within the first round; any later are left out (default off)")
     p.add_argument("--beats-via-random", type=float, default=0.3, metavar="PART",
                    help="how much each light's pull from the --beats-via points is its own, 0 - 1 (default "
                         "0.3: between 0.7 and 1.3 times the point's pull, at random), so the lights do not all "
