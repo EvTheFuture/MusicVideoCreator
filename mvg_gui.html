@@ -928,6 +928,30 @@ h1, h2, h3 {
     z-index: 3;
 }
 
+/* The keyframes of a pair, by time: the one the preview is at lit */
+.keyList {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 420px;
+}
+
+.keyList button {
+    padding: 1px 7px;
+    border: 1px solid var(--line, #2c3542);
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.keyList button.now {
+    border-color: #d9c98a;
+    color: #d9c98a;
+}
+
 .pullPoint.chosen {
     outline: 2px solid #fff;
 }
@@ -3038,6 +3062,10 @@ dialog p {
                         <option value="faster">Faster and faster</option>
                         <option value="ease">Slow at both ends</option>
                     </select></label>
+                    <span class="barRule"></span>
+                    <label id="boxesKeysLabel" hidden title="The boxes of the pair touched last moving through the song: while on, dragging a box sets where it is at the time the preview is at (a keyframe), and between keyframes it goes there smoothly. Turned on, each box gets a keyframe of where it is now; turned off, all of the pair's keyframes go"><input type="checkbox" id="boxesKeys"> <span id="boxesKeysName">Keyframes</span></label>
+                    <span id="boxesKeyList" class="keyList" hidden title="The keyframes of the pair touched last, by time: click one to go there"></span>
+                    <button class="btn" type="button" id="boxesKeyRemove" hidden title="Takes away the keyframes of the pair touched last at the time the preview is at. A box keeps its last one: it stays there">Remove keyframe</button>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="boxesPullAdd" hidden title="A point the way of the pair touched last bends towards, put in the middle of its way: drag it where the lights are to go by. Several are passed in the order they were added. Double click a point to take it away">Add pull point</button>
                     <label id="boxesPullLabel" hidden title="How strongly the pull point chosen (the one touched last) pulls the way: 1 through it, 0.5 halfway there from the straight way, 0 not at all, more than 1 past it"><span id="boxesPullName">Pull</span> <input type="range" id="boxesPull" min="0" max="3" step="0.05"></label>
@@ -7213,6 +7241,11 @@ function showBoxes() {
     $("boxesGroundLabel").hidden = !$("boxesGravity").checked;
     $("boxesGround").checked = on && !!valueOf(pairDests(LB.at + 1).ground);
     $("boxesPaceLabel").hidden = !on;
+    const keyed = on && (keysOf(pairDests(LB.at + 1).fromKeys).length + keysOf(pairDests(LB.at + 1).toKeys).length) > 0;
+    $("boxesKeysLabel").hidden = !on;
+    $("boxesKeysName").textContent = count > 1 ? "Keyframes, pair " + (LB.at + 1) : "Keyframes";
+    $("boxesKeys").checked = keyed;
+    showKeyList();
     $("boxesPace").value = valueOf("beats_pace") || "depth";
     $("boxesPullAdd").hidden = !on || viaOf(pairDests(LB.at + 1).via).length >= 8;
     let pulled = false;
@@ -7235,9 +7268,11 @@ function showBoxes() {
 
         for (let n = 1; n <= count; n++) {
             const d = pairDests(n);
-            LB.edit.push({ from: numbersOf(d.from, 4), fromAt: numbersOf(d.fromAt, 2),
-                           to: numbersOf(d.to, 4), toAt: numbersOf(d.toAt, 2), via: viaOf(d.via),
-                           fromKeys: keysOf(d.fromKeys), toKeys: keysOf(d.toKeys) });
+            const fromKeys = keysOf(d.fromKeys);
+            const toKeys = keysOf(d.toKeys);
+            LB.edit.push({ from: keyedBox(numbersOf(d.from, 4), fromKeys, S.time), fromAt: numbersOf(d.fromAt, 2),
+                           to: keyedBox(numbersOf(d.to, 4), toKeys, S.time), toAt: numbersOf(d.toAt, 2),
+                           via: viaOf(d.via), fromKeys: fromKeys, toKeys: toKeys });
         }
 
         // A box to take hold of for each, made when their number changes
@@ -7272,9 +7307,11 @@ function placeBoxes() {
         el.classList.toggle("other", several && pair !== LB.at);
 
         // Its number and the beats it is for where there are several
-        name.textContent = !several ? (el.dataset.box === "from" ? "Lights start" : "Lights end")
+        const keys = LB.edit[pair][el.dataset.box + "Keys"] || [];
+        name.textContent = (!several ? (el.dataset.box === "from" ? "Lights start" : "Lights end")
             : (el.dataset.box === "from" ? "Start " : "End ") + (pair + 1)
-              + (kinds.length && kinds.length < 3 ? ": " + kinds.join(", ") : "");
+              + (kinds.length && kinds.length < 3 ? ": " + kinds.join(", ") : ""))
+            + (!keys.length ? "" : keyAt(keys, S.time) >= 0 ? ", keyframe" : keys.length > 1 ? ", moving" : "");
         el.style.left = b[0] * 100 + "%";
         el.style.top = b[1] * 100 + "%";
         el.style.width = b[2] * 100 + "%";
@@ -7347,6 +7384,146 @@ function placePulls() {
     });
 
     showPull();
+}
+
+// A box where it is at a moment by its keyframes, as mvg_lights.js has it
+// (keyedBox): each number on a smooth curve through the keys, still at the
+// first and last; without keys the box as it is set
+function keyedBox(box, keys, t) {
+
+    if (!keys || !keys.length) {
+        return box;
+    }
+
+    const n = keys.length;
+
+    if (n === 1 || t <= keys[0][0]) {
+        return keys[0].slice(1);
+    }
+
+    if (t >= keys[n - 1][0]) {
+        return keys[n - 1].slice(1);
+    }
+
+    let i = 0;
+
+    while (i < n - 2 && keys[i + 1][0] <= t) {
+        i++;
+    }
+
+    const a = keys[i];
+    const b = keys[i + 1];
+    const span = Math.max(1e-6, b[0] - a[0]);
+    const u = (t - a[0]) / span;
+    const out = [];
+
+    for (let k = 1; k <= 4; k++) {
+        const slope = function (j) {
+            return j <= 0 || j >= n - 1 ? 0
+                : (keys[j + 1][k] - keys[j - 1][k]) / Math.max(1e-6, keys[j + 1][0] - keys[j - 1][0]);
+        };
+        const m0 = slope(i) * span;
+        const m1 = slope(i + 1) * span;
+        const u2 = u * u;
+        const u3 = u2 * u;
+        out.push((2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b[k]
+                 + (u3 - u2) * m1);
+    }
+
+    out[2] = Math.max(0, out[2]);
+    out[3] = Math.max(0, out[3]);
+
+    return out;
+}
+
+// The keyframe at a time (within a twentieth of a second), its number, or
+// -1 where there is none
+const KEY_NEAR = 0.05;
+
+function keyAt(keys, t) {
+
+    return keys.findIndex(function (k) {
+        return Math.abs(k[0] - t) < KEY_NEAR;
+    });
+}
+
+// A box's place at a time into its keyframes: the key there changed, or
+// a new one in its place among them
+function keySet(keys, t, box) {
+
+    const at = keyAt(keys, t);
+
+    if (at >= 0) {
+        keys[at] = [keys[at][0]].concat(box);
+    } else {
+        keys.push([t].concat(box));
+        keys.sort(function (a, b) {
+            return a[0] - b[0];
+        });
+    }
+}
+
+// The keyframes of the pair touched last as buttons by time, to go to
+function showKeyList() {
+
+    const list = $("boxesKeyList");
+    const pair = LB.edit && !$("boxesRow").hidden ? LB.edit[Math.min(LB.at, LB.edit.length - 1)] : null;
+    const times = [];
+
+    for (const k of pair ? (pair.fromKeys || []).concat(pair.toKeys || []) : []) {
+
+        if (!times.some(function (t) {
+            return Math.abs(t - k[0]) < KEY_NEAR;
+        })) {
+            times.push(k[0]);
+        }
+    }
+
+    times.sort(function (a, b) {
+        return a - b;
+    });
+    list.hidden = !times.length;
+    list.textContent = "";
+
+    for (const t of times) {
+        const go = h("button", { type: "button", text: clock(t, 1) });
+        go.classList.toggle("now", Math.abs(t - S.time) < KEY_NEAR);
+        go.addEventListener("click", function () {
+            seek(t);
+        });
+        list.append(go);
+    }
+
+    $("boxesKeyRemove").hidden = !times.some(function (t) {
+        return Math.abs(t - S.time) < KEY_NEAR;
+    });
+}
+
+// Boxes with keyframes go where their keys have them as the preview's
+// time goes on
+function followKeys() {
+
+    if (!LB.edit || LB.drag || $("boxes").hidden) {
+        return;
+    }
+
+    let any = false;
+
+    for (const pair of LB.edit) {
+
+        for (const which of ["from", "to"]) {
+
+            if ((pair[which + "Keys"] || []).length) {
+                pair[which] = keyedBox(pair[which], pair[which + "Keys"], S.time);
+                any = true;
+            }
+        }
+    }
+
+    if (any) {
+        placeBoxes();
+        showKeyList();
+    }
 }
 
 // The Pull slider for the point chosen, where there is one
@@ -7589,11 +7766,20 @@ function boxesCommit() {
 
     LB.edit.forEach(function (pair, i) {
         const d = pairDests(i + 1);
-        values[d.from] = text(pair.from);
         values[d.fromAt] = text(pair.fromAt);
-        values[d.to] = text(pair.to);
         values[d.toAt] = text(pair.toAt);
         values[d.via] = viaText(pair.via || []);
+
+        // A box with keyframes is where they have it, not where its own
+        // setting has it: that is kept for when they are taken away
+        for (const which of ["from", "to"]) {
+
+            if ((pair[which + "Keys"] || []).length) {
+                values[d[which + "Keys"]] = keysText(pair[which + "Keys"]);
+            } else {
+                values[d[which]] = text(pair[which]);
+            }
+        }
     });
 
     pickSet(values);
@@ -7660,6 +7846,69 @@ $("boxesGravity").addEventListener("change", function () {
 
     const values = {};
     values[pairDests(Math.min(LB.at, pairsCount() - 1) + 1).gravity] = this.checked ? true : null;
+    pickSet(values);
+    showBoxes();
+});
+
+// Keyframes for the pair touched last: each box a keyframe where it is now;
+// off, after asking, the box stays where it is now and its keys go
+$("boxesKeys").addEventListener("change", async function () {
+
+    if (!boxesInEffect() || !LB.edit) {
+        return;
+    }
+
+    const at = Math.min(LB.at, LB.edit.length - 1);
+    const d = pairDests(at + 1);
+    const E = LB.edit[at];
+    const values = {};
+
+    if (this.checked) {
+        values[d.fromKeys] = keysText([[S.time].concat(E.from)]);
+        values[d.toKeys] = keysText([[S.time].concat(E.to)]);
+    } else {
+        const count = (E.fromKeys || []).length + (E.toKeys || []).length;
+
+        if (count > 1 && !await ask("Take away the keyframes?",
+                                    count + " keyframes of " + (LB.edit.length > 1 ? "pair " + (at + 1) : "the light boxes")
+                                    + " go; the boxes stay where they are at " + clock(S.time, 1) + ".", "Take them away")) {
+            this.checked = true;
+
+            return;
+        }
+
+        values[d.fromKeys] = null;
+        values[d.toKeys] = null;
+        values[d.from] = E.from.map(short3).join(",");
+        values[d.to] = E.to.map(short3).join(",");
+    }
+
+    pickSet(values);
+    showBoxes();
+});
+
+// The keyframes of the pair touched last at this time taken away; a box
+// with only that one keeps it, so it stays where it is
+$("boxesKeyRemove").addEventListener("click", function () {
+
+    if (!boxesInEffect() || !LB.edit || LB.drag) {
+        return;
+    }
+
+    const at = Math.min(LB.at, LB.edit.length - 1);
+    const d = pairDests(at + 1);
+    const values = {};
+
+    for (const which of ["from", "to"]) {
+        const keys = (LB.edit[at][which + "Keys"] || []).slice();
+        const k = keyAt(keys, S.time);
+
+        if (k >= 0 && keys.length > 1) {
+            keys.splice(k, 1);
+            values[d[which + "Keys"]] = keysText(keys);
+        }
+    }
+
     pickSet(values);
     showBoxes();
 });
@@ -7809,6 +8058,10 @@ $("boxesRemove").addEventListener("click", function () {
             $("boxesGravity").checked = !!valueOf(pairDests(pair + 1).gravity);
             $("boxesGroundLabel").hidden = !$("boxesGravity").checked;
             $("boxesGround").checked = !!valueOf(pairDests(pair + 1).ground);
+            $("boxesKeysName").textContent = "Keyframes, pair " + (pair + 1);
+            $("boxesKeys").checked = (LB.edit[pair].fromKeys || []).length + (LB.edit[pair].toKeys || []).length > 0;
+            $("boxesPullAdd").hidden = (LB.edit[pair].via || []).length >= 8;
+            showKeyList();
             placeBoxes();
         }
 
@@ -7934,6 +8187,13 @@ $("boxesRemove").addEventListener("click", function () {
                     }
                 }
             }
+        }
+
+        // A box with keyframes: the drag is its keyframe at this time
+        const keys = d.kind !== "point" ? LB.edit[d.pair][d.which + "Keys"] : null;
+
+        if (keys && keys.length) {
+            keySet(keys, S.time, b.slice());
         }
 
         snapShow("video", guides);
@@ -10175,6 +10435,7 @@ function showTime() {
     }
 
     $("lineNow").textContent = now ? now.text : "";
+    followKeys();
 }
 
 function seek(sec) {

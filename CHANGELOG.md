@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.156 (2026-12-16)
+
+- GUI, Light boxes row: Keyframes for the pair touched last. Turned on, each box gets a
+  keyframe where it is; dragging a box then sets its keyframe at the time the preview is at, and
+  the boxes move with the preview's time. The keyframes are listed by time (click one to go
+  there); Remove keyframe takes away those at the time shown. Turned off, after asking, the boxes
+  stay where they are.
+
 ## 0.9.155 (2026-12-16)
 
 - GUI, Light boxes row: Pace; Add pull point, which puts a point halfway from the pair's last
