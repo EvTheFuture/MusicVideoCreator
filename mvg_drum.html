@@ -2424,6 +2424,46 @@ function* trackSteps(job) {
     const rises = { kick: flux.kick, snare: snare, hat: flux.hat };
     const beats = [];
 
+    // How much of a snare's sound is still there 0.15 s on, of what it
+    // brought (d, 0 - 2): a drum's skin and wires die away fast, so little
+    // is left of a snare (a clap, a rim) by then, and more of one played
+    // with a long room or plate; a synth's chord or stab in the same range
+    // (whose noise can be as even and wide) holds on, at about all of it.
+    // What it brought: the most its range holds at the hit and just after,
+    // over the least it held just before; what is left: its mean a little
+    // after the 0.15 s, over that least. Kept with the beat, so which
+    // count is chosen when a video is made (--beats-snare-short) without
+    // the music being gone through again
+    const after = Math.round(0.15 / step);
+    const holdAfter = function (i) {
+
+        const range = held.snare;
+        let before = Infinity;
+
+        for (let j = Math.max(0, i - 4); j < i; j++) {
+            before = Math.min(before, range[j]);
+        }
+
+        before = before === Infinity ? range[i] : before;
+        let peak = 0;
+
+        for (let j = i; j <= Math.min(m - 1, i + 3); j++) {
+            peak = Math.max(peak, range[j]);
+        }
+
+        let left = 0;
+        let count = 0;
+
+        for (let j = i + after; j <= Math.min(m - 1, i + after + 2); j++) {
+            left += range[j];
+            count++;
+        }
+
+        left = count ? left / count : before;
+
+        return Math.round(Math.max(0, Math.min(2, (left - before) / Math.max(1e-9, peak - before))) * 100) / 100;
+    };
+
     // Found at every sensitivity, as which rises count as beats is not
     // only a matter of how strong each is (what is around it, how close
     // the last one was, how many a second there may be: more of them the
@@ -2445,6 +2485,10 @@ function* trackSteps(job) {
                 // after the rise
                 const beat = found.get(o.i) || { t: Math.round((o.i + 1) * step * 1000) / 1000, kind: name, s: 0,
                                                  v: Math.round(Math.min(1, o.v / Math.max(1e-9, whole)) * 100) / 100 };
+
+                if (name === "snare" && beat.d === undefined) {
+                    beat.d = holdAfter(o.i);
+                }
                 beat.s |= 1 << level;
                 found.set(o.i, beat);
             }
@@ -2470,6 +2514,13 @@ function buildTrack() {
 
     for (const _ of trackSteps(job)) {
         // Each step runs on its own
+    }
+
+    // (only the short snares, as mvg_drum.py keeps them: kept_beats)
+    if (CFG.snareShort > 0) {
+        job.result.beats = job.result.beats.filter(function (beat) {
+            return beat.kind !== "snare" || beat.d === undefined || beat.d <= 1.05 - CFG.snareShort;
+        });
     }
 
     return job.result;

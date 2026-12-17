@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.176 (2026-12-17)
+
+- `--beats-snare-short`: only snare beats that die away fast. The analysis keeps with each snare
+  how much of its sound is still there 0.15 s on (a snare's skin and wires leave little, a
+  synth's chord or stab in the snare's range about all of it); the setting leaves out those
+  holding on, so a noisy synth is not taken for the snare. In the GUI "Only short hits" under
+  Beat lights, Snare. The analysis is made anew once for this (its version is 12).
+
 ## 0.9.175 (2026-12-17)
 
 - GUI: a box's fade length sliders stand one under the other on a line of their own, their

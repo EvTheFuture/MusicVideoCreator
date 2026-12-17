@@ -2636,7 +2636,7 @@ def open_page(cdp, opts, page):
 # the song folder, for every preview and render after: analysis.json, with
 # the audio file they are of (name, size, time) and the way they were found
 ANALYSIS = "analysis.json"
-ANALYSIS_VERSION = 11
+ANALYSIS_VERSION = 12
 
 
 def audio_key(path):
@@ -2662,6 +2662,25 @@ def load_analysis(folder, audio):
 
     return {"notes": kept.get("notes") or [], "beats": kept.get("beats") or [], "tune": kept.get("tune") or [],
             "usual": kept.get("usual") or 0}
+
+
+def kept_beats(beats, opts):
+    """The beats a video has of those found: with --beats-snare-short
+    above 0 only the snares that die away fast. Each snare found keeps d,
+    how much of its sound is still there 0.15 s on (0 - 2): a snare's
+    skin and wires leave little, a synth's chord or stab in its range
+    about all. Kept are those leaving at most 1.05 less the setting (0.5:
+    up to 0.55 of it, 1: next to nothing). One found before d was kept
+    with them stays."""
+
+    part = max(0.0, min(1.0, getattr(opts, "beats_snare_short", 0.0) or 0.0))
+
+    if part <= 0:
+        return beats
+
+    most = 1.05 - part
+
+    return [b for b in beats if b.get("kind") != "snare" or b.get("d") is None or b["d"] <= most]
 
 
 def tune_notes(track, sensitivity):
@@ -4111,6 +4130,14 @@ def build_parser():
                         "snare and the hi-hat as lights going into the screen, set by the --beats-... options. "
                         "With the music notes (--panel notes) they are there without this, unless "
                         "--notes-no-rhythm")
+    p.add_argument("--beats-snare-short", type=float, default=0.0, metavar="PART",
+                   help="only snare beats that die away fast, 0 - 1: 0 (default) all found; higher keeps fewer "
+                        "of those still sounding 0.15 s on. A snare's skin and wires leave little of it by "
+                        "then, while a synth's chord or stab in the snare's range (as noisy and as wide) "
+                        "holds on, so this keeps such a synth from counting as the snare. 0.5 keeps those "
+                        "with up to about half left, 0.8 only dry ones; too high leaves out snares played "
+                        "with a long reverb. For the beat lights, the living lights and all that goes by the "
+                        "snare")
     p.add_argument("--beats-kinds", type=beat_kinds, default=["kick", "snare"], metavar="KINDS",
                    help="the beats that get a light, one or several of kick (the bass drum, the largest), "
                         "snare and hat (the hi-hat), comma separated; default kick,snare. None of them, "
@@ -4661,6 +4688,7 @@ def main(argv=None):
         "notesDepthMiddle": max(0.0, min(2.0, opts.notes_depth_middle)),
         "notesRhythm": not opts.notes_no_rhythm, "beatsOn": opts.beats and "notes" not in opts.panels,
         "beats": beats_cfg(opts),
+        "snareShort": max(0.0, min(1.0, opts.beats_snare_short)),
         "bpm": opts.bpm, "lyricSize": opts.lyric_size, "drum": opts.drum, "ahead": opts.ahead,
         "font": opts.font, "coverW": opts.cover_w, "coverH": opts.cover_h,
         "fx": opts.fx, "fxSpeed": opts.fx_speed, "bokehSpeed": max(0.1, min(3.0, opts.bokeh_speed)),
@@ -4770,7 +4798,7 @@ def main(argv=None):
         if opts.analyse:
             return
 
-        cfg["track"] = {"notes": tune_notes(track, opts.notes_sensitivity), "beats": track["beats"]}
+        cfg["track"] = {"notes": tune_notes(track, opts.notes_sensitivity), "beats": kept_beats(track["beats"], opts)}
 
         with open(page, "w", encoding="utf-8") as fh:
             fh.write(page_html(template, lyrics_js, cfg))

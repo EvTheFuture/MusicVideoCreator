@@ -355,6 +355,9 @@ for _n in ("1", "2"):
     for _kind in ("kick", "snare", "hat"):
         _lit = [alt + [["beats_kinds", "has", _kind]] for alt in LIGHTS]
         SHOWN["beats_%s_sensitivity" % _kind] = _lit
+
+        if _kind == "snare":
+            SHOWN["beats_snare_short"] = _lit
         SHOWN["beats_%s_size" % _kind] = _lit
         SHOWN["beats_%s_brightness" % _kind] = _lit
         SHOWN["beats_%s_color_%s" % (_kind, _n)] = _lit
@@ -368,6 +371,9 @@ for _n in ("1", "2"):
 LIGHT_KIND = {kind: ["beats_%s_%s" % (kind, what) for what in ("sensitivity", "size", "brightness")]
               + ["beats_%s_%s_%s" % (kind, what, n) for n in ("1", "2") for what in ("color", "chance")]
               for kind in ("kick", "snare", "hat")}
+
+# (the snare's: only the short ones, after how sensitive)
+LIGHT_KIND["snare"].insert(1, "beats_snare_short")
 
 # Parts of a group that fold away on their own, each under a heading:
 # settings that belong together and would crowd their group when all are
@@ -483,7 +489,7 @@ GROUP_SETS = [
         ["beats", "notes_no_rhythm", "beats_kinds", "beats_after_intro"],
         ["beats_opacity", "beats_strength", "beats_size"],
         ["beats_life", "beats_depth"]]
-        + [_set for k in ("kick", "snare", "hat") for _set in (LIGHT_KIND[k][:3], LIGHT_KIND[k][3:])]
+        + [_set for k in ("kick", "snare", "hat") for _set in (LIGHT_KIND[k][:-4], LIGHT_KIND[k][-4:])]
         + [["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2"],
            ["beats_no_boxes", "beats_pairs"],
            ["beats_box_kinds", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
@@ -568,7 +574,7 @@ RANGES = {
     "title_x": (-1920, 1920, 1), "title_y": (-1080, 1080, 1), "artist_x": (-1920, 1920, 1),
     "artist_y": (-1080, 1080, 1), "cover_right": (-1, 1, 0.001), "cover_down": (-1, 1, 0.001),
     "beats_chance_1": (0, 1, 0.05), "beats_chance_2": (0, 1, 0.05),
-    "beats_kick_sensitivity": (0, 1, 0.05), "beats_snare_sensitivity": (0, 1, 0.05),
+    "beats_kick_sensitivity": (0, 1, 0.05), "beats_snare_sensitivity": (0, 1, 0.05), "beats_snare_short": (0, 1, 0.05),
     "beats_hat_sensitivity": (0, 1, 0.05),
     "beats_kick_brightness": (0, 3, 0.05), "beats_snare_brightness": (0, 3, 0.05),
     "beats_hat_brightness": (0, 3, 0.05), "beats_strength": (0, 3, 0.05),
@@ -716,6 +722,7 @@ RANGES["beats_gravity_spread"] = (0, 360, 5)
 # The beat lights' own settings for each kind of beat
 for _kind in ("kick", "snare", "hat"):
     LABELS["beats_%s_sensitivity" % _kind] = "Sensitivity"
+    LABELS["beats_snare_short"] = "Only short hits"
     LABELS["beats_%s_size" % _kind] = "Size"
     LABELS["beats_%s_brightness" % _kind] = "Brightness"
 
@@ -3547,7 +3554,7 @@ class Handler(BaseHTTPRequestHandler):
         except SystemExit:
             opts.cover = None
 
-        return {"beats": mvg_drum.beats_cfg(opts), "track": kept["beats"] if kept else None}
+        return {"beats": mvg_drum.beats_cfg(opts), "track": mvg_drum.kept_beats(kept["beats"], opts) if kept else None}
 
     def upload(self, query):
         """A picture or video of one's own into the song's folder. The body
