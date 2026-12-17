@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.170 (2026-12-17)
+
+- GUI: the light boxes' keyframes, pull points and the round they go (`--beats-from-keys`,
+  `--beats-to-keys`, `--beats-via` and pairs 2 to 4, `--beats-keys-loop`, `--beats-keys-loop-from`)
+  belong to the song they were set for: kept with it, never in what a new song starts with, in
+  presets or in templates, as the title and the lyrics' timing are. Those kept from before as
+  what a new song starts with are left out of it.
+
 ## 0.9.169 (2026-12-17)
 
 - GUI: a click on a thing in the preview (the cover, the title, the by-line, the bars, the large
