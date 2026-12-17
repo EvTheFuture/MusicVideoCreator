@@ -1286,6 +1286,28 @@ h1, h2, h3 {
     white-space: nowrap;
 }
 
+/* A fade length for each side faded to: one under the other, on a line of
+   their own, the names in a column so the sliders line up */
+.darkFadeLengths {
+    display: grid;
+    grid-template-columns: max-content 140px;
+    align-items: center;
+    gap: 4px 10px;
+    flex-basis: 100%;
+}
+
+.darkFadeLengths[hidden] {
+    display: none;
+}
+
+.darkFadeLengths label {
+    display: contents;
+}
+
+.darkTools .darkFadeLengths input[type="range"] {
+    width: 140px;
+}
+
 .darkTools .darkFade label {
     display: inline-flex;
     align-items: center;
@@ -3258,7 +3280,7 @@ dialog p {
                             <label><input type="checkbox" data-side="left"> left</label>
                             <label><input type="checkbox" data-side="right"> right</label>
                         </span>
-                        <span class="darkFade" id="darkFadeLengths" title="How far into the box the fade reaches from each side it fades out to: 0.1 a narrow edge, 1 all across"></span>
+                        <span class="darkFadeLengths" id="darkFadeLengths" title="How far into the box the fade reaches from each side it fades out to: 0.1 a narrow edge, 1 all across"></span>
                         <button class="btn" type="button" id="darkRemove" title="Takes this box away">Remove</button>
                     </span>
                 </div>

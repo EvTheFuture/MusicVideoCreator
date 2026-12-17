@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.175 (2026-12-17)
+
+- GUI: a box's fade length sliders stand one under the other on a line of their own, their
+  names in a column; they kept to one line, which ran out of the box's panel sideways.
+
 ## 0.9.174 (2026-12-17)
 
 - Boxes: each side a box fades out to can have its own fade length (`fade_lengths` in
