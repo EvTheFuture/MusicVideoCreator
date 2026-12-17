@@ -149,8 +149,8 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                 // that way is of the whole (a fifth to four fifths of it),
                 // at one speed all along it; then on from the last point
                 // the way and as fast as it came (times the throw over
-                // 1.5, somewhat less at random), slowed, turned and pulled
-                // to its place in the end box, as a drop thrown from there
+                // 1.5, somewhat less at random), and falling: pulled down,
+                // ever faster, to its place in the end box
                 const shot = rng(Math.round(beat.t * 1000) * 5 + 17 +
                                  (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
                 const u = since / mine;
@@ -175,7 +175,14 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                     const vx = out[2] * keep;
                     const vy = out[3] * keep;
                     const g = (u - share) / (1 - share);
-                    x = last[0] + vx * g + (tx - last[0] - vx) * g * g;
+
+                    // As a thing thrown falls: pulled down only, ever
+                    // faster, by as much as lands it at its place; across
+                    // it goes on as it came, turned towards its place early
+                    // on and then at one pace there, so it drops rather
+                    // than being drawn sideways
+                    const dx = tx - last[0] - vx;
+                    x = last[0] + vx * g + 2 * dx * g * g - dx * g * g * g;
                     y = last[1] + vy * g + (ty - last[1] - vy) * g * g;
                 }
             } else if (pair.gravity) {

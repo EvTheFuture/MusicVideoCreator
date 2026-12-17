@@ -8882,7 +8882,8 @@ function drawFlow() {
                     [qx, qy] = evenAt(even, u / share);
                 } else {
                     const g = (u - share) / (1 - share);
-                    qx = last[0] + fx * g + (tx - last[0] - fx) * g * g;
+                    const dx = tx - last[0] - fx;
+                    qx = last[0] + fx * g + 2 * dx * g * g - dx * g * g * g;
                     qy = last[1] + fy * g + (ty - last[1] - fy) * g * g;
                 }
 

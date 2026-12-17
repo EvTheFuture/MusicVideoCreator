@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.181 (2026-12-18)
+
+- Beat lights falling from the last pull point fall as a thrown thing does: pulled down only,
+  ever faster once they turn down, and across at about one pace to their place. They were pulled
+  straight at their place, sideways too, so they looked drawn there more than falling.
+
 ## 0.9.180 (2026-12-18)
 
 - Beat lights through pull points and falling from the last (`--beats-gravity-after-via`) go
