@@ -8655,6 +8655,44 @@ function showPull() {
     }
 }
 
+// As mvg_lights.js has them (evenWay, evenAt): a smooth way through points made even: where it is at a part of its
+// length, not of its stretches, so a light on it goes at one speed however
+// long or short the stretches between the points are. Its places at small
+// steps and the length up to each
+function evenWay(pts) {
+
+    const steps = 24 * (pts.length - 1);
+    const at = [pts[0]];
+    const run = [0];
+
+    for (let k = 1; k <= steps; k++) {
+        const p = alongWay(pts, k / steps);
+        run.push(run[k - 1] + Math.hypot(p[0] - at[k - 1][0], p[1] - at[k - 1][1]));
+        at.push(p);
+    }
+
+    return { at: at, run: run, length: run[steps] };
+}
+
+// Where on an even way at part g of its length, and which way it goes
+// there ([x, y, dx, dy], the way one long)
+function evenAt(way, g) {
+
+    const want = Math.max(0, Math.min(1, g)) * way.length;
+    let i = 0;
+
+    while (i < way.run.length - 2 && way.run[i + 1] < want) {
+        i++;
+    }
+
+    const a = way.at[i];
+    const b = way.at[i + 1];
+    const step = Math.max(1e-9, way.run[i + 1] - way.run[i]);
+    const f = Math.max(0, Math.min(1, (want - way.run[i]) / step));
+
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, (b[0] - a[0]) / step, (b[1] - a[1]) / step];
+}
+
 // Where a light is at part g of a smooth way through points, as
 // mvg_lights.js has it (alongWay)
 function alongWay(pts, g) {
@@ -8823,17 +8861,13 @@ function drawFlow() {
                 return [p[0], p[1]];
             }));
             const last = way[way.length - 1];
-            const before = way[way.length - 2];
-            let along = 0;
-
-            for (let k = 1; k < way.length; k++) {
-                along += Math.hypot(way[k][0] - way[k - 1][0], way[k][1] - way[k - 1][1]);
-            }
-
-            const share = Math.max(0.2, Math.min(0.8, along / (along + Math.hypot(tx - last[0], ty - last[1]) + 1e-6)));
-            const keep = (way.length - 1) * (1 - share) / share * hard / high / 1.5 * (0.55 + 0.45 * spreadNumber(n, 13));
-            const fx = (last[0] - before[0]) * keep;
-            const fy = (last[1] - before[1]) * keep;
+            const even = evenWay(way);
+            const share = Math.max(0.2, Math.min(0.8, even.length / (even.length
+                                                                   + Math.hypot(tx - last[0], ty - last[1]) + 1e-6)));
+            const out = evenAt(even, 1);
+            const keep = even.length * (1 - share) / share * hard / high / 1.5 * (0.55 + 0.45 * spreadNumber(n, 13));
+            const fx = out[2] * keep;
+            const fy = out[3] * keep;
             let px = sx;
             let py = sy;
             let qx = sx;
@@ -8845,7 +8879,7 @@ function drawFlow() {
                 py = qy;
 
                 if (u <= share) {
-                    [qx, qy] = alongWay(way, u / share);
+                    [qx, qy] = evenAt(even, u / share);
                 } else {
                     const g = (u - share) / (1 - share);
                     qx = last[0] + fx * g + (tx - last[0] - fx) * g * g;

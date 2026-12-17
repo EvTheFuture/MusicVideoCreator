@@ -309,7 +309,7 @@ SHOWN["living_lights_sensitivity"] = when(
 # The beat lights' settings, but the switch that turns them off
 for _dest in ("beats_kinds", "beats_color_1", "beats_color_2", "beats_opacity", "beats_strength", "beats_size",
               "beats_life",
-              "beats_depth", "beats_no_boxes"):
+              "beats_depth", "beats_fade", "beats_no_boxes"):
     SHOWN[_dest] = LIGHTS
 
 # Whether they wait for the title card to go: where there is one
@@ -493,7 +493,7 @@ GROUP_SETS = [
     ("Beat lights", None, [
         ["beats", "notes_no_rhythm", "beats_kinds", "beats_after_intro"],
         ["beats_opacity", "beats_strength", "beats_size"],
-        ["beats_life", "beats_depth"]]
+        ["beats_life", "beats_depth", "beats_fade"]]
         + [_set for k in ("kick", "snare", "hat") for _set in (LIGHT_KIND[k][:-4], LIGHT_KIND[k][-4:])]
         + [["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2"],
            ["beats_no_boxes", "beats_pairs"],
@@ -622,7 +622,7 @@ LABELS = {
     "beats_pace": "Pace", "beats_via": "Pull points", "beats_via_random": "Spread about points",
     "beats_from_keys": "Start box keyframes", "beats_to_keys": "End box keyframes",
     "beats_keys_loop": "Keyframes go round", "beats_keys_loop_from": "Round starts at",
-    "beats_keys_ease": "Between keyframes",
+    "beats_keys_ease": "Between keyframes", "beats_fade": "Fades",
     "vignette": "Darkness at the corners", "vignette_size": "Reaches in", "vignette_soft": "Softness",
     "vignette_round": "Round", "vignette_color": "Colour", "vignette_layer": "Lies over",
     "beats_gravity_ground": "Gravity like the ground's",
@@ -859,6 +859,7 @@ CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
                 "pulse_on": {"bass": "Bass", "kicks": "Kick drum"},
                 "vignette_layer": {"background": "The background only", "picture": "All but the text",
                                    "all": "Everything"},
+                "beats_fade": {"life": "All through its life", "end": "Only at its end"},
                 "beats_keys_ease": {"smooth": "Smooth, through them", "ease": "Easing into and out of each",
                                      "straight": "Straight"},
                 "beats_pace": {"depth": "As the depth", "even": "Even", "faster": "Faster and faster",

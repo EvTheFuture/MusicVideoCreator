@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.180 (2026-12-18)
+
+- Beat lights through pull points and falling from the last (`--beats-gravity-after-via`) go
+  along the points' way at one speed: each stretch between two points took a like part of the
+  time, so a long first stretch was fast and the short ones after it slow.
+- `--beats-fade end`: a beat light bright until the last fifth of its life and then out, so one
+  with a long way (a climb and a fall) is still seen where it lands; `life`, the default, fades
+  it all its life as before. In the GUI "Fades" by the lights' life.
+
 ## 0.9.179 (2026-12-18)
 
 - GUI: "For kick, snare, hi-hat" in the light boxes' row, for the pair touched last, where there

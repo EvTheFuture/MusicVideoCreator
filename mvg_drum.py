@@ -1613,7 +1613,7 @@ def beats_cfg(opts):
 
     return {"leaveOut": [k for k in ("kick", "snare", "hat")
                          if k not in opts.beats_kinds or k in opts.beats_leave_out],
-            "opacity": max(0.0, min(2.0, opts.beats_opacity)),
+            "opacity": max(0.0, min(2.0, opts.beats_opacity)), "fade": opts.beats_fade,
             "size": max(0.2, min(4.0, opts.beats_size)), "life": max(0.3, min(10.0, opts.beats_life)),
             "depth": max(0.0, min(3.0, opts.beats_depth)), "toX": max(-0.5, min(1.5, opts.beats_to_x)),
             "toY": max(-1000.0, min(1000.0, opts.beats_to_y)),
@@ -4285,6 +4285,11 @@ def build_parser():
     p.add_argument("--beats-to-point", type=box_point, default=list(BEATS_TO_POINT), metavar="X,Y",
                    help="where in --beats-to-box most lights go, as --beats-from-point (default %s)"
                         % ",".join("%g" % v for v in BEATS_TO_POINT))
+    p.add_argument("--beats-fade", choices=["life", "end"], default="life",
+                   help="how a beat light fades: life (default) all through its life, so it is half as bright "
+                        "about a third of the way in; end bright until the last fifth of its life and then out, "
+                        "so one with a long way to go (a climb up pull points and a fall, say) is still seen "
+                        "where it lands. How it grows smaller is --beats-depth's: 0 keeps its size")
     p.add_argument("--beats-gravity-after-via", action="store_true",
                    help="with --beats-gravity and --beats-via: the first pair's lights go through the pull "
                         "points first, in order, as along a stem or a path, and from the last one on as thrown: "

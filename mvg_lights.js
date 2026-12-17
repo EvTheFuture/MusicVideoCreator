@@ -147,10 +147,10 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                 // (--beats-gravity-after-via): along a smooth way from
                 // its start through each point for as much of its life as
                 // that way is of the whole (a fifth to four fifths of it),
-                // at an even pace in time; then on from the last point the
-                // way and as fast as it came (times the throw over 1.5,
-                // somewhat less at random), slowed, turned and pulled to
-                // its place in the end box, as a drop thrown from there
+                // at one speed all along it; then on from the last point
+                // the way and as fast as it came (times the throw over
+                // 1.5, somewhat less at random), slowed, turned and pulled
+                // to its place in the end box, as a drop thrown from there
                 const shot = rng(Math.round(beat.t * 1000) * 5 + 17 +
                                  (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
                 const u = since / mine;
@@ -158,23 +158,22 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                     return [p[0], p[1]];
                 }));
                 const last = way[way.length - 1];
-                const before = way[way.length - 2];
-                let along = 0;
-
-                for (let k = 1; k < way.length; k++) {
-                    along += Math.hypot(way[k][0] - way[k - 1][0], way[k][1] - way[k - 1][1]);
-                }
-
-                const share = Math.max(0.2, Math.min(0.8, along / (along + Math.hypot(tx - last[0], ty - last[1]) + 1e-6)));
+                const even = evenWay(way);
+                const share = Math.max(0.2, Math.min(0.8, even.length / (even.length
+                                                                       + Math.hypot(tx - last[0], ty - last[1]) + 1e-6)));
 
                 if (u <= share) {
-                    const at = alongWay(way, u / share);
+                    const at = evenAt(even, u / share);
                     x = at[0];
                     y = at[1];
                 } else {
-                    const keep = (way.length - 1) * (1 - share) / share * boxed.throw / 1.5 * (0.55 + 0.45 * shot());
-                    const vx = (last[0] - before[0]) * keep;
-                    const vy = (last[1] - before[1]) * keep;
+
+                    // (its speed on the way, the way's length in its share
+                    // of the life, along the way's last step)
+                    const out = evenAt(even, 1);
+                    const keep = even.length * (1 - share) / share * boxed.throw / 1.5 * (0.55 + 0.45 * shot());
+                    const vx = out[2] * keep;
+                    const vy = out[3] * keep;
                     const g = (u - share) / (1 - share);
                     x = last[0] + vx * g + (tx - last[0] - vx) * g * g;
                     y = last[1] + vy * g + (ty - last[1] - vy) * g * g;
@@ -247,7 +246,12 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
         const flare = Math.min(1, (sec - beat.t) / 0.06);
         const r = tall * k[2] * B.size * B.kindSize[beat.kind] * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare);
-        const strength = (0.25 + 0.75 * v) * Math.pow(1 - age, 1.6) * B.opacity * B.kindBright[beat.kind];
+        // Fading over its life (--beats-fade life), or bright until its
+        // last fifth (end), so one with a long way to go is still seen
+        // where it lands
+        const late = Math.max(0, Math.min(1, (age - 0.8) / 0.2));
+        const fading = B.fade === "end" ? 1 - late * late * (3 - 2 * late) : Math.pow(1 - age, 1.6);
+        const strength = (0.25 + 0.75 * v) * fading * B.opacity * B.kindBright[beat.kind];
         const alpha = Math.min(1, strength);
         // Its colour: its kind's among the cover's, or one of the colours
         // of one's own, each with its chance: its kind's two where the
@@ -437,6 +441,44 @@ function lightBend(pair, beat, sec) {
 
         return [p[0] * W + Math.cos(turn) * out, p[1] * H + Math.sin(turn) * out, p[2]];
     });
+}
+
+// A smooth way through points made even: where it is at a part of its
+// length, not of its stretches, so a light on it goes at one speed however
+// long or short the stretches between the points are. Its places at small
+// steps and the length up to each
+function evenWay(pts) {
+
+    const steps = 24 * (pts.length - 1);
+    const at = [pts[0]];
+    const run = [0];
+
+    for (let k = 1; k <= steps; k++) {
+        const p = alongWay(pts, k / steps);
+        run.push(run[k - 1] + Math.hypot(p[0] - at[k - 1][0], p[1] - at[k - 1][1]));
+        at.push(p);
+    }
+
+    return { at: at, run: run, length: run[steps] };
+}
+
+// Where on an even way at part g of its length, and which way it goes
+// there ([x, y, dx, dy], the way one long)
+function evenAt(way, g) {
+
+    const want = Math.max(0, Math.min(1, g)) * way.length;
+    let i = 0;
+
+    while (i < way.run.length - 2 && way.run[i + 1] < want) {
+        i++;
+    }
+
+    const a = way.at[i];
+    const b = way.at[i + 1];
+    const step = Math.max(1e-9, way.run[i + 1] - way.run[i]);
+    const f = Math.max(0, Math.min(1, (want - way.run[i]) / step));
+
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, (b[0] - a[0]) / step, (b[1] - a[1]) / step];
 }
 
 // Where a light is at part g (0 - 1) of a smooth way through points in
