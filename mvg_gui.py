@@ -334,10 +334,12 @@ for _n in (2, 3, 4):
 
     SHOWN["beats_%d_gravity_ground" % _n] = [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1],
                                                     ["beats_%d_gravity" % _n, "on", None]] for alt in LIGHTS]
+    SHOWN["beats_%d_gravity_after_via" % _n] = SHOWN["beats_%d_gravity_ground" % _n]
 
 # Whose pull a pair's gravity is: where the pair has gravity
 SHOWN["beats_gravity_ground"] = [alt + [["beats_no_boxes", "off", None], ["beats_gravity", "on", None]]
                                  for alt in LIGHTS]
+SHOWN["beats_gravity_after_via"] = SHOWN["beats_gravity_ground"]
 
 # How the lights with gravity are thrown: where a pair in use has it
 for _dest in ("beats_gravity_throw", "beats_gravity_spread"):
@@ -414,6 +416,7 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
     "beats_life_distance",
     "beats_gravity", "beats_2_gravity", "beats_3_gravity", "beats_4_gravity", "beats_gravity_throw",
     "beats_gravity_ground", "beats_2_gravity_ground", "beats_3_gravity_ground", "beats_4_gravity_ground",
+    "beats_gravity_after_via", "beats_2_gravity_after_via", "beats_3_gravity_after_via", "beats_4_gravity_after_via",
     "beats_gravity_spread", "beats_keys_loop", "beats_keys_loop_from", "beats_keys_ease", "beats_pace", "beats_via", "beats_via_random", "beats_from_keys", "beats_to_keys",
     "beats_2_via", "beats_3_via", "beats_4_via", "beats_2_from_keys", "beats_3_from_keys", "beats_4_from_keys",
     "beats_2_to_keys", "beats_3_to_keys", "beats_4_to_keys", "beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y", "beats_to_x", "beats_to_y",
@@ -495,9 +498,11 @@ GROUP_SETS = [
         + [["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2"],
            ["beats_no_boxes", "beats_pairs"],
            ["beats_box_kinds", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
-            "beats_gravity", "beats_gravity_ground", "beats_via", "beats_from_keys", "beats_to_keys"]]
+            "beats_gravity", "beats_gravity_ground", "beats_gravity_after_via", "beats_via", "beats_from_keys",
+            "beats_to_keys"]]
         + [["beats_%d_%s" % (n, what) for what in ("kinds", "from_box", "from_point", "to_box", "to_point",
-                                                   "gravity", "gravity_ground", "via", "from_keys", "to_keys")]
+                                                   "gravity", "gravity_ground", "gravity_after_via", "via",
+                                                   "from_keys", "to_keys")]
            for n in (2, 3, 4)]
         + [["beats_gravity_throw", "beats_gravity_spread"],
            ["beats_follow", "beats_life_distance"],
@@ -621,6 +626,7 @@ LABELS = {
     "vignette": "Darkness at the corners", "vignette_size": "Reaches in", "vignette_soft": "Softness",
     "vignette_round": "Round", "vignette_color": "Colour", "vignette_layer": "Lies over",
     "beats_gravity_ground": "Gravity like the ground's",
+    "beats_gravity_after_via": "Falling from the last pull point",
     "beats_no_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
     "beats_to_box": "End box", "beats_to_point": "End box, most at", "beats_follow": "End follows start",
     "beats_from": "Come from", "beats_random_x": "Start random, across",
@@ -678,6 +684,7 @@ for _n in (2, 3, 4):
                    "beats_%d_to_point" % _n: "Pair %d, end, most at" % _n,
                    "beats_%d_gravity" % _n: "Pair %d, with gravity" % _n,
                    "beats_%d_gravity_ground" % _n: "Pair %d, gravity like the ground's" % _n,
+                   "beats_%d_gravity_after_via" % _n: "Pair %d, falling from the last pull point" % _n,
                    "beats_%d_via" % _n: "Pair %d, pull points" % _n,
                    "beats_%d_from_keys" % _n: "Pair %d, start box keyframes" % _n,
                    "beats_%d_to_keys" % _n: "Pair %d, end box keyframes" % _n})

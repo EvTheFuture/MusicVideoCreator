@@ -141,7 +141,45 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             // of its own so the rest is as without points
             const bend = pair.via && pair.via.length ? lightBend(pair, beat, sec) : null;
 
-            if (pair.gravity) {
+            if (pair.gravity && pair.fall && bend) {
+
+                // Through the pull points, then thrown from the last one
+                // (--beats-gravity-after-via): along a smooth way from
+                // its start through each point for as much of its life as
+                // that way is of the whole (a fifth to four fifths of it),
+                // at an even pace in time; then on from the last point the
+                // way and as fast as it came (times the throw over 1.5,
+                // somewhat less at random), slowed, turned and pulled to
+                // its place in the end box, as a drop thrown from there
+                const shot = rng(Math.round(beat.t * 1000) * 5 + 17 +
+                                 (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+                const u = since / mine;
+                const way = [[sx, sy]].concat(bend.map(function (p) {
+                    return [p[0], p[1]];
+                }));
+                const last = way[way.length - 1];
+                const before = way[way.length - 2];
+                let along = 0;
+
+                for (let k = 1; k < way.length; k++) {
+                    along += Math.hypot(way[k][0] - way[k - 1][0], way[k][1] - way[k - 1][1]);
+                }
+
+                const share = Math.max(0.2, Math.min(0.8, along / (along + Math.hypot(tx - last[0], ty - last[1]) + 1e-6)));
+
+                if (u <= share) {
+                    const at = alongWay(way, u / share);
+                    x = at[0];
+                    y = at[1];
+                } else {
+                    const keep = (way.length - 1) * (1 - share) / share * boxed.throw / 1.5 * (0.55 + 0.45 * shot());
+                    const vx = (last[0] - before[0]) * keep;
+                    const vy = (last[1] - before[1]) * keep;
+                    const g = (u - share) / (1 - share);
+                    x = last[0] + vx * g + (tx - last[0] - vx) * g * g;
+                    y = last[1] + vy * g + (ty - last[1] - vy) * g * g;
+                }
+            } else if (pair.gravity) {
 
                 // Thrown and pulled (--beats-gravity): off at a speed and
                 // in a direction of its own, with one steady pull all its
@@ -398,6 +436,24 @@ function lightBend(pair, beat, sec) {
         const out = (p.length > 3 ? p[3] : boxed.viaRandom) * VIA_SCATTER * H * Math.sqrt(pick());
 
         return [p[0] * W + Math.cos(turn) * out, p[1] * H + Math.sin(turn) * out, p[2]];
+    });
+}
+
+// Where a light is at part g (0 - 1) of a smooth way through points in
+// order ([x, y] each), each stretch between two a like part of it
+function alongWay(pts, g) {
+
+    const n = pts.length - 1;
+    const seg = Math.min(n - 1, Math.floor(g * n));
+    const u = Math.max(0, Math.min(1, g * n - seg));
+    const p0 = pts[Math.max(0, seg - 1)];
+    const p1 = pts[seg];
+    const p2 = pts[seg + 1];
+    const p3 = pts[Math.min(n, seg + 2)];
+
+    return [0, 1].map(function (k) {
+        return 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * u + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u * u
+                      + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * u * u * u);
     });
 }
 

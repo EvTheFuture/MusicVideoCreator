@@ -3229,6 +3229,7 @@ dialog p {
                     <span class="barName">Light boxes</span>
                     <label id="boxesGravityLabel" hidden title="The lights of the pair touched last thrown out of their start box and pulled to their end, like drops of a fountain: they slow down, turn and speed up towards where they end. How hard and in which directions they are thrown is set under Beat lights, Where they start and go"><input type="checkbox" id="boxesGravity"> <span id="boxesGravityName">Gravity</span></label>
                     <label id="boxesGroundLabel" hidden title="The gravity of the pair touched last that of its whole end box, as the ground's: a wide end box pulls straight up or down, a tall one sideways. A light is thrown up from it and falls back, and across it keeps one pace to its place in the box: it never turns back sideways and always lands in the box. Without it each light is pulled to its own place"><input type="checkbox" id="boxesGround"> Like the ground</label>
+                    <label id="boxesFallLabel" hidden title="The lights of the pair touched last go through its pull points first, in order, as up a stem or along a path, and from the last one on as thrown: leaving it the way and as fast as they came (Gravity, throw 1.5 keeps that speed), then slowed, turned and pulled down to their place in the end box. Without it the pull points only bend the thrown way"><input type="checkbox" id="boxesFall"> Fall from the last pull point</label>
                     <label id="boxesPaceLabel" hidden title="How the lights of pairs without gravity go over their way: as the depth has them nearing (fast at first, then slower), at one even pace, faster and faster towards their end, or slow at their start and end and fastest between. With gravity the pull decides: thrown away a light slows, turns and goes faster and faster to its end">Pace <select class="field" id="boxesPace">
                         <option value="depth">As the depth</option>
                         <option value="even">Even</option>
@@ -7306,12 +7307,12 @@ function pairDests(n) {
     return { from: lead + "from_box", fromAt: lead + "from_point", to: lead + "to_box", toAt: lead + "to_point",
              kinds: n === 1 ? "beats_box_kinds" : lead + "kinds", gravity: lead + "gravity",
              ground: lead + "gravity_ground", via: lead + "via", fromKeys: lead + "from_keys",
-             toKeys: lead + "to_keys" };
+             toKeys: lead + "to_keys", fall: lead + "gravity_after_via" };
 }
 
 // A pair's settings that are kept as they are written when pairs move up
 // a number, not read as numbers of a box or a point
-const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys"];
+const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys", "fall"];
 
 // A number as a setting has it: three decimals at most
 function short3(n) {
@@ -7538,6 +7539,8 @@ function showBoxes() {
     $("boxesGravity").checked = on && !!valueOf(pairDests(LB.at + 1).gravity);
     $("boxesGroundLabel").hidden = !$("boxesGravity").checked;
     $("boxesGround").checked = on && !!valueOf(pairDests(LB.at + 1).ground);
+    $("boxesFallLabel").hidden = !$("boxesGravity").checked || !viaOf(pairDests(LB.at + 1).via).length;
+    $("boxesFall").checked = on && !!valueOf(pairDests(LB.at + 1).fall);
     $("boxesPaceLabel").hidden = !on;
     const keyed = on && (keysOf(pairDests(LB.at + 1).fromKeys).length + keysOf(pairDests(LB.at + 1).toKeys).length) > 0;
     $("boxesKeysLabel").hidden = !on;
@@ -8639,6 +8642,24 @@ function showPull() {
     }
 }
 
+// Where a light is at part g of a smooth way through points, as
+// mvg_lights.js has it (alongWay)
+function alongWay(pts, g) {
+
+    const n = pts.length - 1;
+    const seg = Math.min(n - 1, Math.floor(g * n));
+    const u = Math.max(0, Math.min(1, g * n - seg));
+    const p0 = pts[Math.max(0, seg - 1)];
+    const p1 = pts[seg];
+    const p2 = pts[seg + 1];
+    const p3 = pts[Math.min(n, seg + 2)];
+
+    return [0, 1].map(function (k) {
+        return 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * u + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u * u
+                      + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * u * u * u);
+    });
+}
+
 // How far off the straight way a light is at part g of it, as
 // mvg_lights.js has it (bendAt), for points [x, y, pull] in px
 function bendOffset(bend, g, sx, sy, tx, ty) {
@@ -8779,7 +8800,55 @@ function drawFlow() {
             return [p[0] * wide + Math.cos(turn) * out, p[1] * high + Math.sin(turn) * out, p[2]];
         }) : null;
 
-        if (thrown) {
+        const falls = thrown && bend && !!valueOf(pairDests(Math.floor((n - 1) / each) + 1).fall);
+
+        if (falls) {
+            // Through the pull points, then thrown from the last one, as
+            // mvg_lights.js has it: the points' way for its share of the
+            // light's life, then on from the last as fast as it came
+            const way = [[sx, sy]].concat(bend.map(function (p) {
+                return [p[0], p[1]];
+            }));
+            const last = way[way.length - 1];
+            const before = way[way.length - 2];
+            let along = 0;
+
+            for (let k = 1; k < way.length; k++) {
+                along += Math.hypot(way[k][0] - way[k - 1][0], way[k][1] - way[k - 1][1]);
+            }
+
+            const share = Math.max(0.2, Math.min(0.8, along / (along + Math.hypot(tx - last[0], ty - last[1]) + 1e-6)));
+            const keep = (way.length - 1) * (1 - share) / share * hard / high / 1.5 * (0.55 + 0.45 * spreadNumber(n, 13));
+            const fx = (last[0] - before[0]) * keep;
+            const fy = (last[1] - before[1]) * keep;
+            let px = sx;
+            let py = sy;
+            let qx = sx;
+            let qy = sy;
+
+            for (let k = 1; k <= 64; k++) {
+                const u = k / 64;
+                px = qx;
+                py = qy;
+
+                if (u <= share) {
+                    [qx, qy] = alongWay(way, u / share);
+                } else {
+                    const g = (u - share) / (1 - share);
+                    qx = last[0] + fx * g + (tx - last[0] - fx) * g * g;
+                    qy = last[1] + fy * g + (ty - last[1] - fy) * g * g;
+                }
+
+                ctx.lineTo(qx, qy);
+            }
+
+            const lastFar = Math.hypot(qx - px, qy - py);
+
+            if (lastFar > 1e-6) {
+                ux = (qx - px) / lastFar;
+                uy = (qy - py) / lastFar;
+            }
+        } else if (thrown) {
             // A pair with gravity: the bow a light thrown this way goes
             // in, which is a curve through the point half its throw from
             // where it starts; it comes in along the bow's end
@@ -8830,7 +8899,7 @@ function drawFlow() {
         // Bent through pull points: the way in short steps, the thrown bow
         // (or the straight way) with the bend added, as a light with the
         // points' own pull goes; it comes in along its last step
-        if (bend) {
+        if (bend && !falls) {
             let px = sx;
             let py = sy;
             let qx = sx;
@@ -8964,6 +9033,7 @@ $("boxesAdd").addEventListener("click", function () {
     values[d.via] = null;
     values[d.fromKeys] = null;
     values[d.toKeys] = null;
+    values[d.fall] = null;
     LB.at = count;
     pickSet(values);
     showBoxes();
@@ -9214,6 +9284,20 @@ $("boxesVary").addEventListener("change", function () {
     showBoxes();
 });
 
+// The lights of the pair touched last through its pull points, then
+// thrown from the last one
+$("boxesFall").addEventListener("change", function () {
+
+    if (!boxesInEffect()) {
+        return;
+    }
+
+    const values = {};
+    values[pairDests(Math.min(LB.at, pairsCount() - 1) + 1).fall] = this.checked ? true : null;
+    pickSet(values);
+    showBoxes();
+});
+
 // Whose pull the gravity of the pair touched last is: the whole end
 // box's, as the ground's, or each light's own place in it
 $("boxesGround").addEventListener("change", function () {
@@ -9307,6 +9391,8 @@ $("boxesRemove").addEventListener("click", function () {
             $("boxesGravity").checked = !!valueOf(pairDests(pair + 1).gravity);
             $("boxesGroundLabel").hidden = !$("boxesGravity").checked;
             $("boxesGround").checked = !!valueOf(pairDests(pair + 1).ground);
+            $("boxesFallLabel").hidden = !$("boxesGravity").checked || !(LB.edit[pair].via || []).length;
+            $("boxesFall").checked = !!valueOf(pairDests(pair + 1).fall);
             $("boxesKeysName").textContent = "Keyframes, pair " + (pair + 1);
             $("boxesKeys").checked = (LB.edit[pair].fromKeys || []).length + (LB.edit[pair].toKeys || []).length > 0;
             $("boxesPullAdd").hidden = (LB.edit[pair].via || []).length >= 8;

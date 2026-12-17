@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.178 (2026-12-18)
+
+- `--beats-gravity-after-via` (and pairs 2 to 4): with gravity, a pair's lights go through its
+  pull points first, as up a stem, and from the last one fly on the way and as fast as they came,
+  slowing, turning and falling to the end box. Before, pull points only bent the thrown way, so
+  the throw could carry the lights far from them. In the GUI "Fall from the last pull point".
+
 ## 0.9.177 (2026-12-17)
 
 - `--bars-mirror` (how strong, 0 none), `--bars-mirror-length`, `--bars-mirror-fade` and
