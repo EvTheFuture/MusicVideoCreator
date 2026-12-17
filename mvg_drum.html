@@ -2989,13 +2989,14 @@ function drawBox(box, n) {
     ctx.fill();
 
     // Clear at each side it fades out to, coming in from it over its
-    // fade_length, slowly at first and at last
+    // fade length (that side's own, else the box's), slowly at first and
+    // at last
     ctx.filter = "none";
     ctx.globalCompositeOperation = "destination-in";
 
     for (const side of box.fade) {
         const across = side === "left" || side === "right";
-        const span = (across ? w : h) * box.fade_length;
+        const span = (across ? w : h) * ((box.fade_lengths || {})[side] || box.fade_length);
         const edge = side === "left" ? rim : side === "right" ? rim + w : side === "top" ? rim : rim + h;
         const inner = side === "left" || side === "top" ? edge + span : edge - span;
         const grad = across ? ctx.createLinearGradient(inner, 0, edge, 0) : ctx.createLinearGradient(0, inner, 0, edge);

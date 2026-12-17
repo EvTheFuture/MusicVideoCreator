@@ -3258,7 +3258,7 @@ dialog p {
                             <label><input type="checkbox" data-side="left"> left</label>
                             <label><input type="checkbox" data-side="right"> right</label>
                         </span>
-                        <label title="How far into the box a fade reaches from its side: 0.1 a narrow edge, 1 all across">Fade length <input type="range" id="darkFadeLength" min="0.1" max="1" step="0.05"></label>
+                        <span class="darkFade" id="darkFadeLengths" title="How far into the box the fade reaches from each side it fades out to: 0.1 a narrow edge, 1 all across"></span>
                         <button class="btn" type="button" id="darkRemove" title="Takes this box away">Remove</button>
                     </span>
                 </div>
@@ -11085,7 +11085,7 @@ for (const el of document.querySelectorAll(".moveGrip[data-part]")) {
 // moved from the title and sized as times what the title needs; one in
 // the frame has its own place and size, px at 1080p
 const DARK_DEFAULT = { follow: "frame", layer: "back", x: 760, y: 340, w: 400, h: 220, dark: 0.6, soft: 0.4,
-                       color: "#000000", round: 24, fade: [], fade_length: 0.5 };
+                       color: "#000000", round: 24, fade: [], fade_length: 0.5, fade_lengths: {} };
 const DARK = { at: 0 };
 
 // The boxes as the settings have them, each with what it does not say
@@ -11105,7 +11105,9 @@ function darkList() {
         const title = box.follow === "title";
 
         return Object.assign({}, DARK_DEFAULT, title ? { x: 0, y: 0, w: 1, h: 1, round: -1 } : {}, box,
-                             { fade: Array.isArray(box.fade) ? box.fade : [] });
+                             { fade: Array.isArray(box.fade) ? box.fade : [],
+                               fade_lengths: Object.assign({}, box.fade_lengths && typeof box.fade_lengths === "object"
+                                   ? box.fade_lengths : {}) });
     });
 }
 
@@ -11186,11 +11188,38 @@ function showDarkBoxes() {
     $("darkSoft").value = String(box.soft);
     $("darkRound").value = String(box.round < 0 ? 24 : box.round);
     $("darkColor").value = /^#[0-9a-f]{6}$/i.test(box.color) ? box.color : "#000000";
-    $("darkFadeLength").value = String(box.fade_length);
 
     for (const el of document.querySelectorAll(".darkFade input[data-side]")) {
         el.checked = box.fade.includes(el.dataset.side);
     }
+
+    // A fade length for each side it fades out to, made anew as they are:
+    // that side's own, else the box's (as one length was for all sides)
+    const lengths = $("darkFadeLengths");
+    lengths.textContent = "";
+
+    for (const side of ["top", "bottom", "left", "right"]) {
+
+        if (!box.fade.includes(side)) {
+            continue;
+        }
+
+        const slide = h("input", { type: "range", min: "0.1", max: "1", step: "0.05",
+                                   "aria-label": "Fade length, " + side });
+        slide.value = String(box.fade_lengths[side] || box.fade_length);
+        slide.addEventListener("change", function () {
+            const value = parseFloat(this.value);
+
+            darkChange(function (one) {
+                one.fade_lengths = Object.assign({}, one.fade_lengths, { [side]: value });
+            });
+        });
+        lengths.append(h("label", { title: "How far into the box the fade from its " + side + " reaches: 0.1 a narrow "
+                                           + "edge, 1 all across" },
+                         side.charAt(0).toUpperCase() + side.slice(1) + " fade ", slide));
+    }
+
+    lengths.hidden = !box.fade.length;
 }
 
 // One of the chosen box's looks changed
@@ -11253,7 +11282,7 @@ $("darkLayer").addEventListener("change", function () {
     });
 });
 
-for (const [id, key] of [["darkDark", "dark"], ["darkSoft", "soft"], ["darkRound", "round"], ["darkFadeLength", "fade_length"]]) {
+for (const [id, key] of [["darkDark", "dark"], ["darkSoft", "soft"], ["darkRound", "round"]]) {
     $(id).addEventListener("change", function () {
 
         const value = parseFloat(this.value);

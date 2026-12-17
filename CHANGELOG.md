@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.174 (2026-12-17)
+
+- Boxes: each side a box fades out to can have its own fade length (`fade_lengths` in
+  `--boxes`, like `{"top": 0.2, "left": 0.8}`; the others keep `fade_length`). In the GUI each
+  side ticked under Fades to gets its own slider in place of the one Fade length.
+
 ## 0.9.173 (2026-12-17)
 
 - GUI: the panel of a thing clicked in the preview opens where it was last moved to for that

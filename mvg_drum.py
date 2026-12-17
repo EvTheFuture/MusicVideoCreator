@@ -1862,7 +1862,7 @@ def box_point(text):
 
 # What a box (--boxes) is unless said: where it is, how large, how it looks
 BOX_DEFAULT = {"follow": "frame", "layer": "back", "x": 760.0, "y": 340.0, "w": 400.0, "h": 220.0, "dark": 0.6,
-               "soft": 0.4, "color": "#000000", "round": 24.0, "fade": [], "fade_length": 0.5}
+               "soft": 0.4, "color": "#000000", "round": 24.0, "fade": [], "fade_length": 0.5, "fade_lengths": {}}
 
 
 def box_list(text):
@@ -1873,8 +1873,9 @@ def box_list(text):
     times what they need, as --title-shade-width and -height). layer:
     back (over the background, under all else) or front (over the cover
     and the spectrum, under the title and the lyrics); a box that follows
-    the title is right under the title. Each value is kept within its
-    range."""
+    the title is right under the title. fade: the sides it fades out to,
+    each as far in as fade_length, or as fade_lengths has it for that side
+    ({"top": 0.3, "left": 0.8}). Each value is kept within its range."""
 
     text = (text or "").strip()
 
@@ -1911,6 +1912,22 @@ def box_list(text):
                 box[key] = str(value)
             elif key == "fade":
                 box[key] = shade_sides(",".join(value) if isinstance(value, list) else str(value))
+            elif key == "fade_lengths":
+
+                if not isinstance(value, dict):
+                    raise argparse.ArgumentTypeError("box fade_lengths: a JSON object of sides, like {\"top\": 0.3}")
+
+                box[key] = {}
+
+                for side, length in value.items():
+
+                    if side not in ("top", "bottom", "left", "right"):
+                        continue
+
+                    try:
+                        box[key][side] = max(0.1, min(1.0, float(length)))
+                    except (TypeError, ValueError):
+                        raise argparse.ArgumentTypeError("box fade_lengths %s: %r is not a number" % (side, length))
             else:
 
                 try:
@@ -1931,6 +1948,7 @@ def box_list(text):
         box["soft"] = max(0.0, min(1.0, box["soft"]))
         box["round"] = max(0.0, min(500.0, box["round"]))
         box["fade_length"] = max(0.1, min(1.0, box["fade_length"]))
+        box["fade_lengths"] = dict(box["fade_lengths"])
         boxes.append(box)
 
     return boxes
