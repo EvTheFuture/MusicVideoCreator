@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.172 (2026-12-17)
+
+- GUI: a light box or pull point with a keyframe at the time shown is drawn red.
+- GUI: "Keyframe here" in the light boxes' row, and K: a keyframe at the time shown for both
+  boxes of the pair touched last and its pull points that have keyframes, each where it is now
+  (a pair without keyframes starts having them).
+- GUI: a right click no longer chooses the text under it, so no popup of a chosen text comes up
+  over the right click menus (in fields the system's menu is as it was).
+
 ## 0.9.171 (2026-12-17)
 
 - GUI: keyframes chosen in the light boxes' keyframe list: a click chooses one (and goes there),

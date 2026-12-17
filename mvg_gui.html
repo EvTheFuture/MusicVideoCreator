@@ -910,6 +910,22 @@ h1, h2, h3 {
     user-select: none;
 }
 
+/* A light box or a pull point with a keyframe at the time shown: red */
+.lightBox.keyHere {
+    border-color: #ff5a5a;
+    box-shadow: 0 0 0 1.5px #ff5a5a, 0 0 10px rgba(255, 90, 90, 0.45);
+}
+
+.lightBox.keyHere .boxName {
+    background: #ff5a5a;
+    color: #fff;
+}
+
+.pullPoint.keyHere {
+    background: #ff5a5a;
+    box-shadow: 0 0 0 2px #ff5a5a, 0 0 8px rgba(255, 90, 90, 0.6);
+}
+
 .lightBox[data-box="to"] {
     --tone: var(--copper);
     background: rgba(229, 164, 106, 0.09);
@@ -1035,6 +1051,10 @@ h1, h2, h3 {
 }
 
 /* Keyframes chosen in the list, to delete together */
+.keyList, #songMenu {
+    user-select: none;
+}
+
 .keyList button.chosen {
     outline: 2px solid #8ab4f8;
     outline-offset: 1px;
@@ -3206,6 +3226,7 @@ dialog p {
                         <option value="video">With the video</option>
                         <option value="time">Every</option>
                     </select> <input class="field" type="number" id="boxesLoopSec" min="0.5" step="0.5" hidden aria-label="Seconds a round takes"> <span id="boxesLoopNote" class="dim"></span></label>
+                    <button class="btn" type="button" id="boxesKeyAdd" hidden title="A keyframe at the time shown for both boxes of the pair touched last and its pull points that have keyframes, each where it is now (K does the same). A pair without keyframes starts having them">Keyframe here</button>
                     <button class="btn" type="button" id="boxesKeyRemove" hidden title="Takes away the keyframes of the pair touched last at the time the preview is at. A box keeps its last one: it stays there">Remove keyframe</button>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="boxesPullAdd" hidden title="A point the way of the pair touched last bends towards, put in the middle of its way: drag it where the lights are to go by. Several are passed in the order they were added. Double click a point to take it away">Add pull point</button>
@@ -7585,6 +7606,7 @@ function placeBoxes() {
             : (el.dataset.box === "from" ? "Start " : "End ") + (pair + 1)
               + (kinds.length && kinds.length < 3 ? ": " + kinds.join(", ") : ""))
             + (!keys.length ? "" : keyAt(keys, keyTime()) >= 0 ? ", keyframe" : keys.length > 1 ? ", moving" : "");
+        el.classList.toggle("keyHere", keys.length > 0 && keyAt(keys, keyTime()) >= 0);
         el.style.left = b[0] * 100 + "%";
         el.style.top = b[1] * 100 + "%";
         el.style.width = b[2] * 100 + "%";
@@ -7652,6 +7674,7 @@ function placePulls() {
         el.style.top = one[2][1] * 100 + "%";
         const keys = (LB.edit[one[0]].viaKeys || [])[one[1]] || [];
         el.classList.toggle("keyed", keys.length > 0);
+        el.classList.toggle("keyHere", keys.length > 0 && keyAt(keys, keyTime()) >= 0);
         el.title = "Pull point " + (one[1] + 1) + (LB.edit.length > 1 ? " of pair " + (one[0] + 1) : "")
             + ", pull " + Number(one[2][2].toFixed(2))
             + ", spread " + Number((one[2].length > 3 ? one[2][3] : viaSpread()).toFixed(2))
@@ -8107,6 +8130,7 @@ function showKeyList() {
         });
     });
 
+    $("boxesKeyAdd").hidden = !pair;
     $("boxesKeyRemove").hidden = !times.some(function (t) {
         return Math.abs(t - keyTime()) < KEY_NEAR;
     });
@@ -8979,6 +9003,60 @@ $("boxesKeys").addEventListener("change", async function () {
 
 // The keyframes of the pair touched last at this time taken away; a box
 // with only that one keeps it, so it stays where it is
+// A keyframe at the time shown for the pair touched last: both its boxes,
+// and those of its pull points that have keyframes, each where it is now.
+// The pair's keyframes switch on with it where it had none
+function keyPairHere() {
+
+    if (!boxesInEffect() || !LB.edit || LB.drag) {
+        return;
+    }
+
+    const at = Math.min(LB.at, LB.edit.length - 1);
+    const E = LB.edit[at];
+    const d = pairDests(at + 1);
+    const now = keyTime();
+    const values = {};
+
+    for (const which of ["from", "to"]) {
+        const keys = (E[which + "Keys"] || []).slice();
+        keySet(keys, now, E[which].slice());
+        values[d[which + "Keys"]] = keysText(keys);
+    }
+
+    const viaKeys = (E.viaKeys || []).map(function (keys, n) {
+
+        if (!(keys && keys.length)) {
+            return keys;
+        }
+
+        const out = keys.slice();
+        keySet(out, now, E.via[n].slice());
+
+        return out;
+    });
+    values[d.via] = viaText(viaEntries(Object.assign({}, E, { viaKeys: viaKeys })));
+    pickSet(values);
+    showBoxes();
+    toast("Keyframe at " + keyClock(now) + (LB.edit.length > 1 ? " for pair " + (at + 1) : ""));
+}
+
+$("boxesKeyAdd").addEventListener("click", keyPairHere);
+
+// K: a keyframe here, while the light boxes are shown and nothing is
+// being typed
+document.addEventListener("keydown", function (ev) {
+
+    const tag = ev.target.tagName;
+
+    if ((ev.key === "k" || ev.key === "K") && !ev.ctrlKey && !ev.metaKey && !ev.altKey && LB.edit
+        && !$("boxes").hidden && !["INPUT", "TEXTAREA", "SELECT"].includes(tag) && !ev.target.isContentEditable
+        && !document.querySelector("dialog[open]")) {
+        ev.preventDefault();
+        keyPairHere();
+    }
+});
+
 $("boxesKeyRemove").addEventListener("click", function () {
 
     if (!boxesInEffect() || !LB.edit || LB.drag) {
@@ -12368,6 +12446,27 @@ $("objFloat").querySelector(".floatHead").addEventListener("pointerdown", functi
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", done);
 });
+
+// A right click chooses no text (some systems choose the word under it, and
+// a chosen text brings up its own popup over the menus), and one shown
+// before is let go; in a field the system's menu is left as it is
+const editable = function (el) {
+    return el && (el.isContentEditable || ["INPUT", "TEXTAREA"].includes(el.tagName));
+};
+
+document.addEventListener("mousedown", function (ev) {
+
+    if (ev.button === 2 && !editable(ev.target)) {
+        ev.preventDefault();
+        window.getSelection().removeAllRanges();
+    }
+}, true);
+document.addEventListener("contextmenu", function (ev) {
+
+    if (!editable(ev.target)) {
+        window.getSelection().removeAllRanges();
+    }
+}, true);
 
 // Closed by Esc, and by a click on the picture where nothing is
 document.addEventListener("keydown", function (ev) {
