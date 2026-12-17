@@ -3552,6 +3552,18 @@ def build_parser():
                    help="how far right the bars' shadow falls, px at 1080p; less than 0 left (default 0)")
     p.add_argument("--bars-shadow-y", type=float, default=4.0, metavar="PX",
                    help="how far down the bars' shadow falls, px at 1080p; less than 0 up (default 4)")
+    p.add_argument("--bars-mirror", type=float, default=0.12, metavar="N",
+                   help="the faint mirror image of the bars under them, how strong: 0 none - 1 as bright as the "
+                        "bars' colour (default 0.12)")
+    p.add_argument("--bars-mirror-length", type=float, default=0.3, metavar="TIMES",
+                   help="how long each bar's mirror image is, 0.05 - 1.5 times the bar's height (default 0.3); "
+                        "the bars' picture grows downwards to hold a long one")
+    p.add_argument("--bars-mirror-fade", type=float, default=0.0, metavar="PART",
+                   help="how the mirror image fades away down its length: 0 even all the way (default) - 1 to "
+                        "nothing at its end")
+    p.add_argument("--bars-mirror-tilt", type=float, default=0.0, metavar="DEGREES",
+                   help="the mirror image leaning, -70 - 70 degrees from straight down: more than 0 to the "
+                        "right, as from a light to the left (default 0)")
     p.add_argument("--bars-layer", choices=["under", "over"], default="under",
                    help="whether the bars are drawn under the cover (default), hidden where they are moved onto "
                         "it, or over it, in front of the cover and what is drawn on it")
@@ -4669,6 +4681,8 @@ def main(argv=None):
         "avatar": url(opts.avatar), "pcm": url(pcm),
         "rows": shown, "panel": opts.panel, "panels": opts.panels, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)),
         "barsWidth": max(0.2, min(3.0, opts.bars_width)), "barsHeight": max(0.2, min(3.0, opts.bars_height)),
+        "barsMirror": [max(0.0, min(1.0, opts.bars_mirror)), max(0.05, min(1.5, opts.bars_mirror_length)),
+                       max(0.0, min(1.0, opts.bars_mirror_fade)), max(-70.0, min(70.0, opts.bars_mirror_tilt))],
         "barsShadow": [max(0.0, min(1.0, opts.bars_shadow)), max(0.0, min(60.0, opts.bars_shadow_blur)),
                        max(-200.0, min(200.0, opts.bars_shadow_x)), max(-200.0, min(200.0, opts.bars_shadow_y))],
         "specCustom": [opts.spectrum_color_1, opts.spectrum_color_2 or opts.spectrum_color_1]

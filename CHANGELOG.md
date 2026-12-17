@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.177 (2026-12-17)
+
+- `--bars-mirror` (how strong, 0 none), `--bars-mirror-length`, `--bars-mirror-fade` and
+  `--bars-mirror-tilt`: the faint mirror image under the bars can be taken away, made stronger or
+  fainter, longer or shorter, fade away down its length and lean. The defaults draw it as before.
+  In the GUI under Bars.
+
 ## 0.9.176 (2026-12-17)
 
 - `--beats-snare-short`: only snare beats that die away fast. The analysis keeps with each snare

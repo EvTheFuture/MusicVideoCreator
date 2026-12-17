@@ -251,6 +251,8 @@ SHOWN = {
     "spectrum_color_1": when([("spectrum_color", "is", "custom")]), "spectrum_color_2": when([("spectrum_color", "is", "custom")]),
     "bars_shadow_blur": when([("bars_shadow", "gt", 0)]), "bars_shadow_x": when([("bars_shadow", "gt", 0)]),
     "bars_shadow_y": when([("bars_shadow", "gt", 0)]),
+    "bars_mirror_length": when([("bars_mirror", "gt", 0)]), "bars_mirror_fade": when([("bars_mirror", "gt", 0)]),
+    "bars_mirror_tilt": when([("bars_mirror", "gt", 0)]),
     "bands": when([("spectrum", "any", None)], [("@panel", "is", "visualizer")]),
     "gain": when([("spectrum", "any", None)], [("@panel", "is", "visualizer")]),
     "smooth": when([("spectrum", "any", None)], [("@panel", "is", "visualizer")]),
@@ -517,6 +519,8 @@ GROUP_SETS = [
                         ["bands", "gain", "smooth"]]),
     ("Bars", when([("spectrum", "has", "bars")]), [["bars_layer"], ["bars_shadow", "bars_shadow_blur", "bars_shadow_x",
                                                                     "bars_shadow_y"],
+                                                     ["bars_mirror", "bars_mirror_length", "bars_mirror_fade",
+                                                      "bars_mirror_tilt"],
                                                    ["bars_width", "bars_height"], ["bars_x", "bars_y"]]),
     ("Ring", when([("spectrum", "has", "ring")]), [["ring_from", "ring_mirror"],
                                                    ["ring_length", "ring_rest", "ring_offset"],
@@ -565,6 +569,8 @@ RANGES = {
     "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "vinyl_warp": (0, 1, 0.05), "viz_width": (0.2, 3, 0.01), "viz_height": (0.2, 3, 0.01),
     "bars_shadow": (0, 1, 0.05), "bars_shadow_blur": (0, 60, 1), "bars_shadow_x": (-200, 200, 1),
     "bars_shadow_y": (-200, 200, 1),
+    "bars_mirror": (0, 1, 0.01), "bars_mirror_length": (0.05, 1.5, 0.05), "bars_mirror_fade": (0, 1, 0.05),
+    "bars_mirror_tilt": (-70, 70, 1),
     "bars_width": (0.2, 3, 0.01), "bars_height": (0.2, 3, 0.01), "bars_x": (-1920, 1920, 1), "bars_y": (-1080, 1080, 1),
     "viz_x": (-1, 1, 0.001), "viz_y": (-1, 1, 0.001), "viz_opacity": (0, 1, 0.05), "viz_bar": (0.1, 1, 0.01), "vinyl_size": (0.3, 3, 0.01),
     "vinyl_x": (-1, 1, 0.001), "vinyl_y": (-1, 1, 0.001), "notes_travel": (2, 20, 0.5), "notes_sensitivity": (0, 1, 0.05),
@@ -650,7 +656,9 @@ LABELS = {
     "pulse_on": "Follows", "pulse_sensitivity": "Sensitivity", "pulse_smooth": "Calmness",
     "spectrum": "Styles", "spectrum_opacity": "Bar and ring opacity", "spectrum_color": "Colours", "spectrum_color_1": "Colour of the low bands",
     "spectrum_color_2": "Colour of the high bands", "bars_shadow": "Shadow of each band", "bars_shadow_blur": "Shadow, softness",
-    "bars_shadow_x": "Shadow, to the right", "bars_shadow_y": "Shadow, down", "bands": "Bands",
+    "bars_shadow_x": "Shadow, to the right", "bars_shadow_y": "Shadow, down",
+    "bars_mirror": "Mirror image", "bars_mirror_length": "Mirror, length", "bars_mirror_fade": "Mirror, fades away",
+    "bars_mirror_tilt": "Mirror, leaning", "bands": "Bands",
     "gain": "Height", "smooth": "Calmness", "ring_from": "Bars come from", "ring_mirror": "Mirrored half",
     "ring_length": "Length", "ring_rest": "Silent bars peek out", "ring_offset": "Distance from the cover",
     "ring_depth": "3D strength", "ring_shadow": "Shadow", "wave_height": "Height", "wave_opacity": "Wave opacity", "wave_blur": "Blur behind the wave",
@@ -882,7 +890,8 @@ BLANK["spores_blur"] = "same"
 BLANK["wave_progress_blur"] = "same"
 BLANK["intro_saturation"] = "same"
 BLANK["intro_blur"] = "same"
-UNITS.update({"bars_shadow_blur": "px", "bars_shadow_x": "px", "bars_shadow_y": "px"})
+UNITS.update({"bars_shadow_blur": "px", "bars_shadow_x": "px", "bars_shadow_y": "px", "bars_mirror_length": "x",
+              "bars_mirror_tilt": "\u00b0"})
 UNITS.update({"title_scale": "x", "artist_scale": "x"})
 BLANK["intro_darken"] = "same"
 UNITS["intro_blur"] = "px"

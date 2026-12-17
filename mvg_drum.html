@@ -4273,16 +4273,22 @@ if (hasBars) {
                           Math.min(Math.round(H * 0.15), H - top - Math.round(H * 0.01) - timeRoom));
     const wide = Math.max(8, Math.round(coverW * CFG.barsWidth));
     const high = Math.max(8, Math.round(tall * CFG.barsHeight));
+    const base = Math.round(high * 0.76);
+
+    // Down past its room for a long mirror image (--bars-mirror-length):
+    // the highest bar's, under its gap, the bars where they are
+    const below = CFG.barsMirror[0] > 0 ? Math.ceil(3 + CFG.barsMirror[1] * base * 0.97) : 0;
+    const more = Math.max(0, below - (high - base));
     barsLayer.c.width = wide;
-    barsLayer.c.height = high;
-    barsLayer.base = Math.round(high * 0.76);
+    barsLayer.c.height = high + more;
+    barsLayer.base = base;
     const barsLeft = coverX + Math.round((coverW - wide) / 2 + CFG.barsX * H / 1080);
     const barsTop = top + Math.round((tall - high) / 2 + CFG.barsY * H / 1080);
     place(barsLayer.c, barsLeft, barsTop);
 
     if (hasBarsShadow) {
         barsShadow.width = wide + 2 * barsShadowRim;
-        barsShadow.height = high + 2 * barsShadowRim;
+        barsShadow.height = high + more + 2 * barsShadowRim;
         place(barsShadow, barsLeft - barsShadowRim, barsTop - barsShadowRim);
     }
 }
@@ -4550,7 +4556,8 @@ function fxBehindWave() {
     }
 }
 
-// Bars under the cover: soft halo, the bar, its peak cap, a faint reflection
+// Bars under the cover: soft halo, the bar, its peak cap, a faint mirror
+// image under it
 function drawBars() {
 
     sg.clearRect(0, 0, spec.width, spec.height);
@@ -4587,8 +4594,31 @@ function drawBars() {
         sg.roundRect(x, cy, bw, 3, 1.5);
         sg.fill();
 
-        sg.fillStyle = rgba(c, 0.12);
-        sg.fillRect(x, specBase + 3, bw, Math.min(spec.height - specBase - 3, h * 0.3));
+        // Its mirror image (--bars-mirror): as strong, as long, fading
+        // and leaning as said; straight and even, a plain block
+        const [strong, long, fade, lean] = CFG.barsMirror;
+
+        if (strong > 0) {
+            const down = Math.min(spec.height - specBase - 3, h * long);
+
+            if (!fade && !lean) {
+                sg.fillStyle = rgba(c, strong);
+                sg.fillRect(x, specBase + 3, bw, down);
+            } else {
+                const side = down * Math.tan(lean * Math.PI / 180);
+                const fall = sg.createLinearGradient(0, specBase + 3, 0, specBase + 3 + down);
+                fall.addColorStop(0, rgba(c, strong));
+                fall.addColorStop(1, rgba(c, strong * (1 - fade)));
+                sg.fillStyle = fall;
+                sg.beginPath();
+                sg.moveTo(x, specBase + 3);
+                sg.lineTo(x + bw, specBase + 3);
+                sg.lineTo(x + bw + side, specBase + 3 + down);
+                sg.lineTo(x + side, specBase + 3 + down);
+                sg.closePath();
+                sg.fill();
+            }
+        }
     }
 
     sg.globalCompositeOperation = "source-over";
