@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.179 (2026-12-18)
+
+- GUI: "For kick, snare, hi-hat" in the light boxes' row, for the pair touched last, where there
+  are several pairs: one pair for the kicks, another for the snares, without going to the
+  settings pane (`--beats-box-kinds`, `--beats-2-kinds` and so on).
+
 ## 0.9.178 (2026-12-18)
 
 - `--beats-gravity-after-via` (and pairs 2 to 4): with gravity, a pair's lights go through its

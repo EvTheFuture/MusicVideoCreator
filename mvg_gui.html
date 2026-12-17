@@ -1051,6 +1051,17 @@ h1, h2, h3 {
 }
 
 /* Keyframes chosen in the list, to delete together */
+.boxesKinds {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.boxesKinds[hidden] {
+    display: none;
+}
+
 .keyList, #songMenu {
     user-select: none;
 }
@@ -3227,6 +3238,7 @@ dialog p {
                 </div>
                 <div class="barRow" id="boxesRow" hidden>
                     <span class="barName">Light boxes</span>
+                    <span id="boxesKindsLabel" class="boxesKinds" hidden title="The beats whose lights go by the pair touched last: the kick, the snare and the hi-hat, any of them. A beat of a kind no pair is for goes by any of them. Pairs for the same kind share its lights">For <label><input type="checkbox" data-kind="kick"> kick</label> <label><input type="checkbox" data-kind="snare"> snare</label> <label><input type="checkbox" data-kind="hat"> hi-hat</label></span>
                     <label id="boxesGravityLabel" hidden title="The lights of the pair touched last thrown out of their start box and pulled to their end, like drops of a fountain: they slow down, turn and speed up towards where they end. How hard and in which directions they are thrown is set under Beat lights, Where they start and go"><input type="checkbox" id="boxesGravity"> <span id="boxesGravityName">Gravity</span></label>
                     <label id="boxesGroundLabel" hidden title="The gravity of the pair touched last that of its whole end box, as the ground's: a wide end box pulls straight up or down, a tall one sideways. A light is thrown up from it and falls back, and across it keeps one pace to its place in the box: it never turns back sideways and always lands in the box. Without it each light is pulled to its own place"><input type="checkbox" id="boxesGround"> Like the ground</label>
                     <label id="boxesFallLabel" hidden title="The lights of the pair touched last go through its pull points first, in order, as up a stem or along a path, and from the last one on as thrown: leaving it the way and as fast as they came (Gravity, throw 1.5 keeps that speed), then slowed, turned and pulled down to their place in the end box. Without it the pull points only bend the thrown way"><input type="checkbox" id="boxesFall"> Fall from the last pull point</label>
@@ -7539,6 +7551,7 @@ function showBoxes() {
     $("boxesGravity").checked = on && !!valueOf(pairDests(LB.at + 1).gravity);
     $("boxesGroundLabel").hidden = !$("boxesGravity").checked;
     $("boxesGround").checked = on && !!valueOf(pairDests(LB.at + 1).ground);
+    showPairKinds(on && count > 1);
     $("boxesFallLabel").hidden = !$("boxesGravity").checked || !viaOf(pairDests(LB.at + 1).via).length;
     $("boxesFall").checked = on && !!valueOf(pairDests(LB.at + 1).fall);
     $("boxesPaceLabel").hidden = !on;
@@ -9284,6 +9297,43 @@ $("boxesVary").addEventListener("change", function () {
     showBoxes();
 });
 
+// The beats the pair touched last is for, ticked; shown where there are
+// several pairs (one pair takes them all)
+function showPairKinds(shown) {
+
+    $("boxesKindsLabel").hidden = !shown;
+    const kinds = valueOf(pairDests(Math.min(LB.at, pairsCount() - 1) + 1).kinds) || ["kick", "snare", "hat"];
+
+    for (const el of $("boxesKindsLabel").querySelectorAll("input")) {
+        el.checked = kinds.includes(el.dataset.kind);
+    }
+}
+
+for (const el of document.querySelectorAll("#boxesKindsLabel input")) {
+    el.addEventListener("change", function () {
+
+        if (!boxesInEffect()) {
+            return;
+        }
+
+        const kinds = Array.from(document.querySelectorAll("#boxesKindsLabel input:checked")).map(function (x) {
+            return x.dataset.kind;
+        });
+
+        // (none at all is not a pair: at least the one just let go stays)
+        if (!kinds.length) {
+            this.checked = true;
+
+            return;
+        }
+
+        const values = {};
+        values[pairDests(Math.min(LB.at, pairsCount() - 1) + 1).kinds] = kinds.length === 3 ? null : kinds;
+        pickSet(values);
+        showBoxes();
+    });
+}
+
 // The lights of the pair touched last through its pull points, then
 // thrown from the last one
 $("boxesFall").addEventListener("change", function () {
@@ -9391,6 +9441,7 @@ $("boxesRemove").addEventListener("click", function () {
             $("boxesGravity").checked = !!valueOf(pairDests(pair + 1).gravity);
             $("boxesGroundLabel").hidden = !$("boxesGravity").checked;
             $("boxesGround").checked = !!valueOf(pairDests(pair + 1).ground);
+            showPairKinds(true);
             $("boxesFallLabel").hidden = !$("boxesGravity").checked || !(LB.edit[pair].via || []).length;
             $("boxesFall").checked = !!valueOf(pairDests(pair + 1).fall);
             $("boxesKeysName").textContent = "Keyframes, pair " + (pair + 1);
