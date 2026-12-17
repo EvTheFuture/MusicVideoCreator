@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.171 (2026-12-17)
+
+- GUI: keyframes chosen in the light boxes' keyframe list: a click chooses one (and goes there),
+  Ctrl (Cmd) click adds or takes away one, Shift click chooses all between the one chosen before
+  and this one. A right click on one of several chosen offers to delete them all (the pair's
+  boxes' and pull points' keyframes at those times); Delete does too.
+
 ## 0.9.170 (2026-12-17)
 
 - GUI: the light boxes' keyframes, pull points and the round they go (`--beats-from-keys`,

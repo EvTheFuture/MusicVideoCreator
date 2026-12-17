@@ -1034,6 +1034,12 @@ h1, h2, h3 {
     color: var(--ink);
 }
 
+/* Keyframes chosen in the list, to delete together */
+.keyList button.chosen {
+    outline: 2px solid #8ab4f8;
+    outline-offset: 1px;
+}
+
 .keyList button.past {
     opacity: 0.45;
     text-decoration: line-through;
@@ -3194,7 +3200,7 @@ dialog p {
                         <option value="ease">Easing into and out of each</option>
                         <option value="straight">Straight</option>
                     </select></label>
-                    <span id="boxesKeyList" class="keyList" hidden title="The keyframes of the pair touched last, by time: click one to go there. Shift and the left or right arrow go to the one before or after"></span>
+                    <span id="boxesKeyList" class="keyList" hidden title="The keyframes of the pair touched last, by time: click one to go there. Ctrl (Cmd) click chooses more, Shift click all between; right click or Delete removes those chosen. Shift and the left or right arrow go to the one before or after"></span>
                     <label id="boxesLoopLabel" hidden title="The keyframes of every pair going round: after the round's end they start over, from the last keyframe on to the first as smoothly as between the others. With the video: a round as long as the background video's (its crossfade and pingpong counted), so the boxes keep to what the video shows. Keyframes are then at times within the first round. Right click a box for its keyframes">Go round <select class="field" id="boxesLoop">
                         <option value="">No</option>
                         <option value="video">With the video</option>
@@ -7245,7 +7251,7 @@ function schedulePreview() {
 // lights) over the preview. edit: the boxes as drawn, in parts of the
 // frame, each [left, top, width, height] with its point [x, y] in parts of
 // the box; drag: what the pointer holds
-const LB = { edit: null, drag: null, at: 0, pull: null };
+const LB = { edit: null, drag: null, at: 0, pull: null, keySel: [], keyFrom: null };
 const GRIPS = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5] };
 
 // The settings a pair of boxes is kept in, the first pair's named as when
@@ -8030,15 +8036,76 @@ function showKeyList() {
             }
         }
 
-        go.addEventListener("click", function () {
+        go.classList.toggle("chosen", LB.keySel.some(function (s) {
+            return Math.abs(s - t) < KEY_NEAR;
+        }));
+        go.addEventListener("click", function (ev) {
+            const has = LB.keySel.some(function (s) {
+                return Math.abs(s - t) < KEY_NEAR;
+            });
+
+            // Ctrl or Cmd: this one chosen too, or no more
+            if (ev.ctrlKey || ev.metaKey) {
+                LB.keySel = has ? LB.keySel.filter(function (s) {
+                    return Math.abs(s - t) >= KEY_NEAR;
+                }) : LB.keySel.concat([t]);
+                LB.keyFrom = t;
+                showKeyList();
+
+                return;
+            }
+
+            // Shift: all from the one chosen before to this one
+            if (ev.shiftKey && LB.keyFrom !== null) {
+                const lo = Math.min(LB.keyFrom, t) - KEY_NEAR;
+                const hi = Math.max(LB.keyFrom, t) + KEY_NEAR;
+                LB.keySel = times.filter(function (s) {
+                    return s >= lo && s <= hi;
+                });
+                showKeyList();
+
+                return;
+            }
+
+            LB.keySel = [t];
+            LB.keyFrom = t;
             seek(keySongTime(t));
+            showKeyList();
         });
         go.addEventListener("contextmenu", function (ev) {
             ev.preventDefault();
-            keyChipMenu(t, ev.clientX, ev.clientY, this);
+            const has = LB.keySel.some(function (s) {
+                return Math.abs(s - t) < KEY_NEAR;
+            });
+
+            // (one of several chosen: the menu is for them all)
+            if (has && LB.keySel.length > 1) {
+                keySelMenu(ev.clientX, ev.clientY, this);
+            } else {
+                LB.keySel = [t];
+                LB.keyFrom = t;
+                showKeyList();
+                keyChipMenu(t, ev.clientX, ev.clientY, list.querySelector("button.chosen") || this);
+            }
+        });
+        go.addEventListener("keydown", function (ev) {
+
+            // Delete or Backspace: the chosen ones gone
+            if ((ev.key === "Delete" || ev.key === "Backspace") && LB.keySel.length) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                removePairKeys(Math.min(LB.at, LB.edit.length - 1), LB.keySel.slice());
+            }
         });
         list.append(go);
     }
+
+    // (what is chosen of keyframes no more there is no more chosen)
+    LB.keySel = LB.keySel.filter(function (s) {
+        return times.some(function (t) {
+            return Math.abs(s - t) < KEY_NEAR;
+        });
+    });
 
     $("boxesKeyRemove").hidden = !times.some(function (t) {
         return Math.abs(t - keyTime()) < KEY_NEAR;
@@ -8068,6 +8135,75 @@ function showKeysLoop() {
 
 // The menu of a keyframe time in the list: going there, the round starting
 // or ending there, and the pair's keyframes there taken away
+// The pair's keyframes at these times taken away, its boxes' and its pull
+// points'; a box or a point left with none stays where it is now
+function removePairKeys(at, times) {
+
+    const E = LB.edit[at];
+    const d = pairDests(at + 1);
+    const values = {};
+    const kept = function (keys) {
+        return keys.filter(function (k) {
+            return !times.some(function (t) {
+                return Math.abs(k[0] - t) < KEY_NEAR;
+            });
+        });
+    };
+
+    for (const which of ["from", "to"]) {
+        const keys = E[which + "Keys"] || [];
+        const left = kept(keys);
+
+        if (left.length !== keys.length) {
+            values[d[which + "Keys"]] = keysText(left);
+
+            if (!left.length) {
+                values[d[which]] = E[which].map(short3).join(",");
+            }
+        }
+    }
+
+    values[d.via] = viaText(viaEntries(Object.assign({}, E, { viaKeys: (E.viaKeys || []).map(function (keys) {
+        return keys ? kept(keys) : keys;
+    }) })));
+    LB.keySel = [];
+    pickSet(values);
+    showBoxes();
+}
+
+// The keyframes chosen in the list (a click chooses one, Ctrl or Cmd adds
+// or takes away one, Shift all from the one chosen before to this): the
+// menu of one of them is for them all
+function keySelMenu(x, y, from) {
+
+    const at = Math.min(LB.at, LB.edit.length - 1);
+    const sel = LB.keySel.slice().sort(function (a, b) {
+        return a - b;
+    });
+    const menu = $("songMenu");
+    menu.textContent = "";
+    menu.append(h("header", null, h("b", { text: sel.length + " keyframes chosen" }),
+        h("span", { text: (LB.edit.length > 1 ? "Pair " + (at + 1) + ", " : "") + keyClock(sel[0]) + " to "
+            + keyClock(sel[sel.length - 1]) })));
+    const remove = h("button", { type: "button", role: "menuitem", class: "danger",
+                                 text: "Delete the " + sel.length + " keyframes", onclick: function () {
+        closeSongMenu();
+        removePairKeys(at, sel);
+    } });
+    const none = h("button", { type: "button", role: "menuitem", text: "Choose none", onclick: function () {
+        closeSongMenu();
+        LB.keySel = [];
+        showKeyList();
+    } });
+    menu.append(remove, none);
+    menu.hidden = false;
+    const box = menu.getBoundingClientRect();
+    menu.style.left = Math.max(4, Math.min(x, window.innerWidth - box.width - 4)) + "px";
+    menu.style.top = Math.max(4, Math.min(y, window.innerHeight - box.height - 4)) + "px";
+    menu.from = from;
+    remove.focus();
+}
+
 function keyChipMenu(t, x, y, from) {
 
     const at = Math.min(LB.at, LB.edit.length - 1);
@@ -8113,30 +8249,7 @@ function keyChipMenu(t, x, y, from) {
     }, !(loop > 0) && String(valueOf("beats_keys_loop") || "") !== "video");
     menu.append(h("hr", { class: "soft" }));
     item("Remove the keyframes here", function () {
-        const d = pairDests(at + 1);
-        const values = {};
-
-        for (const which of ["from", "to"]) {
-            const keys = (E[which + "Keys"] || []).slice();
-            const k = keyAt(keys, t);
-
-            if (k >= 0) {
-                keys.splice(k, 1);
-                values[d[which + "Keys"]] = keysText(keys);
-
-                if (!keys.length) {
-                    values[d[which]] = E[which].map(short3).join(",");
-                }
-            }
-        }
-
-        values[d.via] = viaText(viaEntries(Object.assign({}, E, { viaKeys: (E.viaKeys || []).map(function (keys) {
-            return keys ? keys.filter(function (k) {
-                return Math.abs(k[0] - t) >= KEY_NEAR;
-            }) : keys;
-        }) })));
-        pickSet(values);
-        showBoxes();
+        removePairKeys(at, [t]);
     }, false, true);
 
     menu.hidden = false;
