@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.173 (2026-12-17)
+
+- GUI: the panel of a thing clicked in the preview opens where it was last moved to for that
+  thing (the cover's where the cover's was left, the title's where the title's was), kept by the
+  browser between visits; one never moved opens beside the thing as before.
+
 ## 0.9.172 (2026-12-17)
 
 - GUI: a light box or pull point with a keyframe at the time shown is drawn red.

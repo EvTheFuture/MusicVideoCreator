@@ -12212,7 +12212,18 @@ function partFold(key, name, open) {
 // The settings of a thing clicked in the preview, in a panel beside it:
 // what it is (a setting of its whole group, or one of the rows under the
 // preview lent to the panel while it is open, put back when it closes)
-const FLOAT = { dest: null, row: null, home: null, items: [] };
+const FLOAT = { dest: null, row: null, home: null, items: [], key: "" };
+
+// Where each thing's panel was moved to, kept between visits: by the
+// thing (its tools' row, or the setting it is found by)
+function floatSpots() {
+
+    try {
+        return JSON.parse(localStorage.getItem("mvg.floatAt") || "{}") || {};
+    } catch (err) {
+        return {};
+    }
+}
 
 // The settings a thing's panel has: those of its group, or of its part
 // of it (the stars' of the effects), less those that only say where it
@@ -12244,6 +12255,7 @@ function openFloat(what, el) {
     closeFloat();
     FLOAT.dest = what.dest;
     FLOAT.row = what.row || null;
+    FLOAT.key = what.row || what.dest;
     FLOAT.items = [];
     const body = $("objFloatBody");
     body.textContent = "";
@@ -12283,7 +12295,18 @@ function openFloat(what, el) {
     }
 
     $("objFloat").hidden = false;
-    placeFloat(el.getBoundingClientRect());
+
+    // Where it was moved to last time for this thing, else beside it
+    const spot = floatSpots()[FLOAT.key];
+
+    if (spot) {
+        const f = $("objFloat");
+        // (as far in as dragging lets it be: its head in the window)
+        f.style.left = Math.max(0, Math.min(window.innerWidth - 60, spot[0])) + "px";
+        f.style.top = Math.max(0, Math.min(window.innerHeight - 30, spot[1])) + "px";
+    } else {
+        placeFloat(el.getBoundingClientRect());
+    }
 }
 
 function closeFloat() {
@@ -12442,6 +12465,16 @@ $("objFloat").querySelector(".floatHead").addEventListener("pointerdown", functi
     const done = function () {
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", done);
+
+        // (kept for this thing: its panel opens there next time)
+        const spots = floatSpots();
+        spots[FLOAT.key] = [el.offsetLeft, el.offsetTop];
+
+        try {
+            localStorage.setItem("mvg.floatAt", JSON.stringify(spots));
+        } catch (err) {
+            // (not kept where the browser keeps nothing: it opens beside)
+        }
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", done);

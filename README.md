@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.172, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.173, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -181,7 +181,7 @@ always the current one.
 - A click (not a drag) on a thing in the preview, such as the cover, the title, the bars, a size
   handle, a box, a light box or a pull point, brings up its settings in a panel floating beside
   it, not over it, to try them with the picture in view; they change in the settings pane too.
-  Drag the panel by its head; Esc closes it. "All settings" opens the thing's group in the pane.
+  Drag the panel by its head (it opens there again next time for the same thing); Esc closes it. "All settings" opens the thing's group in the pane.
 - Snapping: what is dragged in the preview or on the thumbnail lines up with what else is there.
   When its left edge, middle or right edge comes within a few pixels of the left edge, middle or
   right edge of another thing, or of the picture itself, it goes there, and so up and down with
