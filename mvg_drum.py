@@ -1613,7 +1613,7 @@ def beats_cfg(opts):
 
     return {"leaveOut": [k for k in ("kick", "snare", "hat")
                          if k not in opts.beats_kinds or k in opts.beats_leave_out],
-            "opacity": max(0.0, min(2.0, opts.beats_opacity)), "fade": opts.beats_fade,
+            "opacity": max(0.0, min(2.0, opts.beats_opacity)), "fade": opts.beats_fade, "layer": opts.beats_layer,
             "size": max(0.2, min(4.0, opts.beats_size)), "life": max(0.3, min(10.0, opts.beats_life)),
             "depth": max(0.0, min(3.0, opts.beats_depth)), "toX": max(-0.5, min(1.5, opts.beats_to_x)),
             "toY": max(-1000.0, min(1000.0, opts.beats_to_y)),
@@ -4219,6 +4219,11 @@ def build_parser():
                    help="how large the beat lights are, times their own size, 0.2 - 4 (default 1.95)")
     p.add_argument("--beats-life", type=float, default=3.8, metavar="SECONDS",
                    help="how long a beat light lasts, sinking away and fading, 0.3 - 10 s (default 3.8)")
+    p.add_argument("--beats-layer", choices=["behind", "front", "top"], default="behind",
+                   help="where the beat lights going between boxes are among the rest: behind the cover "
+                        "(default), over the background and under the cover and all that is written; front, over "
+                        "the cover and what is drawn on it, under the title, the lyrics and the time; top, over "
+                        "all of them")
     p.add_argument("--beats-after-intro", action="store_true",
                    help="no beat lights over the title card: the first are those of the beats heard once the "
                         "card is gone and the layout is there. Without it the lights go from the song's first "

@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.182 (2026-12-18)
+
+- `--beats-layer behind|front|top`: the beat lights going between boxes behind the cover (as
+  before), in front of it (under the title, the lyrics and the time) or over everything. In the
+  GUI "In front or behind" under Beat lights.
+
 ## 0.9.181 (2026-12-18)
 
 - Beat lights falling from the last pull point fall as a thrown thing does: pulled down only,

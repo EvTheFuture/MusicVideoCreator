@@ -67,7 +67,7 @@ body {
 
 /* The beat lights going from one box of the frame to another
    (--beats-boxes): over the background and what moves on it, under the
-   cover and all that is written */
+   cover and all that is written, unless --beats-layer moves them */
 #lightsBox {
     display: none;
 }
@@ -1159,6 +1159,15 @@ if (CFG.beatsOn && !boxed) {
 // in each frame; drawn on in the frame's own px
 const lightsBox = document.getElementById("lightsBox");
 const lb = lightsBox.getContext("2d");
+
+// --beats-layer: the lights over the cover and what is drawn on it (front),
+// under the title and the lyrics, or over everything (top), in place of
+// under the cover
+if (CFG.beats && CFG.beats.layer === "front") {
+    document.getElementById("panel").before(lightsBox);
+} else if (CFG.beats && CFG.beats.layer === "top") {
+    document.getElementById("fade").before(lightsBox);
+}
 let boxArea = null;
 
 if (boxed) {
