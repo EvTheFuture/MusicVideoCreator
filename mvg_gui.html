@@ -632,6 +632,73 @@ h1, h2, h3 {
 /* What can be moved in the preview (the cover, the title, the by-line,
    the record): a frame over each that shows when pointed at, to drag it
    by; the record's with a square at its corner to size it */
+/* The settings of a thing clicked in the preview, floating beside it (not
+   over it) to try them out with the picture in view. Moved by its head */
+#objFloat {
+    position: fixed;
+    z-index: 40;
+    width: 380px;
+    max-height: 70vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel, #161b22);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+
+#objFloat[hidden] {
+    display: none;
+}
+
+#objFloat .floatHead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px 6px 12px;
+    border-bottom: 1px solid var(--line);
+    cursor: move;
+    user-select: none;
+}
+
+#objFloat .floatHead b {
+    flex: 1;
+}
+
+#objFloat .floatBody {
+    overflow: auto;
+    padding: 4px 12px 10px;
+}
+
+#objFloat .floatPart {
+    margin: 10px 0 2px;
+    color: var(--dim, #8b949e);
+    font-size: 12px;
+}
+
+#objFloat .barRow {
+    border-top: 0;
+}
+
+#objFloat .barName {
+    display: none;
+}
+
+/* A group or row brought into view to be found: a short glow */
+@keyframes flashIn {
+    from {
+        box-shadow: 0 0 0 2px var(--copper);
+    }
+
+    to {
+        box-shadow: 0 0 0 2px transparent;
+    }
+}
+
+.flash {
+    animation: flashIn 1.6s ease-out;
+}
+
 .moveGrip {
     position: absolute;
     box-sizing: border-box;
@@ -3009,6 +3076,15 @@ dialog p {
                 <a id="youtubeLink" target="_blank" rel="noopener" hidden title="Opens the song's video on YouTube">On YouTube</a>
                 <button class="btn quiet" type="button" id="youtubeSet" hidden title="The address of this song's video on YouTube, kept with the song">Add YouTube link</button>
                 <button class="btn main" id="toRender" title="Renders the video as the Render tab has it set, the part of the song and the file's name, and shows its progress there">Render video</button>
+            </div>
+
+            <div id="objFloat" hidden role="dialog" aria-labelledby="objFloatName">
+                <div class="floatHead">
+                    <b id="objFloatName"></b>
+                    <button class="btn quiet" type="button" id="objFloatAll" title="Shows this one's group in the settings, opened">All settings</button>
+                    <button class="btn quiet" type="button" id="objFloatClose" aria-label="Close" title="Close (Esc)">&times;</button>
+                </div>
+                <div class="floatBody" id="objFloatBody"></div>
             </div>
 
             <div id="monitor">
@@ -6726,6 +6802,9 @@ async function loadState() {
 
 async function openSong(id) {
 
+    // (a thing's panel is of the song it was opened in)
+    closeFloat();
+
     try {
         const song = await call("/api/song?id=" + encodeURIComponent(id));
         const first = !S.song || S.song.id !== id;
@@ -7048,6 +7127,8 @@ function changed(replayed) {
         showMask();
         liveSoon();
     }
+
+    floatSync();
 
     schedulePreview();
 }
@@ -8979,7 +9060,7 @@ $("boxesRemove").addEventListener("click", function () {
             ev.preventDefault();
             const pair = Number(ev.target.dataset.pair);
             LB.pull = { pair: pair, n: Number(ev.target.dataset.n) };
-            LB.drag = { kind: "pull", pair: pair, n: LB.pull.n, was: JSON.stringify(LB.edit),
+            LB.drag = { kind: "pull", pair: pair, n: LB.pull.n, was: JSON.stringify(LB.edit), el: ev.target,
                         before: LB.edit[pair].via[LB.pull.n].slice() };
 
             if (pair !== LB.at) {
@@ -9020,7 +9101,7 @@ $("boxesRemove").addEventListener("click", function () {
             placeBoxes();
         }
 
-        LB.drag = { which: which, pair: pair, x: ev.clientX, y: ev.clientY, box: LB.edit[pair][which].slice(),
+        LB.drag = { which: which, pair: pair, el: el, x: ev.clientX, y: ev.clientY, box: LB.edit[pair][which].slice(),
                     was: JSON.stringify(LB.edit),
                     grip: ev.target.dataset.grip || "",
                     kind: ev.target.classList.contains("boxPoint") ? "point"
@@ -9162,16 +9243,20 @@ $("boxesRemove").addEventListener("click", function () {
     });
 
     for (const what of ["pointerup", "pointercancel"]) {
-        window.addEventListener(what, function () {
+        window.addEventListener(what, function (ev) {
 
             if (LB.drag) {
                 const moved = LB.drag.was !== JSON.stringify(LB.edit);
+                const at = LB.drag.el;
                 LB.drag = null;
                 snapShow("video", []);
 
-                // A click alone changes nothing
+                // A click alone changes nothing, but brings up the light
+                // boxes' tools beside what was clicked
                 if (moved) {
                     boxesCommit();
+                } else if (what === "pointerup" && at) {
+                    openFloat({ row: "boxesRow", name: "the lights' boxes", dest: "beats_from_box" }, at);
                 }
             }
         });
@@ -10385,7 +10470,7 @@ function sizerDrag(ev) {
         : [from[0] - more, from[1] - more, from[2] + 2 * more, from[3] + 2 * more];
 }
 
-function sizerDrop() {
+function sizerDrop(ev) {
 
     const held = SIZER.held;
 
@@ -10398,6 +10483,11 @@ function sizerDrop() {
     window.removeEventListener("pointermove", sizerDrag);
     window.removeEventListener("pointerup", sizerDrop);
     window.removeEventListener("pointercancel", sizerDrop);
+
+    // Not pulled: a click, its settings beside it
+    if (!held.moved && (!ev || ev.type === "pointerup")) {
+        openFloat({ dest: SIZERS[held.kind].dest, name: held.kind === "wave" ? "the wave" : "the ring" }, held.el);
+    }
 
     if (!held.moved || Math.round(held.value) === Math.round(held.size)) {
         return;
@@ -10618,7 +10708,7 @@ function gripDrag(ev) {
     snapShow("video", guides);
 }
 
-function gripDrop() {
+function gripDrop(ev) {
 
     const held = GRIP.held;
 
@@ -10633,7 +10723,20 @@ function gripDrop() {
     window.removeEventListener("pointerup", gripDrop);
     window.removeEventListener("pointercancel", gripDrop);
 
-    if (!held.moved) {
+    // Let go where it was taken (a few px of a hand's jitter): a click,
+    // which brings up its settings beside it and moves nothing
+    if (!held.moved || (ev && ev.type === "pointerup" && Math.hypot(ev.clientX - held.x, ev.clientY - held.y) < 4)) {
+
+        if (!ev || ev.type === "pointerup") {
+            const mover = MOVERS[held.part];
+            openFloat(mover.box !== undefined ? { row: "darkRow", name: "Box " + (mover.box + 1), dest: "boxes" }
+                : { dest: mover.x, name: MOVER_NAMES[held.part] }, held.el);
+        }
+
+        if (held.moved) {
+            placeGrips();
+        }
+
         return;
     }
 
@@ -11913,6 +12016,294 @@ function partFold(key, name, open) {
     return fold;
 }
 
+// ---------------------------------------------------------------- floating
+
+// The settings of a thing clicked in the preview, in a panel beside it:
+// what it is (a setting of its whole group, or one of the rows under the
+// preview lent to the panel while it is open, put back when it closes)
+const FLOAT = { dest: null, row: null, home: null, items: [] };
+
+// The settings a thing's panel has: those of its group, or of its part
+// of it (the stars' of the effects), less those that only say where it
+// is, which dragging sets
+function floatItems(dest) {
+
+    const lead = S.byDest[dest];
+
+    if (!lead) {
+        return [];
+    }
+
+    const top = (lead.part || "").split("/")[0];
+    const own = top && !PLACING.test(top) ? top : "";
+
+    return S.schema.filter(function (item) {
+        const parts = (item.part || "").split("/");
+
+        return item.group === lead.group && !item.unseen && (!own || parts[0] === own)
+            && !parts.some(function (p) {
+                return p && PLACING.test(p);
+            });
+    });
+}
+
+// The panel for a thing, beside where it is (el)
+function openFloat(what, el) {
+
+    closeFloat();
+    FLOAT.dest = what.dest;
+    FLOAT.row = what.row || null;
+    FLOAT.items = [];
+    const body = $("objFloatBody");
+    body.textContent = "";
+    $("objFloatName").textContent = what.name.charAt(0).toUpperCase() + what.name.slice(1);
+
+    if (FLOAT.row) {
+
+        // A row of tools lent from under the preview
+        const row = $(FLOAT.row);
+        FLOAT.home = { parent: row.parentNode, next: row.nextSibling };
+        body.append(row);
+    } else {
+        FLOAT.items = floatItems(what.dest);
+        const own = ((S.byDest[what.dest] || {}).part || "").split("/")[0];
+        let part = null;
+
+        for (const item of FLOAT.items) {
+
+            // (the parts of it named over their settings, less the part
+            // that is the thing itself)
+            const name = (item.part || "").split("/").filter(function (p) {
+                return p && p !== own;
+            }).join(": ");
+
+            if (name !== part) {
+                part = name;
+
+                if (name) {
+                    body.append(h("div", { class: "floatPart", text: name }));
+                }
+            }
+
+            body.append(settingRow(item, item.label));
+        }
+
+        floatMark();
+    }
+
+    $("objFloat").hidden = false;
+    placeFloat(el.getBoundingClientRect());
+}
+
+function closeFloat() {
+
+    if (FLOAT.row && FLOAT.home) {
+        FLOAT.home.parent.insertBefore($(FLOAT.row), FLOAT.home.next);
+    }
+
+    FLOAT.row = null;
+    FLOAT.home = null;
+    FLOAT.items = [];
+    $("objFloat").hidden = true;
+    $("objFloatBody").textContent = "";
+}
+
+// Beside the thing, not over it: to its right where the panel fits there,
+// else to its left, under it or over it, else where most of it shows; and
+// in the window
+function placeFloat(at) {
+
+    const el = $("objFloat");
+    const fw = el.offsetWidth;
+    const fh = el.offsetHeight;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const gap = 12;
+    const clampY = function (y) {
+        return Math.max(8, Math.min(y, vh - fh - 8));
+    };
+    const clampX = function (x) {
+        return Math.max(8, Math.min(x, vw - fw - 8));
+    };
+    const ways = [[at.right + gap, clampY(at.top)], [at.left - gap - fw, clampY(at.top)],
+                  [clampX(at.left), at.bottom + gap], [clampX(at.left), at.top - gap - fh]];
+    const seen = function (w) {
+        return Math.max(0, Math.min(vw, w[0] + fw) - Math.max(0, w[0])) * Math.max(0, Math.min(vh, w[1] + fh) - Math.max(0, w[1]));
+    };
+    let best = ways.find(function (w) {
+        return w[0] >= 0 && w[1] >= 0 && w[0] + fw <= vw && w[1] + fh <= vh;
+    });
+
+    if (!best) {
+        best = ways.slice().sort(function (a, b) {
+            return seen(b) - seen(a);
+        })[0];
+    }
+
+    el.style.left = Math.round(clampX(best[0])) + "px";
+    el.style.top = Math.round(clampY(best[1])) + "px";
+}
+
+// Its settings as they are now: which are in effect, which are changed
+function floatMark() {
+
+    for (const row of $("objFloatBody").querySelectorAll(".row")) {
+        const item = S.byDest[row.dataset.dest];
+        row.classList.toggle("notNow", !ruleHolds(item.when));
+        const is = row.dataset.dest in S.settings;
+        row.classList.toggle("changed", is);
+        row.querySelector(".reset").disabled = !is;
+    }
+}
+
+// A setting changed in either place shows so in the other: each row of the
+// panel's settings, there and in the settings pane, made anew from the
+// settings, all but the one being worked
+function floatSync() {
+
+    if ($("objFloat").hidden || !FLOAT.items.length) {
+        return;
+    }
+
+    const busy = document.activeElement;
+
+    for (const item of FLOAT.items) {
+
+        for (const row of document.querySelectorAll('.row[data-dest="' + item.dest + '"]')) {
+
+            if (row.contains(busy)) {
+                continue;
+            }
+
+            const ctl = row.querySelector(".ctl");
+            ctl.textContent = "";
+
+            for (const part of control(item)) {
+                ctl.append(part);
+            }
+        }
+    }
+
+    floatMark();
+}
+
+// The thing's group in the settings pane, opened and shown, and flashed
+// so it is found
+function focusSettings(dest) {
+
+    const row = document.querySelector('#groups .row[data-dest="' + dest + '"]');
+    const group = row ? row.closest(".group") : null;
+
+    if (!group) {
+        return;
+    }
+
+    if (group.classList.contains("shut")) {
+        group.querySelector("h3 button").click();
+    }
+
+    if ($("find").value) {
+        $("find").value = "";
+        filterRows();
+    }
+
+    group.scrollIntoView({ behavior: "smooth", block: "start" });
+    group.classList.remove("flash");
+    void group.offsetWidth;
+    group.classList.add("flash");
+}
+
+$("objFloatClose").addEventListener("click", closeFloat);
+
+// All its settings: the group in the pane, or the row back under the
+// preview, shown there
+$("objFloatAll").addEventListener("click", function () {
+
+    const row = FLOAT.row;
+    const dest = FLOAT.dest;
+    closeFloat();
+
+    if (row) {
+        $(row).scrollIntoView({ behavior: "smooth", block: "center" });
+        $(row).classList.remove("flash");
+        void $(row).offsetWidth;
+        $(row).classList.add("flash");
+    } else {
+        focusSettings(dest);
+    }
+});
+
+// Moved by its head
+$("objFloat").querySelector(".floatHead").addEventListener("pointerdown", function (ev) {
+
+    if (ev.button !== 0 || ev.target.closest("button")) {
+        return;
+    }
+
+    ev.preventDefault();
+    const el = $("objFloat");
+    const dx = ev.clientX - el.offsetLeft;
+    const dy = ev.clientY - el.offsetTop;
+    const move = function (e) {
+        el.style.left = Math.max(0, Math.min(window.innerWidth - 60, e.clientX - dx)) + "px";
+        el.style.top = Math.max(0, Math.min(window.innerHeight - 30, e.clientY - dy)) + "px";
+    };
+    const done = function () {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", done);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", done);
+});
+
+// Closed by Esc, and by a click on the picture where nothing is
+document.addEventListener("keydown", function (ev) {
+
+    if (ev.key === "Escape" && !$("objFloat").hidden && !document.querySelector("dialog[open]")) {
+        closeFloat();
+    }
+});
+$("monitor").addEventListener("pointerdown", function (ev) {
+
+    if (ev.target === $("shot") || ev.target === $("monitor") || ev.target.id === "boxes") {
+        closeFloat();
+    }
+});
+
+// A setting's row: its name, its control and the button that puts it back
+// as it is unless said. The same in the settings pane and in the panel a
+// thing clicked in the preview brings up
+function settingRow(item, named) {
+
+    const row = h("div", { class: "row", "data-dest": item.dest,
+                           "data-find": (named + " " + item.flag + " " + item.help + " " +
+                                         Object.values(item.names || {}).join(" ")).toLowerCase(),
+                           "data-tip": item.help, "data-tip-head": named,
+                           onmouseenter: function () {
+                               hint(item);
+                           }, onfocusin: function () {
+                               hint(item);
+                           } },
+        h("span", { class: "dot" }),
+        h("span", { class: "name", text: item.label }));
+    const ctl = h("div", { class: "ctl" });
+
+    for (const part of control(item)) {
+        ctl.append(part);
+    }
+
+    row.append(ctl, resetButton(named, function () {
+
+        if (item.dest in S.settings) {
+            delete S.settings[item.dest];
+            showSettings();
+            changed();
+        }
+    }));
+
+    return row;
+}
+
 function showSettings() {
 
     const box = $("groups");
@@ -11962,32 +12353,7 @@ function showSettings() {
                 return name && !PLACING.test(name);
             }).join(": ");
             const named = lead ? lead + ": " + item.label.charAt(0).toLowerCase() + item.label.slice(1) : item.label;
-            const row = h("div", { class: "row", "data-dest": item.dest,
-                                   "data-find": (named + " " + item.flag + " " + item.help + " " +
-                                                 Object.values(item.names || {}).join(" ")).toLowerCase(),
-                                   "data-tip": item.help, "data-tip-head": named,
-                                   onmouseenter: function () {
-                                       hint(item);
-                                   }, onfocusin: function () {
-                                       hint(item);
-                                   } },
-                h("span", { class: "dot" }),
-                h("span", { class: "name", text: item.label }));
-            const ctl = h("div", { class: "ctl" });
-
-            for (const part of control(item)) {
-                ctl.append(part);
-            }
-
-            row.append(ctl, resetButton(named, function () {
-
-                if (item.dest in S.settings) {
-                    delete S.settings[item.dest];
-                    showSettings();
-                    changed();
-                }
-            }));
-            into.append(row);
+            into.append(settingRow(item, named));
         }
 
         if (!rows.children.length) {

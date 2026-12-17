@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.169 (2026-12-17)
+
+- GUI: a click on a thing in the preview (the cover, the title, the by-line, the bars, the large
+  spectrum, the record, the stars' point, the fog's ends, the wave's and the ring's size handles,
+  a box, a light box or a pull point) brings up its settings in a panel floating beside it, not
+  over it, to try them with the picture in view. Changes there and in the settings pane show in
+  both. The panel moves by its head and closes with Esc, its button or a click on the picture;
+  All settings opens the thing's group in the pane and shows it.
+
 ## 0.9.168 (2026-12-17)
 
 - Fix: a box with the title (the dark area behind it, `--title-shade` too) came in only when the
