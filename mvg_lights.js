@@ -147,7 +147,8 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                 // (--beats-gravity-after-via): along a smooth way from
                 // its start through each point for as much of its life as
                 // that way is of the whole (a fifth to four fifths of it),
-                // at one speed all along it; then on from the last point
+                // at one speed all along it (but by points that speed
+                // lights up); then on from the last point
                 // the way and as fast as it came (times the throw over
                 // 1.5, somewhat less at random), and falling: pulled down,
                 // ever faster, to its place in the end box
@@ -162,8 +163,15 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                 const share = Math.max(0.2, Math.min(0.8, even.length / (even.length
                                                                        + Math.hypot(tx - last[0], ty - last[1]) + 1e-6)));
 
+                // (faster by the points that speed lights up, as the way
+                // is long, and leaving the last as fast as it is there)
+                const centres = bend.map(function (p, k) {
+                    return even.run[24 * (k + 1)] / Math.max(1e-9, even.length);
+                });
+                const boosts = viaBoosts(bend);
+
                 if (u <= share) {
-                    const at = evenAt(even, u / share);
+                    const at = evenAt(even, speedWarp(u / share, centres, boosts)[0]);
                     x = at[0];
                     y = at[1];
                 } else {
@@ -171,7 +179,8 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                     // (its speed on the way, the way's length in its share
                     // of the life, along the way's last step)
                     const out = evenAt(even, 1);
-                    const keep = even.length * (1 - share) / share * boxed.throw / 1.5 * (0.55 + 0.45 * shot());
+                    const keep = even.length * (1 - share) / share * boxed.throw / 1.5 * (0.55 + 0.45 * shot())
+                        * speedWarp(1, centres, boosts)[1];
                     const vx = out[2] * keep;
                     const vy = out[3] * keep;
                     const g = (u - share) / (1 - share);
@@ -197,7 +206,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                 // are those it has without gravity
                 const shot = rng(Math.round(beat.t * 1000) * 5 + 17 +
                                  (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
-                const u = since / mine;
+                const u = bend ? speedWarp(since / mine, viaCentres(bend), viaBoosts(bend))[0] : since / mine;
                 const dx = tx - sx;
                 const dy = ty - sy;
                 const turn = (shot() - 0.5) * boxed.spread * Math.PI / 180;
@@ -211,11 +220,12 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                     y += off[1];
                 }
             } else {
-                x = sx + (tx - sx) * gone;
-                y = sy + (ty - sy) * gone;
+                const went = bend ? speedWarp(gone, viaCentres(bend), viaBoosts(bend))[0] : gone;
+                x = sx + (tx - sx) * went;
+                y = sy + (ty - sy) * went;
 
                 if (bend) {
-                    const off = bendAt(bend, gone, sx, sy, tx, ty);
+                    const off = bendAt(bend, went, sx, sy, tx, ty);
                     x += off[0];
                     y += off[1];
                 }
@@ -444,9 +454,74 @@ function lightBend(pair, beat, sec) {
     return pair.via.map(function (point) {
         const p = viaAt(point, sec, boxed.keysLoop, boxed.keysFrom, boxed.keysEase);
         const turn = pick() * Math.PI * 2;
-        const out = (p.length > 3 ? p[3] : boxed.viaRandom) * VIA_SCATTER * H * Math.sqrt(pick());
+        const out = (p.length > 3 && p[3] >= 0 ? p[3] : boxed.viaRandom) * VIA_SCATTER * H * Math.sqrt(pick());
 
-        return [p[0] * W + Math.cos(turn) * out, p[1] * H + Math.sin(turn) * out, p[2]];
+        // (with how much faster a light goes by it, 1 not at all)
+        return [p[0] * W + Math.cos(turn) * out, p[1] * H + Math.sin(turn) * out, p[2], p.length > 4 ? p[4] : 1];
+    });
+}
+
+// Where along its way a light is at part g of its time there, with pull
+// points that speed lights up (their fifth number: 2 twice as fast by the
+// point, 0.5 half), as a planet's pull swings a craft by it: faster as it
+// nears a point, fastest there and slower again as it leaves, over about
+// a tenth of the way to each side. centres: where the points are, parts
+// of the way; boosts: how much faster. [the part of the way, how fast it
+// goes there in parts of the way a part of the time]. All at 1: as it is
+const VIA_REACH = 0.1;
+
+function speedWarp(g, centres, boosts) {
+
+    if (!boosts.some(function (b) {
+        return Math.abs(b - 1) > 1e-6;
+    })) {
+        return [g, 1];
+    }
+
+    const speed = function (at) {
+        let v = 1;
+
+        centres.forEach(function (c, k) {
+            const d = (at - c) / VIA_REACH;
+            v += (boosts[k] - 1) * Math.exp(-d * d / 2);
+        });
+
+        return Math.max(0.1, v);
+    };
+
+    // The time to each small step of the way, as slowly as it goes there
+    const steps = 96;
+    const time = [0];
+
+    for (let k = 1; k <= steps; k++) {
+        time.push(time[k - 1] + 1 / speed((k - 0.5) / steps));
+    }
+
+    const want = Math.max(0, Math.min(1, g)) * time[steps];
+    let i = 0;
+
+    while (i < steps - 1 && time[i + 1] < want) {
+        i++;
+    }
+
+    const at = (i + Math.max(0, Math.min(1, (want - time[i]) / Math.max(1e-12, time[i + 1] - time[i])))) / steps;
+
+    return [at, speed(at) * time[steps] / steps];
+}
+
+// Where the pull points are along a bent way, evenly, and how much faster
+// lights go by each
+function viaCentres(bend) {
+
+    return bend.map(function (p, k) {
+        return (k + 1) / (bend.length + 1);
+    });
+}
+
+function viaBoosts(bend) {
+
+    return bend.map(function (p) {
+        return p[3];
     });
 }
 

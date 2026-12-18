@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.183 (2026-12-18)
+
+- A pull point can speed the lights up as they pass it, as a planet's pull swings a craft by it:
+  a fifth number in `--beats-via` (`X,Y,PULL,SPREAD,SPEED`, 0.2 - 5, 1 not at all; a spread of -1
+  is that of all), in keyframes too. Faster as they near it, fastest there, slower as they leave;
+  through points and falling from the last, they leave the last as fast as they pass it. In the
+  GUI Alt and the scroll wheel over a point, or "Speed by it" for the point chosen.
+
 ## 0.9.182 (2026-12-18)
 
 - `--beats-layer behind|front|top`: the beat lights going between boxes behind the cover (as

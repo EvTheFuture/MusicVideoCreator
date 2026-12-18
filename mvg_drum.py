@@ -1666,15 +1666,23 @@ def box_pairs(opts):
                       "toKeys": mine["to_keys"], "fall": mine["gravity_after_via"]})
 
     # A moving pull point's keyframes all of one length: where some say
-    # the spread and some do not, those that do not have --beats-via-random
+    # the spread and some do not, those that do not have --beats-via-random,
+    # and where some say how much faster, those that do not 1. A spread
+    # less than 0 in one is --beats-via-random too
     spread = max(0.0, min(1.0, opts.beats_via_random))
 
     for pair in pairs:
 
         for point in pair["via"]:
 
-            if isinstance(point, dict) and any(len(k) > 4 for k in point["keys"]):
-                point["keys"] = [k if len(k) > 4 else k + [spread] for k in point["keys"]]
+            if isinstance(point, dict):
+                most = max(len(k) for k in point["keys"])
+                point["keys"] = [(k + [spread, 1.0])[:most] if len(k) < most else k for k in point["keys"]]
+
+                for k in point["keys"]:
+
+                    if len(k) > 4 and k[4] < 0:
+                        k[4] = spread
 
     return pairs
 
@@ -1763,8 +1771,10 @@ def via_points(text):
     the frame with how strongly it pulls after them, X,Y,PULL (1 unless
     said: the way goes through it; 0.5 halfway there; up to 3), and after
     that how far about it the lights go by it, X,Y,PULL,SPREAD (0 - 1;
-    unless said --beats-via-random). A point that moves: its keyframes,
-    SECONDS:X,Y[,PULL[,SPREAD]] separated by |, which go as the boxes'
+    unless said, or less than 0, --beats-via-random), and then how much
+    faster the lights go as they pass it, X,Y,PULL,SPREAD,SPEED (0.2 - 5;
+    1, as unless said, not at all). A point that moves: its keyframes,
+    SECONDS:X,Y[,PULL[,SPREAD[,SPEED]]] separated by |, which go as the boxes'
     keyframes do (--beats-keys-ease, --beats-keys-loop)."""
 
     def one(part):
@@ -1773,17 +1783,20 @@ def via_points(text):
         except ValueError:
             nums = []
 
-        if len(nums) not in (2, 3, 4):
-            raise argparse.ArgumentTypeError("%r: use X,Y, X,Y,PULL or X,Y,PULL,SPREAD in parts of the frame, "
+        if len(nums) not in (2, 3, 4, 5):
+            raise argparse.ArgumentTypeError("%r: use X,Y, X,Y,PULL, X,Y,PULL,SPREAD or X,Y,PULL,SPREAD,SPEED in parts of the frame, "
                                              "points separated by semicolons, like 0.5,0.2;0.7,0.4,0.6, a moving "
-                                             "one as keyframes SECONDS:X,Y[,PULL[,SPREAD]] separated by |, like "
+                                             "one as keyframes SECONDS:X,Y[,PULL[,SPREAD[,SPEED]]] separated by |, like "
                                              "0:0.5,0.2|8:0.6,0.4" % part)
 
         point = [max(-2.0, min(3.0, nums[0])), max(-2.0, min(3.0, nums[1])),
                  max(0.0, min(3.0, nums[2] if len(nums) >= 3 else 1.0))]
 
-        if len(nums) == 4:
-            point.append(max(0.0, min(1.0, nums[3])))
+        if len(nums) >= 4:
+            point.append(-1.0 if nums[3] < 0 else max(0.0, min(1.0, nums[3])))
+
+        if len(nums) == 5:
+            point.append(max(0.2, min(5.0, nums[4])))
 
         return point
 
@@ -4310,7 +4323,9 @@ def build_parser():
                         "SECONDS:X,Y[,PULL] separated by |, like 0.5,0.2;0:0.7,0.4|12:0.6,0.1,0.5: it goes "
                         "between them as the boxes go between theirs, and the lights on their way follow it. A "
                         "fourth number is how far about the point the lights go by it, its own "
-                        "--beats-via-random: X,Y,PULL,SPREAD")
+                        "--beats-via-random: X,Y,PULL,SPREAD (-1 for --beats-via-random), and a fifth how much "
+                        "faster they go as they pass it, 0.2 - 5, as a planet's pull swings a craft by it: "
+                        "X,Y,PULL,SPREAD,SPEED")
     p.add_argument("--beats-from-keys", type=box_keys, default=[], metavar="KEYS",
                    help="the first pair's start box moving through the song: where it is at moments of it, "
                         "SECONDS:L,T,W,H, several separated by semicolons, like 0:0.05,0.6,0.3,0.3;"

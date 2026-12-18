@@ -3265,6 +3265,7 @@ dialog p {
                     <button class="btn" type="button" id="boxesKeyRemove" hidden title="Takes away the keyframes of the pair touched last at the time the preview is at. A box keeps its last one: it stays there">Remove keyframe</button>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="boxesPullAdd" hidden title="A point the way of the pair touched last bends towards, put in the middle of its way: drag it where the lights are to go by. Several are passed in the order they were added. Double click a point to take it away">Add pull point</button>
+                    <label id="boxesSpeedLabel" hidden title="How much faster the lights go as they pass the pull point chosen, as a planet's pull swings a craft by it: faster as they near it, fastest there, slower as they leave. 1 not at all, 2 twice as fast by it, less than 1 slower. Alt and the scroll wheel over a point change it too"><span>Speed by it</span> <input type="range" id="boxesSpeed" min="0.2" max="5" step="0.1"></label>
                     <label id="boxesSpreadLabel" hidden title="How far about the pull point chosen the lights go by it: each at a place of its own in a ring about it this wide (at 1 a fifth of the frame's height out), so they go as a band and not all through the one place. 0: all through the point. Its own, in place of Spread about points. The scroll wheel over a point changes it too"><span id="boxesSpreadName">Spread</span> <input type="range" id="boxesSpread" min="0" max="1" step="0.05"></label>
                     <label id="boxesPullLabel" hidden title="How strongly the pull point chosen (the one touched last) pulls the way: 1 through it, 0.5 halfway there from the straight way, 0 not at all, more than 1 past it. Shift and the scroll wheel over a point change it too"><span id="boxesPullName">Pull</span> <input type="range" id="boxesPull" min="0" max="3" step="0.05"></label>
                     <label id="boxesVaryLabel" hidden title="How far about the pull points the lights go by them, for points without a spread of their own: each light at a place of its own in a ring about the point this wide (at 1 a fifth of the frame's height out). 0: all through the points">Spread about points <input type="range" id="boxesVary" min="0" max="1" step="0.05"></label>
@@ -7341,14 +7342,18 @@ function viaOf(dest) {
     const point = function (text) {
         const nums = text.split(",").map(Number);
 
-        if (nums.length < 2 || nums.length > 4 || !nums.every(isFinite)) {
+        if (nums.length < 2 || nums.length > 5 || !nums.every(isFinite)) {
             return null;
         }
 
         const p = [nums[0], nums[1], nums.length > 2 ? Math.max(0, Math.min(3, nums[2])) : 1];
 
-        if (nums.length === 4) {
-            p.push(Math.max(0, Math.min(1, nums[3])));
+        if (nums.length >= 4) {
+            p.push(nums[3] < 0 ? -1 : Math.max(0, Math.min(1, nums[3])));
+        }
+
+        if (nums.length === 5) {
+            p.push(Math.max(0.2, Math.min(5, nums[4])));
         }
 
         return p;
@@ -7386,11 +7391,28 @@ function viaOf(dest) {
 }
 
 // One pull point's numbers as the setting writes them: its spread, where
-// it has one of its own, after its pull
+// it has one of its own (-1 for that of all), after its pull, and how much
+// faster lights go by it after that, where it is not 1
 function viaNums(p) {
 
+    const speed = p.length > 4 && Math.abs(p[4] - 1) > 1e-9;
+    const spread = speed || (p.length > 3 && p[3] >= 0);
+
     return short3(p[0]) + "," + short3(p[1])
-        + (p.length > 3 ? "," + short3(p[2]) + "," + short3(p[3]) : Math.abs(p[2] - 1) < 1e-9 ? "" : "," + short3(p[2]));
+        + (spread ? "," + short3(p[2]) + "," + short3(p.length > 3 ? p[3] : -1) + (speed ? "," + short3(p[4]) : "")
+           : Math.abs(p[2] - 1) < 1e-9 ? "" : "," + short3(p[2]));
+}
+
+// A pull point's spread, its own or that of all, and how much faster lights
+// go by it
+function pointSpread(p) {
+
+    return p.length > 3 && p[3] >= 0 ? p[3] : viaSpread();
+}
+
+function pointSpeed(p) {
+
+    return p.length > 4 ? p[4] : 1;
 }
 
 // The spread of pull points without one of their own (Spread about points)
@@ -7400,18 +7422,23 @@ function viaSpread() {
 }
 
 // A moving point's keyframes all of one length, as mvg_drum.py has them:
-// where some have a spread of their own, those without get the spread of all
-function spreadKeys(keys) {
+// where some have a spread of their own, those without get the spread of
+// all, and where some speed lights up, those without 1; a spread of all
+// (-1) in one is that spread
+function spreadKeys(keys, length) {
 
-    if (keys.some(function (k) {
-        return k.length > 4;
-    })) {
+    const most = Math.max(length || 0, ...keys.map(function (k) {
+        return k.length;
+    }));
 
-        for (const k of keys) {
+    for (const k of keys) {
 
-            if (k.length < 5) {
-                k.push(viaSpread());
-            }
+        while (k.length < most) {
+            k.push(k.length === 4 ? viaSpread() : 1);
+        }
+
+        if (k.length > 4 && k[4] < 0) {
+            k[4] = viaSpread();
         }
     }
 
@@ -7715,10 +7742,11 @@ function placePulls() {
         el.classList.toggle("keyHere", keys.length > 0 && keyAt(keys, keyTime()) >= 0);
         el.title = "Pull point " + (one[1] + 1) + (LB.edit.length > 1 ? " of pair " + (one[0] + 1) : "")
             + ", pull " + Number(one[2][2].toFixed(2))
-            + ", spread " + Number((one[2].length > 3 ? one[2][3] : viaSpread()).toFixed(2))
-            + (one[2].length > 3 ? "" : " (Spread about points)") + (keys.length ? ", " + keys.length
+            + ", spread " + Number(pointSpread(one[2]).toFixed(2))
+            + (one[2].length > 3 && one[2][3] >= 0 ? "" : " (Spread about points)")
+            + (pointSpeed(one[2]) !== 1 ? ", lights " + pointSpeed(one[2]) + " times as fast by it" : "") + (keys.length ? ", " + keys.length
                 + (keys.length === 1 ? " keyframe" : " keyframes") + (keyAt(keys, keyTime()) >= 0 ? ", one here" : "") : "")
-            + ": the way bends towards it. Drag it; scroll on it for its spread, with Shift for its pull; double click to take it away; right click "
+            + ": the way bends towards it. Drag it; scroll on it for its spread, with Shift for its pull, with Alt for how fast lights go by it; double click to take it away; right click "
             + "for its keyframes";
         el.classList.toggle("chosen", !!LB.pull && LB.pull.pair === one[0] && LB.pull.n === one[1]);
         el.classList.toggle("other", LB.edit.length > 1 && one[0] !== LB.at);
@@ -8354,18 +8382,21 @@ function pullKeyHere(pair, n, before) {
 
     if (keys && keys.length) {
 
-        // (a spread of its own given to one keyframe is given to all)
-        if (pair.via[n].length > 3) {
+        // (a spread or a speed-up of its own given to one keyframe is
+        // given to all, and the point has all its keyframes have)
+        const p = pair.via[n];
 
-            for (const k of keys) {
-
-                if (k.length < 5) {
-                    k.push(viaSpread());
-                }
-            }
+        if (p.length > 3 && p[3] < 0) {
+            p[3] = viaSpread();
         }
 
-        keySet(keys, keyTime(), pair.via[n].slice());
+        spreadKeys(keys, p.length + 1);
+
+        while (p.length + 1 < keys[0].length) {
+            p.push(p.length === 3 ? viaSpread() : 1);
+        }
+
+        keySet(keys, keyTime(), p.slice());
     }
 }
 
@@ -8646,12 +8677,14 @@ function showPull() {
     const point = pair && pair.via ? pair.via[LB.pull.n] : null;
     $("boxesPullLabel").hidden = !point || $("boxesRow").hidden;
     $("boxesSpreadLabel").hidden = $("boxesPullLabel").hidden;
+    $("boxesSpeedLabel").hidden = $("boxesPullLabel").hidden;
 
     if (point) {
         $("boxesPullName").textContent = "Pull, point " + (LB.pull.n + 1)
             + (LB.edit.length > 1 ? " of pair " + (LB.pull.pair + 1) : "");
         $("boxesPull").value = point[2];
-        $("boxesSpread").value = point.length > 3 ? point[3] : viaSpread();
+        $("boxesSpread").value = pointSpread(point);
+        $("boxesSpeed").value = pointSpeed(point);
     }
 }
 
@@ -8782,7 +8815,7 @@ function spreadNumber(n, base) {
 // height, as mvg_lights.js has it (VIA_SCATTER): its spread's fifth
 function viaRing(p) {
 
-    return (p.length > 3 ? p[3] : viaSpread()) * 0.2;
+    return pointSpread(p) * 0.2;
 }
 
 // Numbers for the places about the pull points, one base for each point's
@@ -9318,6 +9351,28 @@ $("boxesSpread").addEventListener("input", function () {
         placeBoxes();
     }
 });
+// How much faster lights go by the point chosen
+$("boxesSpeed").addEventListener("input", function () {
+
+    const pair = LB.edit && LB.pull ? LB.edit[LB.pull.pair] : null;
+
+    if (pair && pair.via && pair.via[LB.pull.n]) {
+        const p = pair.via[LB.pull.n];
+        const before = p.slice();
+
+        if (p.length < 4) {
+            p.push(-1);
+        }
+
+        p[4] = Number(this.value);
+        pullKeyHere(pair, LB.pull.n, before);
+        placeBoxes();
+    }
+});
+$("boxesSpeed").addEventListener("change", function () {
+    boxesCommit();
+    showBoxes();
+});
 $("boxesSpread").addEventListener("change", function () {
     boxesCommit();
     showBoxes();
@@ -9649,7 +9704,8 @@ $("boxesRemove").addEventListener("click", function () {
 
     // The scroll wheel over a pull point: its spread, a twentieth a notch of
     // a mouse wheel (a touchpad's many small steps added up to the same),
-    // up for more; with Shift its pull, a tenth a notch. Shown beside it as
+    // up for more; with Shift its pull, a tenth a notch; with Alt how much
+    // faster lights go by it, a tenth a notch. Shown beside it as
     // it changes, saved when the wheel stops. (With Shift held a browser
     // may turn the wheel sideways, so either way counts)
     let wheelSum = 0;
@@ -9677,10 +9733,18 @@ $("boxesRemove").addEventListener("click", function () {
         wheelSum -= steps * 100;
         const before = p.slice();
 
-        if (ev.shiftKey) {
+        if (ev.altKey) {
+
+            // (a point without a spread of its own keeps that of all)
+            if (p.length < 4) {
+                p.push(-1);
+            }
+
+            p[4] = Math.round(Math.max(0.2, Math.min(5, pointSpeed(p) + steps * 0.1)) * 100) / 100;
+        } else if (ev.shiftKey) {
             p[2] = Math.round(Math.max(0, Math.min(3, p[2] + steps * 0.1)) * 100) / 100;
         } else {
-            p[3] = Math.round(Math.max(0, Math.min(1, (p.length > 3 ? p[3] : viaSpread()) + steps * 0.05)) * 100) / 100;
+            p[3] = Math.round(Math.max(0, Math.min(1, pointSpread(p) + steps * 0.05)) * 100) / 100;
         }
 
         LB.pull = { pair: pair, n: n };
@@ -9689,7 +9753,8 @@ $("boxesRemove").addEventListener("click", function () {
 
         // How much it is now, beside the point
         const tip = $("pullTip");
-        tip.textContent = ev.shiftKey ? "Pull " + p[2].toFixed(2) : "Spread " + p[3].toFixed(2);
+        tip.textContent = ev.altKey ? "Speed \u00d7" + pointSpeed(p).toFixed(1) : ev.shiftKey ? "Pull " + p[2].toFixed(2)
+            : "Spread " + p[3].toFixed(2);
         tip.style.left = p[0] * 100 + "%";
         tip.style.top = p[1] * 100 + "%";
         tip.hidden = false;
