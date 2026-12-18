@@ -6552,10 +6552,10 @@ function fogPathIn(p, set) {
 
 // The fog's colour in a place unless one is given: its picture's, by
 // what is bright in it more than by what is dark, made pale
-function fogColour(p) {
+function fogColour(p, look) {
 
-    if (FOG.color) {
-        return FOG.color;
+    if (look.color) {
+        return look.color;
     }
 
     const c = document.createElement("canvas");
@@ -6700,17 +6700,21 @@ function fogStart() {
     for (const name of FOG.on) {
         const p = fxPlaces[name];
         const path = fogPathIn(p, name === "cover" ? FOG.cover : FOG);
+
+        // (how it looks there: the cover's own, each as the background's
+        // unless given)
+        const look = name === "cover" && FOG.coverLook ? FOG.coverLook : FOG;
         const layer = document.createElement("canvas");
         layer.width = Math.ceil(p.wide / p.small);
         layer.height = Math.ceil(p.high / p.small);
         const soft = document.createElement("canvas");
         soft.width = layer.width;
         soft.height = layer.height;
-        const field = { at: p, path: path, layer: layer, soft: soft, cut: null,
+        const field = { at: p, look: look, path: path, layer: layer, soft: soft, cut: null,
                         places: fogPlaces(p, path, layer.width, layer.height),
                         img: layer.getContext("2d").createImageData(layer.width, layer.height),
                         one: fogNoise(53 + p.seed), two: fogNoise(59 + p.seed), push: fogNoise(61 + p.seed) };
-        const colour = fogColour(p);
+        const colour = fogColour(p, look);
 
         // One colour all over; how thick it is anywhere is its opacity there
         for (let i = 0; i < field.img.data.length; i += 4) {
@@ -6723,9 +6727,9 @@ function fogStart() {
         // the fog out by: its lights as all else goes by them, or by how
         // much counts for the fog alone (--fog-lights-reach), and as soft
         // at the edge as asked (--fog-lights-soft)
-        if (FOG.behind > 0) {
-            const map = FOG.reach === null || FOG.reach === CFG.litReach ? p.lit()
-                : litMap(p.draw, p.wide, p.high, FOG.reach, p.moving ? LIT_SIDE_MOVING : LIT_SIDE, p.over);
+        if (look.behind > 0) {
+            const map = look.reach === null || look.reach === CFG.litReach ? p.lit()
+                : litMap(p.draw, p.wide, p.high, look.reach, p.moving ? LIT_SIDE_MOVING : LIT_SIDE, p.over);
             const raw = document.createElement("canvas");
             raw.width = map.w;
             raw.height = map.h;
@@ -6741,7 +6745,7 @@ function fogStart() {
             field.cut.width = layer.width;
             field.cut.height = layer.height;
             const cg = field.cut.getContext("2d");
-            const soft = p.high / 180 / p.small * FOG.soft;
+            const soft = p.high / 180 / p.small * look.soft;
 
             if (soft >= 0.05) {
                 cg.filter = "blur(" + soft.toFixed(1) + "px)";
@@ -6758,23 +6762,24 @@ function fogStart() {
 
 function drawFog(sec) {
 
-    // A little thicker where the music is full
-    const thick = FOG.opacity * (0.85 + 0.3 * mid) * 1.15;
-
-    // How fine the fog's shapes are (--fog-amount): so many to the fog's
-    // own size
-    const fine = 2.6 * Math.sqrt(FOG.amount / 22);
-    const wild = FOG.turbulence;
-
     for (const field of fogFields) {
         const p = field.at;
+        const look = field.look;
+
+        // A little thicker where the music is full
+        const thick = look.opacity * (0.85 + 0.3 * mid) * 1.15;
+
+        // How fine the fog's shapes are (--fog-amount): so many to the
+        // fog's own size
+        const fine = 2.6 * Math.sqrt(look.amount / 22);
+        const wild = look.turbulence;
         const places = field.places;
         const data = field.img.data;
 
         // The whole path's flow goes by in the time a drift takes
         // (--fog-travel); the fog also changes where it is, slowly, and
         // the faster the wilder it is
-        const gone = sec * CFG.fxSpeed / FOG.travel * places.flow * fine;
+        const gone = sec * CFG.fxSpeed / look.travel * places.flow * fine;
         const turn = sec * (0.05 + 0.09 * wild) * Math.sqrt(CFG.fxSpeed);
 
         for (let j = 0; j < places.at.length; j++) {
@@ -6807,7 +6812,7 @@ function drawFog(sec) {
         // each other; then the lights cut out of it, which have an edge of
         // their own
         const f = field.soft.getContext("2d");
-        const blur = p.high / 90 / p.small * FOG.blur;
+        const blur = p.high / 90 / p.small * look.blur;
         f.globalCompositeOperation = "copy";
         f.globalAlpha = 1;
         f.filter = blur >= 0.05 ? "blur(" + blur.toFixed(2) + "px)" : "none";
@@ -6816,7 +6821,7 @@ function drawFog(sec) {
 
         if (field.cut) {
             f.globalCompositeOperation = "destination-out";
-            f.globalAlpha = FOG.behind;
+            f.globalAlpha = look.behind;
             f.drawImage(field.cut, 0, 0);
         }
 

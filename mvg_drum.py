@@ -2144,6 +2144,29 @@ def fog_path(opts, lead):
             "bendX": of("bend_x", -2.0, 2.0), "bendY": of("bend_y", -2.0, 2.0)}
 
 
+FOG_LOOK = ("amount", "turbulence", "soft", "opacity", "travel", "color", "behind_lights", "lights_soft",
+            "lights_reach")
+
+
+def fog_look(opts, lead):
+    """How the fog looks in one place, as the frame page takes it. lead:
+    fog_ for the background's, fog_cover_ for the cover's, each of which
+    not given is the background's."""
+
+    def of(name):
+        own = getattr(opts, lead + name, None)
+
+        return getattr(opts, "fog_" + name) if own is None else own
+
+    reach = of("lights_reach")
+
+    return {"amount": max(4, min(80, of("amount"))), "opacity": max(0.0, min(1.0, of("opacity"))),
+            "travel": max(3.0, min(60.0, of("travel"))), "color": of("color"),
+            "behind": max(0.0, min(1.0, of("behind_lights"))), "soft": max(0.0, min(12.0, of("lights_soft"))),
+            "turbulence": max(0.0, min(3.0, of("turbulence"))), "blur": max(0.0, min(6.0, of("soft"))),
+            "reach": None if reach is None else max(0.0, min(1.0, reach))}
+
+
 def spores_blur(opts):
     """How blurred the background's motes are, as the spread of a blur in
     px of the frame: the background's own blur unless --spores-blur says
@@ -3866,6 +3889,31 @@ def build_parser():
     p.add_argument("--fog-bend-y", type=float, default=0.0, metavar="PART",
                    help="with --fx fog: the path's middle moved down from halfway between its start and its "
                         "end, in parts of the frame's height (default 0)")
+    p.add_argument("--fog-cover-amount", type=int, default=None, metavar="N",
+                   help="with --fx fog on the cover: how fine the cover's fog is, as --fog-amount (default: the "
+                        "background's). Each of the cover's own, --fog-cover-turbulence, -soft, -opacity, "
+                        "-travel, -color, -behind-lights, -lights-soft and -lights-reach, is the background's "
+                        "unless given")
+    p.add_argument("--fog-cover-turbulence", type=float, default=None, metavar="TIMES",
+                   help="with --fx fog on the cover: how much its fog billows, as --fog-turbulence")
+    p.add_argument("--fog-cover-soft", type=float, default=None, metavar="TIMES",
+                   help="with --fx fog on the cover: how soft its fog is, as --fog-soft")
+    p.add_argument("--fog-cover-opacity", type=float, default=None, metavar="PART",
+                   help="with --fx fog on the cover: how thick its fog is, as --fog-opacity")
+    p.add_argument("--fog-cover-travel", type=float, default=None, metavar="SECONDS",
+                   help="with --fx fog on the cover: how long its fog takes along its path, as --fog-travel")
+    p.add_argument("--fog-cover-color", type=colour, default=None, metavar="#rrggbb",
+                   help="with --fx fog on the cover: its fog's colour (default: --fog-color, else a pale tone "
+                        "of the cover's own light)")
+    p.add_argument("--fog-cover-behind-lights", type=float, default=None, metavar="PART",
+                   help="with --fx fog on the cover: how much the cover's lights show through its fog, as "
+                        "--fog-behind-lights")
+    p.add_argument("--fog-cover-lights-soft", type=float, default=None, metavar="TIMES",
+                   help="with --fx fog on the cover: how soft the edge round the cover's lights is, as "
+                        "--fog-lights-soft")
+    p.add_argument("--fog-cover-lights-reach", type=float, default=None, metavar="PART",
+                   help="with --fx fog on the cover: how much of the cover's picture its fog stays clear of, "
+                        "as --fog-lights-reach")
     p.add_argument("--fog-cover-from-x", type=float, default=0.0, metavar="PART",
                    help="with --fx fog on the cover: the path of the cover's fog, as --fog-from-x and the "
                         "others are the background's, in parts of the cover's width and height: its start "
@@ -4892,14 +4940,8 @@ def main(argv=None):
                    "rise": max(0.0, min(4.0, opts.spores_rise)), "drift": max(0.0, min(4.0, opts.spores_drift)),
                    "push": max(0.0, min(4.0, opts.spores_push)), "on": opts.spores_on or list(LIVING_PLACES),
                    "blur": spores_blur(opts)},
-        "fog": dict(fog_path(opts, "fog_"), amount=max(4, min(80, opts.fog_amount)),
-                    opacity=max(0.0, min(1.0, opts.fog_opacity)), travel=max(3.0, min(60.0, opts.fog_travel)),
-                    color=opts.fog_color, behind=max(0.0, min(1.0, opts.fog_behind_lights)),
-                    soft=max(0.0, min(12.0, opts.fog_lights_soft)),
-                    turbulence=max(0.0, min(3.0, opts.fog_turbulence)),
-                    blur=max(0.0, min(6.0, opts.fog_soft)),
-                    reach=None if opts.fog_lights_reach is None else max(0.0, min(1.0, opts.fog_lights_reach)),
-                    on=opts.fog_on or list(LIVING_PLACES), cover=fog_path(opts, "fog_cover_")),
+        "fog": dict(fog_path(opts, "fog_"), **fog_look(opts, "fog_"), on=opts.fog_on or list(LIVING_PLACES),
+                    cover=fog_path(opts, "fog_cover_"), coverLook=fog_look(opts, "fog_cover_")),
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
                   "speed": max(0.1, min(3.0, opts.stars_speed)),
                   "sizeRandom": max(0.0, min(1.0, opts.stars_size_random)),

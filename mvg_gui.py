@@ -299,13 +299,17 @@ for _dest in ("living_lights_on", "living_lights_strength", "living_lights_glow"
 SHOWN["living_lights_reach"] = when([("living_lights", "on", None)], [("fx", "has", "spores")],
                                     [("fx", "has", "fog"), ("fog_behind_lights", "gt", 0)])
 
-for _dest in ("fog_on", "fog_amount", "fog_turbulence", "fog_soft", "fog_opacity", "fog_travel", "fog_color",
-              "fog_behind_lights"):
-    SHOWN[_dest] = when([("fx", "has", "fog")])
+SHOWN["fog_on"] = when([("fx", "has", "fog")])
 
-# How the fog is cut out around the picture's lights: where it is
-for _dest in ("fog_lights_soft", "fog_lights_reach"):
-    SHOWN[_dest] = when([("fx", "has", "fog"), ("fog_behind_lights", "gt", 0)])
+# How the fog looks: the background's and the cover's, each where it is;
+# how it is cut out around the picture's lights where they show through
+for _dest in ("amount", "turbulence", "soft", "opacity", "travel", "color", "behind_lights"):
+    SHOWN["fog_" + _dest] = when([("fx", "has", "fog"), ("fog_on", "has", "background")])
+    SHOWN["fog_cover_" + _dest] = when([("fx", "has", "fog"), ("fog_on", "has", "cover")])
+
+for _dest in ("lights_soft", "lights_reach"):
+    SHOWN["fog_" + _dest] = when([("fx", "has", "fog"), ("fog_on", "has", "background"), ("fog_behind_lights", "gt", 0)])
+    SHOWN["fog_cover_" + _dest] = when([("fx", "has", "fog"), ("fog_on", "has", "cover")])
 
 # The fog's path: the background's and the cover's, each where the fog is
 FOG_PATH = ("from_x", "from_y", "from_size", "from_height", "to_x", "to_y", "to_size", "to_height", "bend_x",
@@ -416,12 +420,20 @@ PARTS.update({_dest: "Cover pulse" for _dest in ("no_pulse", "pulse", "pulse_siz
 PARTS.update({_dest: "Living lights" for _dest in (
     "living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow", "living_lights_cool",
     "living_lights_warm", "living_lights_sensitivity", "living_lights_fade")})
-FOG_SETS = ([["fog_on"], ["fog_amount", "fog_turbulence", "fog_soft"], ["fog_opacity", "fog_color", "fog_travel"],
-             ["fog_behind_lights", "fog_lights_soft", "fog_lights_reach"]]
-            + [[_lead + _what for _what in FOG_PATH if _what.startswith(_end)]
-               for _lead in ("fog_", "fog_cover_") for _end in ("from", "to", "bend")])
+# The fog: where it is, then for the background and for the cover each how
+# it looks and its path; the cover's look each the background's unless set
+FOG_LOOK = [["amount", "turbulence", "soft"], ["opacity", "color", "travel"],
+            ["behind_lights", "lights_soft", "lights_reach"]]
+FOG_SETS = [["fog_on"]]
+
+for _lead in ("fog_", "fog_cover_"):
+    FOG_SETS += [[_lead + _what for _what in _set] for _set in FOG_LOOK]
+    FOG_SETS += [[_lead + _what for _what in FOG_PATH if _what.startswith(_end)] for _end in ("from", "to", "bend")]
+
 FOG_DESTS = [_dest for _set in FOG_SETS for _dest in _set]
 PARTS.update({_dest: "Fog" for _dest in FOG_DESTS})
+PARTS.update({_lead + _what: _part for _lead, _part in (("fog_", "Fog/Background"), ("fog_cover_", "Fog/Cover"))
+              for _set in FOG_LOOK for _what in _set})
 PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores_size", "spores_opacity",
                                            "spores_life", "spores_rise", "spores_drift", "spores_push",
                                            "spores_blur")})
@@ -968,6 +980,21 @@ BLANK["intro_darken"] = "same"
 UNITS["intro_blur"] = "px"
 BLANK["intro_vibrance"] = "same"
 BLANK["fog_lights_reach"] = "same"
+
+# The cover's fog: as the background's, each left open the background's
+for _set in FOG_LOOK:
+
+    for _what in _set:
+        _dest = "fog_cover_" + _what
+
+        if "fog_" + _what in RANGES:
+            RANGES[_dest] = RANGES["fog_" + _what]
+
+        if "fog_" + _what in UNITS:
+            UNITS[_dest] = UNITS["fog_" + _what]
+
+        LABELS[_dest] = LABELS["fog_" + _what]
+        BLANK[_dest] = "same"
 
 # Each time stamp's options are named and ranged alike
 for _part, _side, _what in mvg_drum.STAMPS:

@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.198 (2026-12-18)
+
+- Fog on the cover with a look of its own: `--fog-cover-amount`, `-turbulence`, `-soft`, `-opacity`,
+  `-travel`, `-color`, `-behind-lights`, `-lights-soft` and `-lights-reach`, each the background's
+  unless given. In the GUI the Fog part has a Background and a Cover part.
+
 ## 0.9.197 (2026-12-18)
 
 - GUI: the Weather group has a part for Rain and one for Lightning, each folding away on its own.
