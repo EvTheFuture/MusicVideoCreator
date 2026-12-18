@@ -3468,6 +3468,8 @@ dialog p {
                     <div id="backs"></div>
                     <div class="tools">
                         <button class="btn" id="pickOpen">Choose the part shown</button>
+                        <button class="btn" id="backCopyPart" title="The part of the background's picture the video shows, at the video's size, sharp and as bright as the picture is (before Blur and Darken); of a video its frame at the playhead. Paste it into another program to touch it up, and back here (Paste on the background's last card): a picture of the frame's shape pasted then fills the background as it is">Copy the part shown</button>
+                        <button class="btn" id="backCopyAll" title="The background's whole picture, as it is; of a video its frame at the playhead">Copy the whole picture</button>
                         <span class="dim" id="pickState"></span>
                     </div>
                 </div>
@@ -13874,15 +13876,13 @@ function addCard(back) {
     } });
     const add = h("label", { class: "card add" }, pick,
         h("span", { class: "addText", text: back
-            ? "Add a picture or video of yours for the background: click, or drop it here"
+            ? "Add a picture or video of yours for the background: click, drop it here, or paste it"
             : "Add a picture or video of yours: click, drop it here, or paste it (Ctrl+V)" }));
 
-    if (!back) {
-        add.append(h("button", { type: "button", class: "btn", text: "Paste", onclick: function (ev) {
-            ev.preventDefault();
-            coverPaste();
-        } }));
-    }
+    add.append(h("button", { type: "button", class: "btn", text: "Paste", onclick: function (ev) {
+        ev.preventDefault();
+        coverPaste(back);
+    } }));
 
     add.addEventListener("dragover", function (ev) {
         ev.preventDefault();
@@ -14694,6 +14694,168 @@ function pickSet(values) {
     changed();
 }
 
+// ---------------------------------------------------------------- background out
+
+// The background's picture to the clipboard, to touch it up in another
+// program: the part the video shows (part: true), at the video's size, or
+// the whole picture; of a video, its frame at the still frame's time, else
+// at the playhead within its own length. Before the blur and the darkening,
+// which are the video's own. Handed over as a promise at once, as a
+// browser takes it only right after the click (see copyCover); where the
+// clipboard will not take it, it is saved as a file instead
+const BACK_COPY = { part: false };
+
+function backPng(part) {
+
+    return new Promise(function (resolve, reject) {
+        const file = S.song ? pickFile("video") : null;
+
+        if (!file) {
+            reject(new Error("There is no background picture"));
+
+            return;
+        }
+
+        const video = /\.(mp4|mov|webm|mkv|m4v)$/i.test(file.name);
+        const el = document.createElement(video ? "video" : "img");
+        const draw = function () {
+            const cw = el.videoWidth || el.naturalWidth;
+            const ch = el.videoHeight || el.naturalHeight;
+            const size = String(S.settings.size || "1920x1080").split("x");
+            const w = part ? parseInt(size[0], 10) || 1920 : cw;
+            const h = part ? parseInt(size[1], 10) || 1080 : ch;
+            const c = document.createElement("canvas");
+            c.width = w;
+            c.height = h;
+            const g = c.getContext("2d");
+
+            if (part) {
+                // (as mvg_drum.py's backdrop_cut cuts it)
+                const at = bgPart();
+                const zoom = Math.max(1, Math.min(8, at.zoom));
+                const scale = Math.max(w * zoom / cw, h * zoom / ch);
+                const fw = Math.min(1, w / (scale * cw));
+                const fh = Math.min(1, h / (scale * ch));
+                const left = Math.max(0, Math.min(1, at.x)) * (1 - fw);
+                const top = Math.max(0, Math.min(1, at.y)) * (1 - fh);
+                g.imageSmoothingQuality = "high";
+                g.drawImage(el, left * cw, top * ch, fw * cw, fh * ch, 0, 0, w, h);
+            } else {
+                g.drawImage(el, 0, 0);
+            }
+
+            c.toBlob(function (blob) {
+
+                if (blob) {
+                    resolve(blob);
+                } else {
+                    reject(new Error("The background could not be made into a PNG"));
+                }
+            }, "image/png");
+        };
+
+        el.onerror = function () {
+            reject(new Error("The background could not be read"));
+        };
+
+        if (video) {
+            el.muted = true;
+            el.preload = "auto";
+            el.addEventListener("loadedmetadata", function () {
+                const still = S.settings.still_background;
+                const at = still !== undefined && still !== null ? Number(still) : S.time;
+                el.currentTime = Math.max(0, Math.min(el.duration - 0.05, at % Math.max(0.1, el.duration)));
+            }, { once: true });
+            el.addEventListener("seeked", draw, { once: true });
+        } else {
+            el.onload = draw;
+        }
+
+        el.src = media(file.name);
+    });
+}
+
+async function backCopy(part) {
+
+    const png = backPng(part);
+    const name = (S.song.title || "background").replace(/[^\p{L}\p{N} ._-]+/gu, "").trim() + " background" +
+        (part ? "" : " picture") + ".png";
+
+    try {
+
+        if (!navigator.clipboard || !window.ClipboardItem) {
+            throw new Error("no clipboard");
+        }
+
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+        BACK_COPY.part = part;
+        toast(part ? "Copied the part of the background shown" : "Copied the background's whole picture");
+    } catch (err) {
+
+        // (a picture that could not be made says so; a clipboard that will
+        // not take it gets a file)
+        const blob = await png.catch(function (bad) {
+            fail(bad);
+
+            return null;
+        });
+
+        if (blob) {
+            const a = h("a", { href: URL.createObjectURL(blob), download: name });
+            document.body.append(a);
+            a.click();
+            a.remove();
+            BACK_COPY.part = part;
+            toast("The clipboard did not take the picture: saved as " + name);
+        }
+    }
+}
+
+$("backCopyPart").addEventListener("click", function () {
+    backCopy(true);
+});
+
+$("backCopyAll").addEventListener("click", function () {
+    backCopy(false);
+});
+
+// A picture or video pasted for the background becomes it. One of the
+// frame's shape pasted after the part shown was copied is taken to be
+// that part touched up: it fills the background as it is, the part shown
+// set back to all of it, with nothing carried along (what is on the
+// picture stays where it is in the frame)
+async function backFromClipboard(file) {
+
+    if (!file || !/^(image|video)\//.test(file.type)) {
+        return false;
+    }
+
+    const named = file.name && !/^image\.\w+$/.test(file.name) ? file
+        : new File([file], pastedName(file.type), { type: file.type });
+
+    if (BACK_COPY.part && /^image\//.test(file.type)) {
+
+        try {
+            const pic = await createImageBitmap(file);
+            const size = String(S.settings.size || "1920x1080").split("x");
+            const want = (parseInt(size[0], 10) || 1920) / (parseInt(size[1], 10) || 1080);
+
+            if (Math.abs(pic.width / pic.height / want - 1) < 0.01) {
+
+                for (const dest of ["background_x", "background_y", "background_zoom"]) {
+                    delete S.settings[dest];
+                }
+            }
+        } catch (err) {
+            // (not a picture this browser reads: taken as it is)
+        }
+    }
+
+    upload(named, true);
+
+    return true;
+}
+
 // ---------------------------------------------------------------- carried
 
 // What goes with the background when the part of its picture shown is
@@ -14961,8 +15123,8 @@ function coverFromClipboard(file) {
 }
 
 // Paste: read when the browser lets a page do that on a click (it may ask
-// first); else Ctrl+V does it
-async function coverPaste() {
+// first); else Ctrl+V does it. back: for the background
+async function coverPaste(back) {
 
     try {
 
@@ -14976,7 +15138,13 @@ async function coverPaste() {
             });
 
             if (type) {
-                coverFromClipboard(new File([await item.getType(type)], pastedName(type), { type: type }));
+                const file = new File([await item.getType(type)], pastedName(type), { type: type });
+
+                if (back) {
+                    backFromClipboard(file);
+                } else {
+                    coverFromClipboard(file);
+                }
 
                 return;
             }
@@ -14987,6 +15155,14 @@ async function coverPaste() {
         toast("This browser does not let the button read the clipboard: press Ctrl+V on the Video tab", true);
     }
 }
+
+// Where Ctrl+V puts a picture: the background's when the last click on
+// the tab was in its part (a click there does not take the focus)
+const PASTE_TO = { back: false };
+
+document.addEventListener("pointerdown", function (ev) {
+    PASTE_TO.back = !!(ev.target.closest && ev.target.closest("#backdrop"));
+}, true);
 
 // Ctrl+V on the Video tab, outside a text field and the creator's pictures
 // (which take a pasted picture as theirs), adds a cover
@@ -15003,7 +15179,10 @@ document.addEventListener("paste", function (ev) {
         return /^(image|video)\//.test(f.type);
     });
 
-    if (file) {
+    if (file && PASTE_TO.back) {
+        ev.preventDefault();
+        backFromClipboard(file);
+    } else if (file) {
         ev.preventDefault();
         coverFromClipboard(file);
     } else {

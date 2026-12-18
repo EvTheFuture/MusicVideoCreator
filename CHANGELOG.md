@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.193 (2026-12-18)
+
+- GUI: the background to the clipboard, for touching it up elsewhere: "Copy the part shown" (the
+  part the video shows at the video's size, before blur and darkening; of a video the frame at the
+  playhead) and "Copy the whole picture", saved as a file where the clipboard will not take it.
+  Backgrounds can be pasted (Paste on their last card, or Ctrl+V after a click among them); one of
+  the frame's shape pasted after copying the part shown fills the background, Part shown reset.
+
 ## 0.9.192 (2026-12-18)
 
 - GUI: moving or zooming the background's part shown can carry things along so they stay on the
