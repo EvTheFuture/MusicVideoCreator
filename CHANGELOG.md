@@ -2,6 +2,10 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.197 (2026-12-18)
+
+- GUI: the Weather group has a part for Rain and one for Lightning, each folding away on its own.
+
 ## 0.9.196 (2026-12-18)
 
 - Beat lights on the beat at a place of their way: `--beats-on-beat` (and per pair) `N` has each
