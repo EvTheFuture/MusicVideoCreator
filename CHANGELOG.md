@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.202 (2026-12-18)
+
+- The fog where it is painted: `--fog-mask`, places over the frame where the fog is and nowhere
+  else, its path giving the way it flows, its speed and where it thins out, so it can follow a
+  puddle or a river in the picture. In the GUI painted with the preview's mask brush (Fog goes here).
+
 ## 0.9.201 (2026-12-18)
 
 - The fog thicker and reaching its end: `--fog-opacity` up to 3 (its thin parts thick too), and

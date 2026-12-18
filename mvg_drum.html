@@ -6835,8 +6835,12 @@ function fogColour(p, look) {
 // in the middle of the ellipse and nothing at its edge, thinner where the
 // fog is small (the flow is slow and crowded there, and would be a lump),
 // thinning out over as much of the path's end as --fog-fade-end says (the
-// last quarter unless said), and fainter over the lyrics
-function fogPlaces(p, path, wide, high, look) {
+// last quarter unless said), and fainter over the lyrics. With places
+// painted for it (--fog-mask, at: where a place of this one is in the
+// frame), the fog is where they are and nowhere else, as thick as the paint
+// (soft at its edges), wherever they are from the path: the path then
+// says only which way it flows, how fast and where it thins out
+function fogPlaces(p, path, wide, high, look, painted, inFrame) {
 
     const STEPS = 96;
     const steps = [];
@@ -6885,10 +6889,10 @@ function fogPlaces(p, path, wide, high, look) {
         bottom = Math.max(bottom, st.y + st.b);
     }
 
-    const x0 = Math.max(0, Math.floor(left / p.small));
-    const x1 = Math.min(wide - 1, Math.ceil(right / p.small));
-    const y0 = Math.max(0, Math.floor(top / p.small));
-    const y1 = Math.min(high - 1, Math.ceil(bottom / p.small));
+    const x0 = painted ? 0 : Math.max(0, Math.floor(left / p.small));
+    const x1 = painted ? wide - 1 : Math.min(wide - 1, Math.ceil(right / p.small));
+    const y0 = painted ? 0 : Math.max(0, Math.floor(top / p.small));
+    const y1 = painted ? high - 1 : Math.min(high - 1, Math.ceil(bottom / p.small));
     const at = [];
     const along = [];
     const aside = [];
@@ -6899,7 +6903,19 @@ function fogPlaces(p, path, wide, high, look) {
         for (let px = x0; px <= x1; px++) {
             const x = (px + 0.5) * p.small;
             const y = (py + 0.5) * p.small;
-            let deep = 1;
+            let paint = 1;
+
+            if (painted) {
+                const f = inFrame(x, y);
+                paint = painted(f[0], f[1]);
+
+                if (paint < 0.02) {
+                    continue;
+                }
+            }
+
+            // (painted, the nearest step's whatever how far it is)
+            let deep = painted ? Infinity : 1;
             let which = -1;
 
             for (let i = 0; i < STEPS; i++) {
@@ -6923,20 +6939,92 @@ function fogPlaces(p, path, wide, high, look) {
             const ey = (y - st.y) / st.b;
 
             // (not where next to nothing of it could be seen)
-            if ((1 - deep) * (1 - deep) * st.most < 0.015) {
+            const most = painted ? paint * st.most : (1 - deep) * (1 - deep) * st.most;
+
+            if (most < 0.015) {
                 continue;
             }
 
             at.push(py * wide + px);
             along.push(st.flow + ex * st.ux + ey * st.uy);
             aside.push(ex * st.uy - ey * st.ux);
-            thick.push((1 - deep) * (1 - deep) * st.most * p.calm(x));
+            thick.push(most * p.calm(x));
         }
     }
 
     return { at: Uint32Array.from(at), along: Float32Array.from(along), aside: Float32Array.from(aside),
              thick: Float32Array.from(thick), flow: flow };
 }
+
+// --fog-mask: how much a place of the frame is painted for the fog, 0 - 1,
+// between the painted places of its grid, which are made soft first so the
+// fog's edge there is no staircase. null without one
+const fogPainted = (function () {
+
+    const mask = FOG && FOG.mask;
+
+    if (!mask) {
+        return null;
+    }
+
+    const cols = mask.cols;
+    const rows = mask.rows;
+    const bits = atob(mask.bits);
+    let grid = new Float32Array(cols * rows);
+    let any = false;
+
+    for (let i = 0; i < cols * rows; i++) {
+        grid[i] = (bits.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1;
+        any = any || grid[i] > 0;
+    }
+
+    if (!any) {
+        return null;
+    }
+
+    // (twice the mean of each place and those round it)
+    for (let pass = 0; pass < 2; pass++) {
+        const next = new Float32Array(cols * rows);
+
+        for (let y = 0; y < rows; y++) {
+
+            for (let x = 0; x < cols; x++) {
+                let sum = 0;
+                let n = 0;
+
+                for (let dy = -1; dy <= 1; dy++) {
+
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const xx = x + dx;
+                        const yy = y + dy;
+
+                        if (xx >= 0 && yy >= 0 && xx < cols && yy < rows) {
+                            sum += grid[yy * cols + xx];
+                            n++;
+                        }
+                    }
+                }
+
+                next[y * cols + x] = sum / n;
+            }
+        }
+
+        grid = next;
+    }
+
+    return function (fx, fy) {
+        const gx = Math.max(0, Math.min(cols - 1.001, fx / W * cols - 0.5));
+        const gy = Math.max(0, Math.min(rows - 1.001, fy / H * rows - 0.5));
+        const x = Math.floor(gx);
+        const y = Math.floor(gy);
+        const ax = gx - x;
+        const ay = gy - y;
+        const top = grid[y * cols + x] * (1 - ax) + grid[y * cols + x + 1] * ax;
+        const low = grid[(y + 1) * cols + x] * (1 - ax) + grid[(y + 1) * cols + x + 1] * ax;
+
+        return Math.min(1, (top * (1 - ay) + low * ay) * 1.6);
+    };
+})();
 
 function fogStart() {
 
@@ -6954,7 +7042,12 @@ function fogStart() {
         soft.width = layer.width;
         soft.height = layer.height;
         const field = { at: p, look: look, path: path, layer: layer, soft: soft, cut: null,
-                        places: fogPlaces(p, path, layer.width, layer.height, look),
+                        places: fogPlaces(p, path, layer.width, layer.height, look, fogPainted,
+                                          name === "cover" ? function (x, y) {
+                                              return [coverX + x * coverW / p.wide, coverY + y * coverH / p.high];
+                                          } : function (x, y) {
+                                              return [x * W / p.wide, y * H / p.high];
+                                          }),
                         img: layer.getContext("2d").createImageData(layer.width, layer.height),
                         one: fogNoise(53 + p.seed), two: fogNoise(59 + p.seed), push: fogNoise(61 + p.seed) };
         const colour = fogColour(p, look);

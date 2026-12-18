@@ -2278,7 +2278,15 @@ def rain_mask(opts):
     of the frame, set where drops splash. Of a picture, where it is light.
     None without a mask."""
 
-    found = painted_places(opts.rain_splash_mask, "--rain-splash-mask", opts, False)
+    return painted_bits(opts.rain_splash_mask, "--rain-splash-mask", opts)
+
+
+def painted_bits(text, name, opts):
+    """A mask of places painted over the frame (as the GUI paints them, or
+    a picture light where they are) as the frame page takes it: a bit for
+    each. None without one."""
+
+    found = painted_places(text, name, opts, False)
 
     if not found:
         return None
@@ -3928,6 +3936,12 @@ def build_parser():
     p.add_argument("--fog-opacity", type=float, default=0.5, metavar="PART",
                    help="with --fx fog: how thick the fog is, 0 - 3 (default 0.5); more than 1 makes its thin "
                         "parts thick too, the thickest being as thick as fog gets")
+    p.add_argument("--fog-mask", default="", metavar="PICTURE",
+                   help="with --fx fog: where in the frame the fog is, painted: a picture stretched over the "
+                        "frame, light where it is (or as the GUI paints it on its preview, COLSxROWS:BASE64, a "
+                        "bit a place). The fog is there and nowhere else, as far from its path as it may be, "
+                        "softly at the edges; the path says which way it flows, how fast and where it thins "
+                        "out. For the background and the cover alike, each where the paint is over it")
     p.add_argument("--fog-fade-end", type=float, default=0.25, metavar="PART",
                    help="with --fx fog: over how much of its path's end the fog thins out to nothing, 0 (thick to "
                         "its very end) - 1 (all the way) (default 0.25)")
@@ -5045,6 +5059,7 @@ def main(argv=None):
                    "push": max(0.0, min(4.0, opts.spores_push)), "on": opts.spores_on or list(LIVING_PLACES),
                    "blur": spores_blur(opts)},
         "fog": dict(fog_path(opts, "fog_"), **fog_look(opts, "fog_"), on=opts.fog_on or list(LIVING_PLACES),
+                    mask=painted_bits(opts.fog_mask, "--fog-mask", opts),
                     cover=fog_path(opts, "fog_cover_"), coverLook=fog_look(opts, "fog_cover_")),
         "stars": {"count": max(10, min(3000, opts.stars_count)), "size": max(0.2, min(6.0, opts.stars_size)),
                   "speed": max(0.1, min(3.0, opts.stars_speed)),

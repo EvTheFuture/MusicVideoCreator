@@ -122,7 +122,7 @@ HIDDEN = {"analyse", "beats_spread", "rain_wave_splashes", "beats_leave_out", "b
 
 # Settings that belong to one song and stay out of presets
 PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "living_lights_mask", "living_lights_add",
-            "rain_splash_mask"}
+            "rain_splash_mask", "fog_mask"}
 
 # The light boxes' keyframes, their pull points and the round they go are
 # set to the song's time and its picture: the song's own too, never what
@@ -132,7 +132,7 @@ PER_SONG |= {"beats_%d_%s" % (n, what) for n in (2, 3, 4) for what in ("from_key
 
 # Settings the page keeps and passes on like the others, with no row among
 # them: it sets them in a place of its own (the mask painted on the preview)
-UNSEEN = {"living_lights_mask", "living_lights_add", "boxes", "rain_splash_mask"}
+UNSEEN = {"living_lights_mask", "living_lights_add", "boxes", "rain_splash_mask", "fog_mask"}
 
 # The speed of all the moving backgrounds together is not shown: each has
 # its own. Kept settings with it are turned into those (clean_settings)
@@ -441,7 +441,7 @@ PARTS.update({_dest: "Living lights" for _dest in (
 # it looks and its path; the cover's look each the background's unless set
 FOG_LOOK = [["amount", "turbulence", "soft"], ["opacity", "color", "travel", "fade_end"],
             ["behind_lights", "lights_soft", "lights_reach"]]
-FOG_SETS = [["fog_on"]]
+FOG_SETS = [["fog_on", "fog_mask"]]
 
 for _lead in ("fog_", "fog_cover_"):
     FOG_SETS += [[_lead + _what for _what in _set] for _set in FOG_LOOK]
