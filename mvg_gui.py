@@ -121,7 +121,8 @@ HIDDEN = {"analyse", "beats_spread", "beats_leave_out", "beats_boxes", "layout",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
-PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "living_lights_mask", "living_lights_add"}
+PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "living_lights_mask", "living_lights_add",
+            "rain_splash_mask"}
 
 # The light boxes' keyframes, their pull points and the round they go are
 # set to the song's time and its picture: the song's own too, never what
@@ -131,7 +132,7 @@ PER_SONG |= {"beats_%d_%s" % (n, what) for n in (2, 3, 4) for what in ("from_key
 
 # Settings the page keeps and passes on like the others, with no row among
 # them: it sets them in a place of its own (the mask painted on the preview)
-UNSEEN = {"living_lights_mask", "living_lights_add", "boxes"}
+UNSEEN = {"living_lights_mask", "living_lights_add", "boxes", "rain_splash_mask"}
 
 # The speed of all the moving backgrounds together is not shown: each has
 # its own. Kept settings with it are turned into those (clean_settings)
@@ -146,6 +147,7 @@ HIDDEN.update(TITLE_SHADE)
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
          "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh", "spores", "fog"],
+         "rain_splash_on": ["cover", "title", "artist", "mask"],
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "spores_on": ["background", "cover"], "fog_on": ["background", "cover"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
@@ -201,6 +203,7 @@ VIGNETTE = when([("vignette", "gt", 0)])
 RAIN = ("rain_speed", "rain_angle", "rain_length", "rain_size", "rain_opacity", "rain_color", "rain_splashes",
         "rain_ground", "rain_layer")
 RAIN_WAVE = ("rain_wave_blur", "rain_wave_splashes")
+RAIN_ON = ("rain_splash_on", "rain_on_objects", "rain_splash_mask")
 LIGHTNING = ("lightning_on", "lightning_strength", "lightning_bolts", "lightning_x", "lightning_spread",
              "lightning_reach", "lightning_color", "lightning_layer")
 
@@ -280,6 +283,10 @@ SHOWN["rain_ground"] = when([("rain", "gt", 0), ("rain_splashes", "gt", 0)])
 
 for _dest in RAIN_WAVE:
     SHOWN[_dest] = when([("rain", "gt", 0), ("spectrum", "has", "wave")])
+
+SHOWN["rain_splash_on"] = when([("rain", "gt", 0)])
+SHOWN["rain_on_objects"] = when([("rain", "gt", 0), ("rain_splash_on", "any", None)])
+SHOWN["rain_splash_mask"] = when([("rain", "gt", 0), ("rain_splash_on", "has", "mask")])
 
 for _dest in LIGHTNING:
     SHOWN[_dest] = when([("lightning", "gt", 0)])
@@ -438,7 +445,7 @@ PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores
                                            "spores_life", "spores_rise", "spores_drift", "spores_push",
                                            "spores_blur")})
 PARTS["bokeh_speed"] = "Bokeh"
-PARTS.update({_dest: "Rain" for _dest in ("rain",) + RAIN + RAIN_WAVE})
+PARTS.update({_dest: "Rain" for _dest in ("rain",) + RAIN + RAIN_WAVE + RAIN_ON})
 PARTS.update({_dest: "Lightning" for _dest in ("lightning",) + LIGHTNING})
 PARTS.update({_dest: "Stars" for _dest in (
     "stars_speed", "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
@@ -522,6 +529,7 @@ GROUP_SETS = [
                        ["rain_size", "rain_opacity", "rain_color"],
                        ["rain_splashes", "rain_ground"],
                        ["rain_wave_blur", "rain_wave_splashes"],
+                       ["rain_splash_on", "rain_on_objects", "rain_splash_mask"],
                        ["lightning", "lightning_on", "lightning_layer"],
                        ["lightning_strength", "lightning_bolts", "lightning_color"],
                        ["lightning_x", "lightning_spread", "lightning_reach"]]),
@@ -680,6 +688,7 @@ LABELS = {
     "rain_size": "Thickness", "rain_opacity": "Visibility", "rain_color": "Colour", "rain_splashes": "Splashes",
     "rain_ground": "Ground starts at", "rain_layer": "Falls",
     "rain_wave_blur": "Blurred behind the wave", "rain_wave_splashes": "Splashes on the wave",
+    "rain_splash_on": "Splashes on", "rain_on_objects": "How many on them",
     "lightning": "Strikes a minute", "lightning_on": "When", "lightning_strength": "Brightness",
     "lightning_bolts": "With a bolt", "lightning_x": "Bolts at", "lightning_spread": "Spread across",
     "lightning_reach": "Reach down", "lightning_color": "Colour", "lightning_layer": "Lies over",
@@ -793,7 +802,7 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("vignette", "vignette_size", "v
 RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain", "rain_opacity", "rain_splashes", "lightning_bolts",
                                                  "lightning_x", "lightning_spread")})
 RANGES.update({_dest: (0.3, 3, 0.05) for _dest in ("rain_speed", "rain_length", "rain_size")})
-RANGES.update({"rain_wave_blur": (0, 60, 1), "rain_wave_splashes": (0, 1, 0.05), "rain_angle": (-60, 60, 1), "rain_ground": (0.2, 0.98, 0.01), "lightning": (0, 30, 0.5),
+RANGES.update({"rain_on_objects": (0, 1, 0.05), "rain_wave_blur": (0, 60, 1), "rain_wave_splashes": (0, 1, 0.05), "rain_angle": (-60, 60, 1), "rain_ground": (0.2, 0.98, 0.01), "lightning": (0, 30, 0.5),
                "lightning_strength": (0, 2, 0.05), "lightning_reach": (0.1, 1, 0.05)})
 RANGES["beats_keys_loop_from"] = (0, 600, 0.01)
 RANGES["beats_life_distance"] = (0, 1, 0.05)
@@ -921,6 +930,8 @@ def make_schema():
 # Choices shown by a name of their own where the option's word says too
 # little to someone who has not read its help
 CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
+                "rain_splash_on": {"cover": "cover", "title": "title", "artist": "by-line",
+                                   "mask": "painted places"},
                 "pulse_on": {"bass": "Bass", "kicks": "Kick drum"},
                 "vignette_layer": {"background": "The background only", "picture": "All but the text",
                                    "all": "Everything"},

@@ -2272,6 +2272,52 @@ def light_mask(opts):
     return {"cols": found["cols"], "rows": found["rows"], "bits": base64.b64encode(bytes(bits)).decode("ascii")}
 
 
+def rain_mask(opts):
+    """--rain-splash-mask as the frame page takes it: a bit for each place
+    of the frame, set where drops splash. Of a picture, where it is light.
+    None without a mask."""
+
+    found = painted_places(opts.rain_splash_mask, "--rain-splash-mask", opts, False)
+
+    if not found:
+        return None
+
+    if "grey" not in found:
+        return {"cols": found["cols"], "rows": found["rows"], "bits": found["packed"]}
+
+    bits = bytearray((found["cols"] * found["rows"] + 7) // 8)
+
+    for i, value in enumerate(found["grey"]):
+
+        if value >= 128:
+            bits[i >> 3] |= 0x80 >> (i & 7)
+
+    return {"cols": found["cols"], "rows": found["rows"], "bits": base64.b64encode(bytes(bits)).decode("ascii")}
+
+
+def splash_places(text):
+    """--rain-splash-on: none, or one or several of cover, title, artist
+    and mask, comma separated."""
+
+    kinds = []
+
+    for part in (text or "").replace(" ", "").split(","):
+
+        if not part or part == "none":
+            continue
+
+        if part not in SPLASH_PLACES:
+            raise argparse.ArgumentTypeError("%r: use none, or cover, title, artist, mask, several like "
+                                             "cover,title" % part)
+
+        kinds.append(part)
+
+    return [kind for kind in SPLASH_PLACES if kind in kinds]
+
+
+SPLASH_PLACES = ("cover", "title", "artist", "mask")
+
+
 def light_added(opts):
     """--living-lights-add as the frame page takes it: a byte for each
     place of the frame, how much light is added there to what the picture
@@ -2302,7 +2348,9 @@ def weather_cfg(opts):
                 "splashes": max(0.0, min(1.0, opts.rain_splashes)),
                 "ground": max(0.2, min(0.98, opts.rain_ground)), "layer": opts.rain_layer,
                 "waveBlur": max(0.0, min(60.0, opts.rain_wave_blur)),
-                "waveSplashes": max(0.0, min(1.0, opts.rain_wave_splashes))}
+                "waveSplashes": max(0.0, min(1.0, opts.rain_wave_splashes)),
+                "on": opts.rain_splash_on, "onAmount": max(0.0, min(1.0, opts.rain_on_objects)),
+                "mask": rain_mask(opts) if "mask" in opts.rain_splash_on else None}
 
     if opts.lightning > 0:
         lightning = {"rate": min(30.0, opts.lightning), "on": opts.lightning_on,
@@ -3630,6 +3678,17 @@ def build_parser():
     p.add_argument("--rain-wave-splashes", type=float, default=0.0, metavar="PART",
                    help="with --spectrum wave: drops splashing on the wave's top edge, wherever it is, how many: "
                         "0 (none, the default) - 1")
+    p.add_argument("--rain-splash-on", type=splash_places, default=[], metavar="PLACES",
+                   help="what else the drops splash on: none (default), or cover (its top edge), title and "
+                        "artist (the tops of their letters, the creator's round picture with the name), mask "
+                        "(the places --rain-splash-mask paints, for something in the picture), several like "
+                        "cover,title,mask")
+    p.add_argument("--rain-on-objects", type=float, default=0.5, metavar="PART",
+                   help="how many drops splash on what --rain-splash-on names, 0 - 1 (default 0.5)")
+    p.add_argument("--rain-splash-mask", default="", metavar="PICTURE",
+                   help="where in the frame drops splash with --rain-splash-on mask: a picture stretched over "
+                        "the frame, light where they do; or, as the GUI paints it on its preview, "
+                        "COLSxROWS:BASE64, a bit a place")
     p.add_argument("--rain-layer", choices=["behind", "front", "top"], default="front",
                    help="where the rain falls: behind the cover; in front of it and of what is drawn on it, "
                         "under the title and the lyrics (default); or over everything")

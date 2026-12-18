@@ -3418,6 +3418,211 @@ function rainBehindWave(pts) {
     rainG.restore();
 }
 
+// --rain-splash-on: drops splashing on what is in the frame too: the
+// cover's top edge, the tops of the title's and the by-line's letters (each
+// letter's own ink, so they land on the letters and not on the line they
+// stand in), the top of the creator's round picture, and the places
+// --rain-splash-mask paints. Found once, where the layout has them; a
+// splash on a thing shows as much as the thing does (the title card's
+// fading in), so none hang in the air where it is not yet
+let splashSpots = null;
+
+// How much a thing shows: its own opacity and that of all it is in
+function seenOf(el) {
+
+    let seen = 1;
+
+    for (let e = el; e && e !== document.body; e = e.parentElement) {
+
+        if (e.style.display === "none") {
+            return 0;
+        }
+
+        if (e.style.opacity !== "") {
+            seen *= Number(e.style.opacity);
+        }
+    }
+
+    return seen;
+}
+
+// The tops of a text's letters: each letter's ink from left to right at
+// the height its ink reaches, from its place on the page and its font's
+// measure of the letter
+function inkTops(el, owner, into) {
+
+    if (!el || el.offsetParent === null) {
+        return;
+    }
+
+    const style = getComputedStyle(el);
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.font = style.fontStyle + " " + style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+        const text = node.textContent;
+
+        for (let i = 0; i < text.length; i++) {
+
+            if (/\s/.test(text[i])) {
+                continue;
+            }
+
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const box = range.getClientRects()[0];
+            const m = ctx.measureText(text[i]);
+            const tall = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+
+            if (!box || box.width < 1 || !tall || !m.actualBoundingBoxAscent) {
+                continue;
+            }
+
+            // (as large as it is shown, a title made smaller to fit too)
+            const k = box.height / tall;
+            const top = box.top + (m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) * k;
+            const x0 = box.left - m.actualBoundingBoxLeft * k;
+            const x1 = box.left + m.actualBoundingBoxRight * k;
+
+            if (x1 - x0 > 1) {
+                into.push({ x0: x0, x1: x1, y: top, owner: owner });
+            }
+        }
+    }
+}
+
+function splashSpotsFind() {
+
+    const on = RAIN.on || [];
+    const spans = [];
+
+    if (on.includes("cover") && cover.style.display !== "none") {
+        const edge = coverW * 0.04;
+        spans.push({ x0: coverX + edge, x1: coverX + coverW - edge, y: coverY, owner: cover });
+    }
+
+    if (on.includes("title")) {
+        inkTops(titleEl, titleEl, spans);
+    }
+
+    if (on.includes("artist")) {
+        inkTops(document.getElementById("artistName"), artistEl, spans);
+        const face = shown(document.getElementById("avatar"));
+
+        if (face && face.width > 2) {
+            const r = face.width / 2;
+            spans.push({ x0: face.left + r * 0.25, x1: face.right - r * 0.25, round: [face.left + r, face.top + r, r],
+                         owner: artistEl });
+        }
+    }
+
+    // How far along all the tops each one starts
+    let run = 0;
+
+    for (const span of spans) {
+        span.from = run;
+        run += span.x1 - span.x0;
+    }
+
+    // The painted places, each one's number
+    const cells = [];
+    const mask = on.includes("mask") ? RAIN.mask : null;
+
+    if (mask) {
+        const bits = atob(mask.bits);
+
+        for (let i = 0; i < mask.cols * mask.rows; i++) {
+
+            if ((bits.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1) {
+                cells.push(i);
+            }
+        }
+    }
+
+    return { spans: spans, length: run, cells: cells, mask: mask };
+}
+
+function drawObjectSplashes(t, lift) {
+
+    if (!splashSpots) {
+        splashSpots = splashSpotsFind();
+    }
+
+    const s = H / 1080;
+    const spots = splashSpots;
+    const seen = new Map();
+    rainG.fillStyle = rgba(lighter(RAIN.color, 0.3), 1);
+    rainG.strokeStyle = rgba(lighter(RAIN.color, 0.2), 1);
+
+    // As many on the things as their tops are long, as many on the painted
+    // places as they are large, against the ground's
+    const onTops = Math.round(RAIN.amount * RAIN.onAmount * 0.35 * spots.length / s);
+    const inMask = spots.mask ? Math.round(RAIN.amount * RAIN.onAmount * 1450 * spots.cells.length
+                                           / (spots.mask.cols * spots.mask.rows)) : 0;
+    const r = rng(131);
+
+    for (let j = 0; j < onTops + inMask; j++) {
+        const period = 0.3 + 0.6 * r();
+        const phase = r();
+        const turn = t / period + phase;
+        const k = Math.floor(turn);
+        const age = (turn - k) * period;
+
+        if (age > SPLASH_LIFE) {
+            continue;
+        }
+
+        const one = rng(4651 * j + 71237 * k + 3);
+        let x;
+        let y;
+        let show = 1;
+
+        if (j < onTops) {
+
+            // A place along the tops, and the thing it is on
+            const at = one() * spots.length;
+            let lo = 0;
+            let hi = spots.spans.length - 1;
+
+            while (lo < hi) {
+                const mid = (lo + hi + 1) >> 1;
+
+                if (spots.spans[mid].from <= at) {
+                    lo = mid;
+                } else {
+                    hi = mid - 1;
+                }
+            }
+
+            const span = spots.spans[lo];
+            x = span.x0 + (at - span.from);
+            y = span.round ? span.round[1] - Math.sqrt(Math.max(0, span.round[2] * span.round[2]
+                                                               - (x - span.round[0]) * (x - span.round[0]))) : span.y;
+
+            if (!seen.has(span.owner)) {
+                seen.set(span.owner, seenOf(span.owner));
+            }
+
+            show = seen.get(span.owner);
+        } else {
+            const cell = spots.cells[Math.floor(one() * spots.cells.length)];
+            x = (cell % spots.mask.cols + one()) * W / spots.mask.cols;
+            y = (Math.floor(cell / spots.mask.cols) + one()) * H / spots.mask.rows;
+        }
+
+        if (show < 0.02) {
+            continue;
+        }
+
+        splashAt(one, x, y, (0.55 + 0.35 * one()) * s * RAIN.size, age,
+                 RAIN.opacity * lift * show * (0.6 + 0.4 * one()), j < onTops ? 0.2 : 0.6);
+    }
+
+    rainG.globalAlpha = 1;
+}
+
 // --rain-wave-splashes: drops splashing on the wave's top, wherever it is
 // this frame, sharp over it, a little ring along its edge
 function drawWaveSplashes(t, lift, pts) {
@@ -3492,6 +3697,10 @@ function drawRain(t, flash) {
         if (RAIN.waveSplashes > 0) {
             drawWaveSplashes(t, lift, pts);
         }
+    }
+
+    if (RAIN.on && RAIN.on.length && RAIN.onAmount > 0) {
+        drawObjectSplashes(t, lift);
     }
 }
 

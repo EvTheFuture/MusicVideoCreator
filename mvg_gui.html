@@ -3356,13 +3356,14 @@ dialog p {
                     <label id="starsLabel" hidden title="Draws a ring over the preview at the place the stars come from, to drag anywhere on the picture (a double click puts it back at the cover's middle). Only the drawing: the stars come from there whether it is shown or not"><input type="checkbox" id="starsOn" checked> Show the stars' point</label>
                     <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
                     <label id="fogLabel" hidden title="Draws the fog's path over the preview, the background's and the cover's: where it starts and ends, each a ring as large as the fog is there, and its bend, to drag and size on the picture. Only the drawing: the fog goes that way whether it is shown or not"><input type="checkbox" id="fogOn" checked> Show the fog's path</label>
-                    <label id="maskLabel" hidden title="Paints over the preview what counts as the picture's lights: where they are to be left alone (a bright spot under that paint is no light) and where there is light whatever the picture shows, as much as painted. While this is on the preview takes the brush, and nothing on it is dragged"><input type="checkbox" id="maskOn"> Paint the lights' mask</label>
+                    <label id="maskLabel" hidden title="Paints over the preview what counts as the picture's lights: where they are to be left alone (a bright spot under that paint is no light) and where there is light whatever the picture shows, as much as painted; and where the rain splashes (Rain, Splashes on: painted places). While this is on the preview takes the brush, and nothing on it is dragged"><input type="checkbox" id="maskOn"> <span id="maskName">Paint the lights' mask</span></label>
                 </div>
                 <div class="barRow" id="maskRow" hidden>
-                    <span class="barName">Lights' mask</span>
+                    <span class="barName" id="maskRowName">Lights' mask</span>
                     <label title="What the brush paints. Keep lights out (red): a bright spot under the paint does not count as one of the picture's lights. Add light (green): there is light under the paint whatever the picture shows, for a part that is to glow, send out spores and show through the fog but is too dim or too even to count by itself. The two are kept apart, and added light counts also where the picture's own lights are kept out">Paints <select class="field" id="maskKind" aria-label="What the brush paints">
                         <option value="out" selected>Keep lights out</option>
                         <option value="add">Add light</option>
+                        <option value="rain">Rain splashes here</option>
                     </select></label>
                     <label title="How wide the brush is">Brush <select class="field" id="maskBrush" aria-label="Brush size">
                         <option value="1.5">Fine</option>
@@ -10393,16 +10394,38 @@ $("boxesRemove").addEventListener("click", function () {
 // for both; out: a byte per place, 1 kept out; add: a byte per place, 0 -
 // 255; of: the two settings' texts the grids were read from; held: the
 // stroke under way
-const MASK = { cols: 0, rows: 0, out: null, add: null, of: null, held: null };
+const MASK = { cols: 0, rows: 0, out: null, add: null, rain: null, of: null, held: null };
 const MASK_COLS = 96;
-const MASK_DESTS = { out: "living_lights_mask", add: "living_lights_add" };
+const MASK_DESTS = { out: "living_lights_mask", add: "living_lights_add", rain: "rain_splash_mask" };
+const MASK_KINDS = ["out", "add", "rain"];
 
 // Whether anything goes by the picture's lights, as the settings are
-function maskInEffect() {
+function lightsMaskInEffect() {
 
     return !!S.song && !checking() && !!S.byDest.living_lights_mask
         && (!!valueOf("living_lights") || (valueOf("fx") || []).includes("spores")
             || ((valueOf("fx") || []).includes("fog") && Number(valueOf("fog_behind_lights")) > 0));
+}
+
+// Whether the rain splashes on painted places (a third grid, a bit a
+// place, painted with the same brush)
+function rainMaskInEffect() {
+
+    return !!S.song && !checking() && !!S.byDest.rain_splash_mask && Number(valueOf("rain")) > 0
+        && (valueOf("rain_splash_on") || []).includes("mask");
+}
+
+function maskInEffect() {
+
+    return lightsMaskInEffect() || rainMaskInEffect();
+}
+
+// The settings' texts the grids are read from, as one
+function maskTexts() {
+
+    return MASK_KINDS.map(function (kind) {
+        return S.byDest[MASK_DESTS[kind]] ? String(valueOf(MASK_DESTS[kind]) || "") : "";
+    }).join("\n");
 }
 
 // A grid from a setting's text, COLSxROWS:BASE64, row by row: a bit per
@@ -10451,16 +10474,16 @@ function maskRead() {
     const size = String(S.settings.size || "1920x1080").split("x");
     const found = {};
 
-    for (const kind of ["out", "add"]) {
-        found[kind] = maskGrid(String(valueOf(MASK_DESTS[kind]) || ""), kind);
+    for (const kind of MASK_KINDS) {
+        found[kind] = S.byDest[MASK_DESTS[kind]] ? maskGrid(String(valueOf(MASK_DESTS[kind]) || ""), kind) : null;
     }
 
-    const lead = found.out || found.add;
+    const lead = found.out || found.add || found.rain;
     MASK.cols = lead ? lead.cols : MASK_COLS;
     MASK.rows = lead ? lead.rows : Math.max(1, Math.min(256, Math.round(
         MASK_COLS * (parseInt(size[1], 10) || 9) / (parseInt(size[0], 10) || 16))));
 
-    for (const kind of ["out", "add"]) {
+    for (const kind of MASK_KINDS) {
         const from = found[kind];
         const data = new Uint8Array(MASK.cols * MASK.rows);
 
@@ -10484,7 +10507,7 @@ function maskText(kind) {
     for (let i = 0; i < data.length; i += kind === "add" ? 1 : 8) {
         let byte = data[i];
 
-        if (kind === "out") {
+        if (kind !== "add") {
             byte = 0;
 
             for (let k = 0; k < 8; k++) {
@@ -10514,9 +10537,21 @@ function maskDraw() {
     const ctx = canvas.getContext("2d");
     const img = ctx.createImageData(MASK.cols, MASK.rows);
 
+    // (the rain's places: blue, the lights' masks shown with it only
+    // while one of theirs is painted)
+    const rainOnly = maskKind() === "rain";
+
     for (let i = 0; i < MASK.out.length; i++) {
-        const out = MASK.out[i];
-        const level = MASK.add[i] / 255;
+        const out = rainOnly ? 0 : MASK.out[i];
+        const level = rainOnly ? 0 : MASK.add[i] / 255;
+
+        if (MASK.rain[i] && (rainOnly || (!out && !level))) {
+            img.data[i * 4] = 80;
+            img.data[i * 4 + 1] = 160;
+            img.data[i * 4 + 2] = 255;
+            img.data[i * 4 + 3] = rainOnly ? 230 : 110;
+            continue;
+        }
 
         if (!out && !level) {
             continue;
@@ -10535,7 +10570,9 @@ function maskDraw() {
 // Which of the two the brush paints
 function maskKind() {
 
-    return $("maskKind").value === "add" ? "add" : "out";
+    const kind = $("maskKind").value;
+
+    return kind === "add" || kind === "rain" ? kind : "out";
 }
 
 // The switch where the masks count, and with it on the paint and the
@@ -10546,15 +10583,28 @@ function showMask() {
 
     const on = maskInEffect();
     const painting = on && $("maskOn").checked;
+    const lights = lightsMaskInEffect();
+    const rain = rainMaskInEffect();
     $("maskLabel").hidden = !on;
     $("maskRow").hidden = !painting;
     $("maskPaint").hidden = !painting;
+    $("maskName").textContent = lights && rain ? "Paint the masks" : rain ? "Paint where rain splashes" : "Paint the lights' mask";
+    $("maskRowName").textContent = lights && rain ? "Masks" : rain ? "Rain's places" : "Lights' mask";
+
+    // (what the brush can paint: what is in effect)
+    for (const option of $("maskKind").options) {
+        option.hidden = option.value === "rain" ? !rain : !lights;
+    }
+
+    if ((maskKind() === "rain" && !rain) || (maskKind() !== "rain" && !lights)) {
+        $("maskKind").value = rain ? "rain" : "out";
+    }
 
     if (!painting || MASK.held) {
         return;
     }
 
-    const text = String(valueOf("living_lights_mask") || "") + "\n" + String(valueOf("living_lights_add") || "");
+    const text = maskTexts();
 
     if (MASK.of !== text || !MASK.out) {
         maskRead();
@@ -10563,9 +10613,11 @@ function showMask() {
 
     const kind = maskKind();
     $("maskLevelLabel").hidden = kind !== "add";
-    $("maskInvert").hidden = kind !== "out";
-    $("maskClear").textContent = kind === "add" ? "Clear the added light" : "Clear the mask";
+    $("maskInvert").hidden = kind === "add";
+    $("maskClear").textContent = kind === "add" ? "Clear the added light" : kind === "rain" ? "Clear the rain's places"
+        : "Clear the mask";
     $("maskClear").title = kind === "add" ? "All the added light gone: only what the picture itself has counts again"
+        : kind === "rain" ? "All the paint gone: the rain splashes on no painted place"
         : "All the paint gone: every bright part of the picture counts again";
     $("maskClear").disabled = !valueOf(MASK_DESTS[kind]);
     maskDraw();
@@ -10577,14 +10629,20 @@ function showMask() {
 function maskKeep(kind) {
 
     const text = maskText(kind);
-    const now = { out: String(valueOf("living_lights_mask") || ""), add: String(valueOf("living_lights_add") || "") };
+    const now = {};
+
+    for (const one of MASK_KINDS) {
+        now[one] = S.byDest[MASK_DESTS[one]] ? String(valueOf(MASK_DESTS[one]) || "") : "";
+    }
 
     if ((text || "") === now[kind]) {
         return;
     }
 
     now[kind] = text || "";
-    MASK.of = now.out + "\n" + now.add;
+    MASK.of = MASK_KINDS.map(function (one) {
+        return now[one];
+    }).join("\n");
     const values = {};
     values[MASK_DESTS[kind]] = text;
     pickSet(values);
@@ -10683,15 +10741,17 @@ function maskDab(data, cx, cy, wide, value) {
     // The mask turned round: kept out what was not, and the other way
     $("maskInvert").addEventListener("click", function () {
 
-        if (!maskInEffect() || MASK.held || !MASK.out) {
+        const kind = maskKind();
+
+        if (!maskInEffect() || MASK.held || !MASK[kind] || kind === "add") {
             return;
         }
 
-        for (let i = 0; i < MASK.out.length; i++) {
-            MASK.out[i] = MASK.out[i] ? 0 : 1;
+        for (let i = 0; i < MASK[kind].length; i++) {
+            MASK[kind][i] = MASK[kind][i] ? 0 : 1;
         }
 
-        maskKeep("out");
+        maskKeep(kind);
     });
     $("maskClear").addEventListener("click", function () {
 

@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.199 (2026-12-18)
+
+- Rain splashing on things: `--rain-splash-on` cover (its top edge), title and artist (the tops of
+  their letters' ink and the creator's round picture), mask (places painted with
+  `--rain-splash-mask`), as many as `--rain-on-objects`. In the GUI under Rain, the places painted
+  with the preview's mask brush (Rain splashes here).
+
 ## 0.9.198 (2026-12-18)
 
 - Fog on the cover with a look of its own: `--fog-cover-amount`, `-turbulence`, `-soft`, `-opacity`,
