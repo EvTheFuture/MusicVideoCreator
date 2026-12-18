@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.190 (2026-12-18)
+
+- Boxes have a depth: `layer` background, cover (under the cover, over the spectrum and the beat
+  lights behind), front or top (over everything, the text too), for boxes in the frame and boxes
+  with the title alike. The older `back` keeps its meaning. In the GUI the Boxes row has Place
+  (in the picture or with the title) and Depth apart.
+
 ## 0.9.189 (2026-12-18)
 
 - Sizing by the corner square, in the preview and on the thumbnail, moves only the corner pulled:

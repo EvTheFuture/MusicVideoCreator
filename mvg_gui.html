@@ -3386,10 +3386,15 @@ dialog p {
                     <button class="btn" type="button" id="darkAdd" title="A new box over the picture, to drag where it is wanted and size by the square at its corner: a dark (or coloured) area for text to read on">Add a box</button>
                     <select class="field" id="darkPick" aria-label="The box to change" title="The box the settings beside are for; clicking a box in the preview chooses it too"></select>
                     <span class="darkTools" id="darkTools">
-                        <label title="Where the box is among the things in the picture: over the background and under all else, over the cover and the spectrum but under the title and the lyrics, or with the title, going where the title goes and as large as it needs times its size">Place <select class="field" id="darkLayer">
-                            <option value="back">Over the background</option>
-                            <option value="front">Over the cover</option>
+                        <label title="Where the box is: in the picture, where it is dragged and as large as it is made, or with the title, going where the title goes and as large as it needs times its size">Place <select class="field" id="darkPlace">
+                            <option value="frame">In the picture</option>
                             <option value="title">With the title</option>
+                        </select></label>
+                        <label title="How deep the box lies among the things in the picture: over the background and under all else; over the spectrum and the beat lights behind but under the cover; over the cover and what is drawn on it but under the title and the lyrics; or over all, the text too">Depth <select class="field" id="darkLayer">
+                            <option value="background">Over the background</option>
+                            <option value="cover">Under the cover</option>
+                            <option value="front">Over the cover</option>
+                            <option value="top">Over everything</option>
                         </select></label>
                         <label title="How dark (or how strong its colour is): 0 none, 1 full">Dark <input type="range" id="darkDark" min="0" max="1" step="0.05"></label>
                         <label title="How softly its edge ends: 0 a plate, 1 a cloud with no edge to see">Soft <input type="range" id="darkSoft" min="0" max="1" step="0.05"></label>
@@ -11933,7 +11938,8 @@ function showDarkBoxes() {
         return;
     }
 
-    $("darkLayer").value = box.follow === "title" ? "title" : box.layer;
+    $("darkPlace").value = box.follow === "title" ? "title" : "frame";
+    $("darkLayer").value = darkDepth(box);
     $("darkDark").value = String(box.dark);
     $("darkSoft").value = String(box.soft);
     $("darkRound").value = String(box.round < 0 ? 24 : box.round);
@@ -12005,9 +12011,31 @@ $("darkPick").addEventListener("change", function () {
     darkChoose(parseInt(this.value, 10) || 0);
 });
 
+// A box's depth among the layers; back is the older word, over the
+// background for one in the picture and over the cover (in the title's own
+// place) for one with the title
+function darkDepth(box) {
+
+    if (box.layer === "back" || !box.layer) {
+        return box.follow === "title" ? "front" : "background";
+    }
+
+    return box.layer;
+}
+
+// The depth: kept as it is when the place changes
+$("darkLayer").addEventListener("change", function () {
+
+    const to = this.value;
+
+    darkChange(function (box) {
+        box.layer = to;
+    });
+});
+
 // The place: a box going over to the title takes the title's size, one
 // leaving it stays where it is shown
-$("darkLayer").addEventListener("change", function () {
+$("darkPlace").addEventListener("change", function () {
 
     const to = this.value;
     const shown = partShown("box" + DARK.at);
@@ -12016,9 +12044,9 @@ $("darkLayer").addEventListener("change", function () {
     darkChange(function (box) {
 
         if (to === "title" && box.follow !== "title") {
-            Object.assign(box, { follow: "title", layer: "back", x: 0, y: 0, w: 1, h: 1 });
+            Object.assign(box, { follow: "title", layer: darkDepth(box), x: 0, y: 0, w: 1, h: 1 });
         } else if (to !== "title" && box.follow === "title") {
-            Object.assign(box, { follow: "frame", layer: to });
+            Object.assign(box, { follow: "frame", layer: darkDepth(box) });
 
             if (shown) {
                 Object.assign(box, { x: Math.round(shown.box[0] * s), y: Math.round(shown.box[1] * s),
@@ -12026,8 +12054,6 @@ $("darkLayer").addEventListener("change", function () {
             } else {
                 Object.assign(box, { x: DARK_DEFAULT.x, y: DARK_DEFAULT.y, w: DARK_DEFAULT.w, h: DARK_DEFAULT.h });
             }
-        } else {
-            box.layer = to === "title" ? box.layer : to;
         }
     });
 });

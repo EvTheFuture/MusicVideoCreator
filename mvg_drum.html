@@ -3001,9 +3001,13 @@ function fitTitle() {
 // to 1), and clear towards each side it fades out to. One that follows
 // the title (and --title-shade, which is such a box) is as large as the
 // title and the by-line need, times its w and h, about their middle, and
-// moved by its x and y; it is in the title's place, under its text. One in
-// the frame has its own place and size, px at 1080p, over the background
-// (layer back) or over the cover and the spectrum (front). Either comes in
+// moved by its x and y. One in the frame has its own place and size, px
+// at 1080p. Its layer: over the background and under all else
+// (background), over the spectrum and the lights behind but under the
+// cover (cover), over the cover and what is drawn on it but under the title
+// and the lyrics (front), or over all, the text too (top); back is the
+// older word, background for one in the frame and front for one with the
+// title, which at front lies in the title's own place. Either comes in
 // with the layout as the title card goes, not with the title's text, which
 // takes over from the sliding one only once that has landed A blur of the page's
 // would be worked out again for every frame; these cost a frame nothing
@@ -3050,13 +3054,16 @@ function drawBox(box, n) {
     boxAt[n] = [left, top, w, h];
 
     // Where it goes among the page's layers
-    if (box.follow === "title") {
+    const layer = box.layer === "back" ? (box.follow === "title" ? "front" : "background") : box.layer;
+
+    if (box.follow === "title" && layer === "front") {
         const at = panel.getBoundingClientRect();
         panel.prepend(el);
         place(el, Math.round(left - rim - at.left), Math.round(top - rim - at.top));
         titleBoxes.push(el);
     } else {
-        document.getElementById(box.layer === "front" ? "panel" : "waveGlass").before(el);
+        const before = { background: "waveGlass", cover: "coverShade", front: "panel", top: "fade" }[layer] || "waveGlass";
+        document.getElementById(before).before(el);
         place(el, Math.round(left - rim), Math.round(top - rim));
     }
 

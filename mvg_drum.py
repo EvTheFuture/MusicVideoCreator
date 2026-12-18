@@ -1884,9 +1884,11 @@ def box_list(text):
     w, h are its left, top, width and height, px at 1080p) or title (x, y
     move it from the title and the by-line, px at 1080p, and w, h are
     times what they need, as --title-shade-width and -height). layer:
-    back (over the background, under all else) or front (over the cover
-    and the spectrum, under the title and the lyrics); a box that follows
-    the title is right under the title. fade: the sides it fades out to,
+    background (over the background, under all else), cover (over the
+    spectrum and the lights behind, under the cover), front (over the cover
+    and the spectrum, under the title and the lyrics) or top (over all, the
+    text too); back is the older word for background, or for front where
+    the box follows the title. fade: the sides it fades out to,
     each as far in as fade_length, or as fade_lengths has it for that side
     ({"top": 0.3, "left": 0.8}). Each value is kept within its range."""
 
@@ -1949,7 +1951,7 @@ def box_list(text):
                     raise argparse.ArgumentTypeError("box %s: %r is not a number" % (key, value))
 
         box["follow"] = "title" if title else "frame"
-        box["layer"] = box["layer"] if box["layer"] in ("back", "front") else "back"
+        box["layer"] = box["layer"] if box["layer"] in ("back", "background", "cover", "front", "top") else "back"
         box["color"] = "#%02x%02x%02x" % tuple(colour(box["color"]) or (0, 0, 0))
         top = 4.0 if title else 4000.0
         low = 0.3 if title else 4.0
@@ -4030,8 +4032,9 @@ def build_parser():
                    help="boxes of colour laid over the picture, as many as wanted, each anywhere and as large as "
                         "wanted, darkening (or colouring) what is behind them, for text to read on: a JSON list "
                         "of objects with the keys follow (frame, or title: it goes with the title and the "
-                        "by-line), layer (back: over the background, or front: over the cover and the "
-                        "spectrum), x, y, w, h (px at 1080p; for follow title, x and y move it from the text and "
+                        "by-line), layer (background: over the background; cover: over the spectrum, under "
+                        "the cover; front: over the cover and the spectrum, under the text; top: over all; "
+                        "back: background, or front with the title), x, y, w, h (px at 1080p; for follow title, x and y move it from the text and "
                         "w and h are times what the text needs), dark (0 - 1), soft (0 - 1), color (#rrggbb), "
                         "round (corners, px at 1080p), fade (sides it fades out to: top, bottom, left, right) "
                         "and fade_length (0.1 - 1). Unset keys take their defaults")
