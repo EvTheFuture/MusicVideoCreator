@@ -14705,10 +14705,48 @@ function pickSet(values) {
 // clipboard will not take it, it is saved as a file instead
 const BACK_COPY = { part: false };
 
+// What a picture of the background is made from: which file, which part
+// of it, at which size and (of a video) at which time
+function backKey(part) {
+
+    const file = S.song ? pickFile("video") : null;
+    const still = S.settings.still_background;
+    const video = !!file && /\.(mp4|mov|webm|mkv|m4v)$/i.test(file.name);
+
+    return JSON.stringify([S.song && S.song.id, file && file.name, part, part ? bgPart() : null,
+                           part ? S.settings.size || "" : "",
+                           video ? (still !== undefined && still !== null ? Number(still) : Math.round(S.time * 10) / 10) : 0]);
+}
+
+// Made once for what it is of, when the pointer comes onto a button, so a
+// click hands the clipboard a picture that is ready at once: a browser
+// waits for one only so long after the click
+const BACK_MADE = { key: "", png: null };
+
+function backPngNow(part) {
+
+    const key = backKey(part);
+
+    if (BACK_MADE.key !== key || !BACK_MADE.png) {
+        BACK_MADE.key = key;
+        BACK_MADE.png = backPng(part);
+        BACK_MADE.png.catch(function () {
+            BACK_MADE.key = "";
+        });
+    }
+
+    return BACK_MADE.png;
+}
+
 function backPng(part) {
 
     return new Promise(function (resolve, reject) {
         const file = S.song ? pickFile("video") : null;
+
+        // (a video the browser cannot seek in never says it is there)
+        setTimeout(function () {
+            reject(new Error("The background's picture took too long to read"));
+        }, 20000);
 
         if (!file) {
             reject(new Error("There is no background picture"));
@@ -14747,6 +14785,7 @@ function backPng(part) {
             c.toBlob(function (blob) {
 
                 if (blob) {
+                    blob.size2 = [w, h];
                     resolve(blob);
                 } else {
                     reject(new Error("The background could not be made into a PNG"));
@@ -14775,11 +14814,27 @@ function backPng(part) {
     });
 }
 
-async function backCopy(part) {
+// The picture as a file, where the clipboard will not take it
+function backSave(blob, part) {
 
-    const png = backPng(part);
     const name = (S.song.title || "background").replace(/[^\p{L}\p{N} ._-]+/gu, "").trim() + " background" +
         (part ? "" : " picture") + ".png";
+    const a = h("a", { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+
+    return name;
+}
+
+function sizeSaid(blob) {
+
+    return blob && blob.size2 ? ", " + blob.size2[0] + "x" + blob.size2[1] : "";
+}
+
+async function backCopy(part) {
+
+    const png = backPngNow(part);
 
     try {
 
@@ -14789,7 +14844,9 @@ async function backCopy(part) {
 
         await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
         BACK_COPY.part = part;
-        toast(part ? "Copied the part of the background shown" : "Copied the background's whole picture");
+        const blob = await png;
+        toast((part ? "Copied the part of the background shown" : "Copied the background's whole picture") +
+              sizeSaid(blob));
     } catch (err) {
 
         // (a picture that could not be made says so; a clipboard that will
@@ -14801,23 +14858,25 @@ async function backCopy(part) {
         });
 
         if (blob) {
-            const a = h("a", { href: URL.createObjectURL(blob), download: name });
-            document.body.append(a);
-            a.click();
-            a.remove();
             BACK_COPY.part = part;
-            toast("The clipboard did not take the picture: saved as " + name);
+            toast("The clipboard did not take the picture (" + (err.message || err) + "): saved as " +
+                  backSave(blob, part), true);
         }
     }
 }
 
-$("backCopyPart").addEventListener("click", function () {
-    backCopy(true);
-});
+for (const [id, part] of [["backCopyPart", true], ["backCopyAll", false]]) {
+    $(id).addEventListener("click", function () {
+        backCopy(part);
+    });
 
-$("backCopyAll").addEventListener("click", function () {
-    backCopy(false);
-});
+    // (made while the pointer is on its way to click)
+    for (const kind of ["pointerenter", "focus"]) {
+        $(id).addEventListener(kind, function () {
+            backPngNow(part).catch(function () {});
+        });
+    }
+}
 
 // A picture or video pasted for the background becomes it. One of the
 // frame's shape pasted after the part shown was copied is taken to be

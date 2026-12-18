@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.194 (2026-12-18)
+
+- GUI: copying the background tells which picture was copied and its size, and makes the picture
+  while the pointer is on the button, so the clipboard gets it at once after the click (a long
+  wait, as for a large video, could leave the clipboard as it was). Reading it gives up after 20 s.
+
 ## 0.9.193 (2026-12-18)
 
 - GUI: the background to the clipboard, for touching it up elsewhere: "Copy the part shown" (the

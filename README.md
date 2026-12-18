@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.193, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.194, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -121,8 +121,8 @@ always the current one.
   Blur and Darken among the Background settings say how much of the usual look it gets: both at 0
   show it as it is. "Copy the part shown" puts the part the video shows on the clipboard, at the
   video's size and before Blur and Darken (of a video, its frame at the playhead), to touch it up in
-  another program; "Copy the whole picture" the whole of it. Where the clipboard will not take it,
-  it is saved as a file. Paste on the backgrounds' last card (or Ctrl+V after a click among them)
+  another program; "Copy the whole picture" the whole of it. The message after says which was copied
+  and its size. Where the clipboard will not take it, it is saved as a file. Paste on the backgrounds' last card (or Ctrl+V after a click among them)
   adds a picture as the background; one of the frame's shape pasted after the part shown was copied
   fills the background as it is, Part shown set back to all of it. "Choose the part shown" there (or under the backgrounds on the Video tab) opens
   its picture in the middle of the page, with a frame in the video's shape over it. The part inside
