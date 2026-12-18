@@ -10406,7 +10406,7 @@ function lightsMaskInEffect() {
 
     return !!S.song && !checking() && !!S.byDest.living_lights_mask
         && (!!valueOf("living_lights") || (valueOf("fx") || []).includes("spores")
-            || ((valueOf("fx") || []).includes("fog") && Number(valueOf("fog_behind_lights")) > 0));
+            || (fogOn() && Number(valueOf("fog_behind_lights")) > 0));
 }
 
 // Whether the rain splashes on painted places (a third grid, a bit a
@@ -10421,7 +10421,14 @@ function rainMaskInEffect() {
 // a bit a place)
 function fogMaskInEffect() {
 
-    return !!S.song && !checking() && !!S.byDest.fog_mask && (valueOf("fx") || []).includes("fog");
+    return !!S.song && !checking() && !!S.byDest.fog_mask && fogOn();
+}
+
+// Whether there is fog: its own switch (Weather), or as one of the moving
+// backgrounds where a setting still has it so
+function fogOn() {
+
+    return (!!S.byDest.fog && !!valueOf("fog")) || (valueOf("fx") || []).includes("fog");
 }
 
 function maskInEffect() {
@@ -15286,7 +15293,7 @@ function carryWith(was) {
     // The fog's path on the background: its start from a little above the
     // bottom edge's middle, its end from the middle, its bend from halfway
     // between them, in parts of the frame; its sizes go as the picture's
-    if (kinds.includes("fog") && S.byDest.fog_from_x && (valueOf("fx") || []).includes("fog")) {
+    if (kinds.includes("fog") && S.byDest.fog_from_x && fogOn()) {
         const num = function (dest) {
             return Number(valueOf(dest)) || 0;
         };

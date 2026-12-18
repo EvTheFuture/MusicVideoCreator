@@ -3562,11 +3562,24 @@ def spent_line(spent):
         "%.1f s" % ready[0] if len(ready) == 1 else "%.1f to %.1f s" % (min(ready), max(ready)))
 
 
+class Parser(argparse.ArgumentParser):
+    """The command line's parser, which settles options that say the same
+    thing two ways once they are read: --fog is the fog among --fx."""
+
+    def parse_args(self, args=None, namespace=None):
+        opts = super().parse_args(args, namespace)
+
+        if getattr(opts, "fog", False) and "fog" not in opts.fx:
+            opts.fx = [kind for kind in FX_KINDS if kind in opts.fx or kind == "fog"]
+
+        return opts
+
+
 def build_parser():
     """The command line's options. On its own so that mvg_gui.py can read
     the options, their choices, defaults and help from it."""
 
-    p = argparse.ArgumentParser(description="Lyric video with MurekaPlayer's lyric drum")
+    p = Parser(description="Lyric video with MurekaPlayer's lyric drum")
     p.add_argument("--version", action="version", version="%(prog)s " + mvg_version.VERSION)
     p.add_argument("source", help="Mureka song link, share key, id, or a folder with song.json")
     p.add_argument("--audio", help="default: audio.* in the song folder")
@@ -3788,8 +3801,8 @@ def build_parser():
     p.add_argument("--fx", type=fx_kinds, default=[], metavar="KINDS",
                    help="moving background behind the cover: none (default), stars, bokeh, spores (motes of "
                         "light rising from the picture's own lights), fog (drifting into the picture along a "
-                        "path), or several together as stars,bokeh: the fog lowest, then the bokeh and the "
-                        "spores, the stars on top")
+                        "path, as --fog), or several together as stars,bokeh: the fog lowest, then the bokeh and "
+                        "the spores, the stars on top")
     p.add_argument("--spectrum-opacity", type=float, default=0.7,
                    help="opacity of the bars and the ring, 0 - 1, lower is more subtle (default 0.7)")
     p.add_argument("--bars-width", type=float, default=1.0, metavar="TIMES",
@@ -3936,6 +3949,8 @@ def build_parser():
     p.add_argument("--fog-opacity", type=float, default=0.5, metavar="PART",
                    help="with --fx fog: how thick the fog is, 0 - 3 (default 0.5); more than 1 makes its thin "
                         "parts thick too, the thickest being as thick as fog gets")
+    p.add_argument("--fog", action="store_true",
+                   help="fog drifting along a path into the picture, as the weather: the same as fog among --fx")
     p.add_argument("--fog-mask", default="", metavar="PICTURE",
                    help="with --fx fog: where in the frame the fog is, painted: a picture stretched over the "
                         "frame, light where it is (or as the GUI paints it on its preview, COLSxROWS:BASE64, a "

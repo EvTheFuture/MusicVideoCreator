@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.202, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.203, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -580,7 +580,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--fx stars` | slow warp of stars out from behind the cover, a little faster with the bass |
 | `--fx bokeh` | soft out of focus lights in the cover's colours drifting up, brighter with the music |
 | `--fx spores` | motes of light that leave the picture's own lights, rise, sway and fade out, each in the colour of the place it left; every kick of the music pushes them on and lights them up for a moment. They come from the bright, strongly coloured parts of the background as it is shown (the ones `--living-lights` lights up: how much counts is `--living-lights-reach`, kept out what `--living-lights-mask` covers; of a background video, those of its first picture) |
-| `--fx fog` | fog that drifts into the picture along a path: large and near where the path starts, it follows the path getting smaller and slower, as what moves away does, and thins out where it ends. It is one flowing whole, thick in places and thin in others, that billows and runs together as it goes, and it is where the path's ends are shown to be, from within the start's ring to the end's. The picture's own lights show through it, so it seems to pass behind and around what glows |
+| `--fog` (or `--fx fog`) | fog that drifts into the picture along a path: large and near where the path starts, it follows the path getting smaller and slower, as what moves away does, and thins out where it ends. It is one flowing whole, thick in places and thin in others, that billows and runs together as it goes, and it is where the path's ends are shown to be, from within the start's ring to the end's. The picture's own lights show through it, so it seems to pass behind and around what glows. In the GUI under Weather, Fog (its settings below say `--fx fog`, which `--fog` is too) |
 | `--fx stars,bokeh` | several together: the fog lowest, then the bokeh and the spores, the stars on top (the cover's own fog and spores are over the cover). In the GUI "Moving background" has a button for each |
 | `--glow` | halo behind the cover breathing with the bass, a 1-2 % pulse of the cover on kicks. The halo is the cover's own square blurred (two Gaussian passes, a short bright one and a long faint tail), so it fades out evenly all round with no edge. It is light added over what is behind the cover, the cover's shadows included: the shadows darken the spectrum and the background, not the halo |
 | `--glow-smooth` | with `--glow`: 0 lively to 1 calm (default 0.75): how slowly the halo and the pulse follow the music; the halo swells in about 0.25 s and fades over about 0.5 s at the default |

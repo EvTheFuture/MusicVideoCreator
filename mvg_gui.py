@@ -146,7 +146,7 @@ HIDDEN.update(TITLE_SHADE)
 
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
-         "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh", "spores", "fog"],
+         "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh", "spores"],
          "rain_splash_on": ["cover", "title", "artist", "wave", "mask"],
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "spores_on": ["background", "cover"], "fog_on": ["background", "cover"],
@@ -231,8 +231,8 @@ SHOWN = {
     "intro_blur": when([("no_intro", "off", None)]), "intro_darken": when([("no_intro", "off", None)]),
     "time_position": TIME, "time_size": TIME, "time_x": TIME, "time_y": TIME,
     "bokeh_speed": when([("fx", "has", "bokeh")]), "stars_speed": when([("fx", "has", "stars")]),
-    "fx_over_text": when([("fx", "any", None)]),
-    "fx_over_spectrum": when([("fx", "any", None), ("spectrum", "any", None)]),
+    "fx_over_text": when([("fx", "any", None)], [("fog", "on", None)]),
+    "fx_over_spectrum": when([("fx", "any", None), ("spectrum", "any", None)], [("fog", "on", None), ("spectrum", "any", None)]),
     "glow_smooth": when([("glow", "on", None)]), "no_pulse": when([("glow", "on", None)]),
     "pulse": when([("glow", "off", None)]),
     "pulse_size": PULSING, "pulse_on": PULSING, "pulse_sensitivity": PULSING, "pulse_smooth": PULSING,
@@ -314,27 +314,27 @@ for _dest in ("living_lights_on", "living_lights_strength", "living_lights_glow"
 
 # How much of the picture counts as its lights: for all that goes by them
 SHOWN["living_lights_reach"] = when([("living_lights", "on", None)], [("fx", "has", "spores")],
-                                    [("fx", "has", "fog"), ("fog_behind_lights", "gt", 0)])
+                                    [("fog", "on", None), ("fog_behind_lights", "gt", 0)])
 
-SHOWN["fog_on"] = when([("fx", "has", "fog")])
+SHOWN["fog_on"] = when([("fog", "on", None)])
 
 # How the fog looks: the background's and the cover's, each where it is;
 # how it is cut out around the picture's lights where they show through
 for _dest in ("amount", "turbulence", "soft", "opacity", "travel", "color", "fade_end", "behind_lights"):
-    SHOWN["fog_" + _dest] = when([("fx", "has", "fog"), ("fog_on", "has", "background")])
-    SHOWN["fog_cover_" + _dest] = when([("fx", "has", "fog"), ("fog_on", "has", "cover")])
+    SHOWN["fog_" + _dest] = when([("fog", "on", None), ("fog_on", "has", "background")])
+    SHOWN["fog_cover_" + _dest] = when([("fog", "on", None), ("fog_on", "has", "cover")])
 
 for _dest in ("lights_soft", "lights_reach"):
-    SHOWN["fog_" + _dest] = when([("fx", "has", "fog"), ("fog_on", "has", "background"), ("fog_behind_lights", "gt", 0)])
-    SHOWN["fog_cover_" + _dest] = when([("fx", "has", "fog"), ("fog_on", "has", "cover")])
+    SHOWN["fog_" + _dest] = when([("fog", "on", None), ("fog_on", "has", "background"), ("fog_behind_lights", "gt", 0)])
+    SHOWN["fog_cover_" + _dest] = when([("fog", "on", None), ("fog_on", "has", "cover")])
 
 # The fog's path: the background's and the cover's, each where the fog is
 FOG_PATH = ("from_x", "from_y", "from_size", "from_height", "to_x", "to_y", "to_size", "to_height", "bend_x",
             "bend_y")
 
 for _what in FOG_PATH:
-    SHOWN["fog_" + _what] = when([("fx", "has", "fog"), ("fog_on", "has", "background")])
-    SHOWN["fog_cover_" + _what] = when([("fx", "has", "fog"), ("fog_on", "has", "cover")])
+    SHOWN["fog_" + _what] = when([("fog", "on", None), ("fog_on", "has", "background")])
+    SHOWN["fog_cover_" + _what] = when([("fog", "on", None), ("fog_on", "has", "cover")])
 
 for _dest in ("spores_on", "spores_count", "spores_size", "spores_opacity", "spores_life", "spores_rise",
               "spores_drift", "spores_push"):
@@ -441,7 +441,7 @@ PARTS.update({_dest: "Living lights" for _dest in (
 # it looks and its path; the cover's look each the background's unless set
 FOG_LOOK = [["amount", "turbulence", "soft"], ["opacity", "color", "travel", "fade_end"],
             ["behind_lights", "lights_soft", "lights_reach"]]
-FOG_SETS = [["fog_on", "fog_mask"]]
+FOG_SETS = [["fog", "fog_on", "fog_mask"]]
 
 for _lead in ("fog_", "fog_cover_"):
     FOG_SETS += [[_lead + _what for _what in _set] for _set in FOG_LOOK]
@@ -449,6 +449,7 @@ for _lead in ("fog_", "fog_cover_"):
 
 FOG_DESTS = [_dest for _set in FOG_SETS for _dest in _set]
 PARTS.update({_dest: "Fog" for _dest in FOG_DESTS})
+SHOWN["fog_mask"] = when([("fog", "on", None)])
 PARTS.update({_lead + _what: _part for _lead, _part in (("fog_", "Fog/Background"), ("fog_cover_", "Fog/Cover"))
               for _set in FOG_LOOK for _what in _set})
 PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores_size", "spores_opacity",
@@ -526,7 +527,7 @@ GROUP_SETS = [
         ["bokeh_speed"],
         ["spores_on"],
         ["spores_rise", "spores_life", "spores_drift", "spores_push"],
-        ["spores_count", "spores_size", "spores_opacity", "spores_blur"]] + FOG_SETS + [
+        ["spores_count", "spores_size", "spores_opacity", "spores_blur"],
         ["glow", "glow_react", "glow_smooth", "glow_opacity", "glow_size"],
         ["glow_colors", "glow_color", "glow_color_2", "glow_color_3", "glow_color_4", "glow_turn"],
         ["no_pulse", "pulse", "pulse_size", "pulse_on", "pulse_sensitivity", "pulse_smooth"],
@@ -544,7 +545,7 @@ GROUP_SETS = [
                        ["rain_splash_size", "rain_splash_height", "rain_splash_drops", "rain_splash_brightness"],
                        ["lightning", "lightning_on", "lightning_layer"],
                        ["lightning_strength", "lightning_bolts", "lightning_color"],
-                       ["lightning_x", "lightning_spread", "lightning_reach"]]),
+                       ["lightning_x", "lightning_spread", "lightning_reach"]] + FOG_SETS),
     ("Title and lyrics", None, [["title", "artist", "avatar_mirror"],
                                 ["no_lyrics", "lyric_size", "font", "panel"],
                                 ["drum", "ahead", "fit_min", "keep_semicolons"],
@@ -793,7 +794,7 @@ RANGES.update({"fog_amount": (4, 80, 1), "fog_opacity": (0, 3, 0.05), "fog_fade_
                "fog_behind_lights": (0, 1, 0.05), "fog_lights_soft": (0, 12, 0.1),
                "fog_turbulence": (0, 3, 0.05), "fog_soft": (0, 6, 0.1),
                "fog_lights_reach": (0, 1, 0.05)})
-LABELS.update({"fog_on": "On", "spores_on": "On", "fog_amount": "Fine wisps", "fog_opacity": "Thickness",
+LABELS.update({"fog": "On", "fog_on": "Where", "spores_on": "On", "fog_amount": "Fine wisps", "fog_opacity": "Thickness",
                "fog_turbulence": "Turbulence", "fog_soft": "Softness", "fog_travel": "Trip time", "fog_fade_end": "Thins out over its end", "fog_color": "Colour", "fog_behind_lights": "Lights show through",
                "fog_lights_soft": "Lights, soft edge", "fog_lights_reach": "Lights, how much is kept clear"})
 
@@ -1199,6 +1200,17 @@ def clean_settings(settings, preset=False):
         spread = max(0.0, min(1.0, settings["beats_spread"]))
         settings.setdefault("beats_random_x", round(288 * spread))
         settings.setdefault("beats_random_y", round(466 * spread))
+
+    # The fog, one of the moving backgrounds before it was weather with a
+    # switch of its own: on where it was one
+    fx = settings.get("fx")
+
+    if isinstance(fx, list) and "fog" in fx:
+        settings["fx"] = [kind for kind in fx if kind != "fog"]
+        settings["fog"] = True
+
+        if not settings["fx"]:
+            del settings["fx"]
 
     # Splashes on the wave, a setting of its own before the wave was one of
     # the things the rain splashes on: it becomes that

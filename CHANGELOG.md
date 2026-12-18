@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.203 (2026-12-18)
+
+- The fog is weather: `--fog` turns it on (the same as fog among `--fx`, which still works), and in
+  the GUI its part moved from Background effects to Weather with a switch of its own. Kept settings
+  with the fog among the moving backgrounds have the switch on instead.
+
 ## 0.9.202 (2026-12-18)
 
 - The fog where it is painted: `--fog-mask`, places over the frame where the fog is and nowhere
