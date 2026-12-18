@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.195 (2026-12-18)
+
+- Rain with the wave: `--rain-wave-blur` blurs the rain where the wave is, as behind its glass,
+  and `--rain-wave-splashes` has drops splash on the wave's top edge wherever it is in the frame.
+
 ## 0.9.194 (2026-12-18)
 
 - GUI: copying the background tells which picture was copied and its size, and makes the picture

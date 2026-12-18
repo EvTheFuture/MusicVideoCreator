@@ -2253,7 +2253,9 @@ def weather_cfg(opts):
                 "size": max(0.3, min(3.0, opts.rain_size)), "opacity": max(0.0, min(1.0, opts.rain_opacity)),
                 "color": list(opts.rain_color or (210, 220, 232)),
                 "splashes": max(0.0, min(1.0, opts.rain_splashes)),
-                "ground": max(0.2, min(0.98, opts.rain_ground)), "layer": opts.rain_layer}
+                "ground": max(0.2, min(0.98, opts.rain_ground)), "layer": opts.rain_layer,
+                "waveBlur": max(0.0, min(60.0, opts.rain_wave_blur)),
+                "waveSplashes": max(0.0, min(1.0, opts.rain_wave_splashes))}
 
     if opts.lightning > 0:
         lightning = {"rate": min(30.0, opts.lightning), "on": opts.lightning_on,
@@ -3575,6 +3577,12 @@ def build_parser():
     p.add_argument("--rain-ground", type=float, default=0.78, metavar="PART",
                    help="where the ground the drops splash on starts, as a part of the frame's height from its "
                         "top, 0.2 - 0.98 (default 0.78); the splashes are smaller towards it, as further away")
+    p.add_argument("--rain-wave-blur", type=float, default=0.0, metavar="PX",
+                   help="with --spectrum wave: the rain where the wave is out of focus, as behind its glass, "
+                        "blurred this much, px at 1080p: 0 (none, the default) - 60")
+    p.add_argument("--rain-wave-splashes", type=float, default=0.0, metavar="PART",
+                   help="with --spectrum wave: drops splashing on the wave's top edge, wherever it is, how many: "
+                        "0 (none, the default) - 1")
     p.add_argument("--rain-layer", choices=["behind", "front", "top"], default="front",
                    help="where the rain falls: behind the cover; in front of it and of what is drawn on it, "
                         "under the title and the lyrics (default); or over everything")

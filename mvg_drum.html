@@ -3284,36 +3284,165 @@ function drawSplashes(t, lift) {
         const x = one() * W;
         const far = Math.pow(one(), 0.75);
         const y = ground + (H - ground) * far;
-        const big = (0.35 + 0.95 * far) * s * RAIN.size;
-        const left = 1 - age / SPLASH_LIFE;
-        const a = RAIN.opacity * lift * (0.5 + 0.5 * one());
+        splashAt(one, x, y, (0.35 + 0.95 * far) * s * RAIN.size, age, RAIN.opacity * lift * (0.5 + 0.5 * one()), 1);
+    }
 
-        // The ring, flat as the ground is seen from the side
-        const across = (3 + 30 * (1 - left * left)) * big;
+    rainG.globalAlpha = 1;
+}
+
+// One splash at x, y, big times its size at 1080p, age seconds old, as
+// bright as a: the ring flat on the ground (ring: how much of it there is),
+// and the crown of droplets thrown up and falling back. one: its numbers
+function splashAt(one, x, y, big, age, a, ring) {
+
+    const left = 1 - age / SPLASH_LIFE;
+
+    // The ring, flat as the ground is seen from the side
+    if (ring > 0) {
+        const across = (3 + 30 * (1 - left * left)) * big * ring;
         rainG.globalAlpha = Math.min(1, a * 0.6 * left * left);
         rainG.lineWidth = Math.max(0.5, 0.9 * big);
         rainG.beginPath();
         rainG.ellipse(x, y, across, across * 0.22, 0, 0, Math.PI * 2);
         rainG.stroke();
+    }
 
-        // The crown
-        const bits = 3 + Math.floor(one() * 3);
+    // The crown
+    const bits = 3 + Math.floor(one() * 3);
 
-        for (let b = 0; b < bits; b++) {
-            const vx = (one() - 0.5) * 220 * big;
-            const vy = -(120 + 140 * one()) * big;
-            const bx = x + vx * age;
-            const by = y + vy * age + 0.5 * 2200 * big * age * age;
+    for (let b = 0; b < bits; b++) {
+        const vx = (one() - 0.5) * 220 * big;
+        const vy = -(120 + 140 * one()) * big;
+        const bx = x + vx * age;
+        const by = y + vy * age + 0.5 * 2200 * big * age * age;
 
-            if (by > y + 2 * big) {
-                continue;
-            }
-
-            rainG.globalAlpha = Math.min(1, a * left);
-            rainG.beginPath();
-            rainG.arc(bx, by, Math.max(0.5, 1.1 * big), 0, Math.PI * 2);
-            rainG.fill();
+        if (by > y + 2 * big) {
+            continue;
         }
+
+        rainG.globalAlpha = Math.min(1, a * left);
+        rainG.beginPath();
+        rainG.arc(bx, by, Math.max(0.5, 1.1 * big), 0, Math.PI * 2);
+        rainG.fill();
+    }
+}
+
+// The wave's top this frame, in the frame: [x, y] along it, left to right
+function waveTopNow() {
+
+    use(waveLayer);
+    const top = H - waveLayer.c.height;
+
+    return wavePoints(level, specBase * 0.92).map(function (p) {
+        return [p[0], p[1] + top];
+    });
+}
+
+// How high the wave's top is at x, between its points
+function waveTopAt(pts, x) {
+
+    let i = 0;
+
+    while (i < pts.length - 2 && pts[i + 1][0] < x) {
+        i++;
+    }
+
+    const a = pts[i];
+    const b = pts[i + 1];
+    const f = Math.max(0, Math.min(1, (x - a[0]) / Math.max(1e-6, b[0] - a[0])));
+
+    return a[1] + (b[1] - a[1]) * f;
+}
+
+// --rain-wave-blur: the rain where the wave is out of focus, as behind its
+// glass: what is drawn there taken out and drawn again blurred, made small
+// for it as the wave's glass is (glassSmall)
+let rainSmall = null;
+
+function rainBehindWave(pts) {
+
+    const s = H / 1080;
+    const blur = RAIN.waveBlur * s;
+    const top = Math.max(0, Math.floor(Math.min.apply(null, pts.map(function (p) {
+        return p[1];
+    })) - blur * 2));
+    const high = H - top;
+    const small = glassSmall(blur);
+
+    if (high <= 0) {
+        return;
+    }
+
+    if (!rainSmall) {
+        rainSmall = [document.createElement("canvas"), document.createElement("canvas")];
+    }
+
+    const sw = Math.max(1, Math.ceil(W / small));
+    const sh = Math.max(1, Math.ceil(high / small));
+
+    for (const c of rainSmall) {
+
+        if (c.width !== sw || c.height !== sh) {
+            c.width = sw;
+            c.height = sh;
+        }
+    }
+
+    let ctx = rainSmall[0].getContext("2d");
+    ctx.clearRect(0, 0, sw, sh);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(rainEl, 0, top, W, high, 0, 0, sw, sh);
+    ctx = rainSmall[1].getContext("2d");
+    ctx.clearRect(0, 0, sw, sh);
+    ctx.filter = "blur(" + (blur / small).toFixed(3) + "px)";
+    ctx.drawImage(rainSmall[0], 0, 0);
+    ctx.filter = "none";
+
+    // In the wave's shape: its top, down to the frame's bottom
+    const shape = new Path2D();
+    shape.moveTo(0, H);
+    shape.lineTo(pts[0][0], pts[0][1]);
+
+    for (let i = 1; i < pts.length - 1; i++) {
+        shape.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
+    }
+
+    shape.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+    shape.lineTo(W, H);
+    shape.closePath();
+    rainG.save();
+    rainG.clip(shape);
+    rainG.clearRect(0, top, W, high);
+    rainG.imageSmoothingQuality = "high";
+    rainG.drawImage(rainSmall[1], 0, 0, sw, sh, 0, top, W, high);
+    rainG.restore();
+}
+
+// --rain-wave-splashes: drops splashing on the wave's top, wherever it is
+// this frame, sharp over it, a little ring along its edge
+function drawWaveSplashes(t, lift, pts) {
+
+    const s = H / 1080;
+    const count = Math.round(RAIN.amount * RAIN.waveSplashes * 220 * W / 1920);
+    const r = rng(97);
+    rainG.fillStyle = rgba(lighter(RAIN.color, 0.3), 1);
+    rainG.strokeStyle = rgba(lighter(RAIN.color, 0.2), 1);
+
+    for (let j = 0; j < count; j++) {
+        const period = 0.3 + 0.6 * r();
+        const phase = r();
+        const turn = t / period + phase;
+        const k = Math.floor(turn);
+        const age = (turn - k) * period;
+
+        if (age > SPLASH_LIFE) {
+            continue;
+        }
+
+        const one = rng(6151 * j + 92821 * k + 7);
+        const x = one() * W;
+        splashAt(one, x, waveTopAt(pts, x), (1.1 + 0.6 * one()) * s * RAIN.size, age,
+                 RAIN.opacity * lift * (0.6 + 0.4 * one()), 0.35);
     }
 
     rainG.globalAlpha = 1;
@@ -3350,6 +3479,19 @@ function drawRain(t, flash) {
 
     if (RAIN.splashes > 0) {
         drawSplashes(t, lift);
+    }
+
+    // With the wave: the rain behind it out of focus, and splashing on it
+    if (hasWave && (RAIN.waveBlur > 0 || RAIN.waveSplashes > 0)) {
+        const pts = waveTopNow();
+
+        if (RAIN.waveBlur > 0) {
+            rainBehindWave(pts);
+        }
+
+        if (RAIN.waveSplashes > 0) {
+            drawWaveSplashes(t, lift, pts);
+        }
     }
 }
 

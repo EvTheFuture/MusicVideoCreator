@@ -200,6 +200,7 @@ VIGNETTE = when([("vignette", "gt", 0)])
 # The rain's and the lightning's look, where there is each
 RAIN = ("rain_speed", "rain_angle", "rain_length", "rain_size", "rain_opacity", "rain_color", "rain_splashes",
         "rain_ground", "rain_layer")
+RAIN_WAVE = ("rain_wave_blur", "rain_wave_splashes")
 LIGHTNING = ("lightning_on", "lightning_strength", "lightning_bolts", "lightning_x", "lightning_spread",
              "lightning_reach", "lightning_color", "lightning_layer")
 
@@ -276,6 +277,9 @@ for _dest in RAIN:
     SHOWN[_dest] = when([("rain", "gt", 0)])
 
 SHOWN["rain_ground"] = when([("rain", "gt", 0), ("rain_splashes", "gt", 0)])
+
+for _dest in RAIN_WAVE:
+    SHOWN[_dest] = when([("rain", "gt", 0), ("spectrum", "has", "wave")])
 
 for _dest in LIGHTNING:
     SHOWN[_dest] = when([("lightning", "gt", 0)])
@@ -500,6 +504,7 @@ GROUP_SETS = [
                        ["rain_speed", "rain_angle", "rain_length"],
                        ["rain_size", "rain_opacity", "rain_color"],
                        ["rain_splashes", "rain_ground"],
+                       ["rain_wave_blur", "rain_wave_splashes"],
                        ["lightning", "lightning_on", "lightning_layer"],
                        ["lightning_strength", "lightning_bolts", "lightning_color"],
                        ["lightning_x", "lightning_spread", "lightning_reach"]]),
@@ -657,6 +662,7 @@ LABELS = {
     "rain": "Rain", "rain_speed": "Speed", "rain_angle": "Wind lean", "rain_length": "Streak length",
     "rain_size": "Thickness", "rain_opacity": "Visibility", "rain_color": "Colour", "rain_splashes": "Splashes",
     "rain_ground": "Ground starts at", "rain_layer": "Falls",
+    "rain_wave_blur": "Blurred behind the wave", "rain_wave_splashes": "Splashes on the wave",
     "lightning": "Lightning, strikes a minute", "lightning_on": "Strikes", "lightning_strength": "Brightness",
     "lightning_bolts": "With a bolt", "lightning_x": "Bolts at", "lightning_spread": "Spread across",
     "lightning_reach": "Reach down", "lightning_color": "Colour", "lightning_layer": "Lies over",
@@ -768,7 +774,7 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("vignette", "vignette_size", "v
 RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain", "rain_opacity", "rain_splashes", "lightning_bolts",
                                                  "lightning_x", "lightning_spread")})
 RANGES.update({_dest: (0.3, 3, 0.05) for _dest in ("rain_speed", "rain_length", "rain_size")})
-RANGES.update({"rain_angle": (-60, 60, 1), "rain_ground": (0.2, 0.98, 0.01), "lightning": (0, 30, 0.5),
+RANGES.update({"rain_wave_blur": (0, 60, 1), "rain_wave_splashes": (0, 1, 0.05), "rain_angle": (-60, 60, 1), "rain_ground": (0.2, 0.98, 0.01), "lightning": (0, 30, 0.5),
                "lightning_strength": (0, 2, 0.05), "lightning_reach": (0.1, 1, 0.05)})
 RANGES["beats_keys_loop_from"] = (0, 600, 0.01)
 RANGES["beats_life_distance"] = (0, 1, 0.05)
@@ -945,7 +951,7 @@ BLANK["spores_blur"] = "same"
 BLANK["wave_progress_blur"] = "same"
 BLANK["intro_saturation"] = "same"
 BLANK["intro_blur"] = "same"
-UNITS.update({"rain_speed": "x", "rain_length": "x", "rain_size": "x", "rain_angle": "\u00b0",
+UNITS.update({"rain_wave_blur": "px", "rain_speed": "x", "rain_length": "x", "rain_size": "x", "rain_angle": "\u00b0",
               "lightning_strength": "x"})
 UNITS.update({"bars_shadow_blur": "px", "bars_shadow_x": "px", "bars_shadow_y": "px", "bars_mirror_length": "x",
               "bars_mirror_tilt": "\u00b0"})
