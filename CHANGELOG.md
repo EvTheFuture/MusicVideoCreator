@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.0 (2026-12-18)
+
+- The first release on GitHub: everything up to 0.9.208, unchanged. From here the third number
+  goes up by one with each new feature, as before.
+
 ## 0.9.208 (2026-12-18)
 
 - Snow in layers: `--snow-front-cover` (how many flakes fall in front of the cover, the rest behind
@@ -1710,7 +1715,7 @@ frames of renders before and after, with one worker and with several).
 
 ## 0.9.1 (2026-12-08)
 
-The first release.
+The first version.
 
 ### Fetching songs (`mvg_song.py`)
 
