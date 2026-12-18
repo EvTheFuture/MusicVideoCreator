@@ -1109,7 +1109,7 @@ def prepare(opts, work):
     pcm = ""
 
     if opts.fx or opts.glow or opts.spectrum or set(opts.panels) & {"vinyl", "visualizer", "notes"} or \
-            opts.analyse or opts.beats or opts.pulse or opts.living_lights:
+            opts.analyse or opts.beats or opts.pulse or opts.living_lights or struck_on_beats(opts):
         # Two channels, interleaved, for the ring's left and right halves
         pcm = os.path.join(work, "audio.f32")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.audio, "-ac", str(opts.channels),
@@ -2239,6 +2239,38 @@ def light_added(opts):
     levels = found["packed"] if "grey" not in found else base64.b64encode(found["grey"]).decode("ascii")
 
     return {"cols": found["cols"], "rows": found["rows"], "levels": levels}
+
+
+def weather_cfg(opts):
+    """The rain and the lightning for the page, each where it is set."""
+
+    rain = None
+    lightning = None
+
+    if opts.rain > 0:
+        rain = {"amount": min(1.0, opts.rain), "speed": max(0.3, min(3.0, opts.rain_speed)),
+                "angle": max(-60.0, min(60.0, opts.rain_angle)), "length": max(0.3, min(3.0, opts.rain_length)),
+                "size": max(0.3, min(3.0, opts.rain_size)), "opacity": max(0.0, min(1.0, opts.rain_opacity)),
+                "color": list(opts.rain_color or (210, 220, 232)),
+                "splashes": max(0.0, min(1.0, opts.rain_splashes)),
+                "ground": max(0.2, min(0.98, opts.rain_ground)), "layer": opts.rain_layer}
+
+    if opts.lightning > 0:
+        lightning = {"rate": min(30.0, opts.lightning), "on": opts.lightning_on,
+                     "strength": max(0.0, min(2.0, opts.lightning_strength)),
+                     "bolts": max(0.0, min(1.0, opts.lightning_bolts)), "x": max(0.0, min(1.0, opts.lightning_x)),
+                     "spread": max(0.0, min(1.0, opts.lightning_spread)),
+                     "reach": max(0.1, min(1.0, opts.lightning_reach)),
+                     "color": list(opts.lightning_color or (220, 228, 255)), "layer": opts.lightning_layer}
+
+    return {"rain": rain, "lightning": lightning} if rain or lightning else None
+
+
+def struck_on_beats(opts):
+    """Whether the lightning strikes on the music's drums, which is then
+    gone through for them."""
+
+    return opts.lightning > 0 and opts.lightning_on == "beats"
 
 
 def living_beats(opts):
@@ -3522,6 +3554,54 @@ def build_parser():
                    help="what it lies over: background, only the background picture; picture (default), all "
                         "but the title, the lyrics and the time, so they stay as clear; all, everything, the "
                         "title card too")
+    p.add_argument("--rain", type=float, default=0.0, metavar="AMOUNT",
+                   help="rain falling over the picture, how much: 0 (none, the default) - 1 (a downpour). Drops "
+                        "near the camera are longer, faster, brighter and out of focus, far ones short and faint")
+    p.add_argument("--rain-speed", type=float, default=1.0, metavar="TIMES",
+                   help="how fast the rain falls, 0.3 - 3 times (default 1)")
+    p.add_argument("--rain-angle", type=float, default=8.0, metavar="DEGREES",
+                   help="how much the wind leans the rain, -60 - 60 degrees; more than 0 falls to the right "
+                        "(default 8)")
+    p.add_argument("--rain-length", type=float, default=1.0, metavar="TIMES",
+                   help="how long the drops' streaks are, 0.3 - 3 times (default 1)")
+    p.add_argument("--rain-size", type=float, default=1.0, metavar="TIMES",
+                   help="how thick the drops are, 0.3 - 3 times (default 1)")
+    p.add_argument("--rain-opacity", type=float, default=0.5, metavar="PART",
+                   help="how much the drops show, 0 - 1 (default 0.5)")
+    p.add_argument("--rain-color", type=colour, default="#d2dce8", metavar="COLOUR",
+                   help="the drops' colour, #rrggbb or #rgb (default #d2dce8, a cold grey)")
+    p.add_argument("--rain-splashes", type=float, default=0.5, metavar="PART",
+                   help="drops splashing and rippling on the ground, how many: 0 (none) - 1 (default 0.5)")
+    p.add_argument("--rain-ground", type=float, default=0.78, metavar="PART",
+                   help="where the ground the drops splash on starts, as a part of the frame's height from its "
+                        "top, 0.2 - 0.98 (default 0.78); the splashes are smaller towards it, as further away")
+    p.add_argument("--rain-layer", choices=["behind", "front", "top"], default="front",
+                   help="where the rain falls: behind the cover; in front of it and of what is drawn on it, "
+                        "under the title and the lyrics (default); or over everything")
+    p.add_argument("--lightning", type=float, default=0.0, metavar="PER_MINUTE",
+                   help="lightning, how many strikes a minute on average: 0 (none, the default) - 30. Each "
+                        "flashes the sky in a few flickers, as the return strokes of a real one do, and most "
+                        "show a branching bolt")
+    p.add_argument("--lightning-on", choices=["random", "beats"], default="random",
+                   help="when it strikes: at random (default), or on the loudest kicks and snares the music has, "
+                        "as many as --lightning gives")
+    p.add_argument("--lightning-strength", type=float, default=1.0, metavar="TIMES",
+                   help="how bright the flashes are, 0 - 2 times (default 1)")
+    p.add_argument("--lightning-bolts", type=float, default=0.7, metavar="PART",
+                   help="how many of the strikes show a bolt, 0 - 1; the others light the clouds only, as "
+                        "sheet lightning (default 0.7)")
+    p.add_argument("--lightning-x", type=float, default=0.5, metavar="PART",
+                   help="where across the frame the bolts come down, 0 (left) - 1 (right) (default 0.5)")
+    p.add_argument("--lightning-spread", type=float, default=0.8, metavar="PART",
+                   help="how far across from --lightning-x they can be, 0 (all there) - 1 (the frame's width) "
+                        "(default 0.8)")
+    p.add_argument("--lightning-reach", type=float, default=0.6, metavar="PART",
+                   help="how far down the bolts reach, 0.1 - 1 of the frame's height (default 0.6)")
+    p.add_argument("--lightning-color", type=colour, default="#dce4ff", metavar="COLOUR",
+                   help="the light's colour, #rrggbb or #rgb (default #dce4ff, a cold white)")
+    p.add_argument("--lightning-layer", choices=["behind", "front", "top"], default="behind",
+                   help="what the bolt and its flash lie over: the background, behind the spectrum and the "
+                        "cover (default); the cover too, under the title and the lyrics; or everything")
     p.add_argument("--avatar", help="the creator's round picture (default: the picture of your own set for the "
                                     "song's creator in ~/.config/mvg/avatars.json, else avatar.* in the song "
                                     "folder, else the creator's picture at Mureka)")
@@ -4600,7 +4680,8 @@ def main(argv=None):
     opts.lyric_size = opts.lyric_size or round(opts.height / 22)
     opts.output = opts.output or os.path.join(folder, "snapshot.png" if snap else slug(title) + ".mp4")
     effects = [x for x in ("+".join(opts.fx), opts.glow and "glow", living_cfg(opts) and "living lights",
-                           opts.spectrum and "+".join(opts.spectrum) + " spectrum") if x]
+                           opts.spectrum and "+".join(opts.spectrum) + " spectrum", opts.rain > 0 and "rain",
+                           opts.lightning > 0 and "lightning") if x]
     print("song %s by %s, tempo %s, effects: %s" % (title, opts.artist or "?", opts.bpm or "none",
                                                      ", ".join(effects) or "none"), file=sys.stderr)
 
@@ -4808,6 +4889,7 @@ def main(argv=None):
         "waveProgress": max(0.0, min(1.0, opts.wave_progress)),
         "avatarMirror": opts.avatar_mirror,
         "boxes": [dict(b, color=list(colour(b["color"]) or (0, 0, 0))) for b in all_boxes(opts)],
+        "weather": weather_cfg(opts),
         "vignette": {"amount": min(1.0, opts.vignette), "size": max(0.0, min(1.0, opts.vignette_size)),
                      "soft": max(0.0, min(1.0, opts.vignette_soft)), "round": max(0.0, min(1.0, opts.vignette_round)),
                      "color": list(opts.vignette_color or (0, 0, 0)),
@@ -4844,7 +4926,7 @@ def main(argv=None):
     # picture's own lights follow a drum)
     kicked = pulsing(opts) and opts.pulse_on == "kicks"
 
-    if opts.analyse or "notes" in opts.panels or opts.beats or kicked or living_beats(opts):
+    if opts.analyse or "notes" in opts.panels or opts.beats or kicked or living_beats(opts) or struck_on_beats(opts):
         track = None if opts.analyse else load_analysis(folder, opts.audio)
 
         # A live view's page is not one Chromium can open as a file: the

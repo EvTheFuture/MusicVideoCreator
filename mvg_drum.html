@@ -3160,6 +3160,457 @@ function drawVignette() {
     ctx.fillRect(-W / (2 * ax) - 1, -H / (2 * ay) - 1, W / ax + 2, H / ay + 2);
 }
 
+// --rain and --lightning: weather over the picture, each on a canvas of its
+// own over the whole frame, among the layers where its layer says. Both go
+// by the song's time alone, so every frame is the same whichever frames were
+// drawn before it, as each worker draws its own
+const WEATHER = CFG.weather || {};
+const RAIN = WEATHER.rain || null;
+const LIGHTNING = WEATHER.lightning || null;
+
+function weatherCanvas(id, before) {
+
+    const el = document.createElement("canvas");
+    el.id = id;
+    el.width = W;
+    el.height = H;
+    el.style.position = "absolute";
+    el.style.left = "0";
+    el.style.top = "0";
+    el.style.pointerEvents = "none";
+    document.getElementById(before).before(el);
+
+    return el;
+}
+
+// The flash and the bolt lie over the background (behind the spectrum,
+// the stars and the cover), over the cover, or over all; screened over
+// what is under them, as light added to it
+const flashEl = LIGHTNING ? weatherCanvas("lightning", { behind: "waveGlass", front: "panel", top: "fade" }[LIGHTNING.layer] || "waveGlass") : null;
+const flashG = flashEl ? flashEl.getContext("2d") : null;
+let flashDrawn = false;
+
+if (flashEl) {
+    flashEl.style.mixBlendMode = "screen";
+}
+
+const rainEl = RAIN ? weatherCanvas("rain", { behind: "coverShade", front: "panel", top: "fade" }[RAIN.layer] || "panel") : null;
+const rainG = rainEl ? rainEl.getContext("2d") : null;
+
+// The drops: each with its depth (0 far, 1 near; far ones the most, as a
+// view through rain has them), place and pace. A near drop is thicker,
+// longer (it crosses more of the frame while the shutter is open), faster
+// on the frame, brighter and out of focus; a far one a short faint line.
+// Drawn from a picture of a streak made once for each of a few depths
+const RAIN_DEPTHS = 8;
+const rainSprites = [];
+const drops = [];
+
+if (RAIN) {
+    const s = H / 1080;
+    const r = rng(61);
+    const count = Math.round(RAIN.amount * 1600 * W * H / (1920 * 1080));
+
+    for (let k = 0; k < RAIN_DEPTHS; k++) {
+        const z = (k + 0.5) / RAIN_DEPTHS;
+        const wide = Math.max(0.5, (0.55 + 2.3 * z) * s * RAIN.size);
+        const blur = z > 0.6 ? (z - 0.6) * 7 * s : 0;
+        const rim = Math.ceil(blur * 2.5) + 1;
+        const c = document.createElement("canvas");
+        c.width = Math.ceil(wide + 2 * rim);
+        c.height = 96 + 2 * rim;
+        const sc = c.getContext("2d");
+        const grad = sc.createLinearGradient(0, rim, 0, rim + 96);
+
+        // (clear at its tail, its head brightest: where the drop is now)
+        grad.addColorStop(0, rgba(RAIN.color, 0));
+        grad.addColorStop(0.55, rgba(RAIN.color, 0.45));
+        grad.addColorStop(0.92, rgba(lighter(RAIN.color, 0.35), 1));
+        grad.addColorStop(1, rgba(lighter(RAIN.color, 0.35), 0.6));
+        sc.filter = blur > 0.3 ? "blur(" + blur.toFixed(2) + "px)" : "none";
+        sc.strokeStyle = grad;
+        sc.lineWidth = wide;
+        sc.lineCap = "round";
+        sc.beginPath();
+        sc.moveTo(c.width / 2, rim + wide / 2);
+        sc.lineTo(c.width / 2, rim + 96 - wide / 2);
+        sc.stroke();
+        rainSprites.push({ c: c, rim: rim, wide: c.width });
+    }
+
+    for (let i = 0; i < count; i++) {
+        const z = Math.pow(r(), 1.7);
+        const pace = 0.85 + 0.3 * r();
+        drops.push({
+            z: z,
+            sprite: Math.min(RAIN_DEPTHS - 1, Math.floor(z * RAIN_DEPTHS)),
+            x: r(),
+            y: r(),
+            // (px a second at this frame's size)
+            v: (900 + 2600 * z) * s * RAIN.speed * pace,
+            long: (900 + 2600 * z) * s * pace / 48 * RAIN.length * (0.8 + 0.4 * r()),
+            a: (0.16 + 0.6 * z) * (0.7 + 0.3 * r()),
+        });
+    }
+}
+
+// A drop hitting the ground: a crown of droplets thrown up and falling
+// back, and a ring spreading flat on the wet ground, smaller further away
+// (towards the ground's top). Each splash place comes round again and again,
+// somewhere new each time, from its number and the time alone
+const SPLASH_LIFE = 0.22;
+
+function drawSplashes(t, lift) {
+
+    const s = H / 1080;
+    const count = Math.round(RAIN.amount * RAIN.splashes * 320 * W / 1920);
+    const ground = RAIN.ground * H;
+    const r = rng(83);
+    rainG.fillStyle = rgba(lighter(RAIN.color, 0.3), 1);
+    rainG.strokeStyle = rgba(lighter(RAIN.color, 0.2), 1);
+
+    for (let j = 0; j < count; j++) {
+        const period = 0.3 + 0.6 * r();
+        const phase = r();
+        const turn = t / period + phase;
+        const k = Math.floor(turn);
+        const age = (turn - k) * period;
+
+        if (age > SPLASH_LIFE) {
+            continue;
+        }
+
+        const one = rng(7919 * j + 104729 * k + 13);
+        const x = one() * W;
+        const far = Math.pow(one(), 0.75);
+        const y = ground + (H - ground) * far;
+        const big = (0.35 + 0.95 * far) * s * RAIN.size;
+        const left = 1 - age / SPLASH_LIFE;
+        const a = RAIN.opacity * lift * (0.5 + 0.5 * one());
+
+        // The ring, flat as the ground is seen from the side
+        const across = (3 + 30 * (1 - left * left)) * big;
+        rainG.globalAlpha = Math.min(1, a * 0.6 * left * left);
+        rainG.lineWidth = Math.max(0.5, 0.9 * big);
+        rainG.beginPath();
+        rainG.ellipse(x, y, across, across * 0.22, 0, 0, Math.PI * 2);
+        rainG.stroke();
+
+        // The crown
+        const bits = 3 + Math.floor(one() * 3);
+
+        for (let b = 0; b < bits; b++) {
+            const vx = (one() - 0.5) * 220 * big;
+            const vy = -(120 + 140 * one()) * big;
+            const bx = x + vx * age;
+            const by = y + vy * age + 0.5 * 2200 * big * age * age;
+
+            if (by > y + 2 * big) {
+                continue;
+            }
+
+            rainG.globalAlpha = Math.min(1, a * left);
+            rainG.beginPath();
+            rainG.arc(bx, by, Math.max(0.5, 1.1 * big), 0, Math.PI * 2);
+            rainG.fill();
+        }
+    }
+
+    rainG.globalAlpha = 1;
+}
+
+// The rain at t seconds, lit up as much more as a flash is bright (lift)
+function drawRain(t, flash) {
+
+    const lift = 1 + 1.8 * flash;
+    const angle = RAIN.angle * Math.PI / 180;
+    const cos = Math.abs(Math.cos(angle));
+    const sin = Math.abs(Math.sin(angle));
+
+    // The drops fall straight down in a frame turned by the wind's lean,
+    // made large enough to cover the picture whichever way it leans
+    const wide = W * cos + H * sin;
+    const high = H * cos + W * sin;
+    rainG.clearRect(0, 0, W, H);
+    rainG.setTransform(1, 0, 0, 1, W / 2, H / 2);
+    rainG.rotate(-angle);
+
+    for (const d of drops) {
+        const span = high + d.long;
+        const y = ((d.y * span + d.v * t) % span) - high / 2 - d.long;
+        const sprite = rainSprites[d.sprite];
+        const x = (d.x - 0.5) * wide;
+        rainG.globalAlpha = Math.min(1, d.a * RAIN.opacity * lift);
+        rainG.drawImage(sprite.c, x - sprite.wide / 2, y - sprite.rim * d.long / 96, sprite.wide,
+                        d.long * (96 + 2 * sprite.rim) / 96);
+    }
+
+    rainG.setTransform(1, 0, 0, 1, 0, 0);
+    rainG.globalAlpha = 1;
+
+    if (RAIN.splashes > 0) {
+        drawSplashes(t, lift);
+    }
+}
+
+// The strikes, worked out once for the whole song: at random, about as
+// many a minute as said and never two within a second and a half; or on
+// the loudest kicks and snares, as many, kept apart as much
+let strikes = null;
+
+function strikeTimes() {
+
+    const total = Math.max(1, CFG.total || 600);
+    const mean = 60 / LIGHTNING.rate;
+    const times = [];
+
+    if (LIGHTNING.on === "beats") {
+
+        if (!track) {
+            track = CFG.track || (pcm ? buildTrack() : null);
+        }
+
+        if (track) {
+            const wanted = Math.max(1, Math.round(total / mean));
+            const apart = Math.max(1.5, mean * 0.35);
+            const loud = track.beats.filter(function (b) {
+                return b.kind === "kick" || b.kind === "snare";
+            }).sort(function (a, b) {
+                return (b.v || 0) - (a.v || 0);
+            });
+
+            for (const beat of loud) {
+
+                if (times.length >= wanted) {
+                    break;
+                }
+
+                if (times.every(function (t) { return Math.abs(t - beat.t) >= apart; })) {
+                    times.push(beat.t);
+                }
+            }
+
+            return times.sort(function (a, b) {
+                return a - b;
+            });
+        }
+    }
+
+    const r = rng(41);
+    let t = r() * mean;
+
+    while (t < total + 5) {
+        times.push(t);
+        t += Math.max(1.5, -Math.log(1 - r() * 0.999) * mean);
+    }
+
+    return times;
+}
+
+// A jagged line from a to b: each piece's middle pushed aside by a part
+// of its length, less with each finer step, as a real channel zigzags at
+// every scale
+function jagged(r, a, b, steps, rough) {
+
+    let points = [a, b];
+    let push = rough * Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+    for (let n = 0; n < steps; n++) {
+        const finer = [points[0]];
+
+        for (let i = 1; i < points.length; i++) {
+            const p = points[i - 1];
+            const q = points[i];
+            const dx = q[0] - p[0];
+            const dy = q[1] - p[1];
+            const len = Math.hypot(dx, dy) || 1;
+            const off = (r() - 0.5) * push;
+            finer.push([(p[0] + q[0]) / 2 - dy / len * off, (p[1] + q[1]) / 2 + dx / len * off], q);
+        }
+
+        points = finer;
+        push *= 0.52;
+    }
+
+    return points;
+}
+
+// One strike: its flickers (the return strokes, each flaring in a hundredth
+// of a second and dying away), where its light is, and its bolt if it
+// shows one: the main channel from above the frame down to where it ends,
+// and branches forking off it, thinner and fainter, some forking again
+function strikeOf(n, t) {
+
+    const r = rng(1009 + n * 7919);
+    const s = H / 1080;
+    const strike = { t: t, flickers: [], bolt: null };
+    let at = 0;
+    const many = 1 + Math.floor(r() * 4);
+
+    for (let k = 0; k < many; k++) {
+        strike.flickers.push({ at: at, a: k === 0 ? 1 : 0.35 + 0.6 * r(), fall: 0.05 + 0.09 * r() });
+        at += 0.05 + 0.13 * r();
+    }
+
+    strike.end = at + 0.9;
+    strike.a = 0.65 + 0.35 * r();
+    const x0 = W * Math.max(-0.1, Math.min(1.1, LIGHTNING.x + (r() - 0.5) * LIGHTNING.spread));
+    strike.x = x0;
+    strike.y = H * (0.05 + 0.2 * r());
+
+    if (r() < LIGHTNING.bolts) {
+        const y1 = H * LIGHTNING.reach * (0.7 + 0.3 * r());
+        const x1 = x0 + (r() - 0.5) * W * 0.25;
+        const main = jagged(r, [x0, -0.03 * H], [x1, y1], 8, 0.3);
+        const lines = [{ points: main, wide: 1 }];
+
+        for (let i = 12; i < main.length - 8; i++) {
+
+            if (r() > 0.06) {
+                continue;
+            }
+
+            const p = main[i];
+            const q = main[Math.min(main.length - 1, i + 6)];
+            const ahead = Math.atan2(q[1] - p[1], q[0] - p[0]);
+            const turn = ahead + (r() < 0.5 ? -1 : 1) * (0.35 + 0.6 * r());
+            const long = (0.08 + 0.22 * r()) * H;
+            const end = [p[0] + Math.cos(turn) * long, p[1] + Math.abs(Math.sin(turn)) * long];
+            const fork = jagged(r, p, end, 6, 0.28);
+            lines.push({ points: fork, wide: 0.45 });
+
+            if (r() < 0.35) {
+                const from = fork[Math.floor(fork.length * (0.3 + 0.4 * r()))];
+                const turn2 = turn + (r() < 0.5 ? -1 : 1) * (0.3 + 0.5 * r());
+                const long2 = long * (0.3 + 0.4 * r());
+                lines.push({ points: jagged(r, from, [from[0] + Math.cos(turn2) * long2,
+                                                     from[1] + Math.abs(Math.sin(turn2)) * long2], 5, 0.28),
+                             wide: 0.25 });
+            }
+        }
+
+        strike.bolt = { lines: lines, s: s };
+    }
+
+    return strike;
+}
+
+const strikeMade = new Map();
+
+// How bright a strike is dt seconds after it began, 0 - about 1
+function flickerOf(strike, dt) {
+
+    let most = 0;
+
+    for (const f of strike.flickers) {
+        const d = dt - f.at;
+
+        if (d < 0) {
+            continue;
+        }
+
+        most = Math.max(most, f.a * Math.min(1, d / 0.012) * Math.exp(-d / f.fall));
+    }
+
+    return most * strike.a;
+}
+
+function strokeLines(lines, width, style) {
+
+    flashG.strokeStyle = style;
+
+    for (const line of lines) {
+        flashG.lineWidth = Math.max(0.5, width * line.wide);
+        flashG.beginPath();
+        flashG.moveTo(line.points[0][0], line.points[0][1]);
+
+        for (let i = 1; i < line.points.length; i++) {
+            flashG.lineTo(line.points[i][0], line.points[i][1]);
+        }
+
+        flashG.stroke();
+    }
+}
+
+// The lightning at t seconds: what it lights the frame by, which the rain
+// takes too (0 when none is striking)
+function drawLightning(t) {
+
+    if (!strikes) {
+        strikes = strikeTimes().map(function (at) {
+            return { t: at };
+        });
+    }
+
+    if (flashDrawn) {
+        flashG.clearRect(0, 0, W, H);
+        flashDrawn = false;
+    }
+
+    let lit = 0;
+
+    for (let n = firstFrom(strikes, t - 2); n < strikes.length; n++) {
+
+        if (strikes[n].t > t) {
+            break;
+        }
+
+        if (!strikeMade.has(n)) {
+            strikeMade.set(n, strikeOf(n, strikes[n].t));
+        }
+
+        const strike = strikeMade.get(n);
+        const dt = t - strike.t;
+
+        if (dt > strike.end) {
+            continue;
+        }
+
+        const level = flickerOf(strike, dt) * LIGHTNING.strength;
+
+        if (level < 0.003) {
+            continue;
+        }
+
+        lit = Math.max(lit, Math.min(1, level));
+        flashDrawn = true;
+
+        // The clouds lit from within around where it is, and the whole
+        // sky a little
+        const glow = flashG.createRadialGradient(strike.x, strike.y, 0, strike.x, strike.y, Math.max(W, H) * 0.9);
+        glow.addColorStop(0, rgba(LIGHTNING.color, Math.min(1, 0.75 * level)));
+        glow.addColorStop(0.35, rgba(LIGHTNING.color, Math.min(1, 0.22 * level)));
+        glow.addColorStop(1, rgba(LIGHTNING.color, Math.min(1, 0.04 * level)));
+        flashG.fillStyle = glow;
+        flashG.fillRect(0, 0, W, H);
+
+        // The bolt: a wide soft glow, its light round it, and a white core
+        if (strike.bolt) {
+            const s = strike.bolt.s;
+            const b = Math.min(1, level * 1.6);
+            flashG.lineCap = "round";
+            flashG.lineJoin = "round";
+            flashG.filter = "blur(" + (6 * s).toFixed(2) + "px)";
+            strokeLines(strike.bolt.lines, 9 * s, rgba(LIGHTNING.color, 0.5 * b));
+            flashG.filter = "blur(" + (1.5 * s).toFixed(2) + "px)";
+            strokeLines(strike.bolt.lines, 3.2 * s, rgba(lighter(LIGHTNING.color, 0.4), 0.8 * b));
+            flashG.filter = "none";
+            strokeLines(strike.bolt.lines, 1.3 * s, rgba([255, 255, 255], b));
+        }
+    }
+
+    return lit;
+}
+
+function drawWeather(t) {
+
+    const flash = LIGHTNING ? drawLightning(t) : 0;
+
+    if (RAIN) {
+        drawRain(t, flash);
+    }
+}
+
 // ---------------------------------------------------------------- random
 
 // ---------------------------------------------------------------- audio
@@ -6557,6 +7008,10 @@ window.frame = async function (ms) {
 
     if (living) {
         drawLiving(ms / 1000);
+    }
+
+    if (RAIN || LIGHTNING) {
+        drawWeather(ms / 1000);
     }
 
     // Intro card, then the layout fading in under it

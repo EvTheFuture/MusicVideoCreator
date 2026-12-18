@@ -197,6 +197,12 @@ HEAD = when([("wave_progress", "gt", 0), ("no_wave_head", "off", None)])
 # The vignette's look, where there is one
 VIGNETTE = when([("vignette", "gt", 0)])
 
+# The rain's and the lightning's look, where there is each
+RAIN = ("rain_speed", "rain_angle", "rain_length", "rain_size", "rain_opacity", "rain_color", "rain_splashes",
+        "rain_ground", "rain_layer")
+LIGHTNING = ("lightning_on", "lightning_strength", "lightning_bolts", "lightning_x", "lightning_spread",
+             "lightning_reach", "lightning_color", "lightning_layer")
+
 # The cover's pulse: with the glow unless turned off there, without it when
 # turned on (one switch shown, the one of the two that says it)
 PULSING = when([("glow", "on", None), ("no_pulse", "off", None)], [("glow", "off", None), ("pulse", "on", None)])
@@ -265,6 +271,17 @@ SHOWN = {
 
 for _dest in ("vignette_size", "vignette_soft", "vignette_round", "vignette_color", "vignette_layer"):
     SHOWN[_dest] = VIGNETTE
+
+for _dest in RAIN:
+    SHOWN[_dest] = when([("rain", "gt", 0)])
+
+SHOWN["rain_ground"] = when([("rain", "gt", 0), ("rain_splashes", "gt", 0)])
+
+for _dest in LIGHTNING:
+    SHOWN[_dest] = when([("lightning", "gt", 0)])
+
+for _dest in ("lightning_x", "lightning_spread", "lightning_reach"):
+    SHOWN[_dest] = when([("lightning", "gt", 0), ("lightning_bolts", "gt", 0)])
 
 # The picture's own lights lit up with the music: their settings with them,
 # which beats count where a drum is followed
@@ -479,6 +496,13 @@ GROUP_SETS = [
         ["living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow"],
         ["living_lights_cool", "living_lights_warm", "living_lights_sensitivity", "living_lights_fade",
          "living_lights_mask", "living_lights_add"]]),
+    ("Weather", None, [["rain", "rain_layer"],
+                       ["rain_speed", "rain_angle", "rain_length"],
+                       ["rain_size", "rain_opacity", "rain_color"],
+                       ["rain_splashes", "rain_ground"],
+                       ["lightning", "lightning_on", "lightning_layer"],
+                       ["lightning_strength", "lightning_bolts", "lightning_color"],
+                       ["lightning_x", "lightning_spread", "lightning_reach"]]),
     ("Title and lyrics", None, [["title", "artist", "avatar_mirror"],
                                 ["no_lyrics", "lyric_size", "font", "panel"],
                                 ["drum", "ahead", "fit_min", "keep_semicolons"],
@@ -630,6 +654,12 @@ LABELS = {
     "beats_keys_ease": "Between keyframes", "beats_fade": "Fades",
     "vignette": "Darkness at the corners", "vignette_size": "Reaches in", "vignette_soft": "Softness",
     "vignette_round": "Round", "vignette_color": "Colour", "vignette_layer": "Lies over",
+    "rain": "Rain", "rain_speed": "Speed", "rain_angle": "Wind lean", "rain_length": "Streak length",
+    "rain_size": "Thickness", "rain_opacity": "Visibility", "rain_color": "Colour", "rain_splashes": "Splashes",
+    "rain_ground": "Ground starts at", "rain_layer": "Falls",
+    "lightning": "Lightning, strikes a minute", "lightning_on": "Strikes", "lightning_strength": "Brightness",
+    "lightning_bolts": "With a bolt", "lightning_x": "Bolts at", "lightning_spread": "Spread across",
+    "lightning_reach": "Reach down", "lightning_color": "Colour", "lightning_layer": "Lies over",
     "beats_gravity_ground": "Gravity like the ground's",
     "beats_gravity_after_via": "Falling from the last pull point",
     "beats_no_boxes": "Use start and end boxes", "beats_from_box": "Start box", "beats_from_point": "Start box, most at",
@@ -735,6 +765,11 @@ RANGES["beats_pairs"] = (1, 4, 1)
 RANGES["beats_gravity_throw"] = (0, 3, 0.05)
 RANGES["beats_via_random"] = (0, 1, 0.05)
 RANGES.update({_dest: (0, 1, 0.05) for _dest in ("vignette", "vignette_size", "vignette_soft", "vignette_round")})
+RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain", "rain_opacity", "rain_splashes", "lightning_bolts",
+                                                 "lightning_x", "lightning_spread")})
+RANGES.update({_dest: (0.3, 3, 0.05) for _dest in ("rain_speed", "rain_length", "rain_size")})
+RANGES.update({"rain_angle": (-60, 60, 1), "rain_ground": (0.2, 0.98, 0.01), "lightning": (0, 30, 0.5),
+               "lightning_strength": (0, 2, 0.05), "lightning_reach": (0.1, 1, 0.05)})
 RANGES["beats_keys_loop_from"] = (0, 600, 0.01)
 RANGES["beats_life_distance"] = (0, 1, 0.05)
 RANGES["beats_gravity_spread"] = (0, 360, 5)
@@ -866,6 +901,11 @@ CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
                                    "all": "Everything"},
                 "beats_layer": {"behind": "Behind the cover", "front": "In front of the cover",
                                 "top": "Over everything"},
+                "rain_layer": {"behind": "Behind the cover", "front": "In front of the cover",
+                               "top": "Over everything"},
+                "lightning_layer": {"behind": "The background", "front": "The cover too",
+                                    "top": "Everything"},
+                "lightning_on": {"random": "At random", "beats": "On loud drum hits"},
                 "beats_fade": {"life": "All through its life", "end": "Only at its end"},
                 "beats_keys_ease": {"smooth": "Smooth, through them", "ease": "Easing into and out of each",
                                      "straight": "Straight"},
@@ -905,6 +945,8 @@ BLANK["spores_blur"] = "same"
 BLANK["wave_progress_blur"] = "same"
 BLANK["intro_saturation"] = "same"
 BLANK["intro_blur"] = "same"
+UNITS.update({"rain_speed": "x", "rain_length": "x", "rain_size": "x", "rain_angle": "\u00b0",
+              "lightning_strength": "x"})
 UNITS.update({"bars_shadow_blur": "px", "bars_shadow_x": "px", "bars_shadow_y": "px", "bars_mirror_length": "x",
               "bars_mirror_tilt": "\u00b0"})
 UNITS.update({"title_scale": "x", "artist_scale": "x", "lyrics_scale": "x", "lyrics_width": "x", "lyrics_x": "px",

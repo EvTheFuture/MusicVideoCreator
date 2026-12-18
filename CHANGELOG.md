@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.191 (2026-12-18)
+
+- Weather: `--rain` with drops at depths (near ones longer, faster, brighter and out of focus),
+  wind lean, splashes and ripples on the ground, and a layer behind the cover, in front of it or
+  over everything. `--lightning` strikes at random or on the loudest drum hits, each flashing the
+  sky in a few flickers, most with a branching bolt; the rain lights up with it. GUI group Weather.
+
 ## 0.9.190 (2026-12-18)
 
 - Boxes have a depth: `layer` background, cover (under the cover, over the spectrum and the beat
