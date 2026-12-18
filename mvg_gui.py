@@ -210,7 +210,8 @@ RAIN_SPLASH = ("rain_splash_size", "rain_splash_height", "rain_splash_drops", "r
 
 # The snow's look and where it settles, where there is snow
 SNOW_SETS = [["snow", "snow_layer"], ["snow_speed", "snow_size", "snow_opacity"],
-             ["snow_wind", "snow_sway", "snow_color"], ["snow_settle_on", "snow_build", "snow_mask"],
+             ["snow_wind", "snow_sway", "snow_color"], ["snow_wave_blur"],
+             ["snow_settle_on", "snow_build", "snow_mask"],
              ["snow_depth", "snow_cover", "snow_ground"]]
 LIGHTNING = ("lightning_on", "lightning_strength", "lightning_bolts", "lightning_x", "lightning_spread",
              "lightning_reach", "lightning_color", "lightning_layer")
@@ -300,6 +301,7 @@ for _set in SNOW_SETS:
         SHOWN[_dest] = when([("snow", "gt", 0)])
 
 SHOWN["snow_build"] = when([("snow", "gt", 0), ("snow_settle_on", "any", None)])
+SHOWN["snow_wave_blur"] = when([("snow", "gt", 0), ("spectrum", "has", "wave")])
 SHOWN["snow_depth"] = when([("snow", "gt", 0), ("snow_settle_on", "has", "cover")],
                            [("snow", "gt", 0), ("snow_settle_on", "has", "title")],
                            [("snow", "gt", 0), ("snow_settle_on", "has", "artist")])
@@ -728,7 +730,7 @@ LABELS = {
     "rain_on_mask": "How many on painted places",
     "snow": "How much", "snow_layer": "Falls", "snow_speed": "Speed", "snow_size": "Flake size",
     "snow_opacity": "Visibility", "snow_wind": "Wind", "snow_sway": "Sway", "snow_color": "Colour",
-    "snow_settle_on": "Settles on", "snow_build": "Builds up over", "snow_depth": "Depth on things",
+    "snow_settle_on": "Settles on", "snow_build": "Builds up over", "snow_wave_blur": "Blurred behind the wave", "snow_depth": "Depth on things",
     "snow_cover": "Covers in the end", "snow_ground": "Ground starts at",
     "rain_splash_size": "Splash size", "rain_splash_height": "Splash height", "rain_splash_drops": "Splash droplets",
     "rain_splash_brightness": "Splash brightness",
@@ -849,7 +851,7 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain_on_cover", "rain_on_title
                                                  "rain_on_mask")})
 RANGES.update({"snow": (0, 1, 0.05), "snow_speed": (0.3, 3, 0.05), "snow_size": (0.3, 3, 0.05),
                "snow_opacity": (0, 1, 0.05), "snow_wind": (-1, 1, 0.05), "snow_sway": (0, 3, 0.05),
-               "snow_build": (5, 600, 5), "snow_depth": (1, 60, 1), "snow_cover": (0, 1, 0.05),
+               "snow_build": (5, 600, 5), "snow_wave_blur": (0, 60, 1), "snow_depth": (1, 60, 1), "snow_cover": (0, 1, 0.05),
                "snow_ground": (0.2, 0.98, 0.01)})
 RANGES.update({"rain_splash_size": (0.3, 4, 0.05), "rain_splash_height": (0.3, 4, 0.05),
                "rain_splash_drops": (0.3, 3, 0.05), "rain_splash_brightness": (0, 3, 0.05), "rain_on_objects": (0, 1, 0.05), "rain_wave_blur": (0, 60, 1), "rain_angle": (-60, 60, 1), "rain_ground": (0.2, 0.98, 0.01), "lightning": (0, 30, 0.5),
@@ -1034,7 +1036,8 @@ BLANK["spores_blur"] = "same"
 BLANK["wave_progress_blur"] = "same"
 BLANK["intro_saturation"] = "same"
 BLANK["intro_blur"] = "same"
-UNITS.update({"snow_speed": "x", "snow_size": "x", "snow_sway": "x", "snow_build": "s", "snow_depth": "px"})
+UNITS.update({"snow_speed": "x", "snow_size": "x", "snow_sway": "x", "snow_build": "s", "snow_depth": "px",
+              "snow_wave_blur": "px"})
 UNITS.update({"rain_splash_size": "x", "rain_splash_height": "x", "rain_splash_drops": "x",
               "rain_splash_brightness": "x", "rain_wave_blur": "px", "rain_speed": "x", "rain_length": "x", "rain_size": "x", "rain_angle": "\u00b0",
               "lightning_strength": "x"})

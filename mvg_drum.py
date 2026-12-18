@@ -2417,6 +2417,7 @@ def weather_cfg(opts):
                 "on": opts.snow_settle_on, "build": max(5.0, min(600.0, opts.snow_build)),
                 "depth": max(1.0, min(60.0, opts.snow_depth)), "cover": max(0.0, min(1.0, opts.snow_cover)),
                 "ground": max(0.2, min(0.98, opts.snow_ground)),
+                "waveBlur": max(0.0, min(60.0, opts.snow_wave_blur)),
                 "mask": painted_bits(opts.snow_mask, "--snow-mask", opts) if "mask" in opts.snow_settle_on else None}
 
     return {"rain": rain, "lightning": lightning, "snow": snow} if rain or lightning or snow else None
@@ -3803,6 +3804,9 @@ def build_parser():
                    help="how much the flakes show, 0 - 1 (default 0.85)")
     p.add_argument("--snow-color", type=colour, default="#f4f8ff", metavar="COLOUR",
                    help="the snow's colour, #rrggbb or #rgb (default #f4f8ff, a cold white)")
+    p.add_argument("--snow-wave-blur", type=float, default=0.0, metavar="PX",
+                   help="with --spectrum wave: the flakes where the wave is out of focus, as behind its glass, "
+                        "blurred this much, px at 1080p: 0 (none, the default) - 60")
     p.add_argument("--snow-layer", choices=["behind", "front", "top"], default="front",
                    help="where the flakes fall: behind the cover; in front of it, under the title and the "
                         "lyrics (default); or over everything")

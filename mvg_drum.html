@@ -3371,8 +3371,18 @@ let rainSmall = null;
 
 function rainBehindWave(pts) {
 
+    rainSmall = behindWave(pts, RAIN.waveBlur, rainEl, rainG, rainSmall);
+}
+
+// What is drawn on a canvas (el, its context g) where the wave is, out of
+// focus as behind its glass: taken out and drawn again blurred by blurAt
+// px at 1080p, made small for it as the wave's glass is (glassSmall). pair:
+// the two small canvases it uses, kept from the last time (null at first);
+// they are given back
+function behindWave(pts, blurAt, el, g, pair) {
+
     const s = H / 1080;
-    const blur = RAIN.waveBlur * s;
+    const blur = blurAt * s;
     const top = Math.max(0, Math.floor(Math.min.apply(null, pts.map(function (p) {
         return p[1];
     })) - blur * 2));
@@ -3380,17 +3390,17 @@ function rainBehindWave(pts) {
     const small = glassSmall(blur);
 
     if (high <= 0) {
-        return;
+        return pair;
     }
 
-    if (!rainSmall) {
-        rainSmall = [document.createElement("canvas"), document.createElement("canvas")];
+    if (!pair) {
+        pair = [document.createElement("canvas"), document.createElement("canvas")];
     }
 
     const sw = Math.max(1, Math.ceil(W / small));
     const sh = Math.max(1, Math.ceil(high / small));
 
-    for (const c of rainSmall) {
+    for (const c of pair) {
 
         if (c.width !== sw || c.height !== sh) {
             c.width = sw;
@@ -3398,14 +3408,14 @@ function rainBehindWave(pts) {
         }
     }
 
-    let ctx = rainSmall[0].getContext("2d");
+    let ctx = pair[0].getContext("2d");
     ctx.clearRect(0, 0, sw, sh);
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(rainEl, 0, top, W, high, 0, 0, sw, sh);
-    ctx = rainSmall[1].getContext("2d");
+    ctx.drawImage(el, 0, top, W, high, 0, 0, sw, sh);
+    ctx = pair[1].getContext("2d");
     ctx.clearRect(0, 0, sw, sh);
     ctx.filter = "blur(" + (blur / small).toFixed(3) + "px)";
-    ctx.drawImage(rainSmall[0], 0, 0);
+    ctx.drawImage(pair[0], 0, 0);
     ctx.filter = "none";
 
     // In the wave's shape: its top, down to the frame's bottom
@@ -3420,12 +3430,14 @@ function rainBehindWave(pts) {
     shape.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
     shape.lineTo(W, H);
     shape.closePath();
-    rainG.save();
-    rainG.clip(shape);
-    rainG.clearRect(0, top, W, high);
-    rainG.imageSmoothingQuality = "high";
-    rainG.drawImage(rainSmall[1], 0, 0, sw, sh, 0, top, W, high);
-    rainG.restore();
+    g.save();
+    g.clip(shape);
+    g.clearRect(0, top, W, high);
+    g.imageSmoothingQuality = "high";
+    g.drawImage(pair[1], 0, 0, sw, sh, 0, top, W, high);
+    g.restore();
+
+    return pair;
 }
 
 // --rain-splash-on: drops splashing on what is in the frame too: the
@@ -4013,10 +4025,102 @@ const snowGroundG = snowGroundEl ? snowGroundEl.getContext("2d") : null;
 // The flakes: each at a depth (0 far, 1 near; far ones the most), falling
 // slowly, swaying from side to side and carried along by the wind. A near
 // one large, quicker on the frame and out of focus, a far one a small
-// faint dot. Drawn from soft round pictures made once for a few depths
-const SNOW_DEPTHS = 6;
+// faint speck. Each is a flake of its own shape: a loose clump of crystals
+// stuck together, uneven and lumpy, some with the six arms of a single
+// crystal showing; it turns as it falls and tumbles, so it is seen
+// narrower and wider. Drawn from pictures made once, a few shapes for each
+// of a few depths (the near ones blurred)
+const SNOW_DEPTHS = 4;
+const SNOW_SHAPES = 6;
 const snowSprites = [];
 const flakes = [];
+
+// One flake's picture, size px square, the flake as large as it can be in
+// it: at depth z (0 far, 1 near), from the numbers r gives
+function flakePicture(r, z, size) {
+
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const g = c.getContext("2d");
+    const mid = size / 2;
+    const reach = size * 0.36;
+    const blur = z > 0.55 ? (z - 0.55) * size * 0.09 : 0;
+    g.filter = blur > 0.3 ? "blur(" + blur.toFixed(2) + "px)" : "none";
+    g.fillStyle = rgba(SNOW.color, 1);
+    g.strokeStyle = rgba(SNOW.color, 1);
+    g.lineCap = "round";
+
+    // A crystal's six arms, each with a few side branches, in some
+    if (r() < 0.45) {
+        const turn = r() * Math.PI;
+        g.globalAlpha = 0.85;
+        g.lineWidth = Math.max(1, size * 0.035);
+
+        for (let arm = 0; arm < 6; arm++) {
+            const a = turn + arm * Math.PI / 3;
+            const dx = Math.cos(a);
+            const dy = Math.sin(a);
+            g.beginPath();
+            g.moveTo(mid, mid);
+            g.lineTo(mid + dx * reach, mid + dy * reach);
+
+            for (const along of [0.45, 0.7]) {
+                const bx = mid + dx * reach * along;
+                const by = mid + dy * reach * along;
+                const side = reach * (0.32 - 0.18 * along);
+
+                for (const sign of [-1, 1]) {
+                    const b = a + sign * Math.PI / 3;
+                    g.moveTo(bx, by);
+                    g.lineTo(bx + Math.cos(b) * side, by + Math.sin(b) * side);
+                }
+            }
+
+            g.stroke();
+        }
+
+        g.globalAlpha = 1;
+        g.beginPath();
+        g.arc(mid, mid, size * 0.06, 0, Math.PI * 2);
+        g.fill();
+    } else {
+
+        // A clump: lumps of different sizes round its middle, thicker in
+        // the middle, a few bits sticking out
+        const lumps = 5 + Math.floor(r() * 6);
+
+        for (let k = 0; k < lumps; k++) {
+            const a = r() * Math.PI * 2;
+            const out = reach * 0.55 * Math.sqrt(r());
+            const big = size * (0.07 + 0.1 * r());
+            const glow = g.createRadialGradient(mid + Math.cos(a) * out, mid + Math.sin(a) * out, 0,
+                                                mid + Math.cos(a) * out, mid + Math.sin(a) * out, big);
+            glow.addColorStop(0, rgba(SNOW.color, 0.95));
+            glow.addColorStop(0.6, rgba(SNOW.color, 0.7));
+            glow.addColorStop(1, rgba(SNOW.color, 0));
+            g.fillStyle = glow;
+            g.beginPath();
+            g.arc(mid + Math.cos(a) * out, mid + Math.sin(a) * out, big, 0, Math.PI * 2);
+            g.fill();
+        }
+
+        g.lineWidth = Math.max(1, size * 0.025);
+        g.globalAlpha = 0.7;
+
+        for (let k = 0; k < 3; k++) {
+            const a = r() * Math.PI * 2;
+            g.beginPath();
+            g.moveTo(mid + Math.cos(a) * reach * 0.3, mid + Math.sin(a) * reach * 0.3);
+            g.lineTo(mid + Math.cos(a) * reach * (0.7 + 0.3 * r()), mid + Math.sin(a) * reach * (0.7 + 0.3 * r()));
+            g.stroke();
+        }
+
+        g.globalAlpha = 1;
+    }
+
+    return c;
+}
 
 if (SNOW) {
     const s = H / 1080;
@@ -4025,28 +4129,26 @@ if (SNOW) {
 
     for (let k = 0; k < SNOW_DEPTHS; k++) {
         const z = (k + 0.5) / SNOW_DEPTHS;
-        const size = 32;
-        const c = document.createElement("canvas");
-        c.width = size;
-        c.height = size;
-        const g = c.getContext("2d");
-        const sharp = 0.55 - 0.45 * z;
-        const glow = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-        glow.addColorStop(0, rgba(SNOW.color, 1));
-        glow.addColorStop(sharp, rgba(SNOW.color, 0.9));
-        glow.addColorStop(1, rgba(SNOW.color, 0));
-        g.fillStyle = glow;
-        g.fillRect(0, 0, size, size);
-        snowSprites.push(c);
+        const shapes = [];
+
+        for (let n = 0; n < SNOW_SHAPES; n++) {
+            shapes.push(flakePicture(r, z, 48));
+        }
+
+        snowSprites.push(shapes);
     }
 
     for (let i = 0; i < count; i++) {
         const z = Math.pow(r(), 1.5);
         flakes.push({
+            shape: Math.floor(r() * SNOW_SHAPES),
+            angle: r() * Math.PI * 2,
+            spin: (r() - 0.5) * 2.4,
+            tumble: 0.3 + 1.2 * r(),
             sprite: Math.min(SNOW_DEPTHS - 1, Math.floor(z * SNOW_DEPTHS)),
             x: r(),
             y: r(),
-            big: (2 + 9 * z * z + 3 * z) * s * SNOW.size * (0.7 + 0.6 * r()),
+            big: (2.6 + 12 * z * z + 4 * z) * s * SNOW.size * (0.7 + 0.6 * r()),
             v: (35 + 150 * z) * s * SNOW.speed * (0.8 + 0.4 * r()),
             sway: (4 + 26 * z) * s * SNOW.sway * (0.5 + r()),
             turn: 0.15 + 0.5 * r(),
@@ -4069,9 +4171,17 @@ function drawFlakes(t, lift) {
         let x = f.x * across + wind * f.v * 0.9 * t + f.sway * Math.sin(f.turn * Math.PI * 2 * t + f.phase);
         x = ((x % across) + across) % across - margin;
         snowG.globalAlpha = Math.min(1, f.a * SNOW.opacity * lift);
-        snowG.drawImage(snowSprites[f.sprite], x - f.big, y - f.big, f.big * 2, f.big * 2);
+
+        // (turned, and seen narrower as it tumbles)
+        const a = f.angle + f.spin * t;
+        const narrow = 0.45 + 0.55 * Math.abs(Math.cos(f.tumble * t + f.phase));
+        const cos = Math.cos(a);
+        const sin = Math.sin(a);
+        snowG.setTransform(cos * narrow, sin * narrow, -sin, cos, x, y);
+        snowG.drawImage(snowSprites[f.sprite][f.shape], -f.big, -f.big, f.big * 2, f.big * 2);
     }
 
+    snowG.setTransform(1, 0, 0, 1, 0, 0);
     snowG.globalAlpha = 1;
 }
 
@@ -4107,10 +4217,88 @@ function snowGrown(t) {
     return g * (2 - g);
 }
 
-// What lies on the things: on each top a cap, its height from the noise
-// along it, round at its ends and no higher than its top is wide lets it
-// be; on the round picture a crescent over its top. Shaded a little darker
-// where it sits, as snow in its own shade. As much as its thing shows
+// The outline of a text's top: for each column of the frame across it, how
+// high its letters' ink reaches there, from the letters drawn as the page
+// has them (each at its place, in its font and size) on a canvas of their
+// own. So snow lies on the curve of an o, in the dip of an m and on the
+// bar of a T, and not on a letter's box. null where nothing is
+function inkOutline(el, owner) {
+
+    if (!el || el.offsetParent === null) {
+        return null;
+    }
+
+    const at = el.getBoundingClientRect();
+    const left = Math.floor(at.left) - 4;
+    const top = Math.floor(at.top) - 4;
+    const wide = Math.ceil(at.width) + 8;
+    const high = Math.ceil(at.height) + 8;
+
+    if (wide < 2 || high < 2) {
+        return null;
+    }
+
+    const c = document.createElement("canvas");
+    c.width = wide;
+    c.height = high;
+    const g = c.getContext("2d");
+    const style = getComputedStyle(el);
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    g.fillStyle = "#fff";
+
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+        const text = node.textContent;
+
+        for (let i = 0; i < text.length; i++) {
+
+            if (/\s/.test(text[i])) {
+                continue;
+            }
+
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const box = range.getClientRects()[0];
+
+            if (!box || box.width < 1) {
+                continue;
+            }
+
+            // (as large as it is shown, a title made smaller to fit too)
+            g.font = style.fontStyle + " " + style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+            const m = g.measureText(text[i]);
+            const tall = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+            const k = tall ? box.height / tall : 1;
+            g.font = style.fontStyle + " " + style.fontWeight + " " + (parseFloat(style.fontSize) * k) + "px "
+                + style.fontFamily;
+            g.fillText(text[i], box.left - left, box.top - top + m.fontBoundingBoxAscent * k);
+        }
+    }
+
+    const ink = g.getImageData(0, 0, wide, high).data;
+    const tops = new Float32Array(wide).fill(-1);
+
+    for (let x = 0; x < wide; x++) {
+
+        for (let y = 0; y < high; y++) {
+
+            if (ink[(y * wide + x) * 4 + 3] > 110) {
+                tops[x] = top + y;
+                break;
+            }
+        }
+    }
+
+    return { left: left, tops: tops, owner: owner };
+}
+
+// What lies on the things: on the letters snow along their outline, deep
+// where they are flat and none where they are steep (it slides off), held
+// together a little across; on the cover's top edge a bank from side to
+// side, round where it ends at its corners; on the round picture a
+// crescent over its top. Its height from a noise along it, so it lies
+// unevenly. Shaded a little darker where it sits, as snow in its own shade.
+// As much as its thing shows
 let snowTops = null;
 
 function drawCaps(t) {
@@ -4120,8 +4308,27 @@ function drawCaps(t) {
 
         for (const place of ["cover", "title", "artist"]) {
 
-            if (SNOW.on.includes(place)) {
-                thingTops(place, snowTops);
+            if (!SNOW.on.includes(place)) {
+                continue;
+            }
+
+            if (place === "cover") {
+                thingTops("cover", snowTops);
+            } else {
+                const text = place === "title" ? inkOutline(titleEl, titleEl)
+                    : inkOutline(document.getElementById("artistName"), artistEl);
+
+                if (text) {
+                    snowTops.push({ outline: text, owner: text.owner });
+                }
+
+                if (place === "artist") {
+                    const faces = [];
+                    thingTops("artist", faces);
+                    snowTops.push(...faces.filter(function (one) {
+                        return one.round;
+                    }));
+                }
             }
         }
     }
@@ -4153,6 +4360,11 @@ function drawCaps(t) {
         snowLayG.globalAlpha = Math.min(1, 0.96 * show);
         const path = new Path2D();
 
+        if (top.outline) {
+            drawOutlineSnow(top.outline, deep, n, shade);
+            continue;
+        }
+
         if (top.round) {
             const [cx, cy, r] = top.round;
             const steps = 24;
@@ -4178,21 +4390,26 @@ function drawCaps(t) {
 
             path.closePath();
         } else {
-            const wide = top.x1 - top.x0;
+
+            // (the cover's top from corner to corner, a little over each)
+            const x0 = top.flat ? coverX - 1.5 * s : top.x0;
+            const x1 = top.flat ? coverX + coverW + 1.5 * s : top.x1;
+            const wide = x1 - x0;
+            const round = top.flat ? Math.max(4 * s, deep * 0.9) / wide : 0.5;
             const most = top.flat ? deep : Math.min(deep, wide * 0.55);
-            const steps = Math.max(4, Math.min(40, Math.round(wide / (3 * s))));
-            path.moveTo(top.x0, top.y + 1.2 * s);
+            const steps = Math.max(4, Math.min(160, Math.round(wide / (3 * s))));
+            path.moveTo(x0, top.y + 1.2 * s);
 
             for (let k = 0; k <= steps; k++) {
                 const u = k / steps;
-                const x = top.x0 + wide * u;
-                const end = top.flat ? Math.min(1, u / 0.04, (1 - u) / 0.04) : Math.sin(Math.PI * u);
-                const h = most * Math.pow(Math.max(0, end), top.flat ? 0.6 : 0.5)
+                const x = x0 + wide * u;
+                const end = top.flat ? Math.min(1, u / round, (1 - u) / round) : Math.sin(Math.PI * u);
+                const h = most * Math.sqrt(Math.max(0, end))
                     * (0.7 + 0.45 * noiseAt(x / (14 * s), n * 3.7) + 0.15 * noiseAt(x / (4 * s), n * 3.7 + 9));
                 path.lineTo(x, top.y - h + 0.6 * s);
             }
 
-            path.lineTo(top.x1, top.y + 1.2 * s);
+            path.lineTo(x1, top.y + 1.2 * s);
             path.closePath();
         }
 
@@ -4208,6 +4425,101 @@ function drawCaps(t) {
     snowLayG.globalAlpha = 1;
 }
 
+// Snow along a text's outline (inkOutline) as deep as deep, n its number
+// for the noise: on each column as deep as the noise says, less where the
+// ink is steep there and none where it is steeper than snow can hold on,
+// then evened out a little with its neighbours; drawn where there is some,
+// from the outline up, a little into the ink so no gap shows
+function drawOutlineSnow(line, deep, n, shade) {
+
+    const s = H / 1080;
+    const tops = line.tops;
+    const wide = tops.length;
+    const want = new Float32Array(wide);
+
+    for (let x = 0; x < wide; x++) {
+
+        if (tops[x] < 0) {
+            continue;
+        }
+
+        const a = tops[Math.max(0, x - 2)];
+        const b = tops[Math.min(wide - 1, x + 2)];
+
+        // (an edge, where the ink stops beside it: as steep as can be)
+        const steep = a < 0 || b < 0 ? 9 : Math.abs(b - a) / 4;
+        const hold = Math.pow(Math.max(0, 1 - steep / 1.1), 1.4);
+        const gx = line.left + x;
+        want[x] = deep * hold * (0.72 + 0.4 * noiseAt(gx / (12 * s), n * 5.1) + 0.12 * noiseAt(gx / (3.5 * s), n * 5.1 + 7));
+    }
+
+    // (held together a little: the mean of a few columns either side,
+    // where there is ink)
+    const reach = Math.max(1, Math.round(2 * s));
+    const lie = new Float32Array(wide);
+
+    for (let x = 0; x < wide; x++) {
+
+        if (tops[x] < 0) {
+            continue;
+        }
+
+        let sum = 0;
+        let count = 0;
+
+        for (let d = -reach; d <= reach; d++) {
+            const at = x + d;
+
+            if (at >= 0 && at < wide && tops[at] >= 0) {
+                sum += want[at];
+                count++;
+            }
+        }
+
+        lie[x] = count ? sum / count : 0;
+    }
+
+    let x = 0;
+
+    while (x < wide) {
+
+        if (lie[x] < 0.35 * s) {
+            x++;
+            continue;
+        }
+
+        let end = x;
+
+        while (end + 1 < wide && lie[end + 1] >= 0.35 * s) {
+            end++;
+        }
+
+        const path = new Path2D();
+        let high = Infinity;
+        let low = -Infinity;
+        path.moveTo(line.left + x, tops[x] + 0.8 * s);
+
+        for (let k = x; k <= end; k++) {
+            path.lineTo(line.left + k + 0.5, tops[k] - lie[k] + 0.4 * s);
+            high = Math.min(high, tops[k] - lie[k]);
+            low = Math.max(low, tops[k]);
+        }
+
+        for (let k = end; k >= x; k--) {
+            path.lineTo(line.left + k + 0.5, tops[k] + 0.9 * s);
+        }
+
+        path.closePath();
+        const grad = snowLayG.createLinearGradient(0, high, 0, low + s);
+        grad.addColorStop(0, rgba(SNOW.color, 1));
+        grad.addColorStop(0.7, rgba(SNOW.color, 1));
+        grad.addColorStop(1, rgba(shade, 1));
+        snowLayG.fillStyle = grad;
+        snowLayG.fill(path);
+        x = end + 1;
+    }
+}
+
 // What lies on the ground (from --snow-ground down) and on the painted
 // places: patches where the noise is under how much has settled, so it
 // covers more and more and the patches grow together, up to --snow-cover
@@ -4215,19 +4527,28 @@ function drawCaps(t) {
 // as the ground further away is seen. Worked out on a small grid and drawn
 // large, which makes the patches' edges soft
 let snowSmall = null;
+let snowGroundAt = -1;
 const snowMask = SNOW ? paintedSampler(SNOW.mask) : null;
 
 function drawGround(t) {
 
-    const cover = SNOW.cover * snowGrown(t);
+    // (worked out again only when a little more has settled: it grows
+    // slowly, and the grid is fine)
+    const cover = Math.round(SNOW.cover * snowGrown(t) * 500) / 500;
+
+    if (cover === snowGroundAt) {
+        return;
+    }
+
+    snowGroundAt = cover;
     snowGroundG.clearRect(0, 0, W, H);
 
     if (cover < 0.005) {
         return;
     }
 
-    const cols = Math.ceil(W / 6);
-    const rows = Math.ceil(H / 6);
+    const cols = Math.ceil(W / 3);
+    const rows = Math.ceil(H / 3);
 
     if (!snowSmall) {
         snowSmall = [document.createElement("canvas"), document.createElement("canvas")];
@@ -4263,7 +4584,7 @@ function drawGround(t) {
             if (fy >= ground) {
                 const near = (fy - ground) / Math.max(0.02, 1 - ground);
                 big = 0.35 + 0.65 * near;
-                here = Math.min(1, near * 8);
+                here = Math.min(1, near * 20);
             }
 
             if (snowMask) {
@@ -4287,11 +4608,11 @@ function drawGround(t) {
 
             // (from none to full over a little of the noise: soft edges;
             // a little greyer in places, as it lies unevenly)
-            const a = Math.max(0, Math.min(1, (under - n) / 0.07 + 0.5)) * here;
+            const a = Math.max(0, Math.min(1, (under - n) / 0.035 + 0.5)) * here;
 
             if (a > 0.004) {
                 const i = (y * cols + x) * 4;
-                const lit = 0.86 + 0.14 * noiseAt(sx * 1.7 + 50, sy * 1.7);
+                const lit = 0.84 + 0.1 * noiseAt(sx * 1.7 + 50, sy * 1.7) + 0.06 * noiseAt(sx * 9 + 3, sy * 9 + 1);
                 img.data[i] = Math.round(c[0] * lit);
                 img.data[i + 1] = Math.round(c[1] * lit);
                 img.data[i + 2] = Math.round(c[2] * (0.5 + 0.5 * lit));
@@ -4305,16 +4626,23 @@ function drawGround(t) {
     g.putImageData(img, 0, 0);
     const soft = snowSmall[1].getContext("2d");
     soft.clearRect(0, 0, cols, rows);
-    soft.filter = "blur(1.3px)";
+    soft.filter = "blur(0.8px)";
     soft.drawImage(snowSmall[0], 0, 0);
     soft.filter = "none";
     snowGroundG.imageSmoothingQuality = "high";
     snowGroundG.drawImage(snowSmall[1], 0, 0, W, H);
 }
 
+let snowSmallWave = null;
+
 function drawSnow(t, flash) {
 
     drawFlakes(t, 1 + 1.2 * flash);
+
+    // (the flakes where the wave is out of focus, as behind its glass)
+    if (hasWave && SNOW.waveBlur > 0) {
+        snowSmallWave = behindWave(waveTopNow(), SNOW.waveBlur, snowEl, snowG, snowSmallWave);
+    }
 
     if (SNOW.on.some(function (place) { return place === "cover" || place === "title" || place === "artist"; })) {
         drawCaps(t);
