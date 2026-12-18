@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.188, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.189, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -171,7 +171,7 @@ always the current one.
   The words, the by-line, the creator's picture and (in "Cover beside") the cover are dragged on
   the large thumbnail itself, as the video's things are in the preview: a frame shows over the one
   pointed at, and a double click puts it back. Moving one leaves the others where they are.
-  The square at a frame's corner sizes the thing around its middle: the words (30 % to 200 % of
+  The square at a frame's corner sizes the thing (as in the preview: from the top left corner, with Ctrl about its middle): the words (30 % to 200 % of
   the largest that fits, on the lines they have), the by-line's text, the creator's picture and
   the cover. A larger creator's picture takes more room from the words, as its Size always did.
 - The bars under the cover are dragged and sized in the preview like the large spectrum.
@@ -185,6 +185,10 @@ always the current one.
   While the panel is open the thing stays chosen: its frame and corner square stay shown and it
   lies over the others, which no longer light up under the pointer, so it can be sized at its
   corner where other things are in the way. A click on another thing chooses that one instead.
+- Sizing by the corner square, in the preview and on the thumbnail: only the corner pulled moves,
+  the top left corner stays where it is. With Ctrl (Cmd on a Mac) held the thing grows and
+  shrinks about its middle instead. With Shift held it keeps its shape (the spectrum, the bars,
+  the lyrics' drum, a box, the fog's ends; the rest keep it always). Both can be held together.
 - Snapping: what is dragged in the preview or on the thumbnail lines up with what else is there.
   When its left edge, middle or right edge comes within a few pixels of the left edge, middle or
   right edge of another thing, or of the picture itself, it goes there, and so up and down with
@@ -192,7 +196,7 @@ always the current one.
   right edge. A line shows where things line up, through all of them, with a mark on each and
   what met what in words ("Left edge to left edge of the title"). It holds for moving, for
   sizing by the corner square, and for the beat lights' boxes and their edges. "Snap" under the
-  preview turns it off; Shift held while dragging leaves it out for that once. Dragging the
+  preview turns it off; Alt held while dragging leaves it out for that once. Dragging the
   title takes the by-line with it, frame and all; the by-line's own frame moves it alone.
 - Loop: with "Loop" beside the player's clock on, playing starts over when it comes to the end
   of the song, and goes on until it is paused: for watching the live video or the lights while
@@ -338,7 +342,7 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--vignette N`, `--vignette-size`, `--vignette-soft`, `--vignette-round`, `--vignette-color`, `--vignette-layer` | the frame darker (or of `--vignette-color`) towards its edges: how dark at the corners, 0 (none, the default) - 1; how far in it reaches, 0 - 1 (where it is half as dark, default 0.5, halfway from the corners to the middle); how gradually it comes in, 0 a sharp edge - 1 (default 0.7); its shape, 0 an oval of the frame's shape (default) - 1 a circle; and what it lies over: `background` only the background picture, `picture` (default) all but the title, the lyrics and the time, `all` everything. Drawn once, it costs a frame nothing. In the GUI: Vignette |
 | `--boxes JSON` | boxes of colour over the picture, as many as wanted, each anywhere and as large as wanted, darkening (or colouring) what is behind them, for text to read on. A JSON list of objects; each key left out takes its default: `follow` frame (default) or title; `layer` back (over the background, under all else; default) or front (over the cover and the spectrum, under the title and the lyrics); `x`, `y`, `w`, `h`, px at 1080p (default 760, 340, 400, 220), or for one with the title how far it is moved from the title and the by-line and times what they need (0, 0, 1, 1); `dark` 0 - 1 (0.6); `color` #rrggbb (black); `soft`, how its edge ends, 0 a plate - 1 a cloud (0.4); `round`, its corners, px at 1080p (24); `fade`, the sides it fades out to, a list of top, bottom, left, right; `fade_length` 0.1 - 1 (0.5), how far in a fade reaches; `fade_lengths`, a side's own, like `{"top": 0.2, "left": 0.8}` (the others `fade_length`). In the GUI each side ticked under Fades to has its own fade length. Example: `--boxes '[{"x": 60, "y": 700, "w": 900, "h": 300, "fade": ["top"]}, {"follow": "title", "w": 1.3}]'`. In the GUI: the Boxes row under the preview adds, chooses, changes and removes them, and each is dragged and sized in the preview |
 | `--title-shade N`, `--title-shade-soft`, `--title-shade-width`, `--title-shade-height`, `--title-shade-x`, `--title-shade-y`, `--title-shade-fade`, `--title-shade-fade-length` | the way a dark area behind the title was said before there were boxes: one box that follows the title, kept for commands that have them. Settings kept in the GUI with them become such a box |
-| `--title-scale`, `--artist-scale` | 1, 1 | the title's and the by-line's text sizes, 0.3 - 3 times what `--lyric-size` gives them (a long title is still made smaller to fit its row). In the GUI each has a square at its corner in the preview to size it by; the text grows from its left end, which stays where it is |
+| `--title-scale`, `--artist-scale` | 1, 1 | the title's and the by-line's text sizes, 0.3 - 3 times what `--lyric-size` gives them (a long title is still made smaller to fit its row). In the GUI each has a square at its corner in the preview to size it by; the top left corner stays where it is (with Ctrl the middle) |
 | `--title-x`, `--title-y` | move the title and the by-line under it right and down, px at 1080p (less than 0: left and up), such as to line the title up with the cover's top; what is under them keeps its place (default 0) |
 | `--avatar-mirror` | the creator's picture beside the name (and on the title card) mirrored, facing the other way; the thumbnail has its own |
 | `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's or video's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle or where the next say |
@@ -782,7 +786,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--vinyl-rpm` | 33.3 | how fast the record turns |
 | `--cover-right`, `--cover-down` | 0, 0 | the cover moved from its place at the left, in parts of the frame's width and height (negative: left, up). What is drawn around it (the bars, the ring, the glow) goes with it; the title and the lyrics stay. In the GUI the cover is dragged in the preview |
 | `--artist-x`, `--artist-y` | 0, 0 | the by-line moved for itself, px at 1080p, besides what `--title-x` and `--title-y` move it with the title. In the GUI the title (with the by-line) and the by-line are dragged in the preview; a double click puts a thing back |
-| `--lyrics-x`, `--lyrics-y`, `--lyrics-scale`, `--lyrics-width` | the lyrics' drum moved from its place under the title, px at 1080p (default 0); its text size, 0.3 - 3 times `--lyric-size` (default 1), the drum as much higher; and its width, 0.3 - 3 times its room (default 1), lines wider shrinking to fit. The title stays put when the drum grows. In the GUI the drum is dragged in the preview, and the square at its corner sets width (sideways) and text size (up and down) each for itself, its top left corner held |
+| `--lyrics-x`, `--lyrics-y`, `--lyrics-scale`, `--lyrics-width` | the lyrics' drum moved from its place under the title, px at 1080p (default 0); its text size, 0.3 - 3 times `--lyric-size` (default 1), the drum as much higher; and its width, 0.3 - 3 times its room (default 1), lines wider shrinking to fit. The title stays put when the drum grows. In the GUI the drum is dragged in the preview, and the square at its corner sets width (sideways) and text size (up and down) each for itself, its top left corner held (with Ctrl its middle, with Shift both alike) |
 | `--viz-style`, `--viz-bar` | mirror, 0.62 | the large spectrum (`--panel visualizer`): its bars mirrored above and below a middle line, or `up` from its lower edge; how much of its room a bar fills, 0.1 - 1. How many bars it has is `--bands` |
 | `--bars-shadow N`, `--bars-shadow-blur PX`, `--bars-shadow-x PX`, `--bars-shadow-y PX` | 0, 8, 0, 4 | a shadow under each band of the bars: how dark, 0 none - 1 black; how soft; how far right and down it falls, px at 1080p |
 | `--bars-mirror N`, `--bars-mirror-length`, `--bars-mirror-fade`, `--bars-mirror-tilt` | the faint mirror image of the bars under them: how strong, 0 none - 1 (default 0.12); how long, 0.05 - 1.5 times each bar's height (default 0.3; the bars' picture grows down to hold a long one); how it fades away down its length, 0 even (default) - 1 to nothing; and leaning, -70 - 70 degrees, more than 0 to the right (default 0). In the GUI under Bars |

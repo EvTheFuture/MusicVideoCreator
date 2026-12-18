@@ -3314,7 +3314,7 @@ dialog p {
                 <div id="pictureTools">
                 <div class="barRow">
                     <span class="barName">On the picture</span>
-                    <label id="snapLabel" title="What is dragged in the preview lines up with the other things and the picture: its edges and middle go to edges and middles that are near, any of them to any, and a line shows what met what. Shift held while dragging: not for this once"><input type="checkbox" id="snapOn" checked> Snap</label>
+                    <label id="snapLabel" title="What is dragged in the preview lines up with the other things and the picture: its edges and middle go to edges and middles that are near, any of them to any, and a line shows what met what. Alt held while dragging: not for this once"><input type="checkbox" id="snapOn" checked> Snap</label>
                     <label id="starsLabel" hidden title="Draws a ring over the preview at the place the stars come from, to drag anywhere on the picture (a double click puts it back at the cover's middle). Only the drawing: the stars come from there whether it is shown or not"><input type="checkbox" id="starsOn" checked> Show the stars' point</label>
                     <label id="boxesLabel" hidden title="Draws the beat lights' start and end boxes over the preview, to move and size there. Only the drawing: the lights keep to the boxes whether they are shown or not, in the preview and in the video"><input type="checkbox" id="boxesOn" checked> Show the boxes</label>
                     <label id="fogLabel" hidden title="Draws the fog's path over the preview, the background's and the cover's: where it starts and ends, each a ring as large as the fog is there, and its bend, to drag and size on the picture. Only the drawing: the fog goes that way whether it is shown or not"><input type="checkbox" id="fogOn" checked> Show the fog's path</label>
@@ -3515,7 +3515,7 @@ dialog p {
                         <img id="posterPhone" alt="The thumbnail at the size of a phone's feed">
                         <span class="dim">As small as in a phone's feed: still readable?</span>
                         <label><input type="checkbox" id="posterBadge" checked> Show YouTube's length badge</label>
-                        <label title="What is dragged on the thumbnail lines up with the other things and the picture: edges and middles go to edges and middles that are near, and a line shows what met what. Shift held while dragging: not for this once"><input type="checkbox" id="snapOnPoster" checked> Snap when dragging</label>
+                        <label title="What is dragged on the thumbnail lines up with the other things and the picture: edges and middles go to edges and middles that are near, and a line shows what met what. Alt held while dragging: not for this once"><input type="checkbox" id="snapOnPoster" checked> Snap when dragging</label>
                         <button class="btn" type="button" id="posterPickTop" title="Drag a frame over the picture: the part of it the thumbnail shows">Choose the part shown</button>
                     </div>
                 </div>
@@ -5380,20 +5380,23 @@ function posterDrag(ev) {
     let guides = [];
 
     if (held.sizing) {
-        // By how far the pointer is from the thing's middle, against where
-        // the square was; no further than its size can go
+        // By how far the pointer is from the point that stays (the top
+        // left corner, with Ctrl the middle), against where the square
+        // was; no further than its size can go
         const box = $("posterBig").getBoundingClientRect();
         const mover = POSTER_MOVERS[held.part];
-        const cx = held.from[0] + held.from[2] / 2;
-        const cy = held.from[1] + held.from[3] / 2;
-        const far = Math.hypot(ev.clientX - box.left - cx, ev.clientY - box.top - cy);
+        const f = sizeFixed(ev);
+        const px = held.from[0] + held.from[2] * f;
+        const py = held.from[1] + held.from[3] * f;
+        const far = Math.hypot(ev.clientX - box.left - px, ev.clientY - box.top - py);
         const within = function (times) {
             return Math.max(mover.least / held.size, Math.min(mover.most / held.size, times));
         };
-        held.times = within(far / Math.hypot(held.from[2] / 2, held.from[3] / 2));
+        held.fixed = f;
+        held.times = within(far / Math.max(8, Math.hypot(held.from[2] * (1 - f), held.from[3] * (1 - f))));
 
         if (targets) {
-            const snapped = snapTimes(held.from, held.times, targets, ["x", "y"]);
+            const snapped = snapTimes(held.from, held.times, targets, ["x", "y"], [f, f]);
 
             if (within(snapped.times) === snapped.times) {
                 held.times = snapped.times;
@@ -5401,7 +5404,7 @@ function posterDrag(ev) {
             }
         }
 
-        held.now = [cx - held.from[2] * held.times / 2, cy - held.from[3] * held.times / 2,
+        held.now = [px - held.from[2] * held.times * f, py - held.from[3] * held.times * f,
                     held.from[2] * held.times, held.from[3] * held.times];
     } else {
         held.now = [held.from[0] + ev.clientX - held.x, held.from[1] + ev.clientY - held.y, held.from[2], held.from[3]];
@@ -5443,13 +5446,14 @@ function posterDrop() {
     let dy = held.now[1] - held.from[1];
 
     if (held.sizing) {
-        // Its new size, and the move that keeps its middle where it is:
-        // by itself it grows from the point it is lined up by
+        // Its new size, and the move that keeps the point that stays where
+        // it is: by itself it grows from the point it is lined up by
         const size = Math.round(held.size * held.times / mover.step) * mover.step;
         const grown = size / held.size - 1;
+        const f = held.fixed === undefined ? 0.5 : held.fixed;
         values[mover.size] = Math.round(size * 1000) / 1000;
-        dx = (held.anchor[0] - 0.5) * held.from[2] * grown;
-        dy = (held.anchor[1] - 0.5) * held.from[3] * grown;
+        dx = (held.anchor[0] - f) * held.from[2] * grown;
+        dy = (held.anchor[1] - f) * held.from[3] * grown;
     }
 
     values[mover.x] = Math.round(Math.max(-1280, Math.min(1280, (Number(S.poster[mover.x]) || 0) + dx * per)));
@@ -10771,13 +10775,22 @@ $("liveOn").addEventListener("change", function () {
 // of them, with a mark on each and what met what in words.
 // A thing is given as its name and box (left, top, width, height, px in
 // its picture); a place without a size, as the stars' point, has its
-// middle only (point). Snap under the picture turns it off, as does Shift
-// held while dragging
+// middle only (point). Snap under the picture turns it off, as does Alt
+// held while dragging (Shift keeps a thing's shape while it is sized)
 const SNAP_REACH = 7;
 
 function snapWanted(ev) {
 
-    return $("snapOn").checked && !ev.shiftKey;
+    return $("snapOn").checked && !ev.altKey;
+}
+
+// The point of a thing that stays where it is while its corner square is
+// pulled: its top left corner, so only the corner pulled goes; with Ctrl
+// (Cmd on a Mac) its middle, so it grows and shrinks all round. As parts
+// of its width and height
+function sizeFixed(ev) {
+
+    return ev.ctrlKey || ev.metaKey ? 0.5 : 0;
 }
 
 // The lines a box can line up by, across (x) and up and down (y)
@@ -10878,34 +10891,45 @@ function snapEdge(at, name, axis, targets, box) {
     return hit ? { at: hit.theirs.at, guide: snapGuide(axis, hit, box, targets) } : null;
 }
 
-// A box being sized around its middle (from: as it was, times: how many
-// times that across and down): the times at which one of its edges lines
-// up, on the axes given, and the lines for it
-function snapTimes(from, times, targets, axes) {
+// A box being sized (from: as it was, times: how many times that across
+// and down) about a point that stays (fixed: as parts of its width and
+// height, its middle unless said): the times at which one of its edges
+// lines up, on the axes given, and the lines for it
+function snapTimes(from, times, targets, axes, fixed) {
 
-    const cx = from[0] + from[2] / 2;
-    const cy = from[1] + from[3] / 2;
+    const f = fixed || [0.5, 0.5];
+    const px = from[0] + from[2] * f[0];
+    const py = from[1] + from[3] * f[1];
     let best = null;
 
     for (const axis of axes) {
-        const mid = axis === "x" ? cx : cy;
-        const half = (axis === "x" ? from[2] : from[3]) / 2;
+        const x = axis === "x";
+        const stay = x ? px : py;
+        const size = x ? from[2] : from[3];
+        const part = x ? f[0] : f[1];
 
-        if (half <= 0) {
+        if (size <= 0) {
             continue;
         }
+
+        // (each edge that moves, by how much of the growth it takes: the
+        // far one all of it from a corner, either half from the middle)
+        const edges = [[1 - part, x ? "right edge" : "bottom"], [-part, x ? "left edge" : "top"]].filter(function (e) {
+            return e[0] !== 0;
+        });
 
         for (const target of targets) {
 
             for (const theirs of snapLinesOf(target.box, target.point)[axis]) {
-                const t = Math.abs(theirs.at - mid) / half;
-                const off = Math.abs(t - times) * half;
 
-                if (t > 0 && off <= SNAP_REACH && (!best || off < best.off)) {
-                    const name = axis === "x" ? (theirs.at < mid ? "left edge" : "right edge")
-                        : (theirs.at < mid ? "top" : "bottom");
-                    best = { off: off, times: t, axis: axis,
-                             hit: { mine: { name: name }, theirs: theirs, target: target } };
+                for (const edge of edges) {
+                    const t = (theirs.at - stay) / (edge[0] * size);
+                    const off = Math.abs(t - times) * Math.abs(edge[0]) * size;
+
+                    if (t > 0 && off <= SNAP_REACH && (!best || off < best.off)) {
+                        best = { off: off, times: t, axis: axis,
+                                 hit: { mine: { name: edge[1] }, theirs: theirs, target: target } };
+                    }
                 }
             }
         }
@@ -10915,7 +10939,7 @@ function snapTimes(from, times, targets, axes) {
         return { times: times, guides: [] };
     }
 
-    const box = [cx - from[2] * best.times / 2, cy - from[3] * best.times / 2, from[2] * best.times,
+    const box = [px - from[2] * best.times * f[0], py - from[3] * best.times * f[1], from[2] * best.times,
                  from[3] * best.times];
 
     return { times: best.times, guides: [snapGuide(best.axis, best.hit, box, targets)] };
@@ -11513,64 +11537,93 @@ function gripDrag(ev) {
         : null;
     let guides = [];
 
-    if (held.sizing && held.sizes) {
-        // Wider and higher each for itself, by how far the pointer is from
-        // the thing's middle across and up and down against where it took
-        // hold: the middle stays
-        const box = $("monitor").getBoundingClientRect();
-        const mover = MOVERS[held.part];
+    // Sized: about the point that stays (the top left corner, with Ctrl
+    // the middle), by how far the pointer is from it against how far the
+    // place it took hold of was
+    const f = sizeFixed(ev);
+    const box = $("monitor").getBoundingClientRect();
+    const px = held.from[0] + held.from[2] * f;
+    const py = held.from[1] + held.from[3] * f;
+    const gx = held.grab[0] + held.from[2] * (0.5 - f);
+    const gy = held.grab[1] + held.from[3] * (0.5 - f);
 
-        // (one that grows from its top left corner, as the lyrics' drum
-        // does, by how far the pointer is from that corner)
-        const cx = mover.corner ? held.from[0] : held.from[0] + held.from[2] / 2;
-        const cy = mover.corner ? held.from[1] : held.from[1] + held.from[3] / 2;
+    if (held.sizing && held.sizes) {
+        // Wider and higher each for itself; with Shift both alike, so it
+        // keeps its shape
+        const mover = MOVERS[held.part];
+        const keep = ev.shiftKey;
+        const least = function (was) {
+            return (mover.least || 0.2) / was;
+        };
+        const most = function (was) {
+            return (mover.most || 3) / was;
+        };
         const within = function (times, was) {
-            return Math.max((mover.least || 0.2) / was, Math.min((mover.most || 3) / was, times));
+            return Math.max(least(was), Math.min(most(was), times));
         };
 
-        // (a way the pointer took hold next to the middle of says nothing:
-        // that way stays as it is)
+        // (one times for both ways: within what either way can be)
+        const withinBoth = function (times) {
+            return Math.max(least(held.sizes[0]), least(held.sizes[1]),
+                            Math.min(most(held.sizes[0]), most(held.sizes[1]), times));
+        };
+
+        // (a way the pointer took hold next to the point that stays says
+        // nothing: that way stays as it is)
         const far = function (now, took) {
             return Math.abs(took) < 8 ? 1 : Math.abs(now) / Math.abs(took);
         };
-        let across = far(ev.clientX - box.left - cx, held.grab[0] + (mover.corner ? held.from[2] / 2 : 0));
-        let down = far(ev.clientY - box.top - cy, held.grab[1] + (mover.corner ? held.from[3] / 2 : 0));
+        let across = far(ev.clientX - box.left - px, gx);
+        let down = far(ev.clientY - box.top - py, gy);
 
-        // A shape kept: one size for both ways while they are within a
-        // tenth of each other
-        if (MOVERS[held.part].shape && Math.abs(across - down) < 0.1 * Math.max(across, down)) {
+        if (keep) {
+            // (by the way the pointer went further)
+            across = down = Math.abs(Math.log(across)) >= Math.abs(Math.log(down)) ? across : down;
+        } else if (mover.shape && Math.abs(across - down) < 0.1 * Math.max(across, down)) {
+            // A shape kept by itself: one size for both ways while they are
+            // within a tenth of each other
             across = down = (across + down) / 2;
         }
 
-        held.across = within(across, held.sizes[0]);
-        held.down = within(down, held.sizes[1]);
+        if (keep) {
+            held.across = held.down = withinBoth(across);
 
-        if (targets) {
-            const across = snapTimes(held.from, held.across, targets, ["x"]);
-            const down = snapTimes(held.from, held.down, targets, ["y"]);
-            held.across = within(across.times, held.sizes[0]);
-            held.down = within(down.times, held.sizes[1]);
-            guides = (held.across === across.times ? across.guides : [])
-                .concat(held.down === down.times ? down.guides : []);
+            if (targets) {
+                const snapped = snapTimes(held.from, held.across, targets, ["x", "y"], [f, f]);
+
+                if (withinBoth(snapped.times) === snapped.times) {
+                    held.across = held.down = snapped.times;
+                    guides = snapped.guides;
+                }
+            }
+        } else {
+            held.across = within(across, held.sizes[0]);
+            held.down = within(down, held.sizes[1]);
+
+            if (targets) {
+                const across = snapTimes(held.from, held.across, targets, ["x"], [f, f]);
+                const down = snapTimes(held.from, held.down, targets, ["y"], [f, f]);
+                held.across = within(across.times, held.sizes[0]);
+                held.down = within(down.times, held.sizes[1]);
+                guides = (held.across === across.times ? across.guides : [])
+                    .concat(held.down === down.times ? down.guides : []);
+            }
         }
 
-        held.now = mover.corner ? [cx, cy, held.from[2] * held.across, held.from[3] * held.down]
-            : [cx - held.from[2] * held.across / 2, cy - held.from[3] * held.down / 2,
-               held.from[2] * held.across, held.from[3] * held.down];
+        const wide = held.from[2] * held.across;
+        const high = held.from[3] * held.down;
+        held.now = [px - wide * f, py - high * f, wide, high];
     } else if (held.sizing) {
-        // By how far the pointer is from the thing's middle, against where
-        // it took hold: the middle stays where it is
-        const box = $("monitor").getBoundingClientRect();
-        const cx = held.from[0] + held.from[2] / 2;
-        const cy = held.from[1] + held.from[3] / 2;
-        const far = Math.hypot(ev.clientX - box.left - cx, ev.clientY - box.top - cy);
+        // One size for both ways: a round thing stays round, a text keeps
+        // its shape
+        const far = Math.hypot(ev.clientX - box.left - px, ev.clientY - box.top - py);
         const within = function (times) {
             return Math.max(0.3 / held.size, Math.min(3 / held.size, times));
         };
-        held.times = within(far / Math.max(8, Math.hypot(held.grab[0], held.grab[1])));
+        held.times = within(far / Math.max(8, Math.hypot(gx, gy)));
 
         if (targets) {
-            const snapped = snapTimes(held.from, held.times, targets, ["x", "y"]);
+            const snapped = snapTimes(held.from, held.times, targets, ["x", "y"], [f, f]);
 
             if (within(snapped.times) === snapped.times) {
                 held.times = snapped.times;
@@ -11578,11 +11631,9 @@ function gripDrag(ev) {
             }
         }
 
-        // (both ways alike: a round thing stays round, a text keeps its
-        // shape, grown from its left end where it is one)
         const wide = held.from[2] * held.times;
         const high = held.from[3] * held.times;
-        held.now = [MOVERS[held.part].left ? held.from[0] : cx - wide / 2, cy - high / 2, wide, high];
+        held.now = [px - wide * f, py - high * f, wide, high];
     } else {
         held.now = [held.from[0] + ev.clientX - held.x, held.from[1] + ev.clientY - held.y, held.from[2], held.from[3]];
 
@@ -11632,13 +11683,13 @@ function gripDrop(ev) {
     const w = $("monitor").clientWidth;
     const h = $("monitor").clientHeight;
 
-    // (a text sized grows from its left end, the rows it is in keeping
-    // their middle: moved by where the frame's left went, to stay there)
-    // (one that grows from its top left corner is moved by that corner)
+    // How far the place it is set by went: a text sized grows from its
+    // left end, the rows it is in keeping their middle; the lyrics' drum
+    // from its top left corner; the rest about their middle
     const dx = held.sizing && (mover.left || mover.corner) ? held.now[0] - held.from[0]
         : held.now[0] + held.now[2] / 2 - held.from[0] - held.from[2] / 2;
     const dy = held.sizing && mover.corner ? held.now[1] - held.from[1]
-        : held.sizing && mover.left ? 0 : held.now[1] + held.now[3] / 2 - held.from[1] - held.from[3] / 2;
+        : held.now[1] + held.now[3] / 2 - held.from[1] - held.from[3] / 2;
     const values = {};
 
     // A box: its own place and size in the boxes' list

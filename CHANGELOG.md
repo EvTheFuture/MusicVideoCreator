@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.189 (2026-12-18)
+
+- Sizing by the corner square, in the preview and on the thumbnail, moves only the corner pulled:
+  the top left corner stays. Ctrl (Cmd) held sizes about the middle as before, Shift held keeps the
+  shape of things sized in width and height each for itself. Snapping while sizing lines up the
+  edges that move.
+- Snapping is left out for one drag with Alt held, no longer Shift.
+
 ## 0.9.188 (2026-12-18)
 
 - A thing clicked in the preview stays chosen while its settings panel is open: its frame and
