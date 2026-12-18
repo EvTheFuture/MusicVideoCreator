@@ -4070,6 +4070,17 @@ def build_parser():
                         "besides what --title-x moves it with the title (default 0)")
     p.add_argument("--artist-y", type=float, default=0.0, metavar="PX",
                    help="move the by-line down for itself, px at 1080p (default 0)")
+    p.add_argument("--lyrics-x", type=float, default=0.0, metavar="PX",
+                   help="move the lyrics' drum to the right, px at 1080p, besides what --title-x moves the "
+                        "title with; less than 0 moves it left (default 0)")
+    p.add_argument("--lyrics-y", type=float, default=0.0, metavar="PX",
+                   help="move the lyrics' drum down, px at 1080p; less than 0 moves it up (default 0)")
+    p.add_argument("--lyrics-scale", type=float, default=1.0, metavar="TIMES",
+                   help="the lyrics' text size on the drum, 0.3 - 3 times --lyric-size (default 1); the drum is "
+                        "as much higher. Lines still shrink to fit its width")
+    p.add_argument("--lyrics-width", type=float, default=1.0, metavar="TIMES",
+                   help="the drum's width, 0.3 - 3 times the room it has under the title (default 1), from its "
+                        "left; lines wider shrink to fit it")
     p.add_argument("--size", default="1920x1080")
     p.add_argument("--fps", type=int, default=30)
     p.add_argument("--lyric-size", type=int, default=0,
@@ -4800,6 +4811,8 @@ def main(argv=None):
                      "layer": opts.vignette_layer} if opts.vignette > 0 else None,
         "titleScale": max(0.3, min(3.0, opts.title_scale)), "artistScale": max(0.3, min(3.0, opts.artist_scale)),
         "titleX": max(-2000.0, min(2000.0, opts.title_x)), "titleY": max(-2000.0, min(2000.0, opts.title_y)),
+        "lyricsX": max(-2000.0, min(2000.0, opts.lyrics_x)), "lyricsY": max(-2000.0, min(2000.0, opts.lyrics_y)),
+        "lyricsScale": max(0.3, min(3.0, opts.lyrics_scale)), "lyricsWidth": max(0.3, min(3.0, opts.lyrics_width)),
         "artistX": max(-2000.0, min(2000.0, opts.artist_x)), "artistY": max(-2000.0, min(2000.0, opts.artist_y)),
         "coverRight": max(-2.0, min(2.0, opts.cover_right)), "coverDown": max(-2.0, min(2.0, opts.cover_down)),
         "coverShadow": {"darkness": max(0.0, min(1.0, opts.cover_shadow)),

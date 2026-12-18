@@ -2905,8 +2905,23 @@ if (CFG.panel !== "drum") {
     }
 }
 
-const roll = makeCylRoll(document.getElementById("roll"));
-cylLayout(roll, { size: CFG.lyricSize, drum: CFG.drum });
+// --lyrics-x, -y, -scale and -width: the drum moved from its place under
+// the title (at 1080p, grown with the frame; where it is drawn only, so what
+// is under it keeps its place), its text larger or smaller and the drum
+// with it, and wider or narrower from its left
+const rollEl = document.getElementById("roll");
+
+if (CFG.lyricsX || CFG.lyricsY) {
+    rollEl.style.left = (CFG.lyricsX * H / 1080).toFixed(1) + "px";
+    rollEl.style.top = (CFG.lyricsY * H / 1080).toFixed(1) + "px";
+}
+
+if (CFG.lyricsWidth !== 1) {
+    rollEl.style.width = (CFG.lyricsWidth * 100).toFixed(2) + "%";
+}
+
+const roll = makeCylRoll(rollEl);
+cylLayout(roll, { size: Math.round(CFG.lyricSize * CFG.lyricsScale), drum: CFG.drum });
 roll.steps = cylSteps(CFG.rows, cylEnds(CFG.rows, CFG.bpm), CFG.bpm);
 roll.ahead = CFG.ahead;
 
@@ -6994,7 +7009,14 @@ window.lightsLayout = function () {
         }
     });
 
-    out.scales = { title: CFG.titleScale, artist: CFG.artistScale };
+    // The lyrics' drum, where it turns: as large as its room, its text size
+    // as set
+    if (CFG.panel === "drum" && rollEl.getBoundingClientRect().height > 0) {
+        const r = rollEl.getBoundingClientRect();
+        out.parts.lyrics = [r.left / W, r.top / H, r.width / W, r.height / H];
+    }
+
+    out.scales = { title: CFG.titleScale, artist: CFG.artistScale, lyrics: CFG.lyricsScale };
 
     // How long a round of the light boxes' keyframes takes, as worked out
     // here (one round of the video, for --beats-keys-loop video)

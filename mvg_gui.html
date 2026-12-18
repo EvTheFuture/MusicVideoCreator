@@ -3219,6 +3219,7 @@ dialog p {
                 <div class="moveGrip" data-part="cover" hidden title="Drag the cover to move it; what is drawn around it goes with it. A double click puts it back"></div>
                 <div class="moveGrip point" data-part="stars" hidden title="Where the stars come from: drag it to move the place. A double click puts it back at the cover's middle"><span class="pointName">Stars</span></div>
                 <div id="darkGrips"></div>
+                <div class="moveGrip" data-part="lyrics" hidden title="Drag the lyrics' drum to move it; the square at its corner sizes its text, the drum with it (its width is Lyrics width). A double click puts it back under the title"><span class="grip"></span></div>
                 <div class="moveGrip" data-part="title" hidden title="Drag the title to move it, the by-line with it; the square at its corner sizes its text. A double click puts it back"><span class="grip"></span></div>
                 <div class="moveGrip" data-part="artist" hidden title="Drag the by-line to move it for itself; the square at its corner sizes its text. A double click puts it back under the title"><span class="grip"></span></div>
                 <div class="moveGrip round" data-part="vinyl" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
@@ -10957,6 +10958,7 @@ const MOVERS = {
     stars: { x: "stars_x", y: "stars_y", per: "part" },
     title: { x: "title_x", y: "title_y", per: "px", size: "title_scale", left: true },
     artist: { x: "artist_x", y: "artist_y", per: "px", size: "artist_scale", left: true },
+    lyrics: { x: "lyrics_x", y: "lyrics_y", per: "px", size: "lyrics_scale", left: true },
     vinyl: { x: "vinyl_x", y: "vinyl_y", per: "part", size: "vinyl_size" },
     viz: { x: "viz_x", y: "viz_y", per: "part", wide: "viz_width", high: "viz_height" },
     bars: { x: "bars_x", y: "bars_y", per: "px", wide: "bars_width", high: "bars_height" },
@@ -10972,6 +10974,7 @@ const MOVERS = {
 };
 const GRIP = { held: null, wait: {} };
 const MOVER_NAMES = { cover: "the cover", stars: "the stars' point", title: "the title", artist: "the by-line",
+                     lyrics: "the lyrics",
 
                      vinyl: "the record", viz: "the spectrum", bars: "the bars", fogFrom: "the fog's start", fogTo: "the fog's end",
                      fogBend: "the fog's bend", fogCoverFrom: "the cover fog's start",

@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.186 (2026-12-18)
+
+- The lyrics' drum can be moved and sized: `--lyrics-x`, `--lyrics-y`, `--lyrics-scale` (its text,
+  the drum with it) and `--lyrics-width`. In the GUI it is dragged in the preview and sized by
+  the square at its corner like the title, and a click brings up its settings.
+
 ## 0.9.185 (2026-12-18)
 
 - GUI: the preview's arrows take pull points that speed the lights up into account: falling

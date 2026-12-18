@@ -429,7 +429,8 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
 # within a part is named with both, a slash between. (The time stamps'
 # places are not among them: those are only set by their numbers)
 PLACED = {
-    "Placement": ("cover_right", "cover_down", "title_x", "title_y", "artist_x", "artist_y", "vinyl_size", "vinyl_x",
+    "Placement": ("cover_right", "cover_down", "title_x", "title_y", "artist_x", "artist_y", "lyrics_x", "lyrics_y",
+                  "lyrics_scale", "lyrics_width", "vinyl_size", "vinyl_x",
                   "vinyl_y", "viz_width", "viz_height", "viz_x", "viz_y", "bars_width", "bars_height", "bars_x", "bars_y",
                   "title_scale",
                   "artist_scale"),
@@ -483,7 +484,8 @@ GROUP_SETS = [
                                 ["drum", "ahead", "fit_min", "keep_semicolons"],
                                 ["lyrics_offset", "bpm"],
                                 ["title_scale", "artist_scale"],
-                                ["title_x", "title_y"], ["artist_x", "artist_y"]]),
+                                ["title_x", "title_y"], ["artist_x", "artist_y"],
+                                ["lyrics_scale", "lyrics_width"], ["lyrics_x", "lyrics_y"]]),
     ("Record", panel_is("vinyl"), [["vinyl_rpm", "vinyl_warp"], ["vinyl_size", "vinyl_x", "vinyl_y"]]),
     ("Large spectrum", panel_is("visualizer"), [["viz_style", "viz_bar"],
                                                ["viz_color_1", "viz_color_2", "viz_opacity"],
@@ -582,7 +584,8 @@ RANGES = {
     "vinyl_x": (-1, 1, 0.001), "vinyl_y": (-1, 1, 0.001), "notes_travel": (2, 20, 0.5), "notes_sensitivity": (0, 1, 0.05),
     "notes_wave": (0, 1, 0.05), "words_every": (2, 20, 0.5), "notes_opacity": (0, 1, 0.05), "notes_pop": (0, 1, 0.05), "notes_early": (0, 5, 0.1),
     "title_scale": (0.3, 3, 0.01),
-    "artist_scale": (0.3, 3, 0.01),
+    "artist_scale": (0.3, 3, 0.01), "lyrics_scale": (0.3, 3, 0.01), "lyrics_width": (0.3, 3, 0.01),
+    "lyrics_x": (-1920, 1920, 1), "lyrics_y": (-1080, 1080, 1),
     "title_x": (-1920, 1920, 1), "title_y": (-1080, 1080, 1), "artist_x": (-1920, 1920, 1),
     "artist_y": (-1080, 1080, 1), "cover_right": (-1, 1, 0.001), "cover_down": (-1, 1, 0.001),
     "beats_chance_1": (0, 1, 0.05), "beats_chance_2": (0, 1, 0.05),
@@ -607,7 +610,8 @@ LABELS = {
     "viz_x": "Moved right", "viz_y": "Moved down", "viz_bar": "Bar's width", "viz_color_1": "Colour, low end",
     "viz_color_2": "Colour, high end", "viz_opacity": "Opacity", "vinyl_size": "Record size",
     "vinyl_x": "Record moved right", "vinyl_y": "Record moved down", "notes_sensitivity": "Notes sensitivity", "notes_travel": "Notes take", "notes_wave": "Staff waves",
-    "title_scale": "Title size", "artist_scale": "By-line size",
+    "title_scale": "Title size", "artist_scale": "By-line size", "lyrics_scale": "Lyrics size",
+    "lyrics_width": "Lyrics width", "lyrics_x": "Lyrics, right", "lyrics_y": "Lyrics, down",
     "title_x": "Title, to the right", "title_y": "Title, down", "artist_x": "By-line, to the right",
     "artist_y": "By-line, down", "cover_right": "Cover moved right", "cover_down": "Cover moved down", "no_lyrics": "Lyrics",
     "notes_opacity": "Notes opacity", "notes_pop": "Notes come out", "notes_early": "Notes come early",
@@ -903,7 +907,8 @@ BLANK["intro_saturation"] = "same"
 BLANK["intro_blur"] = "same"
 UNITS.update({"bars_shadow_blur": "px", "bars_shadow_x": "px", "bars_shadow_y": "px", "bars_mirror_length": "x",
               "bars_mirror_tilt": "\u00b0"})
-UNITS.update({"title_scale": "x", "artist_scale": "x"})
+UNITS.update({"title_scale": "x", "artist_scale": "x", "lyrics_scale": "x", "lyrics_width": "x", "lyrics_x": "px",
+              "lyrics_y": "px"})
 BLANK["intro_darken"] = "same"
 UNITS["intro_blur"] = "px"
 BLANK["intro_vibrance"] = "same"
