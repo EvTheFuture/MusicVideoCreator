@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.200 (2026-12-18)
+
+- How strong the rain's splashes are: `--rain-splash-size`, `--rain-splash-height` (how high and far
+  the droplets fly, and so how long a splash lasts), `--rain-splash-drops` and
+  `--rain-splash-brightness`, for every splash.
+- How many splash on each thing on its own: `--rain-on-cover`, `-title`, `-artist`, `-wave`, `-mask`,
+  each `--rain-on-objects` unless set. Splashes on things and painted places more and larger than
+  in 0.9.199, which were hard to see.
+- The wave is one of `--rain-splash-on`'s things (`wave`, `--rain-on-wave`); `--rain-wave-splashes`
+  still works and the GUI turns a kept one into these.
+
 ## 0.9.199 (2026-12-18)
 
 - Rain splashing on things: `--rain-splash-on` cover (its top edge), title and artist (the tops of

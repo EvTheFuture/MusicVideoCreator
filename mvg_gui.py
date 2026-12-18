@@ -117,7 +117,7 @@ VIDEOS = mvg_drum.VIDEO_TYPES
 
 # Options the page handles in its own places (the song, its files, the
 # render's range and name) or that make no sense in it
-HIDDEN = {"analyse", "beats_spread", "beats_leave_out", "beats_boxes", "layout", "live", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
+HIDDEN = {"analyse", "beats_spread", "rain_wave_splashes", "beats_leave_out", "beats_boxes", "layout", "live", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
@@ -147,7 +147,7 @@ HIDDEN.update(TITLE_SHADE)
 # Options that take one or several of their choices, comma separated
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
          "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh", "spores", "fog"],
-         "rain_splash_on": ["cover", "title", "artist", "mask"],
+         "rain_splash_on": ["cover", "title", "artist", "wave", "mask"],
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "spores_on": ["background", "cover"], "fog_on": ["background", "cover"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
@@ -202,8 +202,10 @@ VIGNETTE = when([("vignette", "gt", 0)])
 # The rain's and the lightning's look, where there is each
 RAIN = ("rain_speed", "rain_angle", "rain_length", "rain_size", "rain_opacity", "rain_color", "rain_splashes",
         "rain_ground", "rain_layer")
-RAIN_WAVE = ("rain_wave_blur", "rain_wave_splashes")
-RAIN_ON = ("rain_splash_on", "rain_on_objects", "rain_splash_mask")
+RAIN_WAVE = ("rain_wave_blur",)
+RAIN_ON = ("rain_splash_on", "rain_on_objects", "rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave",
+           "rain_on_mask", "rain_splash_mask")
+RAIN_SPLASH = ("rain_splash_size", "rain_splash_height", "rain_splash_drops", "rain_splash_brightness")
 LIGHTNING = ("lightning_on", "lightning_strength", "lightning_bolts", "lightning_x", "lightning_spread",
              "lightning_reach", "lightning_color", "lightning_layer")
 
@@ -285,7 +287,15 @@ for _dest in RAIN_WAVE:
     SHOWN[_dest] = when([("rain", "gt", 0), ("spectrum", "has", "wave")])
 
 SHOWN["rain_splash_on"] = when([("rain", "gt", 0)])
+
+for _dest in RAIN_SPLASH:
+    SHOWN[_dest] = when([("rain", "gt", 0), ("rain_splashes", "gt", 0)], [("rain", "gt", 0), ("rain_splash_on", "any", None)])
 SHOWN["rain_on_objects"] = when([("rain", "gt", 0), ("rain_splash_on", "any", None)])
+
+for _place in ("cover", "title", "artist", "mask"):
+    SHOWN["rain_on_" + _place] = when([("rain", "gt", 0), ("rain_splash_on", "has", _place)])
+
+SHOWN["rain_on_wave"] = when([("rain", "gt", 0), ("rain_splash_on", "has", "wave"), ("spectrum", "has", "wave")])
 SHOWN["rain_splash_mask"] = when([("rain", "gt", 0), ("rain_splash_on", "has", "mask")])
 
 for _dest in LIGHTNING:
@@ -445,7 +455,7 @@ PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores
                                            "spores_life", "spores_rise", "spores_drift", "spores_push",
                                            "spores_blur")})
 PARTS["bokeh_speed"] = "Bokeh"
-PARTS.update({_dest: "Rain" for _dest in ("rain",) + RAIN + RAIN_WAVE + RAIN_ON})
+PARTS.update({_dest: "Rain" for _dest in ("rain",) + RAIN + RAIN_WAVE + RAIN_ON + RAIN_SPLASH})
 PARTS.update({_dest: "Lightning" for _dest in ("lightning",) + LIGHTNING})
 PARTS.update({_dest: "Stars" for _dest in (
     "stars_speed", "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
@@ -528,8 +538,10 @@ GROUP_SETS = [
                        ["rain_speed", "rain_angle", "rain_length"],
                        ["rain_size", "rain_opacity", "rain_color"],
                        ["rain_splashes", "rain_ground"],
-                       ["rain_wave_blur", "rain_wave_splashes"],
+                       ["rain_wave_blur"],
                        ["rain_splash_on", "rain_on_objects", "rain_splash_mask"],
+                       ["rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave", "rain_on_mask"],
+                       ["rain_splash_size", "rain_splash_height", "rain_splash_drops", "rain_splash_brightness"],
                        ["lightning", "lightning_on", "lightning_layer"],
                        ["lightning_strength", "lightning_bolts", "lightning_color"],
                        ["lightning_x", "lightning_spread", "lightning_reach"]]),
@@ -687,8 +699,13 @@ LABELS = {
     "rain": "How much", "rain_speed": "Speed", "rain_angle": "Wind lean", "rain_length": "Streak length",
     "rain_size": "Thickness", "rain_opacity": "Visibility", "rain_color": "Colour", "rain_splashes": "Splashes",
     "rain_ground": "Ground starts at", "rain_layer": "Falls",
-    "rain_wave_blur": "Blurred behind the wave", "rain_wave_splashes": "Splashes on the wave",
+    "rain_wave_blur": "Blurred behind the wave",
     "rain_splash_on": "Splashes on", "rain_on_objects": "How many on them",
+    "rain_on_cover": "How many on the cover", "rain_on_title": "How many on the title",
+    "rain_on_artist": "How many on the by-line", "rain_on_wave": "How many on the wave",
+    "rain_on_mask": "How many on painted places",
+    "rain_splash_size": "Splash size", "rain_splash_height": "Splash height", "rain_splash_drops": "Splash droplets",
+    "rain_splash_brightness": "Splash brightness",
     "lightning": "Strikes a minute", "lightning_on": "When", "lightning_strength": "Brightness",
     "lightning_bolts": "With a bolt", "lightning_x": "Bolts at", "lightning_spread": "Spread across",
     "lightning_reach": "Reach down", "lightning_color": "Colour", "lightning_layer": "Lies over",
@@ -802,7 +819,10 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("vignette", "vignette_size", "v
 RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain", "rain_opacity", "rain_splashes", "lightning_bolts",
                                                  "lightning_x", "lightning_spread")})
 RANGES.update({_dest: (0.3, 3, 0.05) for _dest in ("rain_speed", "rain_length", "rain_size")})
-RANGES.update({"rain_on_objects": (0, 1, 0.05), "rain_wave_blur": (0, 60, 1), "rain_wave_splashes": (0, 1, 0.05), "rain_angle": (-60, 60, 1), "rain_ground": (0.2, 0.98, 0.01), "lightning": (0, 30, 0.5),
+RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave",
+                                                 "rain_on_mask")})
+RANGES.update({"rain_splash_size": (0.3, 4, 0.05), "rain_splash_height": (0.3, 4, 0.05),
+               "rain_splash_drops": (0.3, 3, 0.05), "rain_splash_brightness": (0, 3, 0.05), "rain_on_objects": (0, 1, 0.05), "rain_wave_blur": (0, 60, 1), "rain_angle": (-60, 60, 1), "rain_ground": (0.2, 0.98, 0.01), "lightning": (0, 30, 0.5),
                "lightning_strength": (0, 2, 0.05), "lightning_reach": (0.1, 1, 0.05)})
 RANGES["beats_keys_loop_from"] = (0, 600, 0.01)
 RANGES["beats_life_distance"] = (0, 1, 0.05)
@@ -930,7 +950,7 @@ def make_schema():
 # Choices shown by a name of their own where the option's word says too
 # little to someone who has not read its help
 CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
-                "rain_splash_on": {"cover": "cover", "title": "title", "artist": "by-line",
+                "rain_splash_on": {"cover": "cover", "title": "title", "artist": "by-line", "wave": "wave",
                                    "mask": "painted places"},
                 "pulse_on": {"bass": "Bass", "kicks": "Kick drum"},
                 "vignette_layer": {"background": "The background only", "picture": "All but the text",
@@ -981,7 +1001,8 @@ BLANK["spores_blur"] = "same"
 BLANK["wave_progress_blur"] = "same"
 BLANK["intro_saturation"] = "same"
 BLANK["intro_blur"] = "same"
-UNITS.update({"rain_wave_blur": "px", "rain_speed": "x", "rain_length": "x", "rain_size": "x", "rain_angle": "\u00b0",
+UNITS.update({"rain_splash_size": "x", "rain_splash_height": "x", "rain_splash_drops": "x",
+              "rain_splash_brightness": "x", "rain_wave_blur": "px", "rain_speed": "x", "rain_length": "x", "rain_size": "x", "rain_angle": "\u00b0",
               "lightning_strength": "x"})
 UNITS.update({"bars_shadow_blur": "px", "bars_shadow_x": "px", "bars_shadow_y": "px", "bars_mirror_length": "x",
               "bars_mirror_tilt": "\u00b0"})
@@ -991,6 +1012,8 @@ BLANK["intro_darken"] = "same"
 UNITS["intro_blur"] = "px"
 BLANK["intro_vibrance"] = "same"
 BLANK["fog_lights_reach"] = "same"
+BLANK.update({_dest: "same" for _dest in ("rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave",
+                                          "rain_on_mask")})
 
 # The cover's fog: as the background's, each left open the background's
 for _set in FOG_LOOK:
@@ -1176,6 +1199,16 @@ def clean_settings(settings, preset=False):
         spread = max(0.0, min(1.0, settings["beats_spread"]))
         settings.setdefault("beats_random_x", round(288 * spread))
         settings.setdefault("beats_random_y", round(466 * spread))
+
+    # Splashes on the wave, a setting of its own before the wave was one of
+    # the things the rain splashes on: it becomes that
+    wave = settings.pop("rain_wave_splashes", None)
+
+    if isinstance(wave, (int, float)) and not isinstance(wave, bool) and wave > 0:
+        on = settings.get("rain_splash_on")
+        on = [kind for kind in on if isinstance(kind, str)] if isinstance(on, list) else []
+        settings["rain_splash_on"] = on + ([] if "wave" in on else ["wave"])
+        settings.setdefault("rain_on_wave", round(max(0.0, min(1.0, wave)), 3))
 
     # Speed, the one for all the moving backgrounds together: each has its
     # own now. Kept settings with it become those, each as fast as it was

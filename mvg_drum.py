@@ -2296,8 +2296,8 @@ def rain_mask(opts):
 
 
 def splash_places(text):
-    """--rain-splash-on: none, or one or several of cover, title, artist
-    and mask, comma separated."""
+    """--rain-splash-on: none, or one or several of cover, title, artist,
+    wave and mask, comma separated."""
 
     kinds = []
 
@@ -2307,7 +2307,7 @@ def splash_places(text):
             continue
 
         if part not in SPLASH_PLACES:
-            raise argparse.ArgumentTypeError("%r: use none, or cover, title, artist, mask, several like "
+            raise argparse.ArgumentTypeError("%r: use none, or cover, title, artist, wave, mask, several like "
                                              "cover,title" % part)
 
         kinds.append(part)
@@ -2315,7 +2315,7 @@ def splash_places(text):
     return [kind for kind in SPLASH_PLACES if kind in kinds]
 
 
-SPLASH_PLACES = ("cover", "title", "artist", "mask")
+SPLASH_PLACES = ("cover", "title", "artist", "wave", "mask")
 
 
 def light_added(opts):
@@ -2341,6 +2341,18 @@ def weather_cfg(opts):
     lightning = None
 
     if opts.rain > 0:
+
+        # (the wave splashed on as one of the things, or as it was said
+        # before it was one: --rain-wave-splashes)
+        on = list(opts.rain_splash_on)
+        much = {place: max(0.0, min(1.0, opts.rain_on_objects if getattr(opts, "rain_on_" + place) is None
+                                    else getattr(opts, "rain_on_" + place)))
+                for place in SPLASH_PLACES}
+
+        if "wave" not in on and opts.rain_wave_splashes > 0:
+            on.append("wave")
+            much["wave"] = max(0.0, min(1.0, opts.rain_wave_splashes))
+
         rain = {"amount": min(1.0, opts.rain), "speed": max(0.3, min(3.0, opts.rain_speed)),
                 "angle": max(-60.0, min(60.0, opts.rain_angle)), "length": max(0.3, min(3.0, opts.rain_length)),
                 "size": max(0.3, min(3.0, opts.rain_size)), "opacity": max(0.0, min(1.0, opts.rain_opacity)),
@@ -2348,8 +2360,11 @@ def weather_cfg(opts):
                 "splashes": max(0.0, min(1.0, opts.rain_splashes)),
                 "ground": max(0.2, min(0.98, opts.rain_ground)), "layer": opts.rain_layer,
                 "waveBlur": max(0.0, min(60.0, opts.rain_wave_blur)),
-                "waveSplashes": max(0.0, min(1.0, opts.rain_wave_splashes)),
-                "on": opts.rain_splash_on, "onAmount": max(0.0, min(1.0, opts.rain_on_objects)),
+                "waveSplashes": much["wave"] if "wave" in on else 0.0, "on": on, "onAmount": much,
+                "splashSize": max(0.3, min(4.0, opts.rain_splash_size)),
+                "splashHeight": max(0.3, min(4.0, opts.rain_splash_height)),
+                "splashDrops": max(0.3, min(3.0, opts.rain_splash_drops)),
+                "splashBright": max(0.0, min(3.0, opts.rain_splash_brightness)),
                 "mask": rain_mask(opts) if "mask" in opts.rain_splash_on else None}
 
     if opts.lightning > 0:
@@ -3675,16 +3690,38 @@ def build_parser():
     p.add_argument("--rain-wave-blur", type=float, default=0.0, metavar="PX",
                    help="with --spectrum wave: the rain where the wave is out of focus, as behind its glass, "
                         "blurred this much, px at 1080p: 0 (none, the default) - 60")
-    p.add_argument("--rain-wave-splashes", type=float, default=0.0, metavar="PART",
-                   help="with --spectrum wave: drops splashing on the wave's top edge, wherever it is, how many: "
-                        "0 (none, the default) - 1")
+    # Said so before the wave was one of --rain-splash-on's things
+    p.add_argument("--rain-wave-splashes", type=float, default=0.0, help=argparse.SUPPRESS)
+    p.add_argument("--rain-splash-size", type=float, default=1.0, metavar="TIMES",
+                   help="how large every splash's droplets and ring are, 0.3 - 4 times (default 1)")
+    p.add_argument("--rain-splash-height", type=float, default=1.0, metavar="TIMES",
+                   help="how high and far a splash throws its droplets, 0.3 - 4 times (default 1); they are up "
+                        "as much longer, and the splash lasts as long")
+    p.add_argument("--rain-splash-drops", type=float, default=1.0, metavar="TIMES",
+                   help="how many droplets a splash throws, 0.3 - 3 times its three to five (default 1)")
+    p.add_argument("--rain-splash-brightness", type=float, default=1.0, metavar="TIMES",
+                   help="how bright the splashes are, 0 - 3 times (default 1)")
     p.add_argument("--rain-splash-on", type=splash_places, default=[], metavar="PLACES",
                    help="what else the drops splash on: none (default), or cover (its top edge), title and "
-                        "artist (the tops of their letters, the creator's round picture with the name), mask "
-                        "(the places --rain-splash-mask paints, for something in the picture), several like "
+                        "artist (the tops of their letters, the creator's round picture with the name), wave "
+                        "(with --spectrum wave, its top edge wherever it is), mask (the places "
+                        "--rain-splash-mask paints, for something in the picture), several like "
                         "cover,title,mask")
     p.add_argument("--rain-on-objects", type=float, default=0.5, metavar="PART",
-                   help="how many drops splash on what --rain-splash-on names, 0 - 1 (default 0.5)")
+                   help="how many drops splash on what --rain-splash-on names, 0 - 1 (default 0.5), on each "
+                        "unless its own says another: --rain-on-cover, --rain-on-title, --rain-on-artist, "
+                        "--rain-on-wave, --rain-on-mask")
+    p.add_argument("--rain-on-cover", type=float, default=None, metavar="PART",
+                   help="how many drops splash on the cover's top edge, 0 - 1 (default --rain-on-objects)")
+    p.add_argument("--rain-on-title", type=float, default=None, metavar="PART",
+                   help="how many drops splash on the title's letters, 0 - 1 (default --rain-on-objects)")
+    p.add_argument("--rain-on-artist", type=float, default=None, metavar="PART",
+                   help="how many drops splash on the by-line and the creator's picture, 0 - 1 (default "
+                        "--rain-on-objects)")
+    p.add_argument("--rain-on-wave", type=float, default=None, metavar="PART",
+                   help="how many drops splash on the wave's top edge, 0 - 1 (default --rain-on-objects)")
+    p.add_argument("--rain-on-mask", type=float, default=None, metavar="PART",
+                   help="how many drops splash on the painted places, 0 - 1 (default --rain-on-objects)")
     p.add_argument("--rain-splash-mask", default="", metavar="PICTURE",
                    help="where in the frame drops splash with --rain-splash-on mask: a picture stretched over "
                         "the frame, light where they do; or, as the GUI paints it on its preview, "

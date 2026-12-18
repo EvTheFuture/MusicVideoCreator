@@ -3260,6 +3260,14 @@ if (RAIN) {
 // somewhere new each time, from its number and the time alone
 const SPLASH_LIFE = 0.22;
 
+// How strong the splashes are (--rain-splash-size, -height, -drops and
+// -brightness): their droplets and rings larger; thrown higher and further,
+// so they are up longer, a splash lasting as long as its droplets fly; more
+// droplets; brighter
+const SPLASH = RAIN ? { size: RAIN.splashSize || 1, high: RAIN.splashHeight || 1, drops: RAIN.splashDrops || 1,
+                        bright: RAIN.splashBright === undefined ? 1 : RAIN.splashBright } : null;
+const SPLASH_LAST = SPLASH ? SPLASH_LIFE * SPLASH.high : SPLASH_LIFE;
+
 function drawSplashes(t, lift) {
 
     const s = H / 1080;
@@ -3276,7 +3284,7 @@ function drawSplashes(t, lift) {
         const k = Math.floor(turn);
         const age = (turn - k) * period;
 
-        if (age > SPLASH_LIFE) {
+        if (age > SPLASH_LAST) {
             continue;
         }
 
@@ -3295,7 +3303,9 @@ function drawSplashes(t, lift) {
 // and the crown of droplets thrown up and falling back. one: its numbers
 function splashAt(one, x, y, big, age, a, ring) {
 
-    const left = 1 - age / SPLASH_LIFE;
+    const left = 1 - age / SPLASH_LAST;
+    big *= SPLASH.size;
+    a *= SPLASH.bright;
 
     // The ring, flat as the ground is seen from the side
     if (ring > 0) {
@@ -3308,11 +3318,11 @@ function splashAt(one, x, y, big, age, a, ring) {
     }
 
     // The crown
-    const bits = 3 + Math.floor(one() * 3);
+    const bits = Math.max(1, Math.round((3 + Math.floor(one() * 3)) * SPLASH.drops));
 
     for (let b = 0; b < bits; b++) {
-        const vx = (one() - 0.5) * 220 * big;
-        const vy = -(120 + 140 * one()) * big;
+        const vx = (one() - 0.5) * 220 * big * Math.sqrt(SPLASH.high);
+        const vy = -(120 + 140 * one()) * big * SPLASH.high;
         const bx = x + vx * age;
         const by = y + vy * age + 0.5 * 2200 * big * age * age;
 
@@ -3322,7 +3332,7 @@ function splashAt(one, x, y, big, age, a, ring) {
 
         rainG.globalAlpha = Math.min(1, a * left);
         rainG.beginPath();
-        rainG.arc(bx, by, Math.max(0.5, 1.1 * big), 0, Math.PI * 2);
+        rainG.arc(bx, by, Math.max(0.5, 1.3 * big), 0, Math.PI * 2);
         rainG.fill();
     }
 }
@@ -3498,16 +3508,33 @@ function splashSpotsFind() {
     const on = RAIN.on || [];
     const spans = [];
 
+    // (each thing's tops counted as much longer or shorter as its own
+    // amount of splashes is of the most there is, so it gets that share)
+    const much = RAIN.onAmount || {};
+    const most = Math.max(1e-6, ...["cover", "title", "artist"].map(function (place) {
+        return on.includes(place) ? much[place] || 0 : 0;
+    }));
+    const mark = function (from, place) {
+
+        for (let i = from; i < spans.length; i++) {
+            spans[i].weight = (much[place] || 0) / most;
+        }
+    };
+
     if (on.includes("cover") && cover.style.display !== "none") {
         const edge = coverW * 0.04;
         spans.push({ x0: coverX + edge, x1: coverX + coverW - edge, y: coverY, owner: cover });
+        mark(spans.length - 1, "cover");
     }
 
     if (on.includes("title")) {
+        const from = spans.length;
         inkTops(titleEl, titleEl, spans);
+        mark(from, "title");
     }
 
     if (on.includes("artist")) {
+        const from = spans.length;
         inkTops(document.getElementById("artistName"), artistEl, spans);
         const face = shown(document.getElementById("avatar"));
 
@@ -3516,14 +3543,19 @@ function splashSpotsFind() {
             spans.push({ x0: face.left + r * 0.25, x1: face.right - r * 0.25, round: [face.left + r, face.top + r, r],
                          owner: artistEl });
         }
+
+        mark(from, "artist");
     }
 
-    // How far along all the tops each one starts
+    // How far along all the tops each one starts, as long as it counts
     let run = 0;
+    const kept = spans.filter(function (span) {
+        return span.weight > 0;
+    });
 
-    for (const span of spans) {
+    for (const span of kept) {
         span.from = run;
-        run += span.x1 - span.x0;
+        run += (span.x1 - span.x0) * span.weight;
     }
 
     // The painted places, each one's number
@@ -3541,7 +3573,7 @@ function splashSpotsFind() {
         }
     }
 
-    return { spans: spans, length: run, cells: cells, mask: mask };
+    return { spans: kept, length: run, most: most, cells: cells, mask: mask };
 }
 
 function drawObjectSplashes(t, lift) {
@@ -3558,8 +3590,8 @@ function drawObjectSplashes(t, lift) {
 
     // As many on the things as their tops are long, as many on the painted
     // places as they are large, against the ground's
-    const onTops = Math.round(RAIN.amount * RAIN.onAmount * 0.35 * spots.length / s);
-    const inMask = spots.mask ? Math.round(RAIN.amount * RAIN.onAmount * 1450 * spots.cells.length
+    const onTops = spots.spans.length ? Math.round(RAIN.amount * spots.most * 0.6 * spots.length / s) : 0;
+    const inMask = spots.mask ? Math.round(RAIN.amount * (RAIN.onAmount.mask || 0) * 4000 * spots.cells.length
                                            / (spots.mask.cols * spots.mask.rows)) : 0;
     const r = rng(131);
 
@@ -3570,7 +3602,7 @@ function drawObjectSplashes(t, lift) {
         const k = Math.floor(turn);
         const age = (turn - k) * period;
 
-        if (age > SPLASH_LIFE) {
+        if (age > SPLASH_LAST) {
             continue;
         }
 
@@ -3597,7 +3629,7 @@ function drawObjectSplashes(t, lift) {
             }
 
             const span = spots.spans[lo];
-            x = span.x0 + (at - span.from);
+            x = span.x0 + (at - span.from) / span.weight;
             y = span.round ? span.round[1] - Math.sqrt(Math.max(0, span.round[2] * span.round[2]
                                                                - (x - span.round[0]) * (x - span.round[0]))) : span.y;
 
@@ -3616,7 +3648,7 @@ function drawObjectSplashes(t, lift) {
             continue;
         }
 
-        splashAt(one, x, y, (0.55 + 0.35 * one()) * s * RAIN.size, age,
+        splashAt(one, x, y, (0.8 + 0.5 * one()) * s * RAIN.size, age,
                  RAIN.opacity * lift * show * (0.6 + 0.4 * one()), j < onTops ? 0.2 : 0.6);
     }
 
@@ -3640,7 +3672,7 @@ function drawWaveSplashes(t, lift, pts) {
         const k = Math.floor(turn);
         const age = (turn - k) * period;
 
-        if (age > SPLASH_LIFE) {
+        if (age > SPLASH_LAST) {
             continue;
         }
 
@@ -3699,7 +3731,7 @@ function drawRain(t, flash) {
         }
     }
 
-    if (RAIN.on && RAIN.on.length && RAIN.onAmount > 0) {
+    if (RAIN.on && RAIN.on.length) {
         drawObjectSplashes(t, lift);
     }
 }
