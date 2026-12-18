@@ -426,6 +426,8 @@ PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores
                                            "spores_life", "spores_rise", "spores_drift", "spores_push",
                                            "spores_blur")})
 PARTS["bokeh_speed"] = "Bokeh"
+PARTS.update({_dest: "Rain" for _dest in ("rain",) + RAIN + RAIN_WAVE})
+PARTS.update({_dest: "Lightning" for _dest in ("lightning",) + LIGHTNING})
 PARTS.update({_dest: "Stars" for _dest in (
     "stars_speed", "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
     "stars_x", "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction",
