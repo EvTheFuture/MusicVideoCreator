@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.208 (2026-12-18)
+
+- Snow in layers: `--snow-front-cover` (how many flakes fall in front of the cover, the rest behind
+  it) and `--snow-front-player` (how many in front of the record player, the title and the lyrics
+  too). `--snow-layer` still works and the GUI turns a kept one into these.
+
 ## 0.9.207 (2026-12-18)
 
 - The record player's arm is a round tube bending out in a J to a rounded head shell, with a

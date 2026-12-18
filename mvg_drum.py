@@ -2410,10 +2410,20 @@ def weather_cfg(opts):
     snow = None
 
     if opts.snow > 0:
+
+        # (how many flakes are in front of the cover and of the record
+        # player; left as they are by default, --snow-layer says)
+        front_cover = opts.snow_front_cover
+        front_player = opts.snow_front_player
+
+        if (front_cover, front_player) == (1.0, 0.0) and opts.snow_layer != "front":
+            front_cover, front_player = (0.0, 0.0) if opts.snow_layer == "behind" else (1.0, 1.0)
+
         snow = {"amount": min(1.0, opts.snow), "speed": max(0.3, min(3.0, opts.snow_speed)),
                 "size": max(0.3, min(3.0, opts.snow_size)), "wind": max(-1.0, min(1.0, opts.snow_wind)),
                 "sway": max(0.0, min(3.0, opts.snow_sway)), "opacity": max(0.0, min(1.0, opts.snow_opacity)),
-                "color": list(opts.snow_color or (244, 248, 255)), "layer": opts.snow_layer,
+                "color": list(opts.snow_color or (244, 248, 255)),
+                "frontCover": max(0.0, min(1.0, front_cover)), "frontPlayer": max(0.0, min(1.0, front_player)),
                 "on": opts.snow_settle_on, "build": max(5.0, min(600.0, opts.snow_build)),
                 "depth": max(1.0, min(60.0, opts.snow_depth)), "cover": max(0.0, min(1.0, opts.snow_cover)),
                 "ground": max(0.2, min(0.98, opts.snow_ground)),
@@ -3809,8 +3819,15 @@ def build_parser():
                    help="with --spectrum wave: the flakes where the wave is out of focus, as behind its glass, "
                         "blurred this much, px at 1080p: 0 (none, the default) - 60")
     p.add_argument("--snow-layer", choices=["behind", "front", "top"], default="front",
-                   help="where the flakes fall: behind the cover; in front of it, under the title and the "
-                        "lyrics (default); or over everything")
+                   help="where the flakes fall, all of them: behind the cover; in front of it, behind the record "
+                        "player, the title and the lyrics (default); or in front of everything. "
+                        "--snow-front-cover and --snow-front-player say it as parts of them instead")
+    p.add_argument("--snow-front-cover", type=float, default=1.0, metavar="PART",
+                   help="how many of the flakes fall in front of the cover, 0 - 1 (default 1, all); those in "
+                        "front of the record player are in front of it too")
+    p.add_argument("--snow-front-player", type=float, default=0.0, metavar="PART",
+                   help="how many of the flakes fall in front of the record player, the title and the lyrics "
+                        "too, 0 - 1 (default 0, none)")
     p.add_argument("--snow-settle-on", type=settle_places, default=["ground"], metavar="PLACES",
                    help="where the snow settles and builds up: none, or cover (on its top edge), title and "
                         "artist (on their letters and the creator's round picture), arm (the record player's "

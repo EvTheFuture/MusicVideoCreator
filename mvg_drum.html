@@ -4090,8 +4090,17 @@ function drawLightning(t) {
 const SNOW = WEATHER.snow || null;
 const snowGroundEl = SNOW ? weatherCanvas("snowGround", "waveGlass") : null;
 const snowLayEl = SNOW ? weatherCanvas("snowLay", "fade") : null;
-const snowEl = SNOW ? weatherCanvas("snow", { behind: "coverShade", front: "panel", top: "fade" }[SNOW.layer] || "panel") : null;
-const snowG = snowEl ? snowEl.getContext("2d") : null;
+// The flakes fall in three layers, each a part of them (--snow-front-cover
+// and --snow-front-player): behind the cover; in front of it but behind
+// the record player, the title and the lyrics; in front of all. Each flake
+// is in one of them for good, from its number
+const snowTiers = SNOW ? [["snowBack", "coverShade", 1 - Math.max(SNOW.frontCover, SNOW.frontPlayer)],
+                          ["snowMid", "panel", Math.max(0, SNOW.frontCover - SNOW.frontPlayer)],
+                          ["snowTop", "fade", SNOW.frontPlayer]].map(function (tier) {
+    const el = tier[2] > 0 ? weatherCanvas(tier[0], tier[1]) : null;
+
+    return { el: el, g: el ? el.getContext("2d") : null, part: tier[2], pair: null };
+}) : [];
 const snowLayG = snowLayEl ? snowLayEl.getContext("2d") : null;
 const snowGroundG = snowGroundEl ? snowGroundEl.getContext("2d") : null;
 
@@ -4229,15 +4238,36 @@ if (SNOW) {
             a: (0.35 + 0.6 * z) * (0.7 + 0.3 * r()),
         });
     }
+
+    // (which layer each is in, from numbers of their own, so the flakes
+    // are the same whatever the parts)
+    const layer = rng(173);
+
+    for (const f of flakes) {
+        const u = layer();
+        f.tier = u < snowTiers[2].part ? 2 : u < snowTiers[2].part + snowTiers[1].part ? 1 : 0;
+    }
 }
 
 function drawFlakes(t, lift) {
 
     const margin = 60 * H / 1080;
     const wind = SNOW.wind;
-    snowG.clearRect(0, 0, W, H);
+
+    for (const tier of snowTiers) {
+
+        if (tier.g) {
+            tier.g.clearRect(0, 0, W, H);
+        }
+    }
 
     for (const f of flakes) {
+        const snowG = snowTiers[f.tier].g;
+
+        if (!snowG) {
+            continue;
+        }
+
         const span = H + 2 * margin;
         const y = ((f.y * span + f.v * t) % span) - margin;
         const across = W + 2 * margin;
@@ -4254,8 +4284,13 @@ function drawFlakes(t, lift) {
         snowG.drawImage(snowSprites[f.sprite][f.shape], -f.big, -f.big, f.big * 2, f.big * 2);
     }
 
-    snowG.setTransform(1, 0, 0, 1, 0, 0);
-    snowG.globalAlpha = 1;
+    for (const tier of snowTiers) {
+
+        if (tier.g) {
+            tier.g.setTransform(1, 0, 0, 1, 0, 0);
+            tier.g.globalAlpha = 1;
+        }
+    }
 }
 
 // A smooth noise, 0 - 1, from numbers at whole places and eased between
@@ -4823,8 +4858,6 @@ function drawGround(t) {
     snowGroundG.drawImage(snowSmall[1], 0, 0, W, H);
 }
 
-let snowSmallWave = null;
-
 function drawSnow(t, flash) {
 
     armTime = t;
@@ -4833,7 +4866,14 @@ function drawSnow(t, flash) {
 
     // (the flakes where the wave is out of focus, as behind its glass)
     if (hasWave && SNOW.waveBlur > 0) {
-        snowSmallWave = behindWave(waveTopNow(), SNOW.waveBlur, snowEl, snowG, snowSmallWave);
+        const pts = waveTopNow();
+
+        for (const tier of snowTiers) {
+
+            if (tier.el) {
+                tier.pair = behindWave(pts, SNOW.waveBlur, tier.el, tier.g, tier.pair);
+            }
+        }
     }
 
     if (SNOW.on.some(function (place) { return place === "cover" || place === "title" || place === "artist"; })) {

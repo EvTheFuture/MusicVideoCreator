@@ -117,7 +117,7 @@ VIDEOS = mvg_drum.VIDEO_TYPES
 
 # Options the page handles in its own places (the song, its files, the
 # render's range and name) or that make no sense in it
-HIDDEN = {"analyse", "beats_spread", "rain_wave_splashes", "beats_leave_out", "beats_boxes", "layout", "live", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
+HIDDEN = {"analyse", "beats_spread", "rain_wave_splashes", "snow_layer", "beats_leave_out", "beats_boxes", "layout", "live", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
 
 # Settings that belong to one song and stay out of presets
@@ -210,7 +210,7 @@ RAIN_ON = ("rain_splash_on", "rain_on_objects", "rain_on_cover", "rain_on_title"
 RAIN_SPLASH = ("rain_splash_size", "rain_splash_height", "rain_splash_drops", "rain_splash_brightness")
 
 # The snow's look and where it settles, where there is snow
-SNOW_SETS = [["snow", "snow_layer"], ["snow_speed", "snow_size", "snow_opacity"],
+SNOW_SETS = [["snow", "snow_front_cover", "snow_front_player"], ["snow_speed", "snow_size", "snow_opacity"],
              ["snow_wind", "snow_sway", "snow_color"], ["snow_wave_blur"],
              ["snow_settle_on", "snow_build", "snow_mask", "snow_keep_off"],
              ["snow_depth", "snow_cover", "snow_ground"]]
@@ -731,7 +731,8 @@ LABELS = {
     "rain_on_cover": "How many on the cover", "rain_on_title": "How many on the title",
     "rain_on_artist": "How many on the by-line", "rain_on_wave": "How many on the wave",
     "rain_on_mask": "How many on painted places",
-    "snow": "How much", "snow_layer": "Falls", "snow_speed": "Speed", "snow_size": "Flake size",
+    "snow": "How much", "snow_front_cover": "In front of the cover",
+    "snow_front_player": "In front of the record player", "snow_speed": "Speed", "snow_size": "Flake size",
     "snow_opacity": "Visibility", "snow_wind": "Wind", "snow_sway": "Sway", "snow_color": "Colour",
     "snow_settle_on": "Settles on", "snow_build": "Builds up over", "snow_wave_blur": "Blurred behind the wave", "snow_depth": "Depth on things",
     "snow_cover": "Covers in the end", "snow_ground": "Ground starts at",
@@ -852,7 +853,7 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain", "rain_opacity", "rain_s
 RANGES.update({_dest: (0.3, 3, 0.05) for _dest in ("rain_speed", "rain_length", "rain_size")})
 RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave",
                                                  "rain_on_mask")})
-RANGES.update({"snow": (0, 1, 0.05), "snow_speed": (0.3, 3, 0.05), "snow_size": (0.3, 3, 0.05),
+RANGES.update({"snow_front_cover": (0, 1, 0.05), "snow_front_player": (0, 1, 0.05), "snow": (0, 1, 0.05), "snow_speed": (0.3, 3, 0.05), "snow_size": (0.3, 3, 0.05),
                "snow_opacity": (0, 1, 0.05), "snow_wind": (-1, 1, 0.05), "snow_sway": (0, 3, 0.05),
                "snow_build": (5, 600, 5), "snow_wave_blur": (0, 60, 1), "snow_depth": (1, 60, 1), "snow_cover": (0, 1, 0.05),
                "snow_ground": (0.2, 0.98, 0.01)})
@@ -1239,6 +1240,14 @@ def clean_settings(settings, preset=False):
         spread = max(0.0, min(1.0, settings["beats_spread"]))
         settings.setdefault("beats_random_x", round(288 * spread))
         settings.setdefault("beats_random_y", round(466 * spread))
+
+    # Where the snow falls, one layer for all the flakes before it was parts
+    # of them in front of the cover and of the record player
+    layer = settings.pop("snow_layer", None)
+
+    if layer in ("behind", "top"):
+        settings.setdefault("snow_front_cover", 0.0 if layer == "behind" else 1.0)
+        settings.setdefault("snow_front_player", 1.0 if layer == "top" else 0.0)
 
     # The fog, one of the moving backgrounds before it was weather with a
     # switch of its own: on where it was one
