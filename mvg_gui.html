@@ -8795,6 +8795,81 @@ function evenAt(way, g) {
     return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, (b[0] - a[0]) / step, (b[1] - a[1]) / step];
 }
 
+// As mvg_lights.js has them (speedWarp, viaCentres): where along its way a
+// light is at part g of its time there with pull points that speed it up,
+// and how fast it goes there; and where the points are along a bent way
+const VIA_REACH = 0.1;
+
+function speedWarp(g, centres, boosts) {
+
+    if (!boosts.some(function (b) {
+        return Math.abs(b - 1) > 1e-6;
+    })) {
+        return [g, 1];
+    }
+
+    const speed = function (at) {
+        let v = 1;
+
+        centres.forEach(function (c, k) {
+            const d = (at - c) / VIA_REACH;
+            v += (boosts[k] - 1) * Math.exp(-d * d / 2);
+        });
+
+        return Math.max(0.1, v);
+    };
+    const steps = 96;
+    const time = [0];
+
+    for (let k = 1; k <= steps; k++) {
+        time.push(time[k - 1] + 1 / speed((k - 0.5) / steps));
+    }
+
+    const want = Math.max(0, Math.min(1, g)) * time[steps];
+    let i = 0;
+
+    while (i < steps - 1 && time[i + 1] < want) {
+        i++;
+    }
+
+    const at = (i + Math.max(0, Math.min(1, (want - time[i]) / Math.max(1e-12, time[i + 1] - time[i])))) / steps;
+
+    return [at, speed(at) * time[steps] / steps];
+}
+
+function viaCentresGui(bend) {
+
+    return bend.map(function (p, k) {
+        return (k + 1) / (bend.length + 1);
+    });
+}
+
+// The part of its way a light without gravity has gone at part t of its
+// life, by the pace (--beats-pace) as mvg_lights.js has it: as the depth
+// has it nearing (over the whole life), even, faster and faster, or slow
+// at both ends
+function paceOf(t) {
+
+    const pace = valueOf("beats_pace") || "depth";
+
+    if (pace === "even") {
+        return t;
+    }
+
+    if (pace === "faster") {
+        return t * t;
+    }
+
+    if (pace === "ease") {
+        return t * t * (3 - 2 * t);
+    }
+
+    const pull = (Number(valueOf("beats_life")) || 1.6) * (Number(valueOf("beats_depth")) || 0) * 25 / 6;
+    const far = 1 - 1 / (1 + pull);
+
+    return far > 1e-6 ? (1 - 1 / (1 + t * pull)) / far : t;
+}
+
 // Where a light is at part g of a smooth way through points, as
 // mvg_lights.js has it (alongWay)
 function alongWay(pts, g) {
@@ -8950,8 +9025,13 @@ function drawFlow() {
             const turn = spreadNumber(n, VIA_BASES[k % 8]) * Math.PI * 2;
             const out = viaRing(p) * high * Math.sqrt(spreadNumber(n, VIA_BASES[8 + k % 8]));
 
-            return [p[0] * wide + Math.cos(turn) * out, p[1] * high + Math.sin(turn) * out, p[2]];
+            return [p[0] * wide + Math.cos(turn) * out, p[1] * high + Math.sin(turn) * out, p[2], pointSpeed(p)];
         }) : null;
+
+        // Where the light is at even steps of its time, as dots, where it
+        // goes by pull points: closer where it is slow, further apart where
+        // it is fast (a point that speeds it up, gravity)
+        const dots = [];
 
         const falls = thrown && bend && !!valueOf(pairDests(Math.floor((n - 1) / each) + 1).fall);
 
@@ -8967,7 +9047,14 @@ function drawFlow() {
             const share = Math.max(0.2, Math.min(0.8, even.length / (even.length
                                                                    + Math.hypot(tx - last[0], ty - last[1]) + 1e-6)));
             const out = evenAt(even, 1);
-            const keep = even.length * (1 - share) / share * hard / high / 1.5 * (0.55 + 0.45 * spreadNumber(n, 13));
+            const centres = bend.map(function (p, k) {
+                return even.run[24 * (k + 1)] / Math.max(1e-9, even.length);
+            });
+            const boosts = bend.map(function (p) {
+                return p[3];
+            });
+            const keep = even.length * (1 - share) / share * hard / high / 1.5 * (0.55 + 0.45 * spreadNumber(n, 13))
+                * speedWarp(1, centres, boosts)[1];
             const fx = out[2] * keep;
             const fy = out[3] * keep;
             let px = sx;
@@ -8981,7 +9068,7 @@ function drawFlow() {
                 py = qy;
 
                 if (u <= share) {
-                    [qx, qy] = evenAt(even, u / share);
+                    [qx, qy] = evenAt(even, speedWarp(u / share, centres, boosts)[0]);
                 } else {
                     const g = (u - share) / (1 - share);
                     const dx = tx - last[0] - fx;
@@ -8990,6 +9077,10 @@ function drawFlow() {
                 }
 
                 ctx.lineTo(qx, qy);
+
+                if (k % 4 === 0 && k < 64) {
+                    dots.push([qx, qy]);
+                }
             }
 
             const lastFar = Math.hypot(qx - px, qy - py);
@@ -9071,9 +9162,34 @@ function drawFlow() {
                 ux = (qx - px) / lastFar;
                 uy = (qy - py) / lastFar;
             }
+
+            // (the dots by time: the part of the way gone at each step, as
+            // the pace and the points' speed-up have it)
+            const centres = viaCentresGui(bend);
+            const boosts = bend.map(function (p) {
+                return p[3];
+            });
+
+            for (let k = 1; k < 16; k++) {
+                const t = k / 16;
+                const g = speedWarp(thrown ? t : paceOf(t), centres, boosts)[0];
+                const off = bendOffset(bend, g, sx, sy, tx, ty);
+                dots.push([(thrown ? sx + vx * g + (tx - sx - vx) * g * g : sx + (tx - sx) * g) + off[0],
+                           (thrown ? sy + vy * g + (ty - sy - vy) * g * g : sy + (ty - sy) * g) + off[1]]);
+            }
         }
 
         ctx.stroke();
+
+        if (dots.length) {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+
+            for (const [x, y] of dots) {
+                ctx.beginPath();
+                ctx.arc(x, y, 1.4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
 
         // The arrow's head, pointing the way the light goes
         ctx.fillStyle = "rgba(" + end + ", 0.95)";

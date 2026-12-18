@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.185 (2026-12-18)
+
+- GUI: the preview's arrows take pull points that speed the lights up into account: falling
+  from the last point, a light leaves it as fast as it passes it and is thrown as far. Along ways
+  through pull points dots mark even steps of the lights' time (with the pace and the speed-up),
+  far apart where they are fast and close where they are slow.
+
 ## 0.9.184 (2026-12-18)
 
 - GUI: the tools that work on the picture (On the picture, the lights' mask, Light boxes,
