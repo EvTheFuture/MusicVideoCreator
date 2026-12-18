@@ -1165,6 +1165,16 @@ h1, h2, h3 {
     outline: 2px solid #fff;
 }
 
+/* The point the lights are at on their beats: a ring round it */
+.pullPoint.onBeat::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border: 2px solid #e5a46a;
+    border-radius: 50%;
+    transform: rotate(-45deg);
+}
+
 .pullPoint.other {
     opacity: 0.55;
 }
@@ -7459,12 +7469,12 @@ function pairDests(n) {
     return { from: lead + "from_box", fromAt: lead + "from_point", to: lead + "to_box", toAt: lead + "to_point",
              kinds: n === 1 ? "beats_box_kinds" : lead + "kinds", gravity: lead + "gravity",
              ground: lead + "gravity_ground", via: lead + "via", fromKeys: lead + "from_keys",
-             toKeys: lead + "to_keys", fall: lead + "gravity_after_via" };
+             toKeys: lead + "to_keys", fall: lead + "gravity_after_via", onBeat: lead + "on_beat" };
 }
 
 // A pair's settings that are kept as they are written when pairs move up
 // a number, not read as numbers of a box or a point
-const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys", "fall"];
+const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys", "fall", "onBeat"];
 
 // A number as a setting has it: three decimals at most
 function short3(n) {
@@ -7887,8 +7897,9 @@ function placePulls() {
             + (pointSpeed(one[2]) !== 1 ? ", lights " + pointSpeed(one[2]) + " times as fast by it" : "") + (keys.length ? ", " + keys.length
                 + (keys.length === 1 ? " keyframe" : " keyframes") + (keyAt(keys, keyTime()) >= 0 ? ", one here" : "") : "")
             + ": the way bends towards it. Drag it; scroll on it for its spread, with Shift for its pull, with Alt for how fast lights go by it; double click to take it away; right click "
-            + "for its keyframes";
+            + "for its keyframes" + (onBeatOf(one[0]) === one[1] + 1 ? ". The lights are here on their beats" : "");
         el.classList.toggle("chosen", !!LB.pull && LB.pull.pair === one[0] && LB.pull.n === one[1]);
+        el.classList.toggle("onBeat", onBeatOf(one[0]) === one[1] + 1);
         el.classList.toggle("other", LB.edit.length > 1 && one[0] !== LB.at);
     });
 
@@ -8592,11 +8603,45 @@ function boxMenu(pair, which, x, y, from) {
     }
 
     const E = LB.edit[pair];
+    const landing = onBeatOf(pair) === "end";
     keyMenu({ name: (which === "from" ? "Start box" : "End box") + (LB.edit.length > 1 ? " of pair " + (pair + 1) : ""),
               keys: (E[which + "Keys"] || []).slice(), now: E[which],
               save: function (keys) {
                   boxKeysSet(pair, which, keys);
-              } }, x, y, from);
+              },
+              more: which === "to" ? [[landing ? "Lights born on the beat again" : "Lights land here on the beat", function () {
+                  onBeatSet(pair, landing ? "start" : "end");
+                  showBoxes();
+              }, false]] : [] }, x, y, from);
+}
+
+// Where a pair's lights are on their beats (--beats-on-beat): "start",
+// "end" or a pull point's number, 1 the first
+function onBeatOf(pair) {
+
+    const d = pairDests(pair + 1);
+    const value = S.byDest[d.onBeat] ? String(valueOf(d.onBeat) || "start") : "start";
+
+    return /^\d+$/.test(value) ? Number(value) : value;
+}
+
+function onBeatSet(pair, value) {
+
+    pickSet({ [pairDests(pair + 1).onBeat]: value === "start" ? null : String(value) });
+}
+
+// A pull point taken away (n, 0 the first): the point the lights are at on
+// their beats is still the one it was, or none where it was this one
+function onBeatPullGone(pair, n) {
+
+    const now = onBeatOf(pair);
+
+    if (typeof now === "number" && now === n + 1) {
+        S.settings[pairDests(pair + 1).onBeat] = undefined;
+        delete S.settings[pairDests(pair + 1).onBeat];
+    } else if (typeof now === "number" && now > n + 1) {
+        S.settings[pairDests(pair + 1).onBeat] = String(now - 1);
+    }
 }
 
 // The menu of a pull point: its keyframes, as a box's, and taking it away
@@ -8616,9 +8661,13 @@ function pullMenu(pair, n, x, y, from) {
               save: function (keys) {
                   pullKeysSet(pair, n, keys);
               },
-              more: [["Remove this pull point", function () {
+              more: [[onBeatOf(pair) === n + 1 ? "Lights born on the beat again" : "Lights here on the beat", function () {
+                  onBeatSet(pair, onBeatOf(pair) === n + 1 ? "start" : n + 1);
+                  showBoxes();
+              }, false], ["Remove this pull point", function () {
                   E.via.splice(n, 1);
                   (E.viaKeys || []).splice(n, 1);
+                  onBeatPullGone(pair, n);
                   LB.pull = null;
                   boxesCommit();
                   showBoxes();
@@ -8731,8 +8780,9 @@ function keyMenu(what, x, y, from) {
         what.save([]);
     }, !keys.length, true);
 
-    for (const [text, run] of what.more || []) {
-        item(text, run, false, true);
+    // (a third false: not one that takes something away)
+    for (const [text, run, danger] of what.more || []) {
+        item(text, run, false, danger !== false);
     }
 
     menu.hidden = false;
@@ -9774,6 +9824,25 @@ function renderBoxLines() {
             forward(i, "boxesKeys", on);
         }));
 
+        // Where its lights are on their beats
+        const beatAt = h("select", { class: "field", "aria-label": "Where pair " + (i + 1) + "'s lights are on the beat" },
+                         h("option", { value: "start", text: "born" }));
+        E.via.forEach(function (p, k) {
+            beatAt.append(h("option", { value: String(k + 1), text: "at point " + (k + 1) }));
+        });
+        beatAt.append(h("option", { value: "end", text: "landing" }));
+        const atNow = onBeatOf(i);
+        beatAt.value = typeof atNow === "number" && atNow > E.via.length ? "start" : String(atNow);
+        beatAt.addEventListener("change", function () {
+            LB.at = i;
+            onBeatSet(i, this.value);
+            showBoxes();
+        });
+        line.append(h("label", { title: "Where the lights are when their beat is heard: born then; at a pull point, "
+                                       + "born as long before as their way there takes and flaring up there on the "
+                                       + "beat; or landing at their place in the end box on the beat (also in the "
+                                       + "right click menus of the points and the end box)" }, "On the beat ", beatAt));
+
         if (E.via.length < 8) {
             line.append(button("Add pull point", $("boxesPullAdd").title, function () {
                 LB.at = i;
@@ -9848,6 +9917,7 @@ function renderBoxLines() {
                 LB.at = i;
                 E.via.splice(k, 1);
                 (E.viaKeys || []).splice(k, 1);
+                onBeatPullGone(i, k);
                 LB.pull = null;
                 boxesCommit();
                 showBoxes();
@@ -10268,6 +10338,7 @@ $("boxesRemove").addEventListener("click", function () {
             const pair = LB.edit[Number(ev.target.dataset.pair)];
             pair.via.splice(Number(ev.target.dataset.n), 1);
             (pair.viaKeys || []).splice(Number(ev.target.dataset.n), 1);
+            onBeatPullGone(Number(ev.target.dataset.pair), Number(ev.target.dataset.n));
             LB.pull = null;
             boxesCommit();
 

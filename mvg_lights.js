@@ -32,10 +32,16 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
     const down = B.y * unit;
     const kinds = lightKinds();
 
+    // (a pair whose lights are on their way before their beats: beats yet
+    // to come have lights already)
+    const ahead = !!boxed && (boxed.pairs && boxed.pairs.length ? boxed.pairs : [boxed]).some(function (pair) {
+        return pair.onBeat && pair.onBeat !== "start";
+    });
+
     for (let i = firstFrom(track.beats, sec - life); i < track.beats.length; i++) {
         const beat = track.beats[i];
 
-        if (beat.t > sec) {
+        if (beat.t > sec + (ahead ? life : 0)) {
             break;
         }
 
@@ -87,6 +93,36 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         let endX = 0;
         let endY = 0;
 
+        // (the pull points for this light, and how long before its beat it
+        // is born: none where it is born on the beat; whether it lands then)
+        let bend = null;
+        let lead = 0;
+        let landing = false;
+
+        // Where a light thrown and pulled (--beats-gravity) is at part u of
+        // its life: off at a speed and in a direction of its own, with one
+        // steady pull all its life, the one that has it at its place in the
+        // end box when the life is over
+        const thrownAt = function (u0) {
+            const shot = rng(Math.round(beat.t * 1000) * 5 + 17 +
+                             (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+            const u = bend ? speedWarp(u0, viaCentres(bend), viaBoosts(bend))[0] : u0;
+            const dx = tx - sx;
+            const dy = ty - sy;
+            const turn = (shot() - 0.5) * boxed.spread * Math.PI / 180;
+            const v = lightThrow(then, endX - sx, endY - sy, turn, boxed.throw * H * (0.55 + 0.45 * shot()));
+            let x = sx + v[0] * u + (dx - v[0]) * u * u;
+            let y = sy + v[1] * u + (dy - v[1]) * u * u;
+
+            if (bend) {
+                const off = bendAt(bend, u, sx, sy, tx, ty);
+                x += off[0];
+                y += off[1];
+            }
+
+            return [x, y];
+        };
+
         if (boxed) {
             const kept = lightPair(beat);
             then = Object.assign({}, kept, { from: keyedBox(kept.from, kept.fromKeys, beat.t, boxed.keysLoop, boxed.keysFrom, boxed.keysEase),
@@ -106,20 +142,42 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             if (boxed.byWay > 0) {
                 const part = Math.max(0.2, Math.min(1, Math.hypot(endX - sx, endY - sy) / pairReach(then)));
                 mine = life * (1 - boxed.byWay + boxed.byWay * part);
-
-                if (sec - beat.t >= mine) {
-                    continue;
-                }
             }
+
+            // The way bent through the points it is pulled to (--beats-via),
+            // each point for this light somewhere around where it is, as far
+            // out as its spread lets it (--beats-via-random), from numbers
+            // of its own so the rest is as without points
+            bend = pair.via && pair.via.length ? lightBend(pair, beat, sec) : null;
+
+            // Born before its beat so as to be at a pull point, or at its
+            // place in the end box, when the beat is heard (--beats-on-beat)
+            if (pair.onBeat && pair.onBeat !== "start") {
+                lead = mine * beatShare(pair, bend, mine, sx, sy, tx, ty, pair.gravity ? thrownAt : null);
+                landing = lead > 0 && pair.onBeat === "end";
+            }
+
+            // (one that lands on its beat is there a moment longer)
+            if (landing ? sec >= beat.t + LANDED : (boxed.byWay > 0 || lead > 0) && sec - (beat.t - lead) >= mine) {
+                continue;
+            }
+        }
+
+        // When it is born: on its beat, or as long before it as its way to
+        // the place it is to be at on the beat takes
+        const born = beat.t - lead;
+
+        if (sec < born) {
+            continue;
         }
 
         // Its age, 0 - 1. A beat just a life ago is still in the list
         // when rounding puts it there, and must not be older than 1
-        const age = Math.min(1, (sec - beat.t) / mine);
+        const age = Math.min(1, (sec - born) / mine);
 
         // How near it still is, by the seconds since it flared up, so a
         // longer life lets it go further in at the same speed
-        const since = Math.min(sec - beat.t, mine);
+        const since = Math.min(sec - born, mine);
         const near = 1 / (1 + since * B.depth * 25 / 6);
         let x;
         let y;
@@ -134,12 +192,6 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             const u0 = since / mine;
             const gone = boxed.pace === "even" ? u0 : boxed.pace === "faster" ? u0 * u0
                 : boxed.pace === "ease" ? u0 * u0 * (3 - 2 * u0) : far > 1e-6 ? (1 - near) / far : u0;
-
-            // The way bent through the points it is pulled to (--beats-via),
-            // each point for this light somewhere around where it is, as far
-            // out as its spread lets it (--beats-via-random), from numbers
-            // of its own so the rest is as without points
-            const bend = pair.via && pair.via.length ? lightBend(pair, beat, sec) : null;
 
             if (pair.gravity && pair.fall && bend) {
 
@@ -204,21 +256,9 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                 // as a drop thrown upwards. At an even pace in time: the
                 // pull makes the speed. Numbers of its own, so the places
                 // are those it has without gravity
-                const shot = rng(Math.round(beat.t * 1000) * 5 + 17 +
-                                 (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
-                const u = bend ? speedWarp(since / mine, viaCentres(bend), viaBoosts(bend))[0] : since / mine;
-                const dx = tx - sx;
-                const dy = ty - sy;
-                const turn = (shot() - 0.5) * boxed.spread * Math.PI / 180;
-                const v = lightThrow(then, endX - sx, endY - sy, turn, boxed.throw * H * (0.55 + 0.45 * shot()));
-                x = sx + v[0] * u + (dx - v[0]) * u * u;
-                y = sy + v[1] * u + (dy - v[1]) * u * u;
-
-                if (bend) {
-                    const off = bendAt(bend, u, sx, sy, tx, ty);
-                    x += off[0];
-                    y += off[1];
-                }
+                const at = thrownAt(since / mine);
+                x = at[0];
+                y = at[1];
             } else {
                 const went = bend ? speedWarp(gone, viaCentres(bend), viaBoosts(bend))[0] : gone;
                 x = sx + (tx - sx) * went;
@@ -261,14 +301,21 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             y = ty + (sy - ty) * near;
         }
 
-        const flare = Math.min(1, (sec - beat.t) / 0.06);
-        const r = tall * k[2] * B.size * B.kindSize[beat.kind] * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare);
+        const flare = Math.min(1, (sec - born) / 0.06);
+
+        // Born before its beat: it flares up again as it gets to its place
+        // on the beat
+        const hit = lead > 0 ? Math.exp(-Math.pow((sec - beat.t) / 0.08, 2)) : 0;
+        const r = tall * k[2] * B.size * B.kindSize[beat.kind] * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare)
+            * (1 + 0.6 * hit);
         // Fading over its life (--beats-fade life), or bright until its
         // last fifth (end), so one with a long way to go is still seen
         // where it lands
         const late = Math.max(0, Math.min(1, (age - 0.8) / 0.2));
-        const fading = B.fade === "end" ? 1 - late * late * (3 - 2 * late) : Math.pow(1 - age, 1.6);
-        const strength = (0.25 + 0.75 * v) * fading * B.opacity * B.kindBright[beat.kind];
+        const after = Math.max(0, Math.min(1, (sec - beat.t) / LANDED));
+        const fading = landing ? (1 - after) * (1 - after)
+            : B.fade === "end" ? 1 - late * late * (3 - 2 * late) : Math.pow(1 - age, 1.6);
+        const strength = (0.25 + 0.75 * v) * fading * B.opacity * B.kindBright[beat.kind] * (1 + 0.8 * hit);
         const alpha = Math.min(1, strength);
         // Its colour: its kind's among the cover's, or one of the colours
         // of one's own, each with its chance: its kind's two where the
@@ -306,6 +353,120 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
     }
+}
+
+// A light that lands on its beat (--beats-on-beat end) stays at its place
+// so long after it, flaring up and going out, as one that has arrived: at
+// full brightness on its way, not fading as it nears its end
+const LANDED = 0.3;
+
+// How far into its life (0 - 1) a light of a pair is where it is to be on
+// its beat (--beats-on-beat): at its place in the end box (end), all of
+// it; by pull point n, the part of its life it takes to get there, as it
+// goes for its pair (its pace, the points that speed it up, or the climb
+// through the points before it falls). Found by halving, as how far it has
+// come only grows with time. Thrown and pulled (gravity, thrown: where it
+// is at a part of its life), the way bends by the points only: the part at
+// which it comes nearest to its point. 0 where there is no such point
+function beatShare(pair, bend, mine, sx, sy, tx, ty, thrown) {
+
+    if (pair.onBeat === "end") {
+        return 1;
+    }
+
+    const n = Number(pair.onBeat);
+
+    if (!bend || !(n >= 1) || n > bend.length) {
+        return 0;
+    }
+
+    if (thrown && !pair.fall) {
+        const p = bend[n - 1];
+        const off = function (u) {
+            const at = thrown(u);
+
+            return Math.hypot(at[0] - p[0], at[1] - p[1]);
+        };
+        let best = 0;
+
+        for (let k = 1; k <= 120; k++) {
+
+            if (off(k / 120) < off(best)) {
+                best = k / 120;
+            }
+        }
+
+        // (then closer, between its steps either side)
+        let lo = Math.max(0, best - 1 / 120);
+        let hi = Math.min(1, best + 1 / 120);
+
+        for (let k = 0; k < 24; k++) {
+            const a = lo + (hi - lo) / 3;
+            const b = hi - (hi - lo) / 3;
+
+            if (off(a) < off(b)) {
+                hi = b;
+            } else {
+                lo = a;
+            }
+        }
+
+        return (lo + hi) / 2;
+    }
+
+    const B = CFG.beats;
+    const boosts = viaBoosts(bend);
+    let come;
+    let want;
+    let scale = 1;
+
+    if (pair.gravity && pair.fall) {
+        const way = [[sx, sy]].concat(bend.map(function (p) {
+            return [p[0], p[1]];
+        }));
+        const last = way[way.length - 1];
+        const even = evenWay(way);
+        const centres = bend.map(function (p, k) {
+            return even.run[24 * (k + 1)] / Math.max(1e-9, even.length);
+        });
+        scale = Math.max(0.2, Math.min(0.8, even.length / (even.length + Math.hypot(tx - last[0], ty - last[1]) + 1e-6)));
+        want = centres[n - 1];
+        come = function (g) {
+            return speedWarp(g, centres, boosts)[0];
+        };
+    } else {
+        const centres = viaCentres(bend);
+        const depth = B.depth * 25 / 6;
+        const far = 1 - 1 / (1 + mine * depth);
+        want = centres[n - 1];
+        come = function (u0) {
+
+            if (pair.gravity) {
+                return speedWarp(u0, centres, boosts)[0];
+            }
+
+            const near = 1 / (1 + u0 * mine * depth);
+            const gone = boxed.pace === "even" ? u0 : boxed.pace === "faster" ? u0 * u0
+                : boxed.pace === "ease" ? u0 * u0 * (3 - 2 * u0) : far > 1e-6 ? (1 - near) / far : u0;
+
+            return speedWarp(gone, centres, boosts)[0];
+        };
+    }
+
+    let lo = 0;
+    let hi = 1;
+
+    for (let k = 0; k < 30; k++) {
+        const mid = (lo + hi) / 2;
+
+        if (come(mid) < want) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+
+    return scale * (lo + hi) / 2;
 }
 
 // A box where it is at a moment (t, s) by its keys (--beats-from-keys and

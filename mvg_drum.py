@@ -1646,6 +1646,30 @@ def beats_cfg(opts):
             "strength": max(0.0, min(3.0, opts.beats_strength)), "afterIntro": opts.beats_after_intro}
 
 
+def on_beat(text):
+    """--beats-on-beat: where a pair's light is when its beat is heard:
+    start (born then), end (at its place in the end box) or the number of a
+    pull point (1 - 8) it passes then."""
+
+    text = (text or "").strip().lower()
+
+    if text in ("", "start"):
+        return "start"
+
+    if text == "end":
+        return "end"
+
+    try:
+        n = int(text)
+    except ValueError:
+        n = 0
+
+    if not 1 <= n <= 8:
+        raise argparse.ArgumentTypeError("%r: use start, end or a pull point's number, 1 - 8" % text)
+
+    return n
+
+
 def box_pairs(opts):
     """The pairs of boxes the lights go by, --beats-pairs of them: each its
     start box and point, its end box and point, and the kinds of beat it
@@ -1654,16 +1678,16 @@ def box_pairs(opts):
     pairs = [{"from": opts.beats_from_box, "fromAt": opts.beats_from_point, "to": opts.beats_to_box,
               "toAt": opts.beats_to_point, "kinds": opts.beats_box_kinds, "gravity": opts.beats_gravity,
               "ground": opts.beats_gravity_ground, "via": opts.beats_via, "fromKeys": opts.beats_from_keys,
-              "toKeys": opts.beats_to_keys, "fall": opts.beats_gravity_after_via}]
+              "toKeys": opts.beats_to_keys, "fall": opts.beats_gravity_after_via, "onBeat": opts.beats_on_beat}]
 
     for n in range(2, max(1, min(4, opts.beats_pairs)) + 1):
         mine = {what: getattr(opts, "beats_%d_%s" % (n, what))
                 for what in ("from_box", "from_point", "to_box", "to_point", "kinds", "gravity", "gravity_ground",
-                             "via", "from_keys", "to_keys", "gravity_after_via")}
+                             "via", "from_keys", "to_keys", "gravity_after_via", "on_beat")}
         pairs.append({"from": mine["from_box"], "fromAt": mine["from_point"], "to": mine["to_box"],
                       "toAt": mine["to_point"], "kinds": mine["kinds"], "gravity": mine["gravity"],
                       "ground": mine["gravity_ground"], "via": mine["via"], "fromKeys": mine["from_keys"],
-                      "toKeys": mine["to_keys"], "fall": mine["gravity_after_via"]})
+                      "toKeys": mine["to_keys"], "fall": mine["gravity_after_via"], "onBeat": mine["on_beat"]})
 
     # A moving pull point's keyframes all of one length: where some say
     # the spread and some do not, those that do not have --beats-via-random,
@@ -4416,6 +4440,12 @@ def build_parser():
                         "leaving it the way and as fast as they came (times --beats-gravity-throw over 1.5, "
                         "each somewhat less at random), slowed, turned and pulled to their place in the end "
                         "box. Without it the pull points only bend the thrown way")
+    p.add_argument("--beats-on-beat", type=on_beat, default="start", metavar="start|end|N",
+                   help="where the first pair's lights are when their beats are heard: start (default), born "
+                        "then; end, at their place in the end box, so they arrive on the beat; or N, passing "
+                        "pull point N (--beats-via, 1 the first) on the beat. Not start: each is born as long "
+                        "before its beat as its way there takes, as it goes (its pace, the points that speed "
+                        "it up, gravity), and flares up again on the beat")
     p.add_argument("--beats-via", type=via_points, default=[], metavar="POINTS",
                    help="points the way of the first pair's lights bends towards between their boxes: X,Y in "
                         "parts of the frame, or X,Y,PULL with how strongly (1, the default, through the point; "
@@ -4499,6 +4529,8 @@ def build_parser():
         p.add_argument("--beats-%d-gravity-after-via" % n, action="store_true",
                        help="pair %d's lights through its pull points first and thrown from the last, as "
                             "--beats-gravity-after-via" % n)
+        p.add_argument("--beats-%d-on-beat" % n, type=on_beat, default="start", metavar="start|end|N",
+                       help="where pair %d's lights are on their beats, as --beats-on-beat" % n)
         p.add_argument("--beats-%d-via" % n, type=via_points, default=[], metavar="POINTS",
                        help="the points pair %d's way bends towards, as --beats-via" % n)
         p.add_argument("--beats-%d-from-keys" % n, type=box_keys, default=[], metavar="KEYS",

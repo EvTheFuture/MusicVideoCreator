@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.196 (2026-12-18)
+
+- Beat lights on the beat at a place of their way: `--beats-on-beat` (and per pair) `N` has each
+  light born early enough to pass pull point N exactly on its beat, `end` to land in the end box on
+  it; the light flares up there. In the GUI on each pair's line and in the right click menus of the
+  pull points and the end box.
+
 ## 0.9.195 (2026-12-18)
 
 - Rain with the wave: `--rain-wave-blur` blurs the rain where the wave is, as behind its glass,
