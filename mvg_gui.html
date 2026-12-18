@@ -3219,7 +3219,7 @@ dialog p {
                 <div class="moveGrip" data-part="cover" hidden title="Drag the cover to move it; what is drawn around it goes with it. A double click puts it back"></div>
                 <div class="moveGrip point" data-part="stars" hidden title="Where the stars come from: drag it to move the place. A double click puts it back at the cover's middle"><span class="pointName">Stars</span></div>
                 <div id="darkGrips"></div>
-                <div class="moveGrip" data-part="lyrics" hidden title="Drag the lyrics' drum to move it; the square at its corner sizes its text, the drum with it (its width is Lyrics width). A double click puts it back under the title"><span class="grip"></span></div>
+                <div class="moveGrip" data-part="lyrics" hidden title="Drag the lyrics' drum to move it; the square at its corner makes it wider or narrower (Lyrics width) and its text larger or smaller, the drum as much higher (Lyrics size), each for itself. A double click puts it back under the title"><span class="grip"></span></div>
                 <div class="moveGrip" data-part="title" hidden title="Drag the title to move it, the by-line with it; the square at its corner sizes its text. A double click puts it back"><span class="grip"></span></div>
                 <div class="moveGrip" data-part="artist" hidden title="Drag the by-line to move it for itself; the square at its corner sizes its text. A double click puts it back under the title"><span class="grip"></span></div>
                 <div class="moveGrip round" data-part="vinyl" hidden title="Drag the record to move it, the square at its corner to size it. A double click puts it back where and as large as it is unless said"><span class="grip"></span></div>
@@ -10958,7 +10958,8 @@ const MOVERS = {
     stars: { x: "stars_x", y: "stars_y", per: "part" },
     title: { x: "title_x", y: "title_y", per: "px", size: "title_scale", left: true },
     artist: { x: "artist_x", y: "artist_y", per: "px", size: "artist_scale", left: true },
-    lyrics: { x: "lyrics_x", y: "lyrics_y", per: "px", size: "lyrics_scale", left: true },
+    lyrics: { x: "lyrics_x", y: "lyrics_y", per: "px", wide: "lyrics_width", high: "lyrics_scale", corner: true,
+              least: 0.3 },
     vinyl: { x: "vinyl_x", y: "vinyl_y", per: "part", size: "vinyl_size" },
     viz: { x: "viz_x", y: "viz_y", per: "part", wide: "viz_width", high: "viz_height" },
     bars: { x: "bars_x", y: "bars_y", per: "px", wide: "bars_width", high: "bars_height" },
@@ -11488,9 +11489,12 @@ function gripDrag(ev) {
         // the thing's middle across and up and down against where it took
         // hold: the middle stays
         const box = $("monitor").getBoundingClientRect();
-        const cx = held.from[0] + held.from[2] / 2;
-        const cy = held.from[1] + held.from[3] / 2;
         const mover = MOVERS[held.part];
+
+        // (one that grows from its top left corner, as the lyrics' drum
+        // does, by how far the pointer is from that corner)
+        const cx = mover.corner ? held.from[0] : held.from[0] + held.from[2] / 2;
+        const cy = mover.corner ? held.from[1] : held.from[1] + held.from[3] / 2;
         const within = function (times, was) {
             return Math.max((mover.least || 0.2) / was, Math.min((mover.most || 3) / was, times));
         };
@@ -11500,8 +11504,8 @@ function gripDrag(ev) {
         const far = function (now, took) {
             return Math.abs(took) < 8 ? 1 : Math.abs(now) / Math.abs(took);
         };
-        let across = far(ev.clientX - box.left - cx, held.grab[0]);
-        let down = far(ev.clientY - box.top - cy, held.grab[1]);
+        let across = far(ev.clientX - box.left - cx, held.grab[0] + (mover.corner ? held.from[2] / 2 : 0));
+        let down = far(ev.clientY - box.top - cy, held.grab[1] + (mover.corner ? held.from[3] / 2 : 0));
 
         // A shape kept: one size for both ways while they are within a
         // tenth of each other
@@ -11521,8 +11525,9 @@ function gripDrag(ev) {
                 .concat(held.down === down.times ? down.guides : []);
         }
 
-        held.now = [cx - held.from[2] * held.across / 2, cy - held.from[3] * held.down / 2,
-                    held.from[2] * held.across, held.from[3] * held.down];
+        held.now = mover.corner ? [cx, cy, held.from[2] * held.across, held.from[3] * held.down]
+            : [cx - held.from[2] * held.across / 2, cy - held.from[3] * held.down / 2,
+               held.from[2] * held.across, held.from[3] * held.down];
     } else if (held.sizing) {
         // By how far the pointer is from the thing's middle, against where
         // it took hold: the middle stays where it is
@@ -11600,9 +11605,11 @@ function gripDrop(ev) {
 
     // (a text sized grows from its left end, the rows it is in keeping
     // their middle: moved by where the frame's left went, to stay there)
-    const dx = held.sizing && mover.left ? held.now[0] - held.from[0]
+    // (one that grows from its top left corner is moved by that corner)
+    const dx = held.sizing && (mover.left || mover.corner) ? held.now[0] - held.from[0]
         : held.now[0] + held.now[2] / 2 - held.from[0] - held.from[2] / 2;
-    const dy = held.sizing && mover.left ? 0 : held.now[1] + held.now[3] / 2 - held.from[1] - held.from[3] / 2;
+    const dy = held.sizing && mover.corner ? held.now[1] - held.from[1]
+        : held.sizing && mover.left ? 0 : held.now[1] + held.now[3] / 2 - held.from[1] - held.from[3] / 2;
     const values = {};
 
     // A box: its own place and size in the boxes' list

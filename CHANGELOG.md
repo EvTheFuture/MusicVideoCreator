@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.187 (2026-12-18)
+
+- The lyrics' drum changes its aspect ratio: the corner square in the GUI sets its width and its
+  text size each for itself, with the top left corner held. The title no longer moves when the
+  drum grows or shrinks, the drum keeps the room of its default size below the title.
+
 ## 0.9.186 (2026-12-18)
 
 - The lyrics' drum can be moved and sized: `--lyrics-x`, `--lyrics-y`, `--lyrics-scale` (its text,

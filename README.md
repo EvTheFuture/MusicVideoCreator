@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.186, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.187, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -779,7 +779,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--vinyl-rpm` | 33.3 | how fast the record turns |
 | `--cover-right`, `--cover-down` | 0, 0 | the cover moved from its place at the left, in parts of the frame's width and height (negative: left, up). What is drawn around it (the bars, the ring, the glow) goes with it; the title and the lyrics stay. In the GUI the cover is dragged in the preview |
 | `--artist-x`, `--artist-y` | 0, 0 | the by-line moved for itself, px at 1080p, besides what `--title-x` and `--title-y` move it with the title. In the GUI the title (with the by-line) and the by-line are dragged in the preview; a double click puts a thing back |
-| `--lyrics-x`, `--lyrics-y`, `--lyrics-scale`, `--lyrics-width` | the lyrics' drum moved from its place under the title, px at 1080p (default 0); its text size, 0.3 - 3 times `--lyric-size` (default 1), the drum as much higher; and its width, 0.3 - 3 times its room (default 1), lines wider shrinking to fit. In the GUI the drum is dragged in the preview and sized by the square at its corner, as the title is |
+| `--lyrics-x`, `--lyrics-y`, `--lyrics-scale`, `--lyrics-width` | the lyrics' drum moved from its place under the title, px at 1080p (default 0); its text size, 0.3 - 3 times `--lyric-size` (default 1), the drum as much higher; and its width, 0.3 - 3 times its room (default 1), lines wider shrinking to fit. The title stays put when the drum grows. In the GUI the drum is dragged in the preview, and the square at its corner sets width (sideways) and text size (up and down) each for itself, its top left corner held |
 | `--viz-style`, `--viz-bar` | mirror, 0.62 | the large spectrum (`--panel visualizer`): its bars mirrored above and below a middle line, or `up` from its lower edge; how much of its room a bar fills, 0.1 - 1. How many bars it has is `--bands` |
 | `--bars-shadow N`, `--bars-shadow-blur PX`, `--bars-shadow-x PX`, `--bars-shadow-y PX` | 0, 8, 0, 4 | a shadow under each band of the bars: how dark, 0 none - 1 black; how soft; how far right and down it falls, px at 1080p |
 | `--bars-mirror N`, `--bars-mirror-length`, `--bars-mirror-fade`, `--bars-mirror-tilt` | the faint mirror image of the bars under them: how strong, 0 none - 1 (default 0.12); how long, 0.05 - 1.5 times each bar's height (default 0.3; the bars' picture grows down to hold a long one); how it fades away down its length, 0 even (default) - 1 to nothing; and leaning, -70 - 70 degrees, more than 0 to the right (default 0). In the GUI under Bars |
