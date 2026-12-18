@@ -122,7 +122,7 @@ HIDDEN = {"analyse", "beats_spread", "rain_wave_splashes", "beats_leave_out", "b
 
 # Settings that belong to one song and stay out of presets
 PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "living_lights_mask", "living_lights_add",
-            "rain_splash_mask", "fog_mask", "snow_mask"}
+            "rain_splash_mask", "fog_mask", "snow_mask", "snow_keep_off"}
 
 # The light boxes' keyframes, their pull points and the round they go are
 # set to the song's time and its picture: the song's own too, never what
@@ -132,7 +132,8 @@ PER_SONG |= {"beats_%d_%s" % (n, what) for n in (2, 3, 4) for what in ("from_key
 
 # Settings the page keeps and passes on like the others, with no row among
 # them: it sets them in a place of its own (the mask painted on the preview)
-UNSEEN = {"living_lights_mask", "living_lights_add", "boxes", "rain_splash_mask", "fog_mask", "snow_mask"}
+UNSEEN = {"living_lights_mask", "living_lights_add", "boxes", "rain_splash_mask", "fog_mask", "snow_mask",
+          "snow_keep_off"}
 
 # The speed of all the moving backgrounds together is not shown: each has
 # its own. Kept settings with it are turned into those (clean_settings)
@@ -148,7 +149,7 @@ HIDDEN.update(TITLE_SHADE)
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
          "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh", "spores"],
          "rain_splash_on": ["cover", "title", "artist", "wave", "mask"],
-         "snow_settle_on": ["cover", "title", "artist", "ground", "mask"],
+         "snow_settle_on": ["cover", "title", "artist", "arm", "ground", "mask"],
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "spores_on": ["background", "cover"], "fog_on": ["background", "cover"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
@@ -211,7 +212,7 @@ RAIN_SPLASH = ("rain_splash_size", "rain_splash_height", "rain_splash_drops", "r
 # The snow's look and where it settles, where there is snow
 SNOW_SETS = [["snow", "snow_layer"], ["snow_speed", "snow_size", "snow_opacity"],
              ["snow_wind", "snow_sway", "snow_color"], ["snow_wave_blur"],
-             ["snow_settle_on", "snow_build", "snow_mask"],
+             ["snow_settle_on", "snow_build", "snow_mask", "snow_keep_off"],
              ["snow_depth", "snow_cover", "snow_ground"]]
 LIGHTNING = ("lightning_on", "lightning_strength", "lightning_bolts", "lightning_x", "lightning_spread",
              "lightning_reach", "lightning_color", "lightning_layer")
@@ -304,11 +305,13 @@ SHOWN["snow_build"] = when([("snow", "gt", 0), ("snow_settle_on", "any", None)])
 SHOWN["snow_wave_blur"] = when([("snow", "gt", 0), ("spectrum", "has", "wave")])
 SHOWN["snow_depth"] = when([("snow", "gt", 0), ("snow_settle_on", "has", "cover")],
                            [("snow", "gt", 0), ("snow_settle_on", "has", "title")],
-                           [("snow", "gt", 0), ("snow_settle_on", "has", "artist")])
+                           [("snow", "gt", 0), ("snow_settle_on", "has", "artist")],
+                           [("snow", "gt", 0), ("snow_settle_on", "has", "arm")])
 SHOWN["snow_cover"] = when([("snow", "gt", 0), ("snow_settle_on", "has", "ground")],
                            [("snow", "gt", 0), ("snow_settle_on", "has", "mask")])
 SHOWN["snow_ground"] = when([("snow", "gt", 0), ("snow_settle_on", "has", "ground")])
 SHOWN["snow_mask"] = when([("snow", "gt", 0), ("snow_settle_on", "has", "mask")])
+SHOWN["snow_keep_off"] = SHOWN["snow_cover"]
 
 for _dest in RAIN_SPLASH:
     SHOWN[_dest] = when([("rain", "gt", 0), ("rain_splashes", "gt", 0)], [("rain", "gt", 0), ("rain_splash_on", "any", None)])
@@ -984,8 +987,8 @@ def make_schema():
 CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
                 "rain_splash_on": {"cover": "cover", "title": "title", "artist": "by-line", "wave": "wave",
                                    "mask": "painted places"},
-                "snow_settle_on": {"cover": "cover", "title": "title", "artist": "by-line", "ground": "ground",
-                                   "mask": "painted places"},
+                "snow_settle_on": {"cover": "cover", "title": "title", "artist": "by-line", "arm": "record arm",
+                                   "ground": "ground", "mask": "painted places"},
                 "snow_layer": {"behind": "Behind the cover", "front": "In front of the cover", "top": "Over everything"},
                 "pulse_on": {"bass": "Bass", "kicks": "Kick drum"},
                 "vignette_layer": {"background": "The background only", "picture": "All but the text",

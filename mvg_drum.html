@@ -930,41 +930,114 @@ function drawVinyl(sec) {
     const hx = dcx + ux * along - uy * off;
     const hy = dcy + uy * along + ux * off;
 
-    // The arm's shadow on the disc: further from the head the higher the
-    // warp lifts it, nothing more at the pivot, which stays where it is
+    // The arm: a round tube from the pivot, curving out away from the
+    // disc's middle and back in to the head, as a real one's J does; the
+    // head a rounded shell set at an angle to it, with its lift; behind
+    // the pivot the counterweight, a short drum. Its shadow on the disc
+    // lies further from it the higher the warp lifts the head, nothing more
+    // at the pivot, which stays where it is
     const lift = 1 + 0.9 * rise;
+    const near = 1 + 0.07 * rise;
+    const ax = hx - px;
+    const ay = hy - py;
+    const long = Math.hypot(ax, ay) || 1;
+    const dx = ax / long;
+    const dy = ay / long;
+
+    // (out: the side away from the disc's middle)
+    let nx = -dy;
+    let ny = dx;
+
+    if ((px + ax / 2 - dcx) * nx + (py + ay / 2 - dcy) * ny < 0) {
+        nx = -nx;
+        ny = -ny;
+    }
+
+    const neck = [hx - dx * long * 0.17 + nx * long * 0.03, hy - dy * long * 0.17 + ny * long * 0.03];
+    const bow = [px + dx * long * 0.5 + nx * long * 0.13, py + dy * long * 0.5 + ny * long * 0.13];
+    const tube = function (g, shiftX, shiftY, far) {
+        g.beginPath();
+        g.moveTo(px + shiftX * 0.2, py + shiftY * 0.2);
+        g.quadraticCurveTo(bow[0] + shiftX * 0.6 * far, bow[1] + shiftY * 0.6 * far,
+                           neck[0] + shiftX * far, neck[1] + shiftY * far);
+        g.lineTo(hx + shiftX * far, hy + shiftY * far);
+    };
     vg.lineCap = "round";
-    vg.strokeStyle = "rgba(0, 0, 0, 0.35)";
+    vg.lineJoin = "round";
+    vg.strokeStyle = "rgba(0, 0, 0, 0.3)";
     vg.lineWidth = vinylR * 0.05;
-    vg.beginPath();
-    vg.moveTo(px + vinylR * 0.02, py + vinylR * 0.04);
-    vg.lineTo(hx + vinylR * 0.02 * lift, hy + vinylR * 0.04 * lift);
-    vg.stroke();
-    vg.strokeStyle = "#c9ced4";
-    vg.lineWidth = vinylR * 0.032;
-    vg.beginPath();
-    vg.moveTo(px, py);
-    vg.lineTo(hx, hy);
+    tube(vg, vinylR * 0.02, vinylR * 0.045, lift);
     vg.stroke();
 
-    // The head at the groove, the pivot's weight
+    // (a round tube: dark at its edges, light along it, a gleam on top)
+    vg.strokeStyle = "#7d848c";
+    vg.lineWidth = vinylR * 0.036;
+    tube(vg, 0, 0, 1);
+    vg.stroke();
+    vg.strokeStyle = "#cdd2d8";
+    vg.lineWidth = vinylR * 0.024;
+    tube(vg, 0, 0, 1);
+    vg.stroke();
+    vg.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    vg.lineWidth = vinylR * 0.007;
+    tube(vg, -vinylR * 0.006, -vinylR * 0.008, 1);
+    vg.stroke();
+
+    // The head: a rounded shell along the last of the tube, and its lift
     vg.save();
     vg.translate(hx, hy);
-    vg.rotate(Math.atan2(hy - py, hx - px));
-
-    // Nearer the eye, the head is a little larger
-    const near = 1 + 0.07 * rise;
-    vg.fillStyle = "#e3e6ea";
-    vg.fillRect(-vinylR * 0.07 * near, -vinylR * 0.045 * near, vinylR * 0.14 * near, vinylR * 0.09 * near);
+    vg.rotate(Math.atan2(hy - neck[1], hx - neck[0]));
+    vg.scale(near, near);
+    const shell = new Path2D();
+    shell.roundRect(-vinylR * 0.11, -vinylR * 0.042, vinylR * 0.16, vinylR * 0.084, vinylR * 0.022);
+    vg.fillStyle = "rgba(0, 0, 0, 0.3)";
+    vg.translate(vinylR * 0.015, vinylR * 0.035);
+    vg.fill(shell);
+    vg.translate(-vinylR * 0.015, -vinylR * 0.035);
+    const shellLight = vg.createLinearGradient(0, -vinylR * 0.042, 0, vinylR * 0.042);
+    shellLight.addColorStop(0, "#f1f3f5");
+    shellLight.addColorStop(1, "#a9b0b8");
+    vg.fillStyle = shellLight;
+    vg.fill(shell);
+    vg.strokeStyle = "#c9ced4";
+    vg.lineWidth = vinylR * 0.012;
+    vg.beginPath();
+    vg.moveTo(vinylR * 0.0, -vinylR * 0.04);
+    vg.quadraticCurveTo(vinylR * 0.03, -vinylR * 0.1, vinylR * 0.065, -vinylR * 0.085);
+    vg.stroke();
     vg.restore();
-    vg.fillStyle = "#9aa1a9";
+
+    // The counterweight behind the pivot, a short drum across the arm
+    vg.save();
+    vg.translate(px - dx * vinylR * 0.12, py - dy * vinylR * 0.12);
+    vg.rotate(Math.atan2(dy, dx));
+    const weight = new Path2D();
+    weight.roundRect(-vinylR * 0.06, -vinylR * 0.05, vinylR * 0.11, vinylR * 0.1, vinylR * 0.03);
+    const weightLight = vg.createLinearGradient(0, -vinylR * 0.05, 0, vinylR * 0.05);
+    weightLight.addColorStop(0, "#9aa1a9");
+    weightLight.addColorStop(0.35, "#d6dade");
+    weightLight.addColorStop(1, "#5d646c");
+    vg.fillStyle = weightLight;
+    vg.fill(weight);
+    vg.restore();
+
+    // The pivot: a round base and its cap
+    const base = vg.createRadialGradient(px - vinylR * 0.02, py - vinylR * 0.025, 0, px, py, vinylR * 0.08);
+    base.addColorStop(0, "#d9dde1");
+    base.addColorStop(1, "#7f868e");
+    vg.fillStyle = base;
     vg.beginPath();
-    vg.arc(px, py, vinylR * 0.075, 0, Math.PI * 2);
+    vg.arc(px, py, vinylR * 0.078, 0, Math.PI * 2);
     vg.fill();
-    vg.fillStyle = "#e3e6ea";
+    vg.fillStyle = "#eef0f2";
     vg.beginPath();
-    vg.arc(px, py, vinylR * 0.035, 0, Math.PI * 2);
+    vg.arc(px, py, vinylR * 0.034, 0, Math.PI * 2);
     vg.fill();
+
+    // Snow lying on it (--snow-settle-on arm): along the tube's top
+    if (SNOW && SNOW.on.includes("arm")) {
+        armSnow(vg, tube, px, py, bow, neck, hx, hy);
+    }
 }
 
 // The large spectrum: bars mirrored above and below a middle line, in the
@@ -4209,12 +4282,85 @@ function noiseAt(x, y) {
     return a + (b - a) * uy;
 }
 
-// How much has settled at t: none at first, all after --snow-build seconds
+// How much has settled at t: none until the layout is there after the
+// intro, all --snow-build seconds after that
 function snowGrown(t) {
 
-    const g = Math.max(0, Math.min(1, t / SNOW.build));
+    const g = Math.max(0, Math.min(1, (t - Math.max(0, CFG.intro || 0)) / SNOW.build));
 
     return g * (2 - g);
+}
+
+// Snow on the record player's arm (in the record's canvas g, as the arm is
+// drawn there: the pivot, the bow its curve bends by, the neck where it
+// goes straight and the head). The player is seen from above, so the snow
+// lies on the tube as it is seen, along its middle, wider as more has
+// settled and lumpy, here and there over its sides; and a cap on the
+// pivot. --snow-depth says how much at most
+let armTime = 0;
+
+function armSnow(g, tube, px, py, bow, neck, hx, hy) {
+
+    const grown = snowGrown(armTime) * Math.min(1, SNOW.depth / 12);
+
+    if (grown < 0.02) {
+        return;
+    }
+
+    // (the arm's line: along the curve, then straight to the head)
+    const at = [];
+
+    for (let k = 0; k <= 40; k++) {
+        const u = k / 40;
+        at.push([(1 - u) * (1 - u) * px + 2 * u * (1 - u) * bow[0] + u * u * neck[0],
+                 (1 - u) * (1 - u) * py + 2 * u * (1 - u) * bow[1] + u * u * neck[1]]);
+    }
+
+    for (let k = 1; k <= 8; k++) {
+        at.push([neck[0] + (hx - neck[0]) * k / 8, neck[1] + (hy - neck[1]) * k / 8]);
+    }
+
+    const half = vinylR * 0.018;
+    const left = [];
+    const right = [];
+
+    for (let k = 0; k < at.length; k++) {
+        const a = at[Math.max(0, k - 1)];
+        const b = at[Math.min(at.length - 1, k + 1)];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const nx = -(b[1] - a[1]) / len;
+        const ny = (b[0] - a[0]) / len;
+        const end = Math.min(1, k / 2, (at.length - 1 - k) / 2);
+        const lump = 0.55 + 0.7 * noiseAt(k * 0.55, 21.7);
+        const w = half * (0.35 + 1.0 * grown) * lump * Math.sqrt(Math.max(0, end));
+        const lean = half * 0.25 * (noiseAt(k * 0.4, 5.3) - 0.5);
+        left.push([at[k][0] + nx * (w + lean), at[k][1] + ny * (w + lean)]);
+        right.push([at[k][0] - nx * (w - lean), at[k][1] - ny * (w - lean)]);
+    }
+
+    g.save();
+    g.beginPath();
+    g.moveTo(left[0][0], left[0][1]);
+
+    for (const p of left) {
+        g.lineTo(p[0], p[1]);
+    }
+
+    for (let k = right.length - 1; k >= 0; k--) {
+        g.lineTo(right[k][0], right[k][1]);
+    }
+
+    g.closePath();
+    g.fillStyle = rgba(SNOW.color, 0.96);
+    g.shadowColor = "rgba(40, 60, 90, 0.35)";
+    g.shadowBlur = half * 0.6;
+    g.fill();
+
+    // (the pivot's cap)
+    g.beginPath();
+    g.arc(px, py, vinylR * (0.02 + 0.03 * grown), 0, Math.PI * 2);
+    g.fill();
+    g.restore();
 }
 
 // The outline of a text's top: for each column of the frame across it, how
@@ -4528,7 +4674,36 @@ function drawOutlineSnow(line, deep, n, shade) {
 // large, which makes the patches' edges soft
 let snowSmall = null;
 let snowGroundAt = -1;
+
+// How light the background is on the grid, 0 - 1, read once from it as it
+// is shown (of a moving one, as it was then): snow settles first where it
+// is light, on the tops of grass and stones and wherever the light falls,
+// so it follows what is in the picture rather than lying on it as a sheet.
+// null until the picture is there to be read
+let snowLight = null;
+
+function snowLightOf(cols, rows) {
+
+    if (snowLight || !bg.complete || !bg.naturalWidth) {
+        return snowLight;
+    }
+
+    const c = document.createElement("canvas");
+    c.width = cols;
+    c.height = rows;
+    const g = c.getContext("2d");
+    g.drawImage(bg, 0, 0, cols, rows);
+    const px = g.getImageData(0, 0, cols, rows).data;
+    snowLight = new Float32Array(cols * rows);
+
+    for (let i = 0; i < cols * rows; i++) {
+        snowLight[i] = (0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2]) / 255;
+    }
+
+    return snowLight;
+}
 const snowMask = SNOW ? paintedSampler(SNOW.mask) : null;
+const snowOff = SNOW ? paintedSampler(SNOW.keepOff) : null;
 
 function drawGround(t) {
 
@@ -4561,6 +4736,7 @@ function drawGround(t) {
 
     const g = snowSmall[0].getContext("2d");
     const img = g.createImageData(cols, rows);
+    const light = snowLightOf(cols, rows);
     const ground = SNOW.on.includes("ground") ? SNOW.ground : 2;
     const c = SNOW.color;
     const s = H / 1080;
@@ -4596,27 +4772,41 @@ function drawGround(t) {
                 }
             }
 
-            if (here <= 0) {
+            // (none where it is painted to be kept off, as a person)
+            if (snowOff) {
+                here *= 1 - snowOff(fx * W, fy * H);
+            }
+
+            if (here <= 0.01) {
                 continue;
             }
 
-            // (no finer than a few of the grid's places, which would
-            // shimmer)
-            const sx = fx * W / (170 * s * big);
-            const sy = fy * H / (65 * s * big);
-            n = 0.65 * noiseAt(sx, sy) + 0.35 * noiseAt(sx * 2.3 + 17, sy * 2.3 + 5);
+            // (patches a little wider than high, as lying ground is seen;
+            // no finer than a few of the grid's places, which would shimmer)
+            const sx = fx * W / (120 * s * big);
+            const sy = fy * H / (75 * s * big);
+            n = 0.6 * noiseAt(sx, sy) + 0.3 * noiseAt(sx * 2.3 + 17, sy * 2.3 + 5)
+                + 0.1 * noiseAt(sx * 6.1 + 3, sy * 6.1 + 11);
 
-            // (from none to full over a little of the noise: soft edges;
-            // a little greyer in places, as it lies unevenly)
-            const a = Math.max(0, Math.min(1, (under - n) / 0.035 + 0.5)) * here;
+            // (first where the picture is light)
+            if (light) {
+                n = 0.45 * n + 0.55 * (1 - light[y * cols + x]);
+            }
+
+            // (its edge grainy, a dusting before it is whole, and how full
+            // it is there: thin at its edge, so it is bluer there, as thin
+            // snow lets the shade through)
+            const grain = noiseAt(sx * 14 + 7, sy * 14 + 2) - 0.5;
+            const full = Math.max(0, Math.min(1, (under - n) / 0.05 + 0.35 + 0.5 * grain));
+            const a = full * here;
 
             if (a > 0.004) {
                 const i = (y * cols + x) * 4;
-                const lit = 0.84 + 0.1 * noiseAt(sx * 1.7 + 50, sy * 1.7) + 0.06 * noiseAt(sx * 9 + 3, sy * 9 + 1);
-                img.data[i] = Math.round(c[0] * lit);
-                img.data[i + 1] = Math.round(c[1] * lit);
-                img.data[i + 2] = Math.round(c[2] * (0.5 + 0.5 * lit));
-                img.data[i + 3] = Math.round(255 * a * 0.9);
+                const lit = (0.8 + 0.2 * full) * (0.92 + 0.08 * noiseAt(sx * 1.7 + 50, sy * 1.7));
+                img.data[i] = Math.round(c[0] * lit * (0.9 + 0.1 * full));
+                img.data[i + 1] = Math.round(c[1] * lit * (0.93 + 0.07 * full));
+                img.data[i + 2] = Math.round(c[2] * lit);
+                img.data[i + 3] = Math.round(255 * Math.min(1, a * 1.1) * 0.85);
             }
         }
     }
@@ -4636,6 +4826,8 @@ function drawGround(t) {
 let snowSmallWave = null;
 
 function drawSnow(t, flash) {
+
+    armTime = t;
 
     drawFlakes(t, 1 + 1.2 * flash);
 
@@ -8226,6 +8418,11 @@ window.frame = async function (ms) {
             // (the blur of what is behind the wave comes in with it)
             if (glassSides.length) {
                 mainParts.push(waveGlass);
+            }
+
+            // (and the snow that has settled, which only settles from then)
+            if (snowGroundEl) {
+                mainParts.push(snowGroundEl, snowLayEl);
             }
         }
 

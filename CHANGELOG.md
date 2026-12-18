@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.207 (2026-12-18)
+
+- The record player's arm is a round tube bending out in a J to a rounded head shell, with a
+  counterweight and a round pivot (was a straight line and a box).
+- Snow on the record player's arm (`--snow-settle-on arm`), along the tube and on the pivot.
+- Snow on the ground settles first where the picture is light, so it follows what is in it, with a
+  grainy edge and a bluer thin rim; `--snow-keep-off` paints where none lies (a person standing
+  there), in the GUI with the mask brush, Keep snow off here.
+- No settled snow while the intro's title card shows: it comes in with the layout and builds up
+  from then.
+
 ## 0.9.206 (2026-12-18)
 
 - Snow on the title and the by-line follows the letters' own outline, deep where they are flat and

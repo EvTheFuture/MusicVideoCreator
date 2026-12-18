@@ -2306,7 +2306,7 @@ def painted_bits(text, name, opts):
 
 def settle_places(text):
     """--snow-settle-on: none, or one or several of cover, title, artist,
-    ground and mask, comma separated."""
+    arm, ground and mask, comma separated."""
 
     kinds = []
 
@@ -2316,7 +2316,7 @@ def settle_places(text):
             continue
 
         if part not in SETTLE_PLACES:
-            raise argparse.ArgumentTypeError("%r: use none, or cover, title, artist, ground, mask, several like "
+            raise argparse.ArgumentTypeError("%r: use none, or cover, title, artist, arm, ground, mask, several like "
                                              "title,ground" % part)
 
         kinds.append(part)
@@ -2324,7 +2324,7 @@ def settle_places(text):
     return [kind for kind in SETTLE_PLACES if kind in kinds]
 
 
-SETTLE_PLACES = ("cover", "title", "artist", "ground", "mask")
+SETTLE_PLACES = ("cover", "title", "artist", "arm", "ground", "mask")
 
 
 def splash_places(text):
@@ -2418,7 +2418,8 @@ def weather_cfg(opts):
                 "depth": max(1.0, min(60.0, opts.snow_depth)), "cover": max(0.0, min(1.0, opts.snow_cover)),
                 "ground": max(0.2, min(0.98, opts.snow_ground)),
                 "waveBlur": max(0.0, min(60.0, opts.snow_wave_blur)),
-                "mask": painted_bits(opts.snow_mask, "--snow-mask", opts) if "mask" in opts.snow_settle_on else None}
+                "mask": painted_bits(opts.snow_mask, "--snow-mask", opts) if "mask" in opts.snow_settle_on else None,
+                "keepOff": painted_bits(opts.snow_keep_off, "--snow-keep-off", opts)}
 
     return {"rain": rain, "lightning": lightning, "snow": snow} if rain or lightning or snow else None
 
@@ -3812,12 +3813,14 @@ def build_parser():
                         "lyrics (default); or over everything")
     p.add_argument("--snow-settle-on", type=settle_places, default=["ground"], metavar="PLACES",
                    help="where the snow settles and builds up: none, or cover (on its top edge), title and "
-                        "artist (on their letters and the creator's round picture), ground (from --snow-ground "
+                        "artist (on their letters and the creator's round picture), arm (the record player's "
+                        "arm, with --panel vinyl), ground (from --snow-ground "
                         "down), mask (the places --snow-mask paints, something in the picture), several like "
                         "title,ground (default ground)")
     p.add_argument("--snow-build", type=float, default=60.0, metavar="SECONDS",
-                   help="how long it takes from the video's start for the snow to have settled all it will, "
-                        "5 - 600 s (default 60); it builds up quickly at first, then more slowly")
+                   help="how long it takes from the layout coming in after the intro (from the video's start "
+                        "without one) for the snow to have settled all it will, 5 - 600 s (default 60); it "
+                        "builds up quickly at first, then more slowly")
     p.add_argument("--snow-depth", type=float, default=12.0, metavar="PX",
                    help="how deep the snow on the things gets, px at 1080p, 1 - 60 (default 12); a letter "
                         "holds no more than its width lets it")
@@ -3828,6 +3831,10 @@ def build_parser():
                    help="where the ground the snow settles on starts, as a part of the frame's height from its "
                         "top, 0.2 - 0.98 (default 0.75); its patches are smaller and flatter towards it, as "
                         "further away")
+    p.add_argument("--snow-keep-off", default="", metavar="PICTURE",
+                   help="where in the frame no snow lies on the ground or the painted places, as on a person "
+                        "standing there: a picture stretched over the frame, light where it is kept off, or as "
+                        "the GUI paints it, COLSxROWS:BASE64")
     p.add_argument("--snow-mask", default="", metavar="PICTURE",
                    help="where in the frame the snow settles with --snow-settle-on mask: a picture stretched "
                         "over the frame, light where it does; or, as the GUI paints it on its preview, "
