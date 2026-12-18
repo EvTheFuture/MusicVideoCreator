@@ -320,7 +320,7 @@ SHOWN["fog_on"] = when([("fx", "has", "fog")])
 
 # How the fog looks: the background's and the cover's, each where it is;
 # how it is cut out around the picture's lights where they show through
-for _dest in ("amount", "turbulence", "soft", "opacity", "travel", "color", "behind_lights"):
+for _dest in ("amount", "turbulence", "soft", "opacity", "travel", "color", "fade_end", "behind_lights"):
     SHOWN["fog_" + _dest] = when([("fx", "has", "fog"), ("fog_on", "has", "background")])
     SHOWN["fog_cover_" + _dest] = when([("fx", "has", "fog"), ("fog_on", "has", "cover")])
 
@@ -439,7 +439,7 @@ PARTS.update({_dest: "Living lights" for _dest in (
     "living_lights_warm", "living_lights_sensitivity", "living_lights_fade")})
 # The fog: where it is, then for the background and for the cover each how
 # it looks and its path; the cover's look each the background's unless set
-FOG_LOOK = [["amount", "turbulence", "soft"], ["opacity", "color", "travel"],
+FOG_LOOK = [["amount", "turbulence", "soft"], ["opacity", "color", "travel", "fade_end"],
             ["behind_lights", "lights_soft", "lights_reach"]]
 FOG_SETS = [["fog_on"]]
 
@@ -789,12 +789,12 @@ RANGES.update({"spores_count": (10, 1500, 10), "spores_size": (0.2, 6, 0.05), "s
 LABELS.update({"spores_count": "Spores", "spores_size": "Size", "spores_opacity": "Brightness",
                "spores_life": "Each lasts", "spores_rise": "Speed, rising", "spores_drift": "Sway",
                "spores_push": "Pushed by kicks", "spores_blur": "Blur on the background"})
-RANGES.update({"fog_amount": (4, 80, 1), "fog_opacity": (0, 1, 0.05), "fog_travel": (3, 60, 0.5),
+RANGES.update({"fog_amount": (4, 80, 1), "fog_opacity": (0, 3, 0.05), "fog_fade_end": (0, 1, 0.05), "fog_travel": (3, 60, 0.5),
                "fog_behind_lights": (0, 1, 0.05), "fog_lights_soft": (0, 12, 0.1),
                "fog_turbulence": (0, 3, 0.05), "fog_soft": (0, 6, 0.1),
                "fog_lights_reach": (0, 1, 0.05)})
 LABELS.update({"fog_on": "On", "spores_on": "On", "fog_amount": "Fine wisps", "fog_opacity": "Thickness",
-               "fog_turbulence": "Turbulence", "fog_soft": "Softness", "fog_travel": "Trip time", "fog_color": "Colour", "fog_behind_lights": "Lights show through",
+               "fog_turbulence": "Turbulence", "fog_soft": "Softness", "fog_travel": "Trip time", "fog_fade_end": "Thins out over its end", "fog_color": "Colour", "fog_behind_lights": "Lights show through",
                "fog_lights_soft": "Lights, soft edge", "fog_lights_reach": "Lights, how much is kept clear"})
 
 # The two paths' settings, the cover's named as the cover's

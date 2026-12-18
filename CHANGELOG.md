@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.201 (2026-12-18)
+
+- The fog thicker and reaching its end: `--fog-opacity` up to 3 (its thin parts thick too), and
+  `--fog-fade-end`, how much of its path's end it thins out over (0.25 as before, 0 thick to the
+  end); the cover's own `--fog-cover-fade-end`.
+
 ## 0.9.200 (2026-12-18)
 
 - How strong the rain's splashes are: `--rain-splash-size`, `--rain-splash-height` (how high and far

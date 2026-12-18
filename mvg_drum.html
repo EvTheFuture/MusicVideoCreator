@@ -6834,8 +6834,9 @@ function fogColour(p, look) {
 // is, in that size; and how thick the fog can be there at the most: full
 // in the middle of the ellipse and nothing at its edge, thinner where the
 // fog is small (the flow is slow and crowded there, and would be a lump),
-// thinning out over the path's last quarter, and fainter over the lyrics
-function fogPlaces(p, path, wide, high) {
+// thinning out over as much of the path's end as --fog-fade-end says (the
+// last quarter unless said), and fainter over the lyrics
+function fogPlaces(p, path, wide, high, look) {
 
     const STEPS = 96;
     const steps = [];
@@ -6866,8 +6867,9 @@ function fogPlaces(p, path, wide, high) {
             flow += Math.hypot(x - before.x, y - before.y) * (own + before.own) / 2;
         }
 
+        const fade = look && look.fadeEnd !== undefined ? look.fadeEnd : 0.25;
         steps.push({ x: x, y: y, a: a, b: b, ux: tx / a / own, uy: ty / b / own, own: own, flow: flow,
-                     most: (0.4 + 0.6 * Math.min(1, size / most)) * Math.min(1, (1 - s) / 0.25) });
+                     most: (0.4 + 0.6 * Math.min(1, size / most)) * (fade > 0 ? Math.min(1, (1 - s) / fade) : 1) });
     }
 
     // Only the part of the place the ellipses reach is looked at
@@ -6952,7 +6954,7 @@ function fogStart() {
         soft.width = layer.width;
         soft.height = layer.height;
         const field = { at: p, look: look, path: path, layer: layer, soft: soft, cut: null,
-                        places: fogPlaces(p, path, layer.width, layer.height),
+                        places: fogPlaces(p, path, layer.width, layer.height, look),
                         img: layer.getContext("2d").createImageData(layer.width, layer.height),
                         one: fogNoise(53 + p.seed), two: fogNoise(59 + p.seed), push: fogNoise(61 + p.seed) };
         const colour = fogColour(p, look);

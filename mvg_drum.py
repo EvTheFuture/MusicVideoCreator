@@ -2145,7 +2145,7 @@ def fog_path(opts, lead):
 
 
 FOG_LOOK = ("amount", "turbulence", "soft", "opacity", "travel", "color", "behind_lights", "lights_soft",
-            "lights_reach")
+            "lights_reach", "fade_end")
 
 
 def fog_look(opts, lead):
@@ -2160,7 +2160,8 @@ def fog_look(opts, lead):
 
     reach = of("lights_reach")
 
-    return {"amount": max(4, min(80, of("amount"))), "opacity": max(0.0, min(1.0, of("opacity"))),
+    return {"amount": max(4, min(80, of("amount"))), "opacity": max(0.0, min(3.0, of("opacity"))),
+            "fadeEnd": max(0.0, min(1.0, of("fade_end"))),
             "travel": max(3.0, min(60.0, of("travel"))), "color": of("color"),
             "behind": max(0.0, min(1.0, of("behind_lights"))), "soft": max(0.0, min(12.0, of("lights_soft"))),
             "turbulence": max(0.0, min(3.0, of("turbulence"))), "blur": max(0.0, min(6.0, of("soft"))),
@@ -3925,7 +3926,11 @@ def build_parser():
                         "so its wisps have no edges and run into each other. 0: as it comes, with the fine "
                         "lines that fine and wild fog has; higher, an even haze")
     p.add_argument("--fog-opacity", type=float, default=0.5, metavar="PART",
-                   help="with --fx fog: how thick the fog is, 0 - 1 (default 0.5)")
+                   help="with --fx fog: how thick the fog is, 0 - 3 (default 0.5); more than 1 makes its thin "
+                        "parts thick too, the thickest being as thick as fog gets")
+    p.add_argument("--fog-fade-end", type=float, default=0.25, metavar="PART",
+                   help="with --fx fog: over how much of its path's end the fog thins out to nothing, 0 (thick to "
+                        "its very end) - 1 (all the way) (default 0.25)")
     p.add_argument("--fog-travel", type=float, default=14.0, metavar="SECONDS",
                    help="with --fx fog: how long the fog takes from the path's start to its end, 3 - 60 s "
                         "(default 14): the fog's speed")
@@ -3988,8 +3993,8 @@ def build_parser():
     p.add_argument("--fog-cover-amount", type=int, default=None, metavar="N",
                    help="with --fx fog on the cover: how fine the cover's fog is, as --fog-amount (default: the "
                         "background's). Each of the cover's own, --fog-cover-turbulence, -soft, -opacity, "
-                        "-travel, -color, -behind-lights, -lights-soft and -lights-reach, is the background's "
-                        "unless given")
+                        "-travel, -color, -fade-end, -behind-lights, -lights-soft and -lights-reach, is the "
+                        "background's unless given")
     p.add_argument("--fog-cover-turbulence", type=float, default=None, metavar="TIMES",
                    help="with --fx fog on the cover: how much its fog billows, as --fog-turbulence")
     p.add_argument("--fog-cover-soft", type=float, default=None, metavar="TIMES",
@@ -4007,6 +4012,9 @@ def build_parser():
     p.add_argument("--fog-cover-lights-soft", type=float, default=None, metavar="TIMES",
                    help="with --fx fog on the cover: how soft the edge round the cover's lights is, as "
                         "--fog-lights-soft")
+    p.add_argument("--fog-cover-fade-end", type=float, default=None, metavar="PART",
+                   help="with --fx fog on the cover: over how much of its path's end its fog thins out, as "
+                        "--fog-fade-end")
     p.add_argument("--fog-cover-lights-reach", type=float, default=None, metavar="PART",
                    help="with --fx fog on the cover: how much of the cover's picture its fog stays clear of, "
                         "as --fog-lights-reach")
