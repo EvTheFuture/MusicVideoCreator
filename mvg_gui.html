@@ -892,6 +892,35 @@ h1, h2, h3 {
     opacity: 1;
 }
 
+/* The thing clicked, whose settings are open beside it: it keeps its frame
+   and its square, and lies over the others, so the pointer can go over
+   them to its corner and take hold of it there. While it is, the others
+   do not light up under the pointer; a click still chooses one */
+.moveGrip.picked {
+    z-index: 4;
+    border-color: var(--copper);
+}
+
+.moveGrip.picked .grip {
+    opacity: 1;
+}
+
+#monitor:has(.moveGrip.picked:not([hidden])) .moveGrip:not(.picked):not(.point):not(.fogEnd):not(.sizer):not(.chosen):hover {
+    border-color: transparent;
+}
+
+#monitor:has(.moveGrip.picked:not([hidden])) .moveGrip.chosen:not(.picked):hover {
+    border-color: rgba(214, 154, 98, 0.45);
+}
+
+#monitor:has(.moveGrip.picked:not([hidden])) .moveGrip:not(.picked):not(.sizer):not(.fogEnd):hover .grip {
+    opacity: 0;
+}
+
+#monitor:has(.moveGrip.picked:not([hidden])) .moveGrip.sizer:not(.picked):has(.grip:hover) {
+    border-color: transparent;
+}
+
 #boxFlow {
     position: absolute;
     inset: 0;
@@ -12911,7 +12940,7 @@ function partFold(key, name, open) {
 // The settings of a thing clicked in the preview, in a panel beside it:
 // what it is (a setting of its whole group, or one of the rows under the
 // preview lent to the panel while it is open, put back when it closes)
-const FLOAT = { dest: null, row: null, home: null, items: [], key: "" };
+const FLOAT = { dest: null, row: null, home: null, items: [], key: "", el: null };
 
 // Where each thing's panel was moved to, kept between visits: by the
 // thing (its tools' row, or the setting it is found by)
@@ -12953,6 +12982,12 @@ function openFloat(what, el) {
 
     closeFloat();
     FLOAT.dest = what.dest;
+
+    // (a thing on the picture stays chosen while its panel is open)
+    if (el && el.classList.contains("moveGrip")) {
+        FLOAT.el = el;
+        el.classList.add("picked");
+    }
     FLOAT.row = what.row || null;
     FLOAT.key = what.row || what.dest;
     FLOAT.items = [];
@@ -13014,6 +13049,11 @@ function closeFloat() {
         FLOAT.home.parent.insertBefore($(FLOAT.row), FLOAT.home.next);
     }
 
+    if (FLOAT.el) {
+        FLOAT.el.classList.remove("picked");
+    }
+
+    FLOAT.el = null;
     FLOAT.row = null;
     FLOAT.home = null;
     FLOAT.items = [];

@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.188 (2026-12-18)
+
+- A thing clicked in the preview stays chosen while its settings panel is open: its frame and
+  corner square stay shown and it lies over the other things, which no longer light up under the
+  pointer, so it can be moved and sized where others overlap it. Esc, the panel's close button,
+  a click on the empty picture or a click on another thing ends it.
+
 ## 0.9.187 (2026-12-18)
 
 - The lyrics' drum changes its aspect ratio: the corner square in the GUI sets its width and its

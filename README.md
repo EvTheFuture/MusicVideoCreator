@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.187, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.188, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -182,6 +182,9 @@ always the current one.
   handle, a box, a light box or a pull point, brings up its settings in a panel floating beside
   it, not over it, to try them with the picture in view; they change in the settings pane too.
   Drag the panel by its head (it opens there again next time for the same thing); Esc closes it. "All settings" opens the thing's group in the pane.
+  While the panel is open the thing stays chosen: its frame and corner square stay shown and it
+  lies over the others, which no longer light up under the pointer, so it can be sized at its
+  corner where other things are in the way. A click on another thing chooses that one instead.
 - Snapping: what is dragged in the preview or on the thumbnail lines up with what else is there.
   When its left edge, middle or right edge comes within a few pixels of the left edge, middle or
   right edge of another thing, or of the picture itself, it goes there, and so up and down with
