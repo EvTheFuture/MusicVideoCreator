@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.206 (2026-12-18)
+
+- Snow on the title and the by-line follows the letters' own outline, deep where they are flat and
+  none where they are steep; on the cover it reaches from corner to corner.
+- Flakes with shapes of their own, lumpy clumps and six-armed crystals, turning and tumbling.
+- Snow on the ground on a finer grid with sharper edges, so it reads as snow and not as haze.
+- `--snow-wave-blur`, the flakes out of focus behind the wave, as the rain's; the blur is one
+  function for both.
+
 ## 0.9.205 (2026-12-18)
 
 - Snow: `--snow` falls with flakes at depths, swaying and carried by the wind, and settles where
