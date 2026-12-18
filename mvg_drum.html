@@ -3503,6 +3503,32 @@ function inkTops(el, owner, into) {
     }
 }
 
+// The tops of one thing in the frame (cover, title or artist): the cover's
+// top edge, the letters' ink, the creator's round picture (round: its
+// middle and radius), each with the thing it is on (owner)
+function thingTops(place, into) {
+
+    if (place === "cover" && cover.style.display !== "none") {
+        const edge = coverW * 0.04;
+        into.push({ x0: coverX + edge, x1: coverX + coverW - edge, y: coverY, owner: cover, flat: true });
+    }
+
+    if (place === "title") {
+        inkTops(titleEl, titleEl, into);
+    }
+
+    if (place === "artist") {
+        inkTops(document.getElementById("artistName"), artistEl, into);
+        const face = shown(document.getElementById("avatar"));
+
+        if (face && face.width > 2) {
+            const r = face.width / 2;
+            into.push({ x0: face.left + r * 0.25, x1: face.right - r * 0.25, round: [face.left + r, face.top + r, r],
+                        owner: artistEl });
+        }
+    }
+}
+
 function splashSpotsFind() {
 
     const on = RAIN.on || [];
@@ -3521,30 +3547,13 @@ function splashSpotsFind() {
         }
     };
 
-    if (on.includes("cover") && cover.style.display !== "none") {
-        const edge = coverW * 0.04;
-        spans.push({ x0: coverX + edge, x1: coverX + coverW - edge, y: coverY, owner: cover });
-        mark(spans.length - 1, "cover");
-    }
+    for (const place of ["cover", "title", "artist"]) {
 
-    if (on.includes("title")) {
-        const from = spans.length;
-        inkTops(titleEl, titleEl, spans);
-        mark(from, "title");
-    }
-
-    if (on.includes("artist")) {
-        const from = spans.length;
-        inkTops(document.getElementById("artistName"), artistEl, spans);
-        const face = shown(document.getElementById("avatar"));
-
-        if (face && face.width > 2) {
-            const r = face.width / 2;
-            spans.push({ x0: face.left + r * 0.25, x1: face.right - r * 0.25, round: [face.left + r, face.top + r, r],
-                         owner: artistEl });
+        if (on.includes(place)) {
+            const from = spans.length;
+            thingTops(place, spans);
+            mark(from, place);
         }
-
-        mark(from, "artist");
     }
 
     // How far along all the tops each one starts, as long as it counts
@@ -3985,12 +3994,347 @@ function drawLightning(t) {
     return lit;
 }
 
+// --snow: snow falling over the picture, and settling: on the tops of
+// the things in the frame, on the ground and on painted places, building
+// up over --snow-build seconds. As the rain, it goes by the song's time
+// alone: how much has settled is the time snowed so far, so a frame is the
+// same whichever were drawn before it. Three canvases: the flakes among the
+// layers as --snow-layer says; what lies on the ground and the painted
+// places over the background (under the spectrum and the cover); what lies
+// on the things over everything, as a cap on a letter lies over the letter
+const SNOW = WEATHER.snow || null;
+const snowGroundEl = SNOW ? weatherCanvas("snowGround", "waveGlass") : null;
+const snowLayEl = SNOW ? weatherCanvas("snowLay", "fade") : null;
+const snowEl = SNOW ? weatherCanvas("snow", { behind: "coverShade", front: "panel", top: "fade" }[SNOW.layer] || "panel") : null;
+const snowG = snowEl ? snowEl.getContext("2d") : null;
+const snowLayG = snowLayEl ? snowLayEl.getContext("2d") : null;
+const snowGroundG = snowGroundEl ? snowGroundEl.getContext("2d") : null;
+
+// The flakes: each at a depth (0 far, 1 near; far ones the most), falling
+// slowly, swaying from side to side and carried along by the wind. A near
+// one large, quicker on the frame and out of focus, a far one a small
+// faint dot. Drawn from soft round pictures made once for a few depths
+const SNOW_DEPTHS = 6;
+const snowSprites = [];
+const flakes = [];
+
+if (SNOW) {
+    const s = H / 1080;
+    const r = rng(151);
+    const count = Math.round(SNOW.amount * 900 * W * H / (1920 * 1080));
+
+    for (let k = 0; k < SNOW_DEPTHS; k++) {
+        const z = (k + 0.5) / SNOW_DEPTHS;
+        const size = 32;
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const g = c.getContext("2d");
+        const sharp = 0.55 - 0.45 * z;
+        const glow = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        glow.addColorStop(0, rgba(SNOW.color, 1));
+        glow.addColorStop(sharp, rgba(SNOW.color, 0.9));
+        glow.addColorStop(1, rgba(SNOW.color, 0));
+        g.fillStyle = glow;
+        g.fillRect(0, 0, size, size);
+        snowSprites.push(c);
+    }
+
+    for (let i = 0; i < count; i++) {
+        const z = Math.pow(r(), 1.5);
+        flakes.push({
+            sprite: Math.min(SNOW_DEPTHS - 1, Math.floor(z * SNOW_DEPTHS)),
+            x: r(),
+            y: r(),
+            big: (2 + 9 * z * z + 3 * z) * s * SNOW.size * (0.7 + 0.6 * r()),
+            v: (35 + 150 * z) * s * SNOW.speed * (0.8 + 0.4 * r()),
+            sway: (4 + 26 * z) * s * SNOW.sway * (0.5 + r()),
+            turn: 0.15 + 0.5 * r(),
+            phase: r() * Math.PI * 2,
+            a: (0.35 + 0.6 * z) * (0.7 + 0.3 * r()),
+        });
+    }
+}
+
+function drawFlakes(t, lift) {
+
+    const margin = 60 * H / 1080;
+    const wind = SNOW.wind;
+    snowG.clearRect(0, 0, W, H);
+
+    for (const f of flakes) {
+        const span = H + 2 * margin;
+        const y = ((f.y * span + f.v * t) % span) - margin;
+        const across = W + 2 * margin;
+        let x = f.x * across + wind * f.v * 0.9 * t + f.sway * Math.sin(f.turn * Math.PI * 2 * t + f.phase);
+        x = ((x % across) + across) % across - margin;
+        snowG.globalAlpha = Math.min(1, f.a * SNOW.opacity * lift);
+        snowG.drawImage(snowSprites[f.sprite], x - f.big, y - f.big, f.big * 2, f.big * 2);
+    }
+
+    snowG.globalAlpha = 1;
+}
+
+// A smooth noise, 0 - 1, from numbers at whole places and eased between
+// them, the same wherever and whenever it is asked
+function noiseAt(x, y) {
+
+    // (mixed well enough that no lines run through it)
+    const hash = function (i, j) {
+        let h = Math.imul(i ^ 0x27d4eb2d, 0x9e3779b1) ^ Math.imul(j ^ 0x165667b1, 0x85ebca77);
+        h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+        h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+
+        return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+    };
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const fx = x - ix;
+    const fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uy = fy * fy * (3 - 2 * fy);
+    const a = hash(ix, iy) + (hash(ix + 1, iy) - hash(ix, iy)) * ux;
+    const b = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * ux;
+
+    return a + (b - a) * uy;
+}
+
+// How much has settled at t: none at first, all after --snow-build seconds
+function snowGrown(t) {
+
+    const g = Math.max(0, Math.min(1, t / SNOW.build));
+
+    return g * (2 - g);
+}
+
+// What lies on the things: on each top a cap, its height from the noise
+// along it, round at its ends and no higher than its top is wide lets it
+// be; on the round picture a crescent over its top. Shaded a little darker
+// where it sits, as snow in its own shade. As much as its thing shows
+let snowTops = null;
+
+function drawCaps(t) {
+
+    if (!snowTops) {
+        snowTops = [];
+
+        for (const place of ["cover", "title", "artist"]) {
+
+            if (SNOW.on.includes(place)) {
+                thingTops(place, snowTops);
+            }
+        }
+    }
+
+    const s = H / 1080;
+    const deep = SNOW.depth * s * snowGrown(t);
+    snowLayG.clearRect(0, 0, W, H);
+
+    if (deep < 0.3) {
+        return;
+    }
+
+    const seen = new Map();
+    const shade = [SNOW.color[0] * 0.8, SNOW.color[1] * 0.84, SNOW.color[2] * 0.93].map(Math.round);
+
+    for (let n = 0; n < snowTops.length; n++) {
+        const top = snowTops[n];
+
+        if (!seen.has(top.owner)) {
+            seen.set(top.owner, seenOf(top.owner));
+        }
+
+        const show = seen.get(top.owner);
+
+        if (show < 0.02) {
+            continue;
+        }
+
+        snowLayG.globalAlpha = Math.min(1, 0.96 * show);
+        const path = new Path2D();
+
+        if (top.round) {
+            const [cx, cy, r] = top.round;
+            const steps = 24;
+
+            for (let k = 0; k <= steps; k++) {
+                const a = Math.PI * (1.15 + 0.7 * k / steps);
+                const lift = Math.min(deep, r * 0.5) * Math.pow(Math.max(0, -Math.sin(a)), 1.5)
+                    * (0.75 + 0.5 * noiseAt(n * 7.3 + k * 0.4, 3.1));
+                const x = cx + (r + lift) * Math.cos(a);
+                const y = cy + (r + lift) * Math.sin(a);
+
+                if (k === 0) {
+                    path.moveTo(x, y);
+                } else {
+                    path.lineTo(x, y);
+                }
+            }
+
+            for (let k = steps; k >= 0; k--) {
+                const a = Math.PI * (1.15 + 0.7 * k / steps);
+                path.lineTo(cx + (r - 0.8 * s) * Math.cos(a), cy + (r - 0.8 * s) * Math.sin(a));
+            }
+
+            path.closePath();
+        } else {
+            const wide = top.x1 - top.x0;
+            const most = top.flat ? deep : Math.min(deep, wide * 0.55);
+            const steps = Math.max(4, Math.min(40, Math.round(wide / (3 * s))));
+            path.moveTo(top.x0, top.y + 1.2 * s);
+
+            for (let k = 0; k <= steps; k++) {
+                const u = k / steps;
+                const x = top.x0 + wide * u;
+                const end = top.flat ? Math.min(1, u / 0.04, (1 - u) / 0.04) : Math.sin(Math.PI * u);
+                const h = most * Math.pow(Math.max(0, end), top.flat ? 0.6 : 0.5)
+                    * (0.7 + 0.45 * noiseAt(x / (14 * s), n * 3.7) + 0.15 * noiseAt(x / (4 * s), n * 3.7 + 9));
+                path.lineTo(x, top.y - h + 0.6 * s);
+            }
+
+            path.lineTo(top.x1, top.y + 1.2 * s);
+            path.closePath();
+        }
+
+        const box = top.round ? [top.round[1] - top.round[2] - deep, top.round[1]] : [top.y - deep, top.y + 1.5 * s];
+        const grad = snowLayG.createLinearGradient(0, box[0], 0, box[1]);
+        grad.addColorStop(0, rgba(SNOW.color, 1));
+        grad.addColorStop(0.65, rgba(SNOW.color, 1));
+        grad.addColorStop(1, rgba(shade, 1));
+        snowLayG.fillStyle = grad;
+        snowLayG.fill(path);
+    }
+
+    snowLayG.globalAlpha = 1;
+}
+
+// What lies on the ground (from --snow-ground down) and on the painted
+// places: patches where the noise is under how much has settled, so it
+// covers more and more and the patches grow together, up to --snow-cover
+// of it. On the ground the patches are flatter and smaller towards its top,
+// as the ground further away is seen. Worked out on a small grid and drawn
+// large, which makes the patches' edges soft
+let snowSmall = null;
+const snowMask = SNOW ? paintedSampler(SNOW.mask) : null;
+
+function drawGround(t) {
+
+    const cover = SNOW.cover * snowGrown(t);
+    snowGroundG.clearRect(0, 0, W, H);
+
+    if (cover < 0.005) {
+        return;
+    }
+
+    const cols = Math.ceil(W / 6);
+    const rows = Math.ceil(H / 6);
+
+    if (!snowSmall) {
+        snowSmall = [document.createElement("canvas"), document.createElement("canvas")];
+
+        for (const c of snowSmall) {
+            c.width = cols;
+            c.height = rows;
+        }
+    }
+
+    const g = snowSmall[0].getContext("2d");
+    const img = g.createImageData(cols, rows);
+    const ground = SNOW.on.includes("ground") ? SNOW.ground : 2;
+    const c = SNOW.color;
+    const s = H / 1080;
+
+    // (how much is covered, as the part of the noise under it: the noise
+    // is mostly between 0.2 and 0.8)
+    const under = 0.2 + 0.6 * cover;
+
+    for (let y = 0; y < rows; y++) {
+        const fy = (y + 0.5) / rows;
+
+        for (let x = 0; x < cols; x++) {
+            const fx = (x + 0.5) / cols;
+            let here = 0;
+            let n;
+
+            // (patches larger nearer, and flatter, as ground seen from
+            // the side: in px of the frame)
+            let big = 1;
+
+            if (fy >= ground) {
+                const near = (fy - ground) / Math.max(0.02, 1 - ground);
+                big = 0.35 + 0.65 * near;
+                here = Math.min(1, near * 8);
+            }
+
+            if (snowMask) {
+                const paint = snowMask(fx * W, fy * H);
+
+                if (paint > here) {
+                    big = 0.6;
+                    here = paint;
+                }
+            }
+
+            if (here <= 0) {
+                continue;
+            }
+
+            // (no finer than a few of the grid's places, which would
+            // shimmer)
+            const sx = fx * W / (170 * s * big);
+            const sy = fy * H / (65 * s * big);
+            n = 0.65 * noiseAt(sx, sy) + 0.35 * noiseAt(sx * 2.3 + 17, sy * 2.3 + 5);
+
+            // (from none to full over a little of the noise: soft edges;
+            // a little greyer in places, as it lies unevenly)
+            const a = Math.max(0, Math.min(1, (under - n) / 0.07 + 0.5)) * here;
+
+            if (a > 0.004) {
+                const i = (y * cols + x) * 4;
+                const lit = 0.86 + 0.14 * noiseAt(sx * 1.7 + 50, sy * 1.7);
+                img.data[i] = Math.round(c[0] * lit);
+                img.data[i + 1] = Math.round(c[1] * lit);
+                img.data[i + 2] = Math.round(c[2] * (0.5 + 0.5 * lit));
+                img.data[i + 3] = Math.round(255 * a * 0.9);
+            }
+        }
+    }
+
+    // (softened over a couple of the grid's places, so no step of it shows
+    // when it is drawn large)
+    g.putImageData(img, 0, 0);
+    const soft = snowSmall[1].getContext("2d");
+    soft.clearRect(0, 0, cols, rows);
+    soft.filter = "blur(1.3px)";
+    soft.drawImage(snowSmall[0], 0, 0);
+    soft.filter = "none";
+    snowGroundG.imageSmoothingQuality = "high";
+    snowGroundG.drawImage(snowSmall[1], 0, 0, W, H);
+}
+
+function drawSnow(t, flash) {
+
+    drawFlakes(t, 1 + 1.2 * flash);
+
+    if (SNOW.on.some(function (place) { return place === "cover" || place === "title" || place === "artist"; })) {
+        drawCaps(t);
+    }
+
+    if (SNOW.on.includes("ground") || snowMask) {
+        drawGround(t);
+    }
+}
+
 function drawWeather(t) {
 
     const flash = LIGHTNING ? drawLightning(t) : 0;
 
     if (RAIN) {
         drawRain(t, flash);
+    }
+
+    if (SNOW) {
+        drawSnow(t, flash);
     }
 }
 
@@ -6956,12 +7300,13 @@ function fogPlaces(p, path, wide, high, look, painted, inFrame) {
              thick: Float32Array.from(thick), flow: flow };
 }
 
-// --fog-mask: how much a place of the frame is painted for the fog, 0 - 1,
-// between the painted places of its grid, which are made soft first so the
-// fog's edge there is no staircase. null without one
-const fogPainted = (function () {
+// --fog-mask: how much a place of the frame is painted for the fog, 0 - 1
+const fogPainted = paintedSampler(FOG && FOG.mask);
 
-    const mask = FOG && FOG.mask;
+// How much a place of the frame is painted in a mask, 0 - 1, between the
+// painted places of its grid, which are made soft first so an edge there
+// is no staircase. null without one, or one with nothing painted
+function paintedSampler(mask) {
 
     if (!mask) {
         return null;
@@ -7024,7 +7369,7 @@ const fogPainted = (function () {
 
         return Math.min(1, (top * (1 - ay) + low * ay) * 1.6);
     };
-})();
+}
 
 function fogStart() {
 
@@ -7493,7 +7838,7 @@ window.frame = async function (ms) {
         drawLiving(ms / 1000);
     }
 
-    if (RAIN || LIGHTNING) {
+    if (RAIN || LIGHTNING || SNOW) {
         drawWeather(ms / 1000);
     }
 

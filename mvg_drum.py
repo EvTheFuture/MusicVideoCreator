@@ -2304,6 +2304,29 @@ def painted_bits(text, name, opts):
     return {"cols": found["cols"], "rows": found["rows"], "bits": base64.b64encode(bytes(bits)).decode("ascii")}
 
 
+def settle_places(text):
+    """--snow-settle-on: none, or one or several of cover, title, artist,
+    ground and mask, comma separated."""
+
+    kinds = []
+
+    for part in (text or "").replace(" ", "").split(","):
+
+        if not part or part == "none":
+            continue
+
+        if part not in SETTLE_PLACES:
+            raise argparse.ArgumentTypeError("%r: use none, or cover, title, artist, ground, mask, several like "
+                                             "title,ground" % part)
+
+        kinds.append(part)
+
+    return [kind for kind in SETTLE_PLACES if kind in kinds]
+
+
+SETTLE_PLACES = ("cover", "title", "artist", "ground", "mask")
+
+
 def splash_places(text):
     """--rain-splash-on: none, or one or several of cover, title, artist,
     wave and mask, comma separated."""
@@ -2384,7 +2407,19 @@ def weather_cfg(opts):
                      "reach": max(0.1, min(1.0, opts.lightning_reach)),
                      "color": list(opts.lightning_color or (220, 228, 255)), "layer": opts.lightning_layer}
 
-    return {"rain": rain, "lightning": lightning} if rain or lightning else None
+    snow = None
+
+    if opts.snow > 0:
+        snow = {"amount": min(1.0, opts.snow), "speed": max(0.3, min(3.0, opts.snow_speed)),
+                "size": max(0.3, min(3.0, opts.snow_size)), "wind": max(-1.0, min(1.0, opts.snow_wind)),
+                "sway": max(0.0, min(3.0, opts.snow_sway)), "opacity": max(0.0, min(1.0, opts.snow_opacity)),
+                "color": list(opts.snow_color or (244, 248, 255)), "layer": opts.snow_layer,
+                "on": opts.snow_settle_on, "build": max(5.0, min(600.0, opts.snow_build)),
+                "depth": max(1.0, min(60.0, opts.snow_depth)), "cover": max(0.0, min(1.0, opts.snow_cover)),
+                "ground": max(0.2, min(0.98, opts.snow_ground)),
+                "mask": painted_bits(opts.snow_mask, "--snow-mask", opts) if "mask" in opts.snow_settle_on else None}
+
+    return {"rain": rain, "lightning": lightning, "snow": snow} if rain or lightning or snow else None
 
 
 def struck_on_beats(opts):
@@ -3751,6 +3786,48 @@ def build_parser():
     p.add_argument("--rain-layer", choices=["behind", "front", "top"], default="front",
                    help="where the rain falls: behind the cover; in front of it and of what is drawn on it, "
                         "under the title and the lyrics (default); or over everything")
+    p.add_argument("--snow", type=float, default=0.0, metavar="AMOUNT",
+                   help="snow falling over the picture, how much: 0 (none, the default) - 1 (a blizzard). Flakes "
+                        "near the camera are large, quicker and out of focus, far ones small faint dots; they "
+                        "sway as they fall")
+    p.add_argument("--snow-speed", type=float, default=1.0, metavar="TIMES",
+                   help="how fast the snow falls, 0.3 - 3 times (default 1)")
+    p.add_argument("--snow-size", type=float, default=1.0, metavar="TIMES",
+                   help="how large the flakes are, 0.3 - 3 times (default 1)")
+    p.add_argument("--snow-wind", type=float, default=0.15, metavar="PART",
+                   help="how much the wind carries the snow sideways, -1 (to the left) - 1 (to the right) "
+                        "(default 0.15)")
+    p.add_argument("--snow-sway", type=float, default=1.0, metavar="TIMES",
+                   help="how far the flakes sway from side to side as they fall, 0 - 3 times (default 1)")
+    p.add_argument("--snow-opacity", type=float, default=0.85, metavar="PART",
+                   help="how much the flakes show, 0 - 1 (default 0.85)")
+    p.add_argument("--snow-color", type=colour, default="#f4f8ff", metavar="COLOUR",
+                   help="the snow's colour, #rrggbb or #rgb (default #f4f8ff, a cold white)")
+    p.add_argument("--snow-layer", choices=["behind", "front", "top"], default="front",
+                   help="where the flakes fall: behind the cover; in front of it, under the title and the "
+                        "lyrics (default); or over everything")
+    p.add_argument("--snow-settle-on", type=settle_places, default=["ground"], metavar="PLACES",
+                   help="where the snow settles and builds up: none, or cover (on its top edge), title and "
+                        "artist (on their letters and the creator's round picture), ground (from --snow-ground "
+                        "down), mask (the places --snow-mask paints, something in the picture), several like "
+                        "title,ground (default ground)")
+    p.add_argument("--snow-build", type=float, default=60.0, metavar="SECONDS",
+                   help="how long it takes from the video's start for the snow to have settled all it will, "
+                        "5 - 600 s (default 60); it builds up quickly at first, then more slowly")
+    p.add_argument("--snow-depth", type=float, default=12.0, metavar="PX",
+                   help="how deep the snow on the things gets, px at 1080p, 1 - 60 (default 12); a letter "
+                        "holds no more than its width lets it")
+    p.add_argument("--snow-cover", type=float, default=0.75, metavar="PART",
+                   help="how much of the ground and the painted places the snow covers in the end, 0 - 1 "
+                        "(default 0.75): patches that grow and run together")
+    p.add_argument("--snow-ground", type=float, default=0.75, metavar="PART",
+                   help="where the ground the snow settles on starts, as a part of the frame's height from its "
+                        "top, 0.2 - 0.98 (default 0.75); its patches are smaller and flatter towards it, as "
+                        "further away")
+    p.add_argument("--snow-mask", default="", metavar="PICTURE",
+                   help="where in the frame the snow settles with --snow-settle-on mask: a picture stretched "
+                        "over the frame, light where it does; or, as the GUI paints it on its preview, "
+                        "COLSxROWS:BASE64, a bit a place")
     p.add_argument("--lightning", type=float, default=0.0, metavar="PER_MINUTE",
                    help="lightning, how many strikes a minute on average: 0 (none, the default) - 30. Each "
                         "flashes the sky in a few flickers, as the return strokes of a real one do, and most "
@@ -4902,6 +4979,7 @@ def main(argv=None):
     opts.output = opts.output or os.path.join(folder, "snapshot.png" if snap else slug(title) + ".mp4")
     effects = [x for x in ("+".join(opts.fx), opts.glow and "glow", living_cfg(opts) and "living lights",
                            opts.spectrum and "+".join(opts.spectrum) + " spectrum", opts.rain > 0 and "rain",
+                           opts.snow > 0 and "snow",
                            opts.lightning > 0 and "lightning") if x]
     print("song %s by %s, tempo %s, effects: %s" % (title, opts.artist or "?", opts.bpm or "none",
                                                      ", ".join(effects) or "none"), file=sys.stderr)

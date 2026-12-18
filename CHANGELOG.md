@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.205 (2026-12-18)
+
+- Snow: `--snow` falls with flakes at depths, swaying and carried by the wind, and settles where
+  `--snow-settle-on` says, building up over `--snow-build` seconds: caps on the cover's top edge,
+  on the title's and the by-line's letters and the creator's picture (`--snow-depth`), patches on
+  the ground and on painted places (`--snow-ground`, `--snow-mask`, `--snow-cover`). In the GUI
+  under Weather, Snow, the places painted with the preview's mask brush (Snow settles here).
+
 ## 0.9.204 (2026-12-18)
 
 - The fog's ends can be up to 10 times as large and high (were 3), so the start can be wider than

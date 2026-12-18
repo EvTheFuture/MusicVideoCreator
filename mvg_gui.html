@@ -3360,11 +3360,12 @@ dialog p {
                 </div>
                 <div class="barRow" id="maskRow" hidden>
                     <span class="barName" id="maskRowName">Lights' mask</span>
-                    <label title="What the brush paints. Keep lights out (red): a bright spot under the paint does not count as one of the picture's lights. Add light (green): there is light under the paint whatever the picture shows, for a part that is to glow, send out spores and show through the fog but is too dim or too even to count by itself. The two are kept apart, and added light counts also where the picture's own lights are kept out. Rain splashes here (blue): where drops splash, with Rain, Splashes on: painted places. Fog goes here (pale): where the fog is, its path saying only which way it flows">Paints <select class="field" id="maskKind" aria-label="What the brush paints">
+                    <label title="What the brush paints. Keep lights out (red): a bright spot under the paint does not count as one of the picture's lights. Add light (green): there is light under the paint whatever the picture shows, for a part that is to glow, send out spores and show through the fog but is too dim or too even to count by itself. The two are kept apart, and added light counts also where the picture's own lights are kept out. Rain splashes here (blue): where drops splash, with Rain, Splashes on: painted places. Fog goes here (pale): where the fog is, its path saying only which way it flows. Snow settles here (ice green): where snow builds up, with Snow, Settles on: painted places">Paints <select class="field" id="maskKind" aria-label="What the brush paints">
                         <option value="out" selected>Keep lights out</option>
                         <option value="add">Add light</option>
                         <option value="rain">Rain splashes here</option>
                         <option value="fog">Fog goes here</option>
+                        <option value="snow">Snow settles here</option>
                     </select></label>
                     <label title="How wide the brush is">Brush <select class="field" id="maskBrush" aria-label="Brush size">
                         <option value="1.5">Fine</option>
@@ -10395,11 +10396,14 @@ $("boxesRemove").addEventListener("click", function () {
 // for both; out: a byte per place, 1 kept out; add: a byte per place, 0 -
 // 255; of: the two settings' texts the grids were read from; held: the
 // stroke under way
-const MASK = { cols: 0, rows: 0, out: null, add: null, rain: null, fog: null, of: null, held: null };
+const MASK = { cols: 0, rows: 0, out: null, add: null, rain: null, fog: null, snow: null, of: null, held: null };
 const MASK_COLS = 96;
 const MASK_DESTS = { out: "living_lights_mask", add: "living_lights_add", rain: "rain_splash_mask",
-                     fog: "fog_mask" };
-const MASK_KINDS = ["out", "add", "rain", "fog"];
+                     fog: "fog_mask", snow: "snow_mask" };
+const MASK_KINDS = ["out", "add", "rain", "fog", "snow"];
+
+// The kinds painted alone, each in its own colour
+const MASK_ALONE = { rain: [80, 160, 255], fog: [225, 215, 255], snow: [150, 240, 230] };
 
 // Whether anything goes by the picture's lights, as the settings are
 function lightsMaskInEffect() {
@@ -10431,9 +10435,16 @@ function fogOn() {
     return (!!S.byDest.fog && !!valueOf("fog")) || (valueOf("fx") || []).includes("fog");
 }
 
+// Whether the snow settles on painted places (a fifth grid)
+function snowMaskInEffect() {
+
+    return !!S.song && !checking() && !!S.byDest.snow_mask && Number(valueOf("snow")) > 0
+        && (valueOf("snow_settle_on") || []).includes("mask");
+}
+
 function maskInEffect() {
 
-    return lightsMaskInEffect() || rainMaskInEffect() || fogMaskInEffect();
+    return lightsMaskInEffect() || rainMaskInEffect() || fogMaskInEffect() || snowMaskInEffect();
 }
 
 // The settings' texts the grids are read from, as one
@@ -10556,8 +10567,8 @@ function maskDraw() {
     // (the rain's places blue and the fog's pale lilac, each shown alone
     // while it is painted; the lights' masks with each other)
     const kind = maskKind();
-    const alone = kind === "rain" || kind === "fog" ? MASK[kind] : null;
-    const tint = kind === "rain" ? [80, 160, 255] : [225, 215, 255];
+    const alone = MASK_ALONE[kind] ? MASK[kind] : null;
+    const tint = MASK_ALONE[kind];
 
     for (let i = 0; i < MASK.out.length; i++) {
 
@@ -10595,7 +10606,7 @@ function maskKind() {
 
     const kind = $("maskKind").value;
 
-    return kind === "add" || kind === "rain" || kind === "fog" ? kind : "out";
+    return kind === "add" || MASK_ALONE[kind] ? kind : "out";
 }
 
 // The switch where the masks count, and with it on the paint and the
@@ -10606,18 +10617,20 @@ function showMask() {
 
     const on = maskInEffect();
     const painting = on && $("maskOn").checked;
-    const can = { lights: lightsMaskInEffect(), rain: rainMaskInEffect(), fog: fogMaskInEffect() };
+    const can = { lights: lightsMaskInEffect(), rain: rainMaskInEffect(), fog: fogMaskInEffect(),
+                  snow: snowMaskInEffect() };
     const many = Object.values(can).filter(Boolean).length > 1;
     $("maskLabel").hidden = !on;
     $("maskRow").hidden = !painting;
     $("maskPaint").hidden = !painting;
     $("maskName").textContent = many ? "Paint the masks" : can.rain ? "Paint where rain splashes"
-        : can.fog ? "Paint where the fog goes" : "Paint the lights' mask";
-    $("maskRowName").textContent = many ? "Masks" : can.rain ? "Rain's places" : can.fog ? "Fog's places" : "Lights' mask";
+        : can.fog ? "Paint where the fog goes" : can.snow ? "Paint where snow settles" : "Paint the lights' mask";
+    $("maskRowName").textContent = many ? "Masks" : can.rain ? "Rain's places" : can.fog ? "Fog's places"
+        : can.snow ? "Snow's places" : "Lights' mask";
 
     // (what the brush can paint: what is in effect)
     const sort = function (value) {
-        return value === "rain" || value === "fog" ? value : "lights";
+        return MASK_ALONE[value] ? value : "lights";
     };
 
     for (const option of $("maskKind").options) {
@@ -10625,7 +10638,9 @@ function showMask() {
     }
 
     if (!can[sort(maskKind())]) {
-        $("maskKind").value = can.lights ? "out" : can.rain ? "rain" : "fog";
+        $("maskKind").value = can.lights ? "out" : ["rain", "fog", "snow"].find(function (k) {
+            return can[k];
+        }) || "out";
     }
 
     if (!painting || MASK.held) {
@@ -10643,10 +10658,11 @@ function showMask() {
     $("maskLevelLabel").hidden = kind !== "add";
     $("maskInvert").hidden = kind === "add";
     $("maskClear").textContent = kind === "add" ? "Clear the added light" : kind === "rain" ? "Clear the rain's places"
-        : kind === "fog" ? "Clear the fog's places" : "Clear the mask";
+        : kind === "fog" ? "Clear the fog's places" : kind === "snow" ? "Clear the snow's places" : "Clear the mask";
     $("maskClear").title = kind === "add" ? "All the added light gone: only what the picture itself has counts again"
         : kind === "rain" ? "All the paint gone: the rain splashes on no painted place"
         : kind === "fog" ? "All the paint gone: the fog is round its path again"
+        : kind === "snow" ? "All the paint gone: the snow settles on no painted place"
         : "All the paint gone: every bright part of the picture counts again";
     $("maskClear").disabled = !valueOf(MASK_DESTS[kind]);
     maskDraw();

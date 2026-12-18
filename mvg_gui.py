@@ -122,7 +122,7 @@ HIDDEN = {"analyse", "beats_spread", "rain_wave_splashes", "beats_leave_out", "b
 
 # Settings that belong to one song and stay out of presets
 PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "living_lights_mask", "living_lights_add",
-            "rain_splash_mask", "fog_mask"}
+            "rain_splash_mask", "fog_mask", "snow_mask"}
 
 # The light boxes' keyframes, their pull points and the round they go are
 # set to the song's time and its picture: the song's own too, never what
@@ -132,7 +132,7 @@ PER_SONG |= {"beats_%d_%s" % (n, what) for n in (2, 3, 4) for what in ("from_key
 
 # Settings the page keeps and passes on like the others, with no row among
 # them: it sets them in a place of its own (the mask painted on the preview)
-UNSEEN = {"living_lights_mask", "living_lights_add", "boxes", "rain_splash_mask", "fog_mask"}
+UNSEEN = {"living_lights_mask", "living_lights_add", "boxes", "rain_splash_mask", "fog_mask", "snow_mask"}
 
 # The speed of all the moving backgrounds together is not shown: each has
 # its own. Kept settings with it are turned into those (clean_settings)
@@ -148,6 +148,7 @@ HIDDEN.update(TITLE_SHADE)
 MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", "total"],
          "stars_shape": ["streak", "round", "spark"], "fx": ["stars", "bokeh", "spores"],
          "rain_splash_on": ["cover", "title", "artist", "wave", "mask"],
+         "snow_settle_on": ["cover", "title", "artist", "ground", "mask"],
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "spores_on": ["background", "cover"], "fog_on": ["background", "cover"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
@@ -206,6 +207,11 @@ RAIN_WAVE = ("rain_wave_blur",)
 RAIN_ON = ("rain_splash_on", "rain_on_objects", "rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave",
            "rain_on_mask", "rain_splash_mask")
 RAIN_SPLASH = ("rain_splash_size", "rain_splash_height", "rain_splash_drops", "rain_splash_brightness")
+
+# The snow's look and where it settles, where there is snow
+SNOW_SETS = [["snow", "snow_layer"], ["snow_speed", "snow_size", "snow_opacity"],
+             ["snow_wind", "snow_sway", "snow_color"], ["snow_settle_on", "snow_build", "snow_mask"],
+             ["snow_depth", "snow_cover", "snow_ground"]]
 LIGHTNING = ("lightning_on", "lightning_strength", "lightning_bolts", "lightning_x", "lightning_spread",
              "lightning_reach", "lightning_color", "lightning_layer")
 
@@ -287,6 +293,20 @@ for _dest in RAIN_WAVE:
     SHOWN[_dest] = when([("rain", "gt", 0), ("spectrum", "has", "wave")])
 
 SHOWN["rain_splash_on"] = when([("rain", "gt", 0)])
+
+for _set in SNOW_SETS:
+
+    for _dest in _set[1:] if _set[0] == "snow" else _set:
+        SHOWN[_dest] = when([("snow", "gt", 0)])
+
+SHOWN["snow_build"] = when([("snow", "gt", 0), ("snow_settle_on", "any", None)])
+SHOWN["snow_depth"] = when([("snow", "gt", 0), ("snow_settle_on", "has", "cover")],
+                           [("snow", "gt", 0), ("snow_settle_on", "has", "title")],
+                           [("snow", "gt", 0), ("snow_settle_on", "has", "artist")])
+SHOWN["snow_cover"] = when([("snow", "gt", 0), ("snow_settle_on", "has", "ground")],
+                           [("snow", "gt", 0), ("snow_settle_on", "has", "mask")])
+SHOWN["snow_ground"] = when([("snow", "gt", 0), ("snow_settle_on", "has", "ground")])
+SHOWN["snow_mask"] = when([("snow", "gt", 0), ("snow_settle_on", "has", "mask")])
 
 for _dest in RAIN_SPLASH:
     SHOWN[_dest] = when([("rain", "gt", 0), ("rain_splashes", "gt", 0)], [("rain", "gt", 0), ("rain_splash_on", "any", None)])
@@ -458,6 +478,7 @@ PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores
 PARTS["bokeh_speed"] = "Bokeh"
 PARTS.update({_dest: "Rain" for _dest in ("rain",) + RAIN + RAIN_WAVE + RAIN_ON + RAIN_SPLASH})
 PARTS.update({_dest: "Lightning" for _dest in ("lightning",) + LIGHTNING})
+PARTS.update({_dest: "Snow" for _set in SNOW_SETS for _dest in _set})
 PARTS.update({_dest: "Stars" for _dest in (
     "stars_speed", "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
     "stars_x", "stars_y", "stars_spread", "stars_spread_y", "stars_hole", "stars_arc", "stars_direction",
@@ -545,7 +566,7 @@ GROUP_SETS = [
                        ["rain_splash_size", "rain_splash_height", "rain_splash_drops", "rain_splash_brightness"],
                        ["lightning", "lightning_on", "lightning_layer"],
                        ["lightning_strength", "lightning_bolts", "lightning_color"],
-                       ["lightning_x", "lightning_spread", "lightning_reach"]] + FOG_SETS),
+                       ["lightning_x", "lightning_spread", "lightning_reach"]] + SNOW_SETS + FOG_SETS),
     ("Title and lyrics", None, [["title", "artist", "avatar_mirror"],
                                 ["no_lyrics", "lyric_size", "font", "panel"],
                                 ["drum", "ahead", "fit_min", "keep_semicolons"],
@@ -705,6 +726,10 @@ LABELS = {
     "rain_on_cover": "How many on the cover", "rain_on_title": "How many on the title",
     "rain_on_artist": "How many on the by-line", "rain_on_wave": "How many on the wave",
     "rain_on_mask": "How many on painted places",
+    "snow": "How much", "snow_layer": "Falls", "snow_speed": "Speed", "snow_size": "Flake size",
+    "snow_opacity": "Visibility", "snow_wind": "Wind", "snow_sway": "Sway", "snow_color": "Colour",
+    "snow_settle_on": "Settles on", "snow_build": "Builds up over", "snow_depth": "Depth on things",
+    "snow_cover": "Covers in the end", "snow_ground": "Ground starts at",
     "rain_splash_size": "Splash size", "rain_splash_height": "Splash height", "rain_splash_drops": "Splash droplets",
     "rain_splash_brightness": "Splash brightness",
     "lightning": "Strikes a minute", "lightning_on": "When", "lightning_strength": "Brightness",
@@ -822,6 +847,10 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain", "rain_opacity", "rain_s
 RANGES.update({_dest: (0.3, 3, 0.05) for _dest in ("rain_speed", "rain_length", "rain_size")})
 RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave",
                                                  "rain_on_mask")})
+RANGES.update({"snow": (0, 1, 0.05), "snow_speed": (0.3, 3, 0.05), "snow_size": (0.3, 3, 0.05),
+               "snow_opacity": (0, 1, 0.05), "snow_wind": (-1, 1, 0.05), "snow_sway": (0, 3, 0.05),
+               "snow_build": (5, 600, 5), "snow_depth": (1, 60, 1), "snow_cover": (0, 1, 0.05),
+               "snow_ground": (0.2, 0.98, 0.01)})
 RANGES.update({"rain_splash_size": (0.3, 4, 0.05), "rain_splash_height": (0.3, 4, 0.05),
                "rain_splash_drops": (0.3, 3, 0.05), "rain_splash_brightness": (0, 3, 0.05), "rain_on_objects": (0, 1, 0.05), "rain_wave_blur": (0, 60, 1), "rain_angle": (-60, 60, 1), "rain_ground": (0.2, 0.98, 0.01), "lightning": (0, 30, 0.5),
                "lightning_strength": (0, 2, 0.05), "lightning_reach": (0.1, 1, 0.05)})
@@ -953,6 +982,9 @@ def make_schema():
 CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
                 "rain_splash_on": {"cover": "cover", "title": "title", "artist": "by-line", "wave": "wave",
                                    "mask": "painted places"},
+                "snow_settle_on": {"cover": "cover", "title": "title", "artist": "by-line", "ground": "ground",
+                                   "mask": "painted places"},
+                "snow_layer": {"behind": "Behind the cover", "front": "In front of the cover", "top": "Over everything"},
                 "pulse_on": {"bass": "Bass", "kicks": "Kick drum"},
                 "vignette_layer": {"background": "The background only", "picture": "All but the text",
                                    "all": "Everything"},
@@ -1002,6 +1034,7 @@ BLANK["spores_blur"] = "same"
 BLANK["wave_progress_blur"] = "same"
 BLANK["intro_saturation"] = "same"
 BLANK["intro_blur"] = "same"
+UNITS.update({"snow_speed": "x", "snow_size": "x", "snow_sway": "x", "snow_build": "s", "snow_depth": "px"})
 UNITS.update({"rain_splash_size": "x", "rain_splash_height": "x", "rain_splash_drops": "x",
               "rain_splash_brightness": "x", "rain_wave_blur": "px", "rain_speed": "x", "rain_length": "x", "rain_size": "x", "rain_angle": "\u00b0",
               "lightning_strength": "x"})
