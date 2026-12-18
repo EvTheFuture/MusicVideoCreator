@@ -2,6 +2,17 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.184 (2026-12-18)
+
+- GUI: the tools that work on the picture (On the picture, the lights' mask, Light boxes,
+  Boxes) are under the Video tab, no longer above the tabs; the Preview row stays with the
+  player. The tabs stand out as a bar of their own, the one chosen lit.
+- GUI: Light boxes a line for what all pairs share (pace, spread, add a pair), then a line for
+  each pair (what it is for, gravity, falling from the last point, keyframes, add a point, swap,
+  remove) and under it one for each of its pull points (pull, spread, speed by it, its
+  keyframes, remove), so it shows which goes with which. The keyframes' line is under the pair
+  chosen.
+
 ## 0.9.183 (2026-12-18)
 
 - A pull point can speed the lights up as they pass it, as a planet's pull swings a craft by it:

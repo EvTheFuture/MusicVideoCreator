@@ -1386,7 +1386,7 @@ h1, h2, h3 {
     white-space: nowrap;
 }
 
-#transport label {
+#transport label, #pictureTools label, #objFloat .barRow label {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -1394,7 +1394,8 @@ h1, h2, h3 {
     white-space: nowrap;
 }
 
-#transport label:has(input:checked) {
+#transport label:has(input:checked), #pictureTools label:has(input:checked),
+#objFloat .barRow label:has(input:checked) {
     color: var(--text);
 }
 
@@ -1402,23 +1403,87 @@ h1, h2, h3 {
 
 #tabs {
     display: flex;
-    gap: 2px;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 16px;
+    gap: 4px;
+    margin: 6px 0 16px;
+    padding: 4px;
+    background: var(--panel, #161b22);
+    border: 1px solid var(--line);
+    border-radius: 8px;
 }
 
 #tabs button {
     background: none;
     border: 0;
-    border-bottom: 2px solid transparent;
-    padding: 8px 14px;
+    border-radius: 6px;
+    padding: 9px 18px;
     color: var(--dim);
+    font-size: 15px;
     font-weight: 600;
+}
+
+#tabs button:hover {
+    color: var(--text);
 }
 
 #tabs button[aria-selected="true"] {
     color: var(--text);
-    border-bottom-color: var(--copper);
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 -2px 0 var(--copper);
+}
+
+#pictureTools {
+    margin-bottom: 18px;
+}
+
+/* The light boxes: a line for what all pairs share, then one for each
+   pair and under it one for each of its pull points, set in under the
+   row's name */
+#boxesRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+}
+
+#boxesRow .boxesLine {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    min-height: 34px;
+}
+
+#boxesRow .pairLine {
+    padding-left: 126px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+#boxesRow .pointLine {
+    padding-left: 160px;
+}
+
+#boxesRow .keyLine {
+    padding-left: 160px;
+}
+
+#boxesRow .lineName {
+    min-width: 64px;
+    padding: 2px 8px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--dim);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#boxesRow .lineName.picked {
+    color: var(--text);
+    border-color: var(--copper);
+}
+
+#boxesRow .pointLine input[type="range"] {
+    width: 90px;
 }
 
 .panel[hidden] {
@@ -3205,6 +3270,18 @@ dialog p {
                     </select>
                     <button class="btn" id="refresh">Preview now</button>
                 </div>
+            </div>
+            <audio id="player" preload="metadata"></audio>
+
+            <div id="tabs" role="tablist">
+                <button role="tab" data-tab="files" aria-selected="true" title="The video's cover, background and creator's picture, and the song's files">Video</button>
+                <button role="tab" data-tab="lyrics" aria-selected="false">Lyrics</button>
+                <button role="tab" data-tab="poster" aria-selected="false">Thumbnail</button>
+                <button role="tab" data-tab="render" aria-selected="false">Render</button>
+            </div>
+
+            <section class="panel" id="tab-files">
+                <div id="pictureTools">
                 <div class="barRow">
                     <span class="barName">On the picture</span>
                     <label id="snapLabel" title="What is dragged in the preview lines up with the other things and the picture: its edges and middle go to edges and middles that are near, any of them to any, and a line shows what met what. Shift held while dragging: not for this once"><input type="checkbox" id="snapOn" checked> Snap</label>
@@ -3298,17 +3375,8 @@ dialog p {
                         <button class="btn" type="button" id="darkRemove" title="Takes this box away">Remove</button>
                     </span>
                 </div>
-            </div>
-            <audio id="player" preload="metadata"></audio>
+                </div>
 
-            <div id="tabs" role="tablist">
-                <button role="tab" data-tab="files" aria-selected="true" title="The video's cover, background and creator's picture, and the song's files">Video</button>
-                <button role="tab" data-tab="lyrics" aria-selected="false">Lyrics</button>
-                <button role="tab" data-tab="poster" aria-selected="false">Thumbnail</button>
-                <button role="tab" data-tab="render" aria-selected="false">Render</button>
-            </div>
-
-            <section class="panel" id="tab-files">
                 <h3>Cover</h3>
                 <p>The cover shows on the left of the video and, blurred, behind everything. A video plays
                 looped. Choose one of the song's own, or add a picture or video of yours.</p>
@@ -7648,6 +7716,7 @@ function showBoxes() {
     }
 
     placeBoxes();
+    renderBoxLines();
 }
 
 function placeBoxes() {
@@ -9387,6 +9456,220 @@ $("boxesVary").addEventListener("change", function () {
     showBoxes();
 });
 
+// The light boxes' row laid out once: what all pairs share on its first
+// line; the tools of one pair, which act on the pair touched last, kept
+// out of sight to be worked from each pair's own line; and the keyframes'
+// line, put under the pair touched last
+// (made with the page; showBoxes, which can come first, waits for it)
+var BOX_KEY_LINE = h("div", { class: "boxesLine keyLine" });
+
+(function () {
+
+    const row = $("boxesRow");
+    const first = h("div", { class: "boxesLine" });
+    const hidden = h("span", { id: "boxesHidden" });
+    hidden.hidden = true;
+
+    for (const id of ["boxesKindsLabel", "boxesGravityLabel", "boxesGroundLabel", "boxesFallLabel", "boxesKeysLabel",
+                      "boxesPullAdd", "boxesSpeedLabel", "boxesSpreadLabel", "boxesPullLabel", "boxesSwap",
+                      "boxesRemove"]) {
+        hidden.append($(id));
+    }
+
+    for (const id of ["boxesKeyList", "boxesKeyAdd", "boxesKeyRemove"]) {
+        BOX_KEY_LINE.append($(id));
+    }
+
+    for (const el of Array.from(row.children)) {
+
+        if (el.classList.contains("barRule")) {
+            el.remove();
+        } else {
+            first.append(el);
+        }
+    }
+
+    hidden.append(BOX_KEY_LINE);
+    row.append(first, h("div", { id: "boxesPairs" }), hidden);
+})();
+
+// A line for each pair and, under it, one for each of its pull points,
+// each with its own tools, so it shows which goes with which. The pair or
+// point a tool is used on becomes the one touched last, and the tool of
+// the row's own does the work
+function renderBoxLines() {
+
+    const box = $("boxesPairs");
+
+    if (!BOX_KEY_LINE || !box) {
+        return;
+    }
+
+    $("boxesHidden").append(BOX_KEY_LINE);
+    box.textContent = "";
+
+    if ($("boxesRow").hidden || !LB.edit) {
+        return;
+    }
+
+    const count = LB.edit.length;
+
+    // A checkbox of a line: its tool's own ticked as it and worked
+    const forward = function (i, id, on) {
+        LB.at = i;
+        $(id).checked = on;
+        $(id).dispatchEvent(new Event("change"));
+    };
+    const check = function (text, on, title, run) {
+        const tick = h("input", { type: "checkbox" });
+        tick.checked = on;
+        tick.addEventListener("change", function () {
+            run(this.checked);
+        });
+
+        return h("label", { title: title }, tick, " " + text);
+    };
+    const button = function (text, title, run, danger) {
+        const b = h("button", { type: "button", class: "btn" + (danger ? " quiet" : ""), text: text, title: title });
+        b.addEventListener("click", run);
+
+        return b;
+    };
+
+    LB.edit.forEach(function (E, i) {
+        const d = pairDests(i + 1);
+        const line = h("div", { class: "boxesLine pairLine" });
+        const name = h("button", { type: "button", class: "lineName" + (i === LB.at ? " picked" : ""), text: "Pair " + (i + 1),
+                                   title: "The pair the keyframes' line under it and a click on a box are for" });
+        name.addEventListener("click", function () {
+            LB.at = i;
+            showBoxes();
+        });
+        line.append(name);
+
+        // The beats it is for, where there are several pairs
+        if (count > 1) {
+            const kinds = valueOf(d.kinds) || ["kick", "snare", "hat"];
+            const span = h("span", { class: "boxesKinds", title: $("boxesKindsLabel").title.replace("the pair touched last", "this pair") }, "For");
+
+            for (const [kind, label] of [["kick", "kick"], ["snare", "snare"], ["hat", "hi-hat"]]) {
+                span.append(check(label, kinds.includes(kind), "", function (on) {
+                    LB.at = i;
+                    showPairKinds(true);
+                    const own = document.querySelector('#boxesKindsLabel input[data-kind="' + kind + '"]');
+                    own.checked = on;
+                    own.dispatchEvent(new Event("change"));
+                }));
+            }
+
+            line.append(span);
+        }
+
+        const gravity = !!valueOf(d.gravity);
+        line.append(check("Gravity", gravity, $("boxesGravityLabel").title.replace("the pair touched last", "this pair"),
+                          function (on) {
+                              forward(i, "boxesGravity", on);
+                          }));
+
+        if (gravity) {
+            line.append(check("Like the ground", !!valueOf(d.ground), $("boxesGroundLabel").title, function (on) {
+                forward(i, "boxesGround", on);
+            }));
+        }
+
+        if (gravity && E.via.length) {
+            line.append(check("Fall from the last pull point", !!valueOf(d.fall), $("boxesFallLabel").title, function (on) {
+                forward(i, "boxesFall", on);
+            }));
+        }
+
+        line.append(check("Keyframes", pairKeyTimes(E).length > 0, $("boxesKeysLabel").title, function (on) {
+            forward(i, "boxesKeys", on);
+        }));
+
+        if (E.via.length < 8) {
+            line.append(button("Add pull point", $("boxesPullAdd").title, function () {
+                LB.at = i;
+                $("boxesPullAdd").click();
+            }));
+        }
+
+        line.append(button("Swap start and end", $("boxesSwap").title, function () {
+            LB.at = i;
+            $("boxesSwap").click();
+        }));
+
+        if (count > 1) {
+            line.append(button("Remove pair", "Takes this pair of boxes away; those after it move up a number",
+                               function () {
+                                   LB.at = i;
+                                   $("boxesRemove").click();
+                               }, true));
+        }
+
+        box.append(line);
+
+        // Its keyframes, where it is the pair touched last
+        if (i === LB.at) {
+            box.append(BOX_KEY_LINE);
+        }
+
+        // A line for each of its pull points
+        E.via.forEach(function (p, k) {
+            const pl = h("div", { class: "boxesLine pointLine" });
+            const chosen = LB.pull && LB.pull.pair === i && LB.pull.n === k;
+            const pn = h("button", { type: "button", class: "lineName" + (chosen ? " picked" : ""), text: "Point " + (k + 1),
+                                     title: "Chooses this pull point, as a click on it in the preview does" });
+            pn.addEventListener("click", function () {
+                LB.at = i;
+                LB.pull = { pair: i, n: k };
+                showBoxes();
+            });
+            pl.append(pn);
+
+            const slide = function (text, id, value) {
+                const own = $(id);
+                const s = h("input", { type: "range", min: own.min, max: own.max, step: own.step,
+                                       "aria-label": text + ", point " + (k + 1) });
+                s.value = String(value);
+                const pick = function () {
+                    LB.at = i;
+                    LB.pull = { pair: i, n: k };
+                    own.value = s.value;
+                };
+                s.addEventListener("input", function () {
+                    pick();
+                    own.dispatchEvent(new Event("input"));
+                });
+                s.addEventListener("change", function () {
+                    pick();
+                    own.dispatchEvent(new Event("change"));
+                });
+
+                return h("label", { title: own.closest("label").title }, text + " ", s);
+            };
+
+            pl.append(slide("Pull", "boxesPull", p[2]), slide("Spread", "boxesSpread", pointSpread(p)),
+                      slide("Speed by it", "boxesSpeed", pointSpeed(p)));
+            const keys = (E.viaKeys || [])[k] || [];
+
+            if (keys.length) {
+                pl.append(h("span", { class: "dim", text: keys.length + (keys.length === 1 ? " keyframe" : " keyframes") }));
+            }
+
+            pl.append(button("Remove", "Takes this pull point away, with its keyframes", function () {
+                LB.at = i;
+                E.via.splice(k, 1);
+                (E.viaKeys || []).splice(k, 1);
+                LB.pull = null;
+                boxesCommit();
+                showBoxes();
+            }, true));
+            box.append(pl);
+        });
+    });
+}
+
 // The beats the pair touched last is for, ticked; shown where there are
 // several pairs (one pair takes them all)
 function showPairKinds(shown) {
@@ -9506,6 +9789,7 @@ $("boxesRemove").addEventListener("click", function () {
             } else {
                 showPull();
                 placeBoxes();
+                renderBoxLines();
             }
 
             ev.target.setPointerCapture(ev.pointerId);
@@ -9534,6 +9818,7 @@ $("boxesRemove").addEventListener("click", function () {
             showPairKinds(true);
             $("boxesFallLabel").hidden = !$("boxesGravity").checked || !(LB.edit[pair].via || []).length;
             $("boxesFall").checked = !!valueOf(pairDests(pair + 1).fall);
+            renderBoxLines();
             $("boxesKeysName").textContent = "Keyframes, pair " + (pair + 1);
             $("boxesKeys").checked = (LB.edit[pair].fromKeys || []).length + (LB.edit[pair].toKeys || []).length > 0;
             $("boxesPullAdd").hidden = (LB.edit[pair].via || []).length >= 8;
