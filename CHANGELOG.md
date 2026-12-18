@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.204 (2026-12-18)
+
+- The fog's ends can be up to 10 times as large and high (were 3), so the start can be wider than
+  the frame; also by the rings' corner squares in the GUI.
+
 ## 0.9.203 (2026-12-18)
 
 - The fog is weather: `--fog` turns it on (the same as fog among `--fx`, which still works), and in

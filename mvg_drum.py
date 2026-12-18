@@ -2138,9 +2138,9 @@ def fog_path(opts, lead):
         return None if value is None else max(low, min(high, value))
 
     return {"fromX": of("from_x", -2.0, 2.0), "fromY": of("from_y", -2.0, 2.0),
-            "fromSize": of("from_size", 0.3, 3.0), "fromHeight": of("from_height", 0.1, 3.0),
+            "fromSize": of("from_size", 0.3, 10.0), "fromHeight": of("from_height", 0.1, 10.0),
             "toX": of("to_x", -2.0, 2.0), "toY": of("to_y", -2.0, 2.0),
-            "toSize": of("to_size", 0.3, 3.0), "toHeight": of("to_height", 0.1, 3.0),
+            "toSize": of("to_size", 0.3, 10.0), "toHeight": of("to_height", 0.1, 10.0),
             "bendX": of("bend_x", -2.0, 2.0), "bendY": of("bend_y", -2.0, 2.0)}
 
 
@@ -3993,10 +3993,10 @@ def build_parser():
                    help="with --fx fog: where the path starts, moved down from a little above the frame's "
                         "bottom edge, in parts of the frame's height (default 0; negative is up)")
     p.add_argument("--fog-from-size", type=float, default=1.0, metavar="TIMES",
-                   help="with --fx fog: how large the fog is where the path starts, 0.3 - 3 times (default 1: "
-                        "half the frame's height across)")
+                   help="with --fx fog: how large the fog is where the path starts, 0.3 - 10 times (default 1: "
+                        "half the frame's height across; about 3.6 is a 16:9 frame's width)")
     p.add_argument("--fog-from-height", type=float, default=None, metavar="TIMES",
-                   help="with --fx fog: how high the fog is where the path starts, 0.1 - 3 times, against "
+                   help="with --fx fog: how high the fog is where the path starts, 0.1 - 10 times, against "
                         "--fog-from-size, which is then how wide it is (default: as high as wide). Lower "
                         "than wide it is a flat bank, higher a tall one")
     p.add_argument("--fog-to-x", type=float, default=0.0, metavar="PART",
@@ -4006,11 +4006,11 @@ def build_parser():
                    help="with --fx fog: where the path ends, moved down from the frame's middle, in parts of "
                         "the frame's height (default 0)")
     p.add_argument("--fog-to-size", type=float, default=1.0, metavar="TIMES",
-                   help="with --fx fog: how large the fog is where the path ends, 0.3 - 3 times (default 1: an "
+                   help="with --fx fog: how large the fog is where the path ends, 0.3 - 10 times (default 1: an "
                         "eighth of the frame's height across). Smaller than at the start it goes away into "
                         "the picture, larger it comes out of it")
     p.add_argument("--fog-to-height", type=float, default=None, metavar="TIMES",
-                   help="with --fx fog: how high the fog is where the path ends, 0.1 - 3 times, as "
+                   help="with --fx fog: how high the fog is where the path ends, 0.1 - 10 times, as "
                         "--fog-from-height (default: as high as wide)")
     p.add_argument("--fog-bend-x", type=float, default=0.0, metavar="PART",
                    help="with --fx fog: the path's bend: where its middle is, moved right from halfway "

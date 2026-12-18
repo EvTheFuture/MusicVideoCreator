@@ -803,11 +803,11 @@ for _lead, _where in (("fog_", ""), ("fog_cover_", "Cover: ")):
 
     for _what, _name, _range in (("from_x", "start, to the right", (-1, 1, 0.001)),
                                  ("from_y", "start, down", (-1, 1, 0.001)),
-                                 ("from_size", "width at the start", (0.3, 3, 0.01)),
-                                 ("from_height", "height at the start", (0.1, 3, 0.01)),
+                                 ("from_size", "width at the start", (0.3, 10, 0.01)),
+                                 ("from_height", "height at the start", (0.1, 10, 0.01)),
                                  ("to_x", "end, to the right", (-1, 1, 0.001)), ("to_y", "end, down", (-1, 1, 0.001)),
-                                 ("to_size", "width at the end", (0.3, 3, 0.01)),
-                                 ("to_height", "height at the end", (0.1, 3, 0.01)),
+                                 ("to_size", "width at the end", (0.3, 10, 0.01)),
+                                 ("to_height", "height at the end", (0.1, 10, 0.01)),
                                  ("bend_x", "bend, to the right", (-1, 1, 0.001)),
                                  ("bend_y", "bend, down", (-1, 1, 0.001))):
         LABELS[_lead + _what] = (_where + _name) if _where else _name.capitalize()
