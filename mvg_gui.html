@@ -892,6 +892,34 @@ h1, h2, h3 {
     opacity: 1;
 }
 
+/* What goes with the background's part: a line of ticks under its
+   settings, and in its picker */
+.carryLine {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 6px 12px 10px 24px;
+    font-size: 12px;
+    color: var(--dim);
+}
+
+.carryKinds {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+}
+
+.carryKinds label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text);
+}
+
+.row[hidden] + .carryLine, .row.notNow + .carryLine {
+    display: none;
+}
+
 /* The thing clicked, whose settings are open beside it: it keeps its frame
    and its square, and lies over the others, so the pointer can go over
    them to its corner and take hold of it there. While it is, the others
@@ -3864,6 +3892,7 @@ dialog p {
         <label>Zoom <input type="range" id="pickZoom" min="1" max="4" step="0.05" value="1">
             <span class="num" id="pickZoomText"></span></label>
         <button class="btn quiet" id="pickCentre">Back to the middle</button>
+        <span id="pickCarry" hidden>Moving with it:</span>
     </div>
     <p id="pickNote"></p>
 </dialog>
@@ -7288,6 +7317,7 @@ function changed(replayed) {
     showCommand();
     showPicker();
     showPresetNow();
+    bgSizeLoad();
 
     // What is shown follows the cover chosen too (a video's settings)
     if (document.querySelector(".group")) {
@@ -12618,11 +12648,16 @@ function valueOf(dest) {
 function setValue(dest, value) {
 
     const item = S.byDest[dest];
+    const was = /^background_(x|y|zoom)$/.test(dest) ? bgPart() : null;
 
     if (value === "" || value === null || value === undefined || same(value, item.default)) {
         delete S.settings[dest];
     } else {
         S.settings[dest] = value;
+    }
+
+    if (was) {
+        carryWith(was);
     }
 
     markRows();
@@ -13447,6 +13482,15 @@ function showSettings() {
             } }, h("span", { text: group.name }), h("span", { class: "count" }))),
             rows);
         box.append(section);
+    }
+
+    // Under the part of the background shown: what goes along with it,
+    // which goes by the size of the background's picture
+    bgSizeLoad();
+    const zoomRow = document.querySelector('#groups .row[data-dest="background_zoom"]');
+
+    if (zoomRow) {
+        zoomRow.after(h("div", { class: "carryLine" }, h("span", { class: "name", text: "Moving with it" }), carryRow()));
     }
 
     markRows();
@@ -14562,6 +14606,13 @@ function showPicker() {
     // the shape. One typed among the settings is in the list as it is
     $("pickShapeLabel").hidden = !ofCover;
 
+    // What goes along with the background's part
+    $("pickCarry").hidden = poster || ofCover;
+
+    if (!$("pickCarry").querySelector(".carryKinds")) {
+        $("pickCarry").append(" ", carryRow());
+    }
+
     if (ofCover && S.byDest.cover_aspect) {
         const shape = String(valueOf("cover_aspect") || "auto");
         const sel = $("pickShape");
@@ -14618,6 +14669,10 @@ function showPicker() {
 // Settings from the picker: into the settings, the panel and the preview
 function pickSet(values) {
 
+    const was = ["background_x", "background_y", "background_zoom"].some(function (dest) {
+        return dest in values;
+    }) ? bgPart() : null;
+
     for (const dest of Object.keys(values)) {
 
         if (!S.byDest[dest]) {
@@ -14631,8 +14686,250 @@ function pickSet(values) {
         }
     }
 
+    if (was) {
+        carryWith(was);
+    }
+
     showSettings();
     changed();
+}
+
+// ---------------------------------------------------------------- carried
+
+// What goes with the background when the part of its picture shown is
+// moved or zoomed (Part shown, or its picker), so what was set on a place
+// in the picture stays on it: the beat lights' boxes, their pull points
+// and their keyframes; the boxes placed in the frame; the fog's path.
+// Kept by this browser, as how one likes to work rather than a look
+const CARRY_KINDS = { lights: "Beat light boxes and pull points", boxes: "Boxes", fog: "Fog's path" };
+const CARRY_DEFAULT = ["lights", "fog"];
+const BG_SIZE = { url: "", w: 0, h: 0 };
+
+function carryKinds() {
+
+    try {
+        const kinds = JSON.parse(localStorage.getItem("mvg.carry") || "null");
+
+        return Array.isArray(kinds) ? kinds : CARRY_DEFAULT.slice();
+    } catch (err) {
+        return CARRY_DEFAULT.slice();
+    }
+}
+
+function carrySet(kind, on) {
+
+    const kinds = carryKinds().filter(function (k) {
+        return k !== kind;
+    });
+
+    if (on) {
+        kinds.push(kind);
+    }
+
+    localStorage.setItem("mvg.carry", JSON.stringify(kinds));
+
+    for (const box of document.querySelectorAll('.carryKinds input[data-kind="' + kind + '"]')) {
+        box.checked = on;
+    }
+}
+
+// Ticks for each kind, which keep the others of their kind as they are
+function carryRow() {
+
+    const row = h("span", { class: "carryKinds" });
+
+    for (const kind of Object.keys(CARRY_KINDS)) {
+        const box = h("input", { type: "checkbox", "data-kind": kind });
+        box.checked = carryKinds().includes(kind);
+        box.addEventListener("change", function () {
+            carrySet(kind, box.checked);
+        });
+        row.append(h("label", { title: "Moved and sized with the background when the part of its picture shown is moved or zoomed" },
+                     box, " " + CARRY_KINDS[kind]));
+    }
+
+    return row;
+}
+
+// The size of the background's picture (or video), known once it is
+// loaded: the part shown goes by it
+function bgSizeLoad() {
+
+    const file = S.song ? pickFile("video") : null;
+    const url = file ? media(file.name) : "";
+
+    if (url === BG_SIZE.url) {
+        return;
+    }
+
+    BG_SIZE.url = url;
+    BG_SIZE.w = 0;
+    BG_SIZE.h = 0;
+
+    if (!url) {
+        return;
+    }
+
+    const video = /\.(mp4|mov|webm|mkv|m4v)$/i.test(file.name);
+    const el = document.createElement(video ? "video" : "img");
+    el.addEventListener(video ? "loadedmetadata" : "load", function () {
+
+        if (BG_SIZE.url === url) {
+            BG_SIZE.w = el.videoWidth || el.naturalWidth;
+            BG_SIZE.h = el.videoHeight || el.naturalHeight;
+        }
+    });
+
+    if (video) {
+        el.preload = "metadata";
+        el.muted = true;
+    }
+
+    el.src = url;
+}
+
+// The part of the picture the frame shows, as the background is cut
+// (mvg_drum.py's backdrop_cut): its left and top and its width and height,
+// in parts of the picture. A picture not loaded yet is taken to be of the
+// frame's shape
+function bgWindow(part) {
+
+    const size = String(S.settings.size || "1920x1080").split("x");
+    const w = parseInt(size[0], 10) || 1920;
+    const h = parseInt(size[1], 10) || 1080;
+    const cw = BG_SIZE.w || w;
+    const ch = BG_SIZE.h || h;
+    const zoom = Math.max(1, Math.min(8, part.zoom));
+    const scale = Math.max(w * zoom / cw, h * zoom / ch);
+    const fw = Math.min(1, w / (scale * cw));
+    const fh = Math.min(1, h / (scale * ch));
+
+    return { left: Math.max(0, Math.min(1, part.x)) * (1 - fw), top: Math.max(0, Math.min(1, part.y)) * (1 - fh),
+             fw: fw, fh: fh };
+}
+
+function bgPart() {
+
+    return { x: Number(valueOf("background_x")), y: Number(valueOf("background_y")),
+             zoom: Number(valueOf("background_zoom")) };
+}
+
+// The part shown has gone from was to what the settings have now: what is
+// to go with it is moved and sized as the picture under it was. A place in
+// the frame f was on the picture at left + f * fw; it is now where that is
+// in the new part
+function carryWith(was) {
+
+    const now = bgPart();
+    const kinds = carryKinds();
+
+    if (!kinds.length || (was.x === now.x && was.y === now.y && was.zoom === now.zoom)) {
+        return;
+    }
+
+    const a = bgWindow(was);
+    const b = bgWindow(now);
+    const kx = a.fw / b.fw;
+    const ky = a.fh / b.fh;
+    const ax = (a.left - b.left) / b.fw;
+    const ay = (a.top - b.top) / b.fh;
+    const X = function (f) {
+        return ax + kx * f;
+    };
+    const Y = function (f) {
+        return ay + ky * f;
+    };
+    const set = function (dest, value) {
+
+        if (value === null || same(value, S.byDest[dest].default)) {
+            delete S.settings[dest];
+        } else {
+            S.settings[dest] = value;
+        }
+    };
+
+    // A box [left, top, width, height] in parts of the frame
+    const box = function (nums) {
+        return [X(nums[0]), Y(nums[1]), kx * nums[2], ky * nums[3]];
+    };
+
+    if (kinds.includes("lights") && S.byDest.beats_from_box) {
+        const used = boxesInEffect();
+
+        for (let n = 1; n <= 4; n++) {
+            const d = pairDests(n);
+
+            for (const dest of [d.from, d.to]) {
+
+                if (S.byDest[dest] && (dest in S.settings || (used && n <= pairsCount()))) {
+                    set(dest, box(numbersOf(dest, 4)).map(short3).join(","));
+                }
+            }
+
+            for (const dest of [d.fromKeys, d.toKeys]) {
+
+                if (S.byDest[dest] && dest in S.settings) {
+                    set(dest, keysText(keysOf(dest).map(function (k) {
+                        return [k[0]].concat(box(k.slice(1)));
+                    })));
+                }
+            }
+
+            if (S.byDest[d.via] && d.via in S.settings) {
+                set(d.via, viaText(viaOf(d.via).map(function (p) {
+
+                    if (Array.isArray(p)) {
+                        return [X(p[0]), Y(p[1])].concat(p.slice(2));
+                    }
+
+                    return { keys: p.keys.map(function (k) {
+                        return [k[0], X(k[1]), Y(k[2])].concat(k.slice(3));
+                    }) };
+                })));
+            }
+        }
+    }
+
+    // The boxes in the frame, px at 1080p (those with the title go with it)
+    if (kinds.includes("boxes") && S.byDest.boxes && "boxes" in S.settings) {
+        const size = String(S.settings.size || "1920x1080").split("x");
+        const across = 1080 * (parseInt(size[0], 10) || 1920) / (parseInt(size[1], 10) || 1080);
+        const list = darkList();
+
+        for (const one of list) {
+
+            if (one.follow !== "title") {
+                one.x = Math.round(X(one.x / across) * across);
+                one.y = Math.round(Y(one.y / 1080) * 1080);
+                one.w = Math.max(4, Math.round(kx * one.w));
+                one.h = Math.max(4, Math.round(ky * one.h));
+            }
+        }
+
+        set("boxes", list.length ? JSON.stringify(list) : null);
+    }
+
+    // The fog's path on the background: its start from a little above the
+    // bottom edge's middle, its end from the middle, its bend from halfway
+    // between them, in parts of the frame; its sizes go as the picture's
+    if (kinds.includes("fog") && S.byDest.fog_from_x && (valueOf("fx") || []).includes("fog")) {
+        const num = function (dest) {
+            return Number(valueOf(dest)) || 0;
+        };
+        const ends = [["fog_from_x", "fog_from_y", 0.5, 0.95], ["fog_to_x", "fog_to_y", 0.5, 0.5]];
+
+        for (const [dx, dy, bx, by] of ends) {
+            set(dx, Number(short3(X(bx + num(dx)) - bx)));
+            set(dy, Number(short3(Y(by + num(dy)) - by)));
+        }
+
+        set("fog_bend_x", Number(short3(kx * num("fog_bend_x"))));
+        set("fog_bend_y", Number(short3(ky * num("fog_bend_y"))));
+
+        for (const dest of ["fog_from_size", "fog_to_size"]) {
+            set(dest, Number(short3(Math.max(0.3, Math.min(3, ky * (Number(valueOf(dest)) || 1))))));
+        }
+    }
 }
 
 // A pasted picture has no name of its own: it gets one of the moment, so

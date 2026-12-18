@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 0.9.191, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 0.9.192, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -336,7 +336,7 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--background-loop repeat\|pingpong`, `--background-fade SECONDS` | how a `--background` video goes on at its end, as `--cover-loop` and `--cover-fade` for the cover's |
 | `--still-background [SECONDS]` | the background is one still frame of its video, the cover's or `--background`'s (the one at SECONDS, default the first), while the cover plays: calmer behind the lyrics, and faster to render |
 | `--background-x`, `--background-y` | which part of its picture (the cover, or `--background`) the background is cut from: 0 the left or top end, 0.5 the middle (default), 1 the right or bottom end. There is room to move only where the cover is larger than the frame: up and down for a square cover in a 16:9 frame, both ways with a zoom |
-| `--background-zoom` | enlarges the cover before the background is cut from it, 1 (default: it just fills the frame) to 8: a smaller part fills the background, and it can be moved both ways |
+| `--background-zoom` | enlarges the cover before the background is cut from it, 1 (default: it just fills the frame) to 8: a smaller part fills the background, and it can be moved both ways. In the GUI, "Moving with it" under Part shown (and in its picker) chooses what is moved and sized along when the part shown changes, so it stays on the same place in the picture: the beat lights' boxes, pull points and their keyframes, the boxes placed in the frame, and the fog's path (the first and the last by default; kept by the browser) |
 | `--background-opacity N` | how much of the blurred background shows over the base colour, 0 - 1 (default 1): lower dims a background that is too bright. Only the background: cover, spectrum and text keep their strength |
 | `--background-color #rrggbb` | the base colour under the background, which it is dimmed towards (default black) |
 | `--rain N`, `--rain-speed`, `--rain-angle`, `--rain-length`, `--rain-size`, `--rain-opacity`, `--rain-color`, `--rain-splashes`, `--rain-ground`, `--rain-layer` | rain over the picture: how much, 0 (none, the default) - 1 a downpour; how fast it falls, how long the streaks are and how thick the drops are, 0.3 - 3 times (1); the wind's lean, -60 - 60 degrees, more than 0 falling to the right (8); how much it shows, 0 - 1 (0.5); its colour (#d2dce8); drops splashing and rippling on the ground, 0 - 1 (0.5), on the ground from `--rain-ground` down, a part of the frame's height (0.78), smaller towards its top as further away; and where it falls: `behind` the cover, `front` of it under the text (default), or over everything (`top`). Drops near the camera are longer, faster, brighter and out of focus, far ones short and faint; lightning lights them up. In the GUI: Weather |

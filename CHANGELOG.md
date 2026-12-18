@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 0.9.192 (2026-12-18)
+
+- GUI: moving or zooming the background's part shown can carry things along so they stay on the
+  same place in the picture: the beat lights' boxes, pull points and keyframes, the boxes placed in
+  the frame, and the fog's path. Chosen by "Moving with it" under Part shown and in its picker.
+
 ## 0.9.191 (2026-12-18)
 
 - Weather: `--rain` with drops at depths (near ones longer, faster, brighter and out of focus),
