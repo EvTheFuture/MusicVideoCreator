@@ -2,6 +2,10 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.4 (2026-12-23)
+
+- GUI: the times of the picture waking up go as far as the song does, not to 600 s.
+
 ## 1.0.3 (2026-12-23)
 
 - The picture wakes up (`--wake`): it is all but black as the song starts, its parts come alight one

@@ -922,6 +922,10 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain_on_cover", "rain_on_title
 RANGES.update({"wake": (0, 600, 0.1), "wake_start": (0, 600, 0.1), "wake_dark": (0, 1, 0.02),
                "wake_fade": (0.1, 30, 0.1), "wake_flare": (0, 3, 0.05)})
 RANGES.update({"wake_%d_at" % _n: (0, 600, 0.1) for _n in mvg_drum.WAKE_PARTS})
+
+# Times of the song: the page lets them go as far as the song that is open
+# does, the range said here is for when none is
+SONG_TIMES = {"wake", "wake_start"} | {"wake_%d_at" % _n for _n in mvg_drum.WAKE_PARTS}
 RANGES.update({"echoes": (0, 3, 0.05), "echoes_sensitivity": (0, 1, 0.05), "echoes_copies": (1, 6, 1),
                "echoes_distance": (0.05, 4, 0.05), "echoes_life": (0.1, 5, 0.05), "echoes_grow": (-0.5, 2, 0.05),
                "echoes_angle": (-180, 180, 1)})
@@ -1037,7 +1041,7 @@ def make_schema():
             else:
                 item.update(kind="number", optional=False, default=a.default)
 
-            item.update(min=lo, max=hi, step=step, whole=a.type is int)
+            item.update(min=lo, max=hi, step=step, whole=a.type is int, songTime=a.dest in SONG_TIMES)
         else:
             default = "auto" if a.dest == "cover_aspect" else (a.default or "")
 
