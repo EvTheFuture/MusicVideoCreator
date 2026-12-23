@@ -1109,7 +1109,8 @@ def prepare(opts, work):
     pcm = ""
 
     if opts.fx or opts.glow or opts.spectrum or set(opts.panels) & {"vinyl", "visualizer", "notes"} or \
-            opts.analyse or opts.beats or opts.pulse or opts.living_lights or struck_on_beats(opts):
+            opts.analyse or opts.beats or opts.pulse or opts.living_lights or struck_on_beats(opts) or \
+            art_heard(opts):
         # Two channels, interleaved, for the ring's left and right halves
         pcm = os.path.join(work, "audio.f32")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.audio, "-ac", str(opts.channels),
@@ -2200,8 +2201,49 @@ def living_cfg(opts):
             "fade": max(0.0, min(1.0, opts.living_lights_fade))}
 
 
+# What the effects painted in the picture can follow: a band of the song,
+# a drum's beats found in it, or nothing
+HEARD_BANDS = ("drone", "bass", "mids", "highs")
+HEARD = HEARD_BANDS + ("kick", "snare", "hat", "none")
+
+
+def carvings_cfg(opts):
+    """The glowing carvings as the frame page takes them, None without them
+    (--carvings) or with nothing painted for them."""
+
+    mask = painted_bits(opts.carvings_mask, "--carvings-mask", opts) if opts.carvings > 0 else None
+
+    if not mask or not opts.carvings_on:
+        return None
+
+    first = list(opts.carvings_color or CARVINGS_COLOUR)
+
+    return {"strength": min(3.0, opts.carvings), "on": opts.carvings_on, "mask": mask, "lines": opts.carvings_lines,
+            "follow": opts.carvings_follow, "way": opts.carvings_way,
+            "travel": max(0.0, min(10.0, opts.carvings_travel)), "rest": max(0.0, min(1.0, opts.carvings_rest)),
+            "glow": max(0.0, min(4.0, opts.carvings_glow)), "sense": max(0.0, min(1.0, opts.carvings_sensitivity)),
+            "colors": [first, list(opts.carvings_color_2 or first)]}
+
+
+CARVINGS_COLOUR = (255, 122, 30)
+
+
+def art_heard(opts):
+    """Whether something painted in the picture goes by how the song
+    sounds, which then takes its samples."""
+
+    return bool(carvings_cfg(opts))
+
+
+def art_beats(opts):
+    """Whether something painted in the picture follows a drum, whose beats
+    are then found in the music."""
+
+    return bool(carvings_cfg(opts)) and opts.carvings_follow in ("kick", "snare", "hat")
+
+
 # How many places across the frame a mask from a picture is kept in
-MASK_COLS = 96
+MASK_COLS = 192
 
 
 def painted_places(text, flag, opts, levels):
@@ -4358,6 +4400,49 @@ def build_parser():
                         "painted here counts also where that keeps the picture's own lights out. The GUI "
                         "paints it on the preview and keeps it as COLSxROWS:BASE64, a byte for each place, "
                         "row by row, which is taken here as well")
+    p.add_argument("--carvings", type=float, default=0.0, metavar="TIMES",
+                   help="the lines cut in a thing in the picture glow like embers, and the glow runs along the "
+                        "thing with the sound, as if the sound went through it: how strongly, 0 (off, the "
+                        "default) - 3 times. Where the thing is is painted: --carvings-mask")
+    p.add_argument("--carvings-mask", default="", metavar="PICTURE",
+                   help="with --carvings: where in the frame the thing is, on the background, the cover or "
+                        "both: a picture (of any size, stretched over the frame) that is light there and dark "
+                        "elsewhere. Roughly is enough, it is pulled in to the edges in the picture. The GUI "
+                        "paints it on the preview and keeps it as COLSxROWS:BASE64, a bit for each place, row "
+                        "by row, which is taken here as well")
+    p.add_argument("--carvings-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
+                   help="with --carvings: in which picture, background, cover or both as background,cover "
+                        "(default both). A blurred background has no lines to light up")
+    p.add_argument("--carvings-lines", choices=["ridges", "grooves"], default="ridges",
+                   help="with --carvings: what glows: the ridges, what is brighter than what is close around "
+                        "it (default), or the grooves, what is darker, which lights more of the thing")
+    p.add_argument("--carvings-follow", choices=HEARD, default="drone",
+                   help="with --carvings: what the glow follows: drone (120 - 400 Hz, where a didgeridoo's or "
+                        "another low instrument's drone is, default), bass (35 - 120 Hz), mids (400 - 2500 Hz), "
+                        "highs (over 5 kHz), a drum's beats as they are found in the music (kick, snare, hat), "
+                        "or none, always lit")
+    p.add_argument("--carvings-way", choices=["forward", "back", "out", "in"], default="forward",
+                   help="with --carvings: which way the glow runs along the thing: forward, left to right "
+                        "(default; for something upright from its top down), back, out from its middle, or in "
+                        "from its ends")
+    p.add_argument("--carvings-travel", type=float, default=0.8, metavar="SECONDS",
+                   help="with --carvings: how long the glow takes from one end to the other, 0 (all at once) - "
+                        "10 (default 0.8)")
+    p.add_argument("--carvings-rest", type=float, default=0.12, metavar="PART",
+                   help="with --carvings: how much the lines glow when nothing is heard, 0 (out) - 1 (default "
+                        "0.12, embers)")
+    p.add_argument("--carvings-glow", type=float, default=1.0, metavar="TIMES",
+                   help="with --carvings: how far the light spreads around the lines, 0 (the lines alone) - 4 "
+                        "times (default 1)")
+    p.add_argument("--carvings-color", type=colour, default=None, metavar="COLOUR",
+                   help="with --carvings: the glow's colour (default #ff7a1e, embers); on its way to white "
+                        "where it is strong")
+    p.add_argument("--carvings-color-2", type=colour, default=None, metavar="COLOUR",
+                   help="with --carvings: its colour at the thing's other end, the glow going from one to the "
+                        "other along it (default: the same)")
+    p.add_argument("--carvings-sensitivity", type=float, default=0.5, metavar="PART",
+                   help="with --carvings-follow a drum: which of its beats count, 0 - 1 (default 0.5), as "
+                        "--beats-kick-sensitivity: lower only the clear ones, higher fainter ones too")
     p.add_argument("--spectrum", nargs="?", const=["bars"], type=spectrum_styles, default=[],
                    help="spectrum styles, one or several comma separated: bars (under the cover, the default), "
                         "wave (along the bottom), ring (around the cover, stereo)")
@@ -5171,6 +5256,7 @@ def main(argv=None):
         "glowColors": opts.glow_colors, "glowTurn": opts.glow_turn % 360,
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
+        "carvings": carvings_cfg(opts),
         "litMask": light_mask(opts), "litAdd": light_added(opts),
         "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
         "pictureSize": picture_sizes(opts),
@@ -5248,7 +5334,8 @@ def main(argv=None):
     # picture's own lights follow a drum)
     kicked = pulsing(opts) and opts.pulse_on == "kicks"
 
-    if opts.analyse or "notes" in opts.panels or opts.beats or kicked or living_beats(opts) or struck_on_beats(opts):
+    if opts.analyse or "notes" in opts.panels or opts.beats or kicked or living_beats(opts) or struck_on_beats(opts) \
+            or art_beats(opts):
         track = None if opts.analyse else load_analysis(folder, opts.audio)
 
         # A live view's page is not one Chromium can open as a file: the

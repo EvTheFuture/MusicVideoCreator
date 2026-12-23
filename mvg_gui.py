@@ -122,7 +122,7 @@ HIDDEN = {"analyse", "beats_spread", "rain_wave_splashes", "snow_layer", "beats_
 
 # Settings that belong to one song and stay out of presets
 PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "living_lights_mask", "living_lights_add",
-            "rain_splash_mask", "fog_mask", "snow_mask", "snow_keep_off"}
+            "rain_splash_mask", "fog_mask", "snow_mask", "snow_keep_off", "carvings_mask"}
 
 # The light boxes' keyframes, their pull points and the round they go are
 # set to the song's time and its picture: the song's own too, never what
@@ -133,7 +133,7 @@ PER_SONG |= {"beats_%d_%s" % (n, what) for n in (2, 3, 4) for what in ("from_key
 # Settings the page keeps and passes on like the others, with no row among
 # them: it sets them in a place of its own (the mask painted on the preview)
 UNSEEN = {"living_lights_mask", "living_lights_add", "boxes", "rain_splash_mask", "fog_mask", "snow_mask",
-          "snow_keep_off"}
+          "snow_keep_off", "carvings_mask"}
 
 # The speed of all the moving backgrounds together is not shown: each has
 # its own. Kept settings with it are turned into those (clean_settings)
@@ -151,6 +151,7 @@ MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", 
          "rain_splash_on": ["cover", "title", "artist", "wave", "mask"],
          "snow_settle_on": ["cover", "title", "artist", "arm", "ground", "mask"],
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
+         "carvings_on": ["background", "cover"],
          "spores_on": ["background", "cover"], "fog_on": ["background", "cover"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
          "beats_2_kinds": ["kick", "snare", "hat"], "beats_3_kinds": ["kick", "snare", "hat"],
@@ -158,7 +159,7 @@ MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", 
 
 # Of these several-of-a-kind choices one at least stays chosen: there is no
 # such thing as none of them
-AT_LEAST_ONE = {"stars_shape", "living_lights_on", "spores_on", "fog_on"}
+AT_LEAST_ONE = {"stars_shape", "living_lights_on", "spores_on", "fog_on", "carvings_on"}
 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
@@ -337,6 +338,20 @@ for _dest in ("living_lights_on", "living_lights_strength", "living_lights_glow"
               "living_lights_warm", "living_lights_fade"):
     SHOWN[_dest] = LIVING
 
+# The lines cut in a thing in the picture, glowing with the sound
+CARVINGS_SETS = [["carvings", "carvings_on", "carvings_mask"],
+                 ["carvings_follow", "carvings_sensitivity", "carvings_way", "carvings_travel"],
+                 ["carvings_lines", "carvings_rest", "carvings_glow"], ["carvings_color", "carvings_color_2"]]
+
+for _set in CARVINGS_SETS:
+
+    for _dest in _set:
+
+        if _dest != "carvings":
+            SHOWN[_dest] = when([("carvings", "gt", 0)])
+
+SHOWN["carvings_sensitivity"] = when([("carvings", "gt", 0), ("carvings_follow", "is", ["kick", "snare", "hat"])])
+
 # How much of the picture counts as its lights: for all that goes by them
 SHOWN["living_lights_reach"] = when([("living_lights", "on", None)], [("fx", "has", "spores")],
                                     [("fog", "on", None), ("fog_behind_lights", "gt", 0)])
@@ -483,6 +498,7 @@ PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores
 PARTS["bokeh_speed"] = "Bokeh"
 PARTS.update({_dest: "Rain" for _dest in ("rain",) + RAIN + RAIN_WAVE + RAIN_ON + RAIN_SPLASH})
 PARTS.update({_dest: "Lightning" for _dest in ("lightning",) + LIGHTNING})
+PARTS.update({_dest: "Glowing carvings" for _set in CARVINGS_SETS for _dest in _set})
 PARTS.update({_dest: "Snow" for _set in SNOW_SETS for _dest in _set})
 PARTS.update({_dest: "Stars" for _dest in (
     "stars_speed", "stars_react", "stars_count", "stars_size", "stars_size_random", "stars_opacity", "stars_trail", "stars_trail_fade",
@@ -561,6 +577,7 @@ GROUP_SETS = [
         ["living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow"],
         ["living_lights_cool", "living_lights_warm", "living_lights_sensitivity", "living_lights_fade",
          "living_lights_mask", "living_lights_add"]]),
+    ("Living picture", None, CARVINGS_SETS),
     ("Weather", None, [["rain", "rain_layer"],
                        ["rain_speed", "rain_angle", "rain_length"],
                        ["rain_size", "rain_opacity", "rain_color"],
@@ -731,6 +748,10 @@ LABELS = {
     "rain_on_cover": "How many on the cover", "rain_on_title": "How many on the title",
     "rain_on_artist": "How many on the by-line", "rain_on_wave": "How many on the wave",
     "rain_on_mask": "How many on painted places",
+    "carvings": "Brightness", "carvings_on": "On", "carvings_lines": "What glows",
+    "carvings_follow": "Follows", "carvings_sensitivity": "Sensitivity", "carvings_way": "Runs",
+    "carvings_travel": "End to end in", "carvings_rest": "Glow when quiet", "carvings_glow": "Light spreads",
+    "carvings_color": "Colour", "carvings_color_2": "Colour, far end",
     "snow": "How much", "snow_front_cover": "In front of the cover",
     "snow_front_player": "In front of the record player", "snow_speed": "Speed", "snow_size": "Flake size",
     "snow_opacity": "Visibility", "snow_wind": "Wind", "snow_sway": "Sway", "snow_color": "Colour",
@@ -853,6 +874,8 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain", "rain_opacity", "rain_s
 RANGES.update({_dest: (0.3, 3, 0.05) for _dest in ("rain_speed", "rain_length", "rain_size")})
 RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave",
                                                  "rain_on_mask")})
+RANGES.update({"carvings": (0, 3, 0.05), "carvings_travel": (0, 10, 0.1), "carvings_rest": (0, 1, 0.02),
+               "carvings_glow": (0, 4, 0.05), "carvings_sensitivity": (0, 1, 0.05)})
 RANGES.update({"snow_front_cover": (0, 1, 0.05), "snow_front_player": (0, 1, 0.05), "snow": (0, 1, 0.05), "snow_speed": (0.3, 3, 0.05), "snow_size": (0.3, 3, 0.05),
                "snow_opacity": (0, 1, 0.05), "snow_wind": (-1, 1, 0.05), "snow_sway": (0, 3, 0.05),
                "snow_build": (5, 600, 5), "snow_wave_blur": (0, 60, 1), "snow_depth": (1, 60, 1), "snow_cover": (0, 1, 0.05),
@@ -881,6 +904,7 @@ UNITS = {
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "glow_turn": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "bars_x": "px", "bars_y": "px", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
+    "carvings": "x", "carvings_glow": "x", "carvings_travel": "s",
     "living_lights_strength": "x", "living_lights_glow": "x", "spores_size": "x", "spores_life": "s",
     "spores_rise": "x", "spores_drift": "x", "spores_push": "x", "fog_travel": "s",
     "beats_size": "x", "beats_kick_brightness": "x", "beats_snare_brightness": "x", "beats_hat_brightness": "x",
@@ -985,7 +1009,13 @@ def make_schema():
 
 # Choices shown by a name of their own where the option's word says too
 # little to someone who has not read its help
-CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
+HEARD_NAMES = {"drone": "Drone (120 - 400 Hz)", "bass": "Bass", "mids": "Mids", "highs": "Highs", "kick": "Kick",
+               "snare": "Snare", "hat": "Hi-hat", "none": "Nothing, always lit"}
+CHOICE_NAMES = {"carvings_follow": HEARD_NAMES,
+                "carvings_way": {"forward": "Left to right", "back": "Right to left", "out": "Out from the middle",
+                                 "in": "In from the ends"},
+                "carvings_lines": {"ridges": "The bright lines", "grooves": "The dark lines"},
+                "glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
                 "rain_splash_on": {"cover": "cover", "title": "title", "artist": "by-line", "wave": "wave",
                                    "mask": "painted places"},
                 "snow_settle_on": {"cover": "cover", "title": "title", "artist": "by-line", "arm": "record arm",
@@ -1014,7 +1044,7 @@ CHOICE_NAMES = {"glow_colors": {"one": "One", "cover": "Cover", "own": "Own"},
 
 # What the choice of leaving a choice open is called, where auto says too
 # little
-BLANK = {}
+BLANK = {"carvings_color_2": "same"}
 
 # The fog's width and height at its path's ends: times, the height as the
 # width unless said

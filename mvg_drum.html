@@ -6086,7 +6086,7 @@ if (hasWave) {
 // (--wave-progress-blur): two sides then, one each way of where the song
 // is. What is behind the wave is the background (its picture over its
 // base colour, the title card's picture over that while the colours go
-// over) and the background's living lights. That is put together here a
+// over), the background's living lights and what is painted in it. That is put together here a
 // second time, blurred, and drawn in the wave's shape on a canvas under
 // the wave (#waveGlass).
 // Not left to the browser (a pane with backdrop-filter, which this was):
@@ -6195,7 +6195,9 @@ function glassBehind() {
     const lights = livingAt.background;
 
     return [backShown, bg.style.opacity, bgIntro.style.display === "block" ? bgIntro.style.opacity : "",
-            lights ? lights.drawn + " " + lights.el.style.opacity : ""].join("|");
+            lights ? lights.drawn + " " + lights.el.style.opacity : ""].concat(artLayers.map(function (layer) {
+                return layer.where === "background" ? layer.drawn : "";
+            })).join("|");
 }
 
 // A side's blurred picture of what is behind the wave, made anew
@@ -6226,6 +6228,17 @@ function glassMake(side) {
         ctx.globalAlpha = lights.el.style.opacity === "" ? 1 : Number(lights.el.style.opacity);
         ctx.globalCompositeOperation = "screen";
         ctx.drawImage(lights.el, 0, 0, W, H);
+    }
+
+    // What is painted in the picture, laid as the page lays it
+    for (const layer of artLayers) {
+
+        if (layer.where === "background" && layer.drawn) {
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = layer.light ? "screen" : "source-over";
+            ctx.drawImage(layer.el, parseFloat(layer.el.style.left), parseFloat(layer.el.style.top),
+                          parseFloat(layer.el.style.width), parseFloat(layer.el.style.height));
+        }
     }
 
     // With its mirrored rim: left, right, and under all three the bottom
@@ -7078,9 +7091,9 @@ const LIT_SIDE_MOVING = 480;
 // --living-lights-mask: where in the frame the lights are left alone, a
 // picture as small as the mask has places, covered where they are. Drawn
 // over a picture's places it has soft edges
-const litOut = (function () {
+const litOut = maskPicture(CFG.litMask);
 
-    const mask = CFG.litMask;
+function maskPicture(mask) {
 
     if (!mask) {
         return null;
@@ -7100,7 +7113,7 @@ const litOut = (function () {
     ctx.putImageData(img, 0, 0);
 
     return c;
-}());
+}
 
 // --living-lights-add: where in the frame there is light whatever the
 // picture shows, and how much: a picture of the same kind, each place as
@@ -7887,8 +7900,11 @@ function paintedSampler(mask) {
         return null;
     }
 
-    // (twice the mean of each place and those round it)
-    for (let pass = 0; pass < 2; pass++) {
+    // (the mean of each place and those round it, twice on a grid 96 across
+    // and more often on a finer one, to be as soft on it)
+    const passes = Math.max(2, Math.min(12, Math.round(2 * (cols / 96) * (cols / 96))));
+
+    for (let pass = 0; pass < passes; pass++) {
         const next = new Float32Array(cols * rows);
 
         for (let y = 0; y < rows; y++) {
@@ -8206,6 +8222,635 @@ function drawLiving(sec) {
     }
 }
 
+// ---------------------------------------------------------------- what is painted in the picture
+
+// Things in the picture that come alive by themselves: the places they are
+// at are painted over the frame, as a mask, and what is under the paint is
+// looked at in the background's picture and in the cover's, each for
+// itself. What each effect draws lies on a canvas over the picture it
+// belongs to: the background's under the wave and all else, the cover's
+// over the cover, in its shape and moving with its pulse
+const artLayers = [];
+
+function artLayer(name, where, light) {
+
+    const el = document.createElement("canvas");
+    el.id = name + (where === "cover" ? "Cover" : "Back");
+    el.style.position = "absolute";
+    el.style.pointerEvents = "none";
+
+    if (light) {
+        el.style.mixBlendMode = "screen";
+    }
+
+    if (where === "cover") {
+        el.style.borderRadius = cover.style.borderRadius;
+        el.style.willChange = "transform";
+        document.getElementById("coverFx").before(el);
+        place(el, coverX, coverY, coverW, coverH);
+    } else {
+        document.getElementById("waveGlass").before(el);
+        place(el, 0, 0, W, H);
+    }
+
+    const layer = { el: el, g: el.getContext("2d"), where: where, light: light, drawn: "" };
+    artLayers.push(layer);
+
+    return layer;
+}
+
+// A picture as it is looked at for this, drawn no larger than side across
+// its longer side: its size, its pixels, how bright each is (0 - 1), and
+// how many of its pixels a pixel of the frame is
+function artPicture(where, side) {
+
+    const wide = where === "cover" ? coverW : W;
+    const high = where === "cover" ? coverH : H;
+    const scale = Math.min(1, side / Math.max(wide, high));
+    const w = Math.max(8, Math.round(wide * scale));
+    const h = Math.max(8, Math.round(high * scale));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    (where === "cover" ? drawCoverPicture : drawBackPicture)(ctx, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    const bright = new Float32Array(w * h);
+
+    for (let i = 0; i < bright.length; i++) {
+        bright[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255;
+    }
+
+    return { where: where, w: w, h: h, scale: scale, picture: c, bright: bright };
+}
+
+// The mean of the places within r of each, across and down
+function boxMean(from, w, h, r) {
+
+    const across = new Float32Array(w * h);
+    const out = new Float32Array(w * h);
+
+    for (let y = 0; y < h; y++) {
+        let sum = 0;
+
+        for (let x = -r; x < w; x++) {
+
+            if (x + r < w) {
+                sum += from[y * w + x + r];
+            }
+
+            if (x - r - 1 >= 0) {
+                sum -= from[y * w + x - r - 1];
+            }
+
+            if (x >= 0) {
+                across[y * w + x] = sum / (Math.min(w - 1, x + r) - Math.max(0, x - r) + 1);
+            }
+        }
+    }
+
+    const sums = new Float32Array(w);
+
+    for (let y = -r; y < h; y++) {
+
+        for (let x = 0; x < w; x++) {
+
+            if (y + r < h) {
+                sums[x] += across[(y + r) * w + x];
+            }
+
+            if (y - r - 1 >= 0) {
+                sums[x] -= across[(y - r - 1) * w + x];
+            }
+
+            if (y >= 0) {
+                out[y * w + x] = sums[x] / (Math.min(h - 1, y + r) - Math.max(0, y - r) + 1);
+            }
+        }
+    }
+
+    return out;
+}
+
+// How much of each place of a picture is the thing painted, 0 - 1, null
+// with no paint on it. The paint is rough, places many pixels wide put on
+// with a brush, so it is pulled in to the edges the picture has there (a
+// guided filter: within a small square the thing is taken to go by how
+// bright the picture is, so its edge comes where the brightness turns).
+// Of the background only what is seen: the paint over the cover is meant
+// for the cover's picture
+function artMatte(look, mask) {
+
+    const paint = maskPicture(mask);
+
+    if (!paint) {
+        return null;
+    }
+
+    const w = look.w;
+    const h = look.h;
+    const covered = litPainted(paint, look.where === "cover" ? frameOverCover : function (ctx) {
+        frameOverBack(ctx, w, h);
+        ctx.beginPath();
+        ctx.rect(0, 0, W, H);
+        ctx.rect(coverX, coverY, coverW, coverH);
+        ctx.clip("evenodd");
+    }, w, h);
+    let any = 0;
+
+    for (let i = 0; i < covered.length; i++) {
+        any += covered[i];
+    }
+
+    if (any < 12) {
+        return null;
+    }
+
+    const r = Math.max(2, Math.round(1.2 * W / Math.max(120, mask.cols) * look.scale));
+    const guide = look.bright;
+    const both = new Float32Array(w * h);
+    const square = new Float32Array(w * h);
+
+    for (let i = 0; i < both.length; i++) {
+        both[i] = guide[i] * covered[i];
+        square[i] = guide[i] * guide[i];
+    }
+
+    const meanG = boxMean(guide, w, h, r);
+    const meanP = boxMean(covered, w, h, r);
+    const meanGP = boxMean(both, w, h, r);
+    const meanGG = boxMean(square, w, h, r);
+    const a = new Float32Array(w * h);
+    const b = new Float32Array(w * h);
+
+    for (let i = 0; i < a.length; i++) {
+        a[i] = (meanGP[i] - meanG[i] * meanP[i]) / (meanGG[i] - meanG[i] * meanG[i] + 0.0012);
+        b[i] = meanP[i] - a[i] * meanG[i];
+    }
+
+    const meanA = boxMean(a, w, h, r);
+    const meanB = boxMean(b, w, h, r);
+    const out = new Float32Array(w * h);
+    let there = 0;
+
+    for (let i = 0; i < out.length; i++) {
+        const u = Math.max(0, Math.min(1, (meanA[i] * guide[i] + meanB[i] - 0.3) / 0.45));
+        out[i] = u * u * (3 - 2 * u);
+        there += out[i] > 0.5 ? 1 : 0;
+    }
+
+    // (a sliver along the edge of paint that is for the other picture is
+    // no thing in this one)
+    return there > r * r * 4 ? out : null;
+}
+
+// The part of a picture where something is, a little room round it:
+// [x, y, width, height]
+function artBox(values, w, h, room) {
+
+    let x0 = w;
+    let y0 = h;
+    let x1 = 0;
+    let y1 = 0;
+
+    for (let y = 0; y < h; y++) {
+
+        for (let x = 0; x < w; x++) {
+
+            if (values[y * w + x] > 0.02) {
+                x0 = Math.min(x0, x);
+                x1 = Math.max(x1, x);
+                y0 = Math.min(y0, y);
+                y1 = Math.max(y1, y);
+            }
+        }
+    }
+
+    x0 = Math.max(0, x0 - room);
+    y0 = Math.max(0, y0 - room);
+
+    return [x0, y0, Math.max(1, Math.min(w, x1 + room + 1) - x0), Math.max(1, Math.min(h, y1 + room + 1) - y0)];
+}
+
+// How much there is of something at each place of a box, as a canvas of
+// one colour that is there by as much
+function artCanvasOf(values, w, box, colour) {
+
+    const c = document.createElement("canvas");
+    c.width = box[2];
+    c.height = box[3];
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(box[2], box[3]);
+
+    for (let y = 0; y < box[3]; y++) {
+
+        for (let x = 0; x < box[2]; x++) {
+            const at = (y * box[2] + x) * 4;
+            img.data[at] = colour[0];
+            img.data[at + 1] = colour[1];
+            img.data[at + 2] = colour[2];
+            img.data[at + 3] = 255 * Math.max(0, Math.min(1, values[(y + box[1]) * w + x + box[0]]));
+        }
+    }
+
+    ctx.putImageData(img, 0, 0);
+
+    return c;
+}
+
+// How loud a band of the song is all through it, a hundred times a second,
+// 0 - 1: by where it is between the quiet and the loud it has in the three
+// seconds each way, so a drone that never stops still shows how it wavers,
+// and less where all of that is quiet against the rest of the song. Found once, from the samples: a
+// frame has the same whichever frames were drawn before
+const heardBands = {};
+const HEARD = { drone: [120, 400], bass: [35, 120], mids: [400, 2500], highs: [5000, 10500] };
+
+function heardBand(name) {
+
+    if (heardBands[name] || !pcm) {
+        return heardBands[name] || null;
+    }
+
+    // Two second order filters, one for each end of the band
+    const make = function (at, high) {
+        const w0 = 2 * Math.PI * at / SR;
+        const q = Math.sin(w0) / Math.SQRT2;
+        const cos = Math.cos(w0);
+        const n = 1 + q;
+        const side = high ? (1 + cos) / 2 / n : (1 - cos) / 2 / n;
+
+        return { b0: side, b1: (high ? -2 : 2) * side, a1: -2 * cos / n, a2: (1 - q) / n, x1: 0, x2: 0, y1: 0, y2: 0 };
+    };
+    const run = function (f, x) {
+        const y = f.b0 * (x + f.x2) + f.b1 * f.x1 - f.a1 * f.y1 - f.a2 * f.y2;
+        f.x2 = f.x1;
+        f.x1 = x;
+        f.y2 = f.y1;
+        f.y1 = y;
+
+        return y;
+    };
+    const lowEnd = make(HEARD[name][0], true);
+    const highEnd = make(HEARD[name][1], false);
+    const channels = CFG.channels;
+    const many = Math.floor(pcm.length / channels);
+    const hop = SR / 100;
+    const n = Math.max(1, Math.ceil(many / hop));
+    const loud = new Float32Array(n);
+    let sum = 0;
+    let at = 0;
+    let count = 0;
+
+    for (let i = 0; i < many; i++) {
+        let x = 0;
+
+        for (let c = 0; c < channels; c++) {
+            x += pcm[i * channels + c];
+        }
+
+        const y = run(highEnd, run(lowEnd, x / channels));
+        sum += y * y;
+        count++;
+
+        if (i + 1 >= (at + 1) * hop || i === many - 1) {
+            loud[at] = Math.sqrt(sum / count);
+            at = Math.min(n - 1, at + 1);
+            sum = 0;
+            count = 0;
+        }
+    }
+
+    // Up at once and down over an eighth of a second
+    for (let i = 1; i < n; i++) {
+        loud[i] = Math.max(loud[i], loud[i - 1] * 0.92);
+    }
+
+    // Ten times a second: what it is over nine tenths of the time and one
+    // twelfth of the time, of the three seconds each way
+    const least = [];
+    const most = [];
+
+    for (let i = 0; i < n + 10; i += 10) {
+        const some = [];
+
+        for (let k = Math.max(0, i - 300); k <= Math.min(n - 1, i + 300); k += 5) {
+            some.push(loud[k]);
+        }
+
+        some.sort(function (p, q) {
+            return p - q;
+        });
+        least.push(some[Math.floor(some.length * 0.1)] || 0);
+        most.push(some[Math.floor(some.length * 0.92)] || 0);
+    }
+
+    const top = Math.max(1e-6, Float32Array.from(loud).sort()[Math.floor(n * 0.9)]);
+    const out = new Float32Array(n);
+
+    for (let i = 0; i < n; i++) {
+        const k = Math.floor(i / 10);
+        const u = i / 10 - k;
+        const low = least[k] + ((least[k + 1] || 0) - least[k]) * u;
+        const high = most[k] + ((most[k + 1] || 0) - most[k]) * u;
+        out[i] = Math.pow(Math.min(1, high / top), 0.6)
+            * Math.max(0, Math.min(1, (loud[i] - low) / Math.max(0.25 * high, high - low, 1e-6)));
+    }
+
+    heardBands[name] = out;
+
+    return out;
+}
+
+// How strongly what an effect follows is there at a time: a band of the
+// song, a drum's beats, or always (none)
+function heardAt(what, sec, sense) {
+
+    if (what === "none") {
+        return 1;
+    }
+
+    if (!HEARD[what]) {
+        return sec < 0 ? 0 : beatLevel(sec, what, Math.round(sense * 20), 0.12);
+    }
+
+    const band = heardBand(what);
+
+    if (!band || sec < 0) {
+        return 0;
+    }
+
+    const at = Math.min(band.length - 1.001, sec * 100);
+    const i = Math.max(0, Math.floor(at));
+
+    return band[i] + (band[Math.min(band.length - 1, i + 1)] - band[i]) * (at - i);
+}
+
+// --carvings: the lines cut in a thing glow, as embers in the cuts, and
+// the glow runs along it with the sound: what is heard is at one end at
+// once and at the other a moment later, as if the sound went through it.
+// The lines are what is brighter than what is close around it (ridges), or
+// darker (grooves); along is the way the painted places are longest
+const CARVINGS = CFG.carvings;
+const carved = [];
+const CARVED_STOPS = 48;
+
+if (CARVINGS) {
+
+    for (const where of CARVINGS.on) {
+        carved.push({ layer: artLayer("carvings", where, true), where: where, lines: null });
+    }
+}
+
+function carvingsLook(where) {
+
+    for (const one of carved) {
+
+        if (one.where !== where) {
+            continue;
+        }
+
+        one.lines = null;
+        one.layer.g.clearRect(0, 0, one.layer.el.width, one.layer.el.height);
+        one.layer.drawn = "";
+        const look = artPicture(where, 1920);
+        const matte = artMatte(look, CARVINGS.mask);
+
+        if (!matte) {
+            continue;
+        }
+
+        const w = look.w;
+        const h = look.h;
+
+        // Against what is around each place, once closely for the fine
+        // lines and once further off for the broad ones
+        const fine = Math.max(1, Math.round(0.0022 * Math.max(w, h)));
+        const soft = boxMean(look.bright, w, h, 1);
+        const near = boxMean(boxMean(look.bright, w, h, fine * 2), w, h, fine * 2);
+        const far = boxMean(boxMean(look.bright, w, h, fine * 5), w, h, fine * 5);
+        const lines = new Float32Array(w * h);
+
+        // (well inside the thing: its own edge is no line cut in it)
+        const inside = boxMean(matte, w, h, fine * 2);
+        const way = CARVINGS.lines === "ridges" ? -1 : 1;
+        const some = [];
+
+        for (let i = 0; i < lines.length; i++) {
+
+            if (matte[i] > 0.02) {
+
+                // (in the dark a cut differs little, so as parts of how
+                // bright it is there)
+                const about = 0.1 + far[i];
+                lines[i] = Math.max(0, way * (0.8 * (near[i] - soft[i]) + 0.2 * (far[i] - soft[i])) / about);
+
+                if (matte[i] > 0.5 && i % 7 === 0) {
+                    some.push(lines[i]);
+                }
+            }
+        }
+
+        some.sort(function (a, b) {
+            return a - b;
+        });
+        const top = Math.max(0.06, some[Math.floor(some.length * (way > 0 ? 0.985 : 0.965))] || 0);
+
+        for (let i = 0; i < lines.length; i++) {
+            const u = Math.max(0, Math.min(1, (lines[i] / top - 0.18) / 0.82));
+            lines[i] = Math.pow(u, 1.3) * matte[i] * Math.max(0, Math.min(1, (inside[i] - 0.6) / 0.35));
+        }
+
+        // Which way the thing lies: its middle, and the direction its
+        // places are spread out most in, left to right (or down to up)
+        let sum = 0;
+        let mx = 0;
+        let my = 0;
+
+        for (let y = 0; y < h; y += 2) {
+
+            for (let x = 0; x < w; x += 2) {
+                const m = matte[y * w + x];
+                sum += m;
+                mx += m * x;
+                my += m * y;
+            }
+        }
+
+        mx /= sum;
+        my /= sum;
+        let xx = 0;
+        let xy = 0;
+        let yy = 0;
+
+        for (let y = 0; y < h; y += 2) {
+
+            for (let x = 0; x < w; x += 2) {
+                const m = matte[y * w + x];
+                xx += m * (x - mx) * (x - mx);
+                xy += m * (x - mx) * (y - my);
+                yy += m * (y - my) * (y - my);
+            }
+        }
+
+        let turn = 0.5 * Math.atan2(2 * xy, xx - yy);
+
+        if (Math.cos(turn) < 0.02) {
+            turn += Math.PI;
+        }
+
+        const ux = Math.cos(turn);
+        const uy = Math.sin(turn);
+        let from = Infinity;
+        let to = -Infinity;
+
+        for (let y = 0; y < h; y += 2) {
+
+            for (let x = 0; x < w; x += 2) {
+
+                if (matte[y * w + x] > 0.4) {
+                    const along = (x - mx) * ux + (y - my) * uy;
+                    from = Math.min(from, along);
+                    to = Math.max(to, along);
+                }
+            }
+        }
+
+        // The glow spread round the lines is drawn a quarter as large
+        const spread = CARVINGS.glow * 0.011 * Math.max(w, h);
+        const box = artBox(matte, w, h, Math.ceil(spread * 2.5));
+        const canvas = artCanvasOf(lines, w, box, [255, 255, 255]);
+        const bloom = document.createElement("canvas");
+        bloom.width = Math.max(1, Math.round(box[2] / 4));
+        bloom.height = Math.max(1, Math.round(box[3] / 4));
+
+        if (spread > 0) {
+            const bctx = bloom.getContext("2d");
+            bctx.filter = "blur(" + (spread / 4).toFixed(2) + "px)";
+            bctx.globalCompositeOperation = "lighter";
+
+            for (let i = 0; i < (way > 0 ? 2 : 4); i++) {
+                bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
+            }
+        }
+
+        const part = document.createElement("canvas");
+        part.width = bloom.width;
+        part.height = bloom.height;
+        one.layer.el.width = box[2];
+        one.layer.el.height = box[3];
+        const at = where === "cover" ? [coverX, coverY] : [0, 0];
+        place(one.layer.el, at[0] + box[0] / look.scale, at[1] + box[1] / look.scale, box[2] / look.scale,
+              box[3] / look.scale);
+
+        // (a pulse of the cover's grows it about the cover's middle)
+        if (where === "cover") {
+            one.layer.el.style.borderRadius = "0";
+            one.layer.el.style.transformOrigin = (w / 2 - box[0]) / look.scale + "px " + (h / 2 - box[1]) / look.scale
+                + "px";
+        }
+
+        one.lines = canvas;
+        one.bloom = spread > 0 ? bloom : null;
+        one.part = part;
+        one.ends = [mx - box[0] + ux * from, my - box[1] + uy * from, mx - box[0] + ux * to, my - box[1] + uy * to];
+    }
+}
+
+// The light along the thing at a time, as stops from one end to the other:
+// [how far, how strong, the lines' colour, the colour of the light around
+// them]
+function carvingsAlong(sec) {
+
+    const stops = [];
+
+    for (let i = 0; i <= CARVED_STOPS; i++) {
+        const f = i / CARVED_STOPS;
+        const gone = { forward: f, back: 1 - f, out: Math.abs(2 * f - 1), in: 1 - Math.abs(2 * f - 1) }[CARVINGS.way];
+        const heard = heardAt(CARVINGS.follow, sec - gone * CARVINGS.travel, CARVINGS.sense);
+
+        // What stays lit when nothing is heard glows unevenly, as embers do
+        const ember = 0.62 + 0.38 * Math.sin(f * 23 + sec * 1.3 + 2 * Math.sin(f * 9 - sec * 0.7));
+        const level = Math.min(1.2, CARVINGS.rest * ember + (1 - CARVINGS.rest) * heard);
+
+        // Hotter where it is strong: the lines on the way to white, the
+        // light around them in its own colour
+        const hot = 0.35 * Math.pow(Math.min(1, level), 3);
+        const own = [0, 1, 2].map(function (k) {
+            return CARVINGS.colors[0][k] + (CARVINGS.colors[1][k] - CARVINGS.colors[0][k]) * f;
+        });
+        stops.push([f, level, own.map(function (v) {
+            return Math.round(v + (255 - v) * hot);
+        }), own.map(Math.round)]);
+    }
+
+    return stops;
+}
+
+function drawCarvings(sec) {
+
+    const stops = carvingsAlong(sec);
+
+    for (const one of carved) {
+
+        if (!one.lines) {
+            continue;
+        }
+
+        const times = CARVINGS.strength * (one.where === "cover" ? 1 : CFG.bgOpacity);
+        const g = one.layer.g;
+        const w = one.lines.width;
+        const h = one.lines.height;
+        const light = function (ctx, scale, power, most, colour) {
+            const e = one.ends;
+            const grad = ctx.createLinearGradient(e[0] * scale, e[1] * scale, e[2] * scale, e[3] * scale);
+
+            for (const stop of stops) {
+                grad.addColorStop(stop[0], "rgba(" + stop[colour].join(",") + ","
+                    + Math.min(1, most * Math.pow(stop[1], power)).toFixed(3) + ")");
+            }
+
+            return grad;
+        };
+        g.globalCompositeOperation = "source-over";
+        g.globalAlpha = 1;
+        g.clearRect(0, 0, w, h);
+        g.fillStyle = light(g, 1, 1, times, 2);
+        g.fillRect(0, 0, w, h);
+        g.globalCompositeOperation = "destination-in";
+        g.drawImage(one.lines, 0, 0);
+
+        if (one.bloom) {
+            const p = one.part.getContext("2d");
+            p.globalCompositeOperation = "source-over";
+            p.clearRect(0, 0, one.part.width, one.part.height);
+            p.fillStyle = light(p, one.part.width / w, 1.5, 0.75 * times, 3);
+            p.fillRect(0, 0, one.part.width, one.part.height);
+            p.globalCompositeOperation = "destination-in";
+            p.drawImage(one.bloom, 0, 0);
+            g.globalCompositeOperation = "lighter";
+            g.drawImage(one.part, 0, 0, w, h);
+        }
+
+        one.layer.drawn = sec.toFixed(3);
+    }
+}
+
+// A place's picture is there, or another one: what is painted in it
+function artLook(where) {
+
+    if (CARVINGS) {
+        carvingsLook(where);
+    }
+}
+
+function drawArt(sec) {
+
+    if (CARVINGS) {
+        drawCarvings(sec);
+    }
+}
+
 // ---------------------------------------------------------------- time
 
 // --time: the song's time as text, any of three stamps: elapsed "1:23",
@@ -8392,10 +9037,21 @@ window.frame = async function (ms) {
         if (fxOnCover) {
             coverFx.style.transform = cover.style.transform;
         }
+
+        for (const layer of artLayers) {
+
+            if (layer.where === "cover") {
+                layer.el.style.transform = cover.style.transform;
+            }
+        }
     }
 
     if (living) {
         drawLiving(ms / 1000);
+    }
+
+    if (artLayers.length) {
+        drawArt(ms / 1000);
     }
 
     if (RAIN || LIGHTNING || SNOW) {
@@ -8453,6 +9109,13 @@ window.frame = async function (ms) {
 
             if (fxOnCover) {
                 mainParts.push(coverFx);
+            }
+
+            for (const layer of artLayers) {
+
+                if (layer.where === "cover") {
+                    mainParts.push(layer.el);
+                }
             }
 
             // (the blur of what is behind the wave comes in with it)
@@ -8786,6 +9449,10 @@ window.backShow = async function (picture) {
             livingLook("background");
         }
 
+        if (artLayers.length) {
+            artLook("background");
+        }
+
         if (liveAt >= 0) {
             await frame(frameMs(liveAt));
         }
@@ -8984,6 +9651,11 @@ window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), ima
     // Their lights
     for (const place of Object.keys(livingAt)) {
         livingLook(place);
+    }
+
+    if (artLayers.length) {
+        artLook("background");
+        artLook("cover");
     }
 
     if (SPORES) {

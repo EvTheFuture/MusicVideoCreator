@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.1 (2026-12-23)
+
+- Glowing carvings (`--carvings`): the lines cut in a thing in the picture glow like embers, and the
+  glow runs along the thing with the sound. What it follows (`--carvings-follow`: a low drone, the
+  bass, mids, highs, a drum or nothing), which way it runs and how fast, its colours at both ends,
+  how far the light spreads and how much is left when it is quiet. In the GUI under Living picture.
+- The thing is painted roughly (`--carvings-mask`), the paint is pulled in to its edges.
+- The GUI's masks are painted on a grid twice as fine, with a very fine brush, and can take the
+  paint of another mask. Masks painted before look the same.
+
 ## 1.0.0 (2026-12-18)
 
 - The first release on GitHub: everything up to 0.9.208, unchanged. From here the third number
