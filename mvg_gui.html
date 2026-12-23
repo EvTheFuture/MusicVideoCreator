@@ -629,6 +629,41 @@ h1, h2, h3 {
     touch-action: none;
 }
 
+/* The preview looked at closer while a mask is painted: the picture and the
+   paint made larger and moved together, whatever else each is drawn with.
+   What is dragged on the picture is under the paint then, and would not go
+   along: not seen until the brush is put away */
+#monitor.zoomed #shot, #monitor.zoomed #lightsView, #monitor.zoomed #liveDrum, #monitor.zoomed .videoView,
+#monitor.zoomed #maskPaint {
+    transform-origin: 0 0;
+    translate: var(--zoomX) var(--zoomY);
+    scale: var(--zoom);
+}
+
+#monitor.zoomed .moveGrip, #monitor.zoomed #boxes, #monitor.zoomed #fogFlow, #monitor.zoomed #darkGrips {
+    visibility: hidden;
+}
+
+#monitor.panning #maskPaint {
+    cursor: grabbing;
+}
+
+/* How large the brush is, round the pointer */
+#maskRing {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 9;
+    border: 1px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+}
+
+#maskZoomIs {
+    min-width: 5.2em;
+}
+
 /* What can be moved in the preview (the cover, the title, the by-line,
    the record): a frame over each that shows when pointed at, to drag it
    by; the record's with a square at its corner to size it */
@@ -3307,6 +3342,7 @@ dialog p {
                     <span id="pullTip" hidden></span>
                 </div>
                 <canvas id="maskPaint" hidden></canvas>
+                <div id="maskRing" hidden></div>
                 <pre id="shotError" hidden></pre>
                 <iframe id="checkView" title="The lyric drum alone, live with the song" hidden></iframe>
             </div>
@@ -3388,6 +3424,10 @@ dialog p {
                         <option value="100" selected>100 %</option>
                     </select></label>
                     <label title="The brush takes paint away instead of putting it on. Holding Shift while painting does the same for one stroke"><input type="checkbox" id="maskErase"> Erase</label>
+                    <span class="barRule"></span>
+                    <button class="btn" type="button" id="maskZoomOut" aria-label="Zoom out" title="Further off. The scroll wheel over the picture does it about the pointer">-</button>
+                    <button class="btn" type="button" id="maskZoomIs" title="How close the picture is looked at. Click: all of it again. The scroll wheel over the picture zooms about the pointer; dragging with the middle or the right button, or with Alt held, moves the picture">100 %</button>
+                    <button class="btn" type="button" id="maskZoomIn" aria-label="Zoom in" title="Closer. The scroll wheel over the picture does it about the pointer">+</button>
                     <span class="barRule"></span>
                     <select class="field" id="maskTake" hidden aria-label="Copy the paint of another mask" title="Gives this mask the paint of another one, in place of its own: for effects that are about the same thing in the picture"></select>
                     <button class="btn" type="button" id="maskInvert" title="The mask turned round: paint where there was none, none where there was paint. On an empty mask it paints over everything, to then erase only the places whose lights are to count">Invert</button>
@@ -7362,6 +7402,9 @@ function changed(replayed) {
 let previewRun = 0;
 let shotUrl = "";
 
+// How high the preview shown was drawn
+let shotHigh = 0;
+
 async function preview() {
 
     if (!S.song) {
@@ -7369,6 +7412,7 @@ async function preview() {
     }
 
     const run = ++previewRun;
+    const high = previewHigh();
     const monitor = $("monitor");
     const size = String(S.settings.size || "1920x1080").split("x");
     monitor.style.aspectRatio = (parseInt(size[0], 10) || 16) + " / " + (parseInt(size[1], 10) || 9);
@@ -7380,7 +7424,7 @@ async function preview() {
             method: "POST",
             headers: { "X-MVG-Key": KEY, "Content-Type": "application/json" },
             body: JSON.stringify(Object.assign(request(), {
-                time: S.time, height: parseInt($("previewHeight").value, 10),
+                time: S.time, height: high,
             })),
         });
 
@@ -7405,6 +7449,7 @@ async function preview() {
         URL.revokeObjectURL(shotUrl);
         shotUrl = URL.createObjectURL(blob);
         $("shot").src = shotUrl;
+        shotHigh = high;
         $("shotError").hidden = true;
         $("shotNote").textContent = clock(S.time, 1) + ", drawn in " + res.headers.get("X-MVG-Seconds") + " s";
 
@@ -10728,7 +10773,16 @@ function showMask() {
         $("maskKind").value = can.lights || !which.length ? "out" : which[0];
     }
 
+    // (the picture as it is again when the brush is put away)
+    if (!painting && ZOOM.by > 1) {
+        ZOOM.pan = null;
+        $("monitor").classList.remove("panning");
+        zoomTo(1, 0, 0);
+    }
+
     if (!painting || MASK.held) {
+        showRing();
+
         return;
     }
 
@@ -10797,6 +10851,87 @@ function maskKeep(kind) {
     pickSet(values);
 }
 
+// How close the preview is looked at while a mask is painted (by: 1 all of
+// it - 8 times) and where its left top corner is then (x, y, in the
+// preview's own px: 0 or less, and never so far that its edge comes in);
+// pan: the picture being moved, from where; at: where the pointer is over
+// the preview, null outside of it
+const ZOOM = { by: 1, x: 0, y: 0, pan: null, at: null };
+const ZOOM_MOST = 8;
+
+function zoomTo(by, x, y) {
+
+    const monitor = $("monitor");
+    const wide = monitor.clientWidth;
+    const high = monitor.clientHeight;
+    const was = ZOOM.by;
+    ZOOM.by = Math.max(1, Math.min(ZOOM_MOST, by));
+
+    if (ZOOM.by < 1.02) {
+        ZOOM.by = 1;
+    }
+
+    ZOOM.x = Math.min(0, Math.max(wide * (1 - ZOOM.by), x));
+    ZOOM.y = Math.min(0, Math.max(high * (1 - ZOOM.by), y));
+    monitor.classList.toggle("zoomed", ZOOM.by > 1);
+    monitor.style.setProperty("--zoom", ZOOM.by.toFixed(4));
+    monitor.style.setProperty("--zoomX", ZOOM.x.toFixed(2) + "px");
+    monitor.style.setProperty("--zoomY", ZOOM.y.toFixed(2) + "px");
+    $("maskZoomIs").textContent = Math.round(ZOOM.by * 100) + " %";
+    $("maskZoomIs").disabled = $("maskZoomOut").disabled = ZOOM.by <= 1;
+    $("maskZoomIn").disabled = ZOOM.by >= ZOOM_MOST;
+    showRing();
+
+    // Close up, a small preview is too coarse to paint by: drawn once more
+    // as large as there is
+    if (was < ZOOM_FINE && ZOOM.by >= ZOOM_FINE && previewHigh() > shotHigh) {
+        schedulePreview();
+    }
+}
+
+const ZOOM_FINE = 1.6;
+
+// How high the preview is drawn: as chosen, and in full while looked at
+// closely
+function previewHigh() {
+
+    const chosen = parseInt($("previewHeight").value, 10);
+
+    return ZOOM.by >= ZOOM_FINE ? Math.max(1080, chosen) : chosen;
+}
+
+// So many times closer, with a place of the preview (px from its left top)
+// staying where it is: its middle unless said
+function zoomBy(times, px, py) {
+
+    const monitor = $("monitor");
+    const x = px === undefined ? monitor.clientWidth / 2 : px;
+    const y = py === undefined ? monitor.clientHeight / 2 : py;
+    const by = Math.max(1, Math.min(ZOOM_MOST, ZOOM.by * times));
+    zoomTo(by, x - (x - ZOOM.x) * by / ZOOM.by, y - (y - ZOOM.y) * by / ZOOM.by);
+}
+
+// The brush's ring round the pointer, as large as what a dab covers
+function showRing() {
+
+    const ring = $("maskRing");
+    const seen = !!ZOOM.at && !$("maskPaint").hidden && !ZOOM.pan && MASK.cols > 0;
+    ring.hidden = !seen;
+
+    if (seen) {
+        const r = maskWide() * $("monitor").clientWidth / MASK.cols * ZOOM.by;
+        ring.style.width = ring.style.height = (2 * r).toFixed(1) + "px";
+        ring.style.transform = "translate(" + (ZOOM.at[0] - r).toFixed(1) + "px, " + (ZOOM.at[1] - r).toFixed(1)
+            + "px)";
+    }
+}
+
+// How far from its middle the brush reaches, in places of the grid
+function maskWide() {
+
+    return (Number($("maskBrush").value) || 3.5) * MASK.cols / MASK_BRUSH_COLS;
+}
+
 // Paint, or its absence, on the places of a grid within the brush around
 // one of them
 function maskDab(data, cx, cy, wide, value) {
@@ -10823,9 +10958,26 @@ function maskDab(data, cx, cy, wide, value) {
         return [(ev.clientX - r.left) / r.width * MASK.cols, (ev.clientY - r.top) / r.height * MASK.rows];
     };
 
+    // Where the pointer is over the preview, in its px
+    const over = function (ev) {
+        const r = $("monitor").getBoundingClientRect();
+
+        return [ev.clientX - r.left, ev.clientY - r.top];
+    };
+
     canvas.addEventListener("pointerdown", function (ev) {
 
-        if (ev.button !== 0 || !MASK.out) {
+        // The middle or the right button, or Alt held: the picture is moved
+        if (!MASK.held && (ev.button === 1 || ev.button === 2 || (ev.button === 0 && ev.altKey))) {
+            ev.preventDefault();
+            ZOOM.pan = { from: [ev.clientX, ev.clientY], x: ZOOM.x, y: ZOOM.y };
+            $("monitor").classList.add("panning");
+            showRing();
+
+            return;
+        }
+
+        if (ev.button !== 0 || !MASK.out || ZOOM.pan) {
             return;
         }
 
@@ -10844,14 +10996,72 @@ function maskDab(data, cx, cy, wide, value) {
         const kind = maskKind();
         const paint = kind === "add" ? Math.max(1, Math.min(255, Math.round(Number($("maskLevel").value) * 2.55))) : 1;
         MASK.held = { at: at, kind: kind, value: $("maskErase").checked !== ev.shiftKey ? 0 : paint,
-                      wide: (Number($("maskBrush").value) || 3.5) * MASK.cols / MASK_BRUSH_COLS };
+                      wide: maskWide() };
         maskDab(MASK[kind], at[0], at[1], MASK.held.wide, MASK.held.value);
         maskDraw();
     });
 
+    // (the right button moves the picture here, so it opens no menu; the
+    // middle one would start the browser's own scrolling)
+    canvas.addEventListener("contextmenu", function (ev) {
+        ev.preventDefault();
+    });
+    canvas.addEventListener("mousedown", function (ev) {
+
+        if (ev.button === 1) {
+            ev.preventDefault();
+        }
+    });
+    canvas.addEventListener("pointerleave", function () {
+        ZOOM.at = null;
+        showRing();
+    });
+    canvas.addEventListener("wheel", function (ev) {
+        ev.preventDefault();
+
+        // (not while the picture is moved or painted on)
+        if (ZOOM.pan || MASK.held) {
+            return;
+        }
+
+        const at = over(ev);
+        const lines = ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 400 : 1;
+        const far = Math.max(-240, Math.min(240, ev.deltaY * lines));
+
+        // (a pinch on a touchpad comes as small steps with Ctrl)
+        zoomBy(Math.exp(-far * (ev.ctrlKey ? 0.01 : 0.002)), at[0], at[1]);
+    }, { passive: false });
+    $("maskZoomIn").addEventListener("click", function () {
+        zoomBy(1.5);
+    });
+    $("maskZoomOut").addEventListener("click", function () {
+        zoomBy(1 / 1.5);
+    });
+    $("maskZoomIs").addEventListener("click", function () {
+        zoomTo(1, 0, 0);
+    });
+    new ResizeObserver(function () {
+
+        if (ZOOM.by > 1) {
+            zoomTo(ZOOM.by, ZOOM.x, ZOOM.y);
+        }
+    }).observe($("monitor"));
+
     // A stroke is dabs along the pointer's way, close enough to run
     // together however fast it goes
     window.addEventListener("pointermove", function (ev) {
+
+        if (ZOOM.pan) {
+            zoomTo(ZOOM.by, ZOOM.pan.x + ev.clientX - ZOOM.pan.from[0], ZOOM.pan.y + ev.clientY - ZOOM.pan.from[1]);
+
+            return;
+        }
+
+        if (ev.target === canvas) {
+            ZOOM.at = over(ev);
+            showRing();
+        }
+
         const held = MASK.held;
 
         if (!held) {
@@ -10872,7 +11082,16 @@ function maskDab(data, cx, cy, wide, value) {
 
     // The stroke done: the setting, and with it the preview
     for (const what of ["pointerup", "pointercancel"]) {
-        window.addEventListener(what, function () {
+        window.addEventListener(what, function (ev) {
+
+            if (ZOOM.pan) {
+                ZOOM.pan = null;
+                $("monitor").classList.remove("panning");
+                ZOOM.at = ev.target === canvas ? over(ev) : null;
+                showRing();
+
+                return;
+            }
 
             if (!MASK.held) {
                 return;
@@ -10886,6 +11105,7 @@ function maskDab(data, cx, cy, wide, value) {
 
     $("maskOn").addEventListener("change", showMask);
     $("maskKind").addEventListener("change", showMask);
+    $("maskBrush").addEventListener("change", showRing);
 
     // The mask turned round: kept out what was not, and the other way
     $("maskInvert").addEventListener("click", function () {

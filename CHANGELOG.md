@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.6 (2026-12-23)
+
+- GUI: zoom while a mask is painted, up to 8 times: the scroll wheel (or a pinch on a touchpad) about
+  the pointer, or the buttons beside the brush. Dragging with the middle or the right button, or with
+  Alt held, moves the picture. Close up the preview is drawn at 1080p. A ring shows how large the
+  brush is.
+
 ## 1.0.5 (2026-12-23)
 
 - The picture's first part wakes when the opening is over, the title card gone and the layout in, or
