@@ -2245,18 +2245,43 @@ def echoes_cfg(opts):
             "colors": [list(opts.echoes_color), list(opts.echoes_color_2)]}
 
 
+def wake_cfg(opts):
+    """How the picture wakes up as the frame page takes it, None where it
+    is there from the start (--wake)."""
+
+    if opts.wake <= 0 or not opts.wake_on:
+        return None
+
+    parts = []
+
+    for n in WAKE_PARTS:
+        mask = painted_bits(getattr(opts, "wake_%d_mask" % n), "--wake-%d-mask" % n, opts)
+
+        if mask:
+            at = getattr(opts, "wake_%d_at" % n)
+            parts.append({"mask": mask, "at": None if at is None else max(0.0, at)})
+
+    return {"end": opts.wake, "start": max(0.0, min(opts.wake, opts.wake_start)), "on": opts.wake_on,
+            "dark": max(0.0, min(1.0, opts.wake_dark)), "fade": max(0.1, min(30.0, opts.wake_fade)),
+            "flare": max(0.0, min(3.0, opts.wake_flare)), "parts": parts}
+
+
+# How many parts can be painted that wake up one by one
+WAKE_PARTS = (1, 2, 3, 4)
+
+
 def art_heard(opts):
     """Whether something painted in the picture goes by how the song
     sounds, which then takes its samples."""
 
-    return bool(carvings_cfg(opts) or echoes_cfg(opts))
+    return bool(carvings_cfg(opts) or echoes_cfg(opts) or wake_cfg(opts))
 
 
 def art_beats(opts):
     """Whether something painted in the picture follows a drum, whose beats
     are then found in the music."""
 
-    return bool(echoes_cfg(opts)) \
+    return bool(echoes_cfg(opts) or wake_cfg(opts)) \
         or (bool(carvings_cfg(opts)) and opts.carvings_follow in ("kick", "snare", "hat"))
 
 
@@ -4461,6 +4486,33 @@ def build_parser():
     p.add_argument("--carvings-sensitivity", type=float, default=0.5, metavar="PART",
                    help="with --carvings-follow a drum: which of its beats count, 0 - 1 (default 0.5), as "
                         "--beats-kick-sensitivity: lower only the clear ones, higher fainter ones too")
+    p.add_argument("--wake", type=float, default=0.0, metavar="SECONDS",
+                   help="the picture is all but black as the song starts and wakes up part by part, and at this "
+                        "time of the song all of it is there at once, with a flash: where the song breaks "
+                        "loose. A kick within 0.3 s of it is what it comes on. 0 (default): there from the "
+                        "start. The parts are painted (--wake-1-mask to --wake-4-mask) or, with none painted, "
+                        "found by how bright they are, the brightest first")
+    p.add_argument("--wake-start", type=float, default=2.0, metavar="SECONDS",
+                   help="with --wake: when the first part wakes (default 2)")
+    p.add_argument("--wake-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
+                   help="with --wake: which picture, background, cover or both as background,cover (default "
+                        "both)")
+    p.add_argument("--wake-dark", type=float, default=0.94, metavar="PART",
+                   help="with --wake: how dark what still sleeps is, 0 (not at all) - 1 (black; default 0.94)")
+    p.add_argument("--wake-fade", type=float, default=2.5, metavar="SECONDS",
+                   help="with --wake: how long a part takes to come alight, 0.1 - 30 (default 2.5)")
+    p.add_argument("--wake-flare", type=float, default=0.6, metavar="TIMES",
+                   help="with --wake: how much brighter than itself a part is as it has come alight, and all of "
+                        "the picture as it is all there, 0 (no flash) - 3 times (default 0.6)")
+
+    for n in WAKE_PARTS:
+        p.add_argument("--wake-%d-mask" % n, default="", metavar="PICTURE",
+                       help="with --wake: where in the frame the part is that wakes %s, as --carvings-mask"
+                            % ("first", "second", "third", "fourth")[n - 1])
+        p.add_argument("--wake-%d-at" % n, type=float, default=None, metavar="SECONDS",
+                       help="with --wake-%d-mask: when it wakes (default: the parts spread evenly from "
+                            "--wake-start to --wake)" % n)
+
     p.add_argument("--echoes", type=float, default=0.0, metavar="TIMES",
                    help="a figure in the picture throws ghosts of itself on the beats: copies of its shape in "
                         "light that slide out from behind it to both sides, a colour for each side, and fade: "
@@ -5311,6 +5363,7 @@ def main(argv=None):
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
         "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
+        "wake": wake_cfg(opts),
         "litMask": light_mask(opts), "litAdd": light_added(opts),
         "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
         "pictureSize": picture_sizes(opts),

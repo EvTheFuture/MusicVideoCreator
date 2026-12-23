@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.3 (2026-12-23)
+
+- The picture wakes up (`--wake`): it is all but black as the song starts, its parts come alight one
+  by one, flickering as something that catches, and at the time set (on the kick close to it) all of
+  it is there at once, with a flash. Up to four parts can be painted (`--wake-1-mask` to
+  `--wake-4-mask`), each with a time of its own if wanted; with none painted the brightest parts wake
+  first. Glowing carvings are seen in the dark. In the GUI under Living picture, Waking up.
+
 ## 1.0.2 (2026-12-23)
 
 - Ghosts on the beat (`--echoes`): a figure in the picture throws copies of its shape in light on the

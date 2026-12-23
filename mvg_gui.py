@@ -137,6 +137,12 @@ UNSEEN = {"living_lights_mask", "living_lights_add", "boxes", "rain_splash_mask"
           "snow_keep_off", "carvings_mask",
             "echoes_mask"}
 
+# The parts that wake up one by one: painted on the preview, and when each
+# does goes by the song
+UNSEEN |= {"wake_%d_mask" % _n for _n in mvg_drum.WAKE_PARTS}
+PER_SONG |= {"wake", "wake_start"} | {"wake_%d_%s" % (_n, _what) for _n in mvg_drum.WAKE_PARTS
+                                      for _what in ("mask", "at")}
+
 # The speed of all the moving backgrounds together is not shown: each has
 # its own. Kept settings with it are turned into those (clean_settings)
 HIDDEN.add("fx_speed")
@@ -154,6 +160,7 @@ MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", 
          "snow_settle_on": ["cover", "title", "artist", "arm", "ground", "mask"],
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "carvings_on": ["background", "cover"], "echoes_on": ["background", "cover"],
+         "wake_on": ["background", "cover"],
          "spores_on": ["background", "cover"], "fog_on": ["background", "cover"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
          "beats_2_kinds": ["kick", "snare", "hat"], "beats_3_kinds": ["kick", "snare", "hat"],
@@ -161,7 +168,7 @@ MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", 
 
 # Of these several-of-a-kind choices one at least stays chosen: there is no
 # such thing as none of them
-AT_LEAST_ONE = {"stars_shape", "living_lights_on", "spores_on", "fog_on", "carvings_on", "echoes_on"}
+AT_LEAST_ONE = {"stars_shape", "living_lights_on", "spores_on", "fog_on", "carvings_on", "echoes_on", "wake_on"}
 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
@@ -354,6 +361,17 @@ for _set in CARVINGS_SETS:
 
 SHOWN["carvings_sensitivity"] = when([("carvings", "gt", 0), ("carvings_follow", "is", ["kick", "snare", "hat"])])
 
+# The picture waking up part by part
+WAKE_SETS = [["wake", "wake_start", "wake_on"], ["wake_dark", "wake_fade", "wake_flare"],
+             ["wake_%d_at" % _n for _n in mvg_drum.WAKE_PARTS] + ["wake_%d_mask" % _n for _n in mvg_drum.WAKE_PARTS]]
+
+for _set in WAKE_SETS:
+
+    for _dest in _set:
+
+        if _dest != "wake":
+            SHOWN[_dest] = when([("wake", "gt", 0)])
+
 # The ghosts a figure in the picture throws on the beats
 ECHOES_SETS = [["echoes", "echoes_on", "echoes_mask"],
                ["echoes_follow", "echoes_sensitivity"],
@@ -517,6 +535,7 @@ PARTS["bokeh_speed"] = "Bokeh"
 PARTS.update({_dest: "Rain" for _dest in ("rain",) + RAIN + RAIN_WAVE + RAIN_ON + RAIN_SPLASH})
 PARTS.update({_dest: "Lightning" for _dest in ("lightning",) + LIGHTNING})
 PARTS.update({_dest: "Glowing carvings" for _set in CARVINGS_SETS for _dest in _set})
+PARTS.update({_dest: "Waking up" for _set in WAKE_SETS for _dest in _set})
 PARTS.update({_dest: "Ghosts on the beat" for _set in ECHOES_SETS for _dest in _set})
 PARTS.update({_dest: "Snow" for _set in SNOW_SETS for _dest in _set})
 PARTS.update({_dest: "Stars" for _dest in (
@@ -596,7 +615,7 @@ GROUP_SETS = [
         ["living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow"],
         ["living_lights_cool", "living_lights_warm", "living_lights_sensitivity", "living_lights_fade",
          "living_lights_mask", "living_lights_add"]]),
-    ("Living picture", None, ECHOES_SETS + CARVINGS_SETS),
+    ("Living picture", None, WAKE_SETS + ECHOES_SETS + CARVINGS_SETS),
     ("Weather", None, [["rain", "rain_layer"],
                        ["rain_speed", "rain_angle", "rain_length"],
                        ["rain_size", "rain_opacity", "rain_color"],
@@ -767,6 +786,9 @@ LABELS = {
     "rain_on_cover": "How many on the cover", "rain_on_title": "How many on the title",
     "rain_on_artist": "How many on the by-line", "rain_on_wave": "How many on the wave",
     "rain_on_mask": "How many on painted places",
+    "wake": "All awake at", "wake_start": "First part at", "wake_on": "On", "wake_dark": "Dark while asleep",
+    "wake_fade": "Each part takes", "wake_flare": "Flash", "wake_1_at": "First painted at",
+    "wake_2_at": "Second painted at", "wake_3_at": "Third painted at", "wake_4_at": "Fourth painted at",
     "echoes": "Brightness", "echoes_on": "On", "echoes_follow": "Thrown by", "echoes_sensitivity": "Sensitivity",
     "echoes_copies": "Ghosts a side", "echoes_distance": "How far", "echoes_life": "Each lasts",
     "echoes_grow": "Grow by", "echoes_sides": "Go to", "echoes_angle": "Direction",
@@ -897,6 +919,9 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain", "rain_opacity", "rain_s
 RANGES.update({_dest: (0.3, 3, 0.05) for _dest in ("rain_speed", "rain_length", "rain_size")})
 RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave",
                                                  "rain_on_mask")})
+RANGES.update({"wake": (0, 600, 0.1), "wake_start": (0, 600, 0.1), "wake_dark": (0, 1, 0.02),
+               "wake_fade": (0.1, 30, 0.1), "wake_flare": (0, 3, 0.05)})
+RANGES.update({"wake_%d_at" % _n: (0, 600, 0.1) for _n in mvg_drum.WAKE_PARTS})
 RANGES.update({"echoes": (0, 3, 0.05), "echoes_sensitivity": (0, 1, 0.05), "echoes_copies": (1, 6, 1),
                "echoes_distance": (0.05, 4, 0.05), "echoes_life": (0.1, 5, 0.05), "echoes_grow": (-0.5, 2, 0.05),
                "echoes_angle": (-180, 180, 1)})
@@ -930,6 +955,8 @@ UNITS = {
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "glow_turn": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "bars_x": "px", "bars_y": "px", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
+    "wake": "s", "wake_start": "s", "wake_fade": "s", "wake_flare": "x", "wake_1_at": "s", "wake_2_at": "s",
+    "wake_3_at": "s", "wake_4_at": "s",
     "echoes": "x", "echoes_distance": "x", "echoes_life": "s", "echoes_angle": "\u00b0",
     "carvings": "x", "carvings_glow": "x", "carvings_travel": "s",
     "living_lights_strength": "x", "living_lights_glow": "x", "spores_size": "x", "spores_life": "s",

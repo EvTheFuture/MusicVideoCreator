@@ -3360,7 +3360,7 @@ dialog p {
                 </div>
                 <div class="barRow" id="maskRow" hidden>
                     <span class="barName" id="maskRowName">Lights' mask</span>
-                    <label title="What the brush paints. Keep lights out (red): a bright spot under the paint does not count as one of the picture's lights. Add light (green): there is light under the paint whatever the picture shows, for a part that is to glow, send out spores and show through the fog but is too dim or too even to count by itself. The two are kept apart, and added light counts also where the picture's own lights are kept out. Rain splashes here (blue): where drops splash, with Rain, Splashes on: painted places. Fog goes here (pale): where the fog is, its path saying only which way it flows. Snow settles here (ice green): where snow builds up, with Snow, Settles on: painted places. Keep snow off here (red): where no snow lies on the ground or the painted places, as on a person standing there. Carved lines glow here (orange): the thing whose lines glow (Living picture). A figure with ghosts (violet): the figure that throws ghosts of itself on the beats, all of it and a little around it, so it can be cut out. Roughly is enough for things in the picture: the paint is pulled in to their edges">Paints <select class="field" id="maskKind" aria-label="What the brush paints">
+                    <label title="What the brush paints. Keep lights out (red): a bright spot under the paint does not count as one of the picture's lights. Add light (green): there is light under the paint whatever the picture shows, for a part that is to glow, send out spores and show through the fog but is too dim or too even to count by itself. The two are kept apart, and added light counts also where the picture's own lights are kept out. Rain splashes here (blue): where drops splash, with Rain, Splashes on: painted places. Fog goes here (pale): where the fog is, its path saying only which way it flows. Snow settles here (ice green): where snow builds up, with Snow, Settles on: painted places. Keep snow off here (red): where no snow lies on the ground or the painted places, as on a person standing there. Carved lines glow here (orange): the thing whose lines glow (Living picture). A figure with ghosts (violet): the figure that throws ghosts of itself on the beats, all of it and a little around it, so it can be cut out. Wakes first to fourth (yellow to pink): the parts that come alight one by one as the picture wakes up. Roughly is enough for things in the picture: the paint is pulled in to their edges">Paints <select class="field" id="maskKind" aria-label="What the brush paints">
                         <option value="out" selected>Keep lights out</option>
                         <option value="add">Add light</option>
                         <option value="rain">Rain splashes here</option>
@@ -3369,6 +3369,10 @@ dialog p {
                         <option value="snowOff">Keep snow off here</option>
                         <option value="carvings">Carved lines glow here</option>
                         <option value="echoes">A figure with ghosts</option>
+                        <option value="wake1">Wakes first</option>
+                        <option value="wake2">Wakes second</option>
+                        <option value="wake3">Wakes third</option>
+                        <option value="wake4">Wakes fourth</option>
                     </select></label>
                     <label title="How wide the brush is">Brush <select class="field" id="maskBrush" aria-label="Brush size">
                         <option value="0.6">Very fine</option>
@@ -10409,12 +10413,14 @@ const MASK_COLS = 192;
 const MASK_BRUSH_COLS = 96;
 const MASK_DESTS = { out: "living_lights_mask", add: "living_lights_add", rain: "rain_splash_mask",
                      fog: "fog_mask", snow: "snow_mask", snowOff: "snow_keep_off", carvings: "carvings_mask",
-                     echoes: "echoes_mask" };
+                     echoes: "echoes_mask", wake1: "wake_1_mask", wake2: "wake_2_mask",
+                     wake3: "wake_3_mask", wake4: "wake_4_mask" };
 const MASK_KINDS = Object.keys(MASK_DESTS);
 
 // The kinds painted alone, each in its own colour
 const MASK_ALONE = { rain: [80, 160, 255], fog: [225, 215, 255], snow: [150, 240, 230], snowOff: [255, 120, 110],
-                     carvings: [255, 150, 50], echoes: [190, 130, 255] };
+                     carvings: [255, 150, 50], echoes: [190, 130, 255],
+                     wake1: [255, 225, 90], wake2: [255, 195, 90], wake3: [255, 165, 110], wake4: [255, 140, 140] };
 
 // What each is called where it is painted: the switch and the row when it
 // is the only one there is, its button to clear it and what that does
@@ -10435,6 +10441,12 @@ const MASK_SAYS = {
     echoes: { on: "Paint the figure with ghosts", row: "Figure", clear: "Clear the figure",
               cleared: "there are no ghosts until it is painted" }
 };
+
+for (const [n, word] of [[1, "first"], [2, "second"], [3, "third"], [4, "fourth"]]) {
+    MASK_SAYS["wake" + n] = { on: "Paint what wakes", row: "What wakes", clear: "Clear what wakes " + word,
+                              cleared: "it wakes with the rest; with none of the four painted the brightest parts "
+                                  + "wake first" };
+}
 
 // Whether anything goes by the picture's lights, as the settings are
 function lightsMaskInEffect() {
@@ -10496,12 +10508,19 @@ function echoesInEffect() {
     return !!S.song && !checking() && !!S.byDest.echoes_mask && Number(valueOf("echoes")) > 0;
 }
 
+// Whether the picture wakes up part by part, the parts those painted
+function wakeInEffect() {
+
+    return !!S.song && !checking() && !!S.byDest.wake_1_mask && Number(valueOf("wake")) > 0;
+}
+
 // What can be painted, as the settings are
 function maskCan() {
 
     return { lights: lightsMaskInEffect(), rain: rainMaskInEffect(), fog: fogMaskInEffect(),
              snow: snowMaskInEffect(), snowOff: snowOffInEffect(), carvings: carvingsInEffect(),
-             echoes: echoesInEffect() };
+             echoes: echoesInEffect(), wake1: wakeInEffect(), wake2: wakeInEffect(), wake3: wakeInEffect(),
+             wake4: wakeInEffect() };
 }
 
 function maskInEffect() {
@@ -10687,11 +10706,14 @@ function showMask() {
         return can[k];
     });
     const says = MASK_SAYS[which[0] || "lights"];
+    const many = which.some(function (k) {
+        return MASK_SAYS[k].on !== says.on;
+    });
     $("maskLabel").hidden = !on;
     $("maskRow").hidden = !painting;
     $("maskPaint").hidden = !painting;
-    $("maskName").textContent = which.length > 1 ? "Paint the masks" : says.on;
-    $("maskRowName").textContent = which.length > 1 ? "Masks" : says.row;
+    $("maskName").textContent = many ? "Paint the masks" : says.on;
+    $("maskRowName").textContent = many ? "Masks" : says.row;
 
     // (what the brush can paint: what is in effect)
     const sort = function (value) {
