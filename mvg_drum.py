@@ -2228,18 +2228,36 @@ def carvings_cfg(opts):
 CARVINGS_COLOUR = (255, 122, 30)
 
 
+def echoes_cfg(opts):
+    """The ghosts of a painted figure as the frame page takes them, None
+    without them (--echoes) or with nothing painted for them."""
+
+    mask = painted_bits(opts.echoes_mask, "--echoes-mask", opts) if opts.echoes > 0 else None
+
+    if not mask or not opts.echoes_on:
+        return None
+
+    return {"strength": min(3.0, opts.echoes), "on": opts.echoes_on, "mask": mask, "follow": opts.echoes_follow,
+            "sense": max(0.0, min(1.0, opts.echoes_sensitivity)), "copies": max(1, min(6, opts.echoes_copies)),
+            "distance": max(0.05, min(4.0, opts.echoes_distance)), "life": max(0.1, min(5.0, opts.echoes_life)),
+            "grow": max(-0.5, min(2.0, opts.echoes_grow)), "angle": math.radians(opts.echoes_angle % 360),
+            "sides": {"both": [-1, 1], "back": [-1], "forward": [1]}[opts.echoes_sides],
+            "colors": [list(opts.echoes_color), list(opts.echoes_color_2)]}
+
+
 def art_heard(opts):
     """Whether something painted in the picture goes by how the song
     sounds, which then takes its samples."""
 
-    return bool(carvings_cfg(opts))
+    return bool(carvings_cfg(opts) or echoes_cfg(opts))
 
 
 def art_beats(opts):
     """Whether something painted in the picture follows a drum, whose beats
     are then found in the music."""
 
-    return bool(carvings_cfg(opts)) and opts.carvings_follow in ("kick", "snare", "hat")
+    return bool(echoes_cfg(opts)) \
+        or (bool(carvings_cfg(opts)) and opts.carvings_follow in ("kick", "snare", "hat"))
 
 
 # How many places across the frame a mask from a picture is kept in
@@ -4443,6 +4461,42 @@ def build_parser():
     p.add_argument("--carvings-sensitivity", type=float, default=0.5, metavar="PART",
                    help="with --carvings-follow a drum: which of its beats count, 0 - 1 (default 0.5), as "
                         "--beats-kick-sensitivity: lower only the clear ones, higher fainter ones too")
+    p.add_argument("--echoes", type=float, default=0.0, metavar="TIMES",
+                   help="a figure in the picture throws ghosts of itself on the beats: copies of its shape in "
+                        "light that slide out from behind it to both sides, a colour for each side, and fade: "
+                        "how bright, 0 (off, the default) - 3 times. Where the figure is is painted: "
+                        "--echoes-mask")
+    p.add_argument("--echoes-mask", default="", metavar="PICTURE",
+                   help="with --echoes: where in the frame the figure is, as --carvings-mask")
+    p.add_argument("--echoes-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
+                   help="with --echoes: in which picture, background, cover or both as background,cover "
+                        "(default both)")
+    p.add_argument("--echoes-follow", choices=["kick", "snare", "hat"], default="kick",
+                   help="with --echoes: the drum whose beats throw them, as they are found in the music "
+                        "(default kick)")
+    p.add_argument("--echoes-sensitivity", type=float, default=0.5, metavar="PART",
+                   help="with --echoes: which of its beats count, 0 - 1 (default 0.5), as "
+                        "--beats-kick-sensitivity: lower only the clear ones, higher fainter ones too")
+    p.add_argument("--echoes-copies", type=int, default=2, metavar="N",
+                   help="with --echoes: how many ghosts to each side on a beat, one behind the other, 1 - 6 "
+                        "(default 2)")
+    p.add_argument("--echoes-distance", type=float, default=0.6, metavar="TIMES",
+                   help="with --echoes: how far the ghosts go, in heights of the figure, 0.05 - 4 (default 0.6)")
+    p.add_argument("--echoes-life", type=float, default=0.8, metavar="SECONDS",
+                   help="with --echoes: how long a ghost is seen, 0.1 - 5 (default 0.8)")
+    p.add_argument("--echoes-grow", type=float, default=0.1, metavar="PART",
+                   help="with --echoes: how much larger a ghost is when it is gone than the figure, -0.5 "
+                        "(half as large) - 2 (default 0.1)")
+    p.add_argument("--echoes-angle", type=float, default=0.0, metavar="DEGREES",
+                   help="with --echoes: which way the ghosts go: 0 straight to the sides (default), 90 up and "
+                        "down")
+    p.add_argument("--echoes-sides", choices=["both", "back", "forward"], default="both",
+                   help="with --echoes: to both sides (default), or only back, to the left, or forward, to the "
+                        "right")
+    p.add_argument("--echoes-color", type=colour, default=[40, 184, 255], metavar="COLOUR",
+                   help="with --echoes: the colour of the ghosts to the left (default #28b8ff)")
+    p.add_argument("--echoes-color-2", type=colour, default=[255, 74, 42], metavar="COLOUR",
+                   help="with --echoes: the colour of the ghosts to the right (default #ff4a2a)")
     p.add_argument("--spectrum", nargs="?", const=["bars"], type=spectrum_styles, default=[],
                    help="spectrum styles, one or several comma separated: bars (under the cover, the default), "
                         "wave (along the bottom), ring (around the cover, stereo)")
@@ -5256,7 +5310,7 @@ def main(argv=None):
         "glowColors": opts.glow_colors, "glowTurn": opts.glow_turn % 360,
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
-        "carvings": carvings_cfg(opts),
+        "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
         "litMask": light_mask(opts), "litAdd": light_added(opts),
         "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
         "pictureSize": picture_sizes(opts),

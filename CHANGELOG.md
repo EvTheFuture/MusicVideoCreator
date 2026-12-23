@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.2 (2026-12-23)
+
+- Ghosts on the beat (`--echoes`): a figure in the picture throws copies of its shape in light on the
+  kick, the snare or the hi-hat, which slide out from behind it to both sides, blue and red unless
+  said, and fade. How many, how far, for how long, how they grow and which way they go can be set. In
+  the GUI under Living picture.
+- The figure is painted roughly (`--echoes-mask`) and cut out of what is around it, hair and fingers
+  too.
+
 ## 1.0.1 (2026-12-23)
 
 - Glowing carvings (`--carvings`): the lines cut in a thing in the picture glow like embers, and the

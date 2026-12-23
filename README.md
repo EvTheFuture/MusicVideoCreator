@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.1, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.2, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -611,6 +611,13 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--carvings-lines` | with `--carvings`: what glows, the `ridges`, brighter than what is close around them (default), or the `grooves`, darker, which lights more of the thing |
 | `--carvings-rest`, `--carvings-glow` | with `--carvings`: how much the lines glow when nothing is heard, 0 - 1 (default 0.12), and how far the light spreads around them, 0 - 4 times (default 1) |
 | `--carvings-color`, `--carvings-color-2` | with `--carvings`: the glow's colour (default #ff7a1e) and its colour at the thing's other end, one running into the other along it (default: the same) |
+| `--echoes` | a figure in the picture throws ghosts of itself on the beats: copies of its shape in light that slide out from behind it to both sides, a colour for each side, and fade: how bright, 0 (off, the default) - 3 times. It needs `--echoes-mask`. In the GUI under Living picture, Ghosts on the beat |
+| `--echoes-mask` | where in the frame the figure is: a picture of any size, stretched over the frame, light there and dark elsewhere. All of the figure and a little around it: it is cut out of that by its colours against those close around it. What is painted over the cover counts for the cover, the rest for the background. In the GUI "Paint the figure with ghosts" under the preview |
+| `--echoes-on` | with `--echoes`: `background`, `cover` or both as `background,cover` (default both) |
+| `--echoes-follow`, `--echoes-sensitivity` | with `--echoes`: the drum whose beats throw them, `kick` (default), `snare` or `hat`, and which of its beats count, 0 - 1 (default 0.5): lower only the clear ones |
+| `--echoes-copies`, `--echoes-distance`, `--echoes-life`, `--echoes-grow` | with `--echoes`: how many ghosts to each side on a beat (1 - 6, default 2), how far they go in heights of the figure (0.05 - 4, default 0.6), how many seconds each is seen (0.1 - 5, default 0.8), and how much larger it has become by then (-0.5 - 2, default 0.1) |
+| `--echoes-sides`, `--echoes-angle` | with `--echoes`: to `both` sides (default), only `back` (to the left) or only `forward` (to the right); and the direction in degrees, 0 straight to the sides (default), 90 up and down |
+| `--echoes-color`, `--echoes-color-2` | with `--echoes`: the colours of the ghosts to the left (default #28b8ff) and to the right (default #ff4a2a) |
 | `--spectrum [bars\|wave\|ring]`, or several: `ring,wave` | `bars` under the cover (default), `wave` a mirrored glowing curve along the bottom (bass in the middle), `ring` bars radiating out of the cover's outline in stereo: the left channel on the left half (top middle round the left side to the bottom middle), the right channel on the right half, bass at the bottom middle, highs at the top middle, one gain for both so a louder channel looks louder. Several styles at once each get their own layer (wave at the back, then stars and ring, then bars); with `ring` the bars move below its reach |
 | `--ring-mirror right\|left\|none` | which channel's half of the ring runs mirrored: `right` (default) bass at the bottom middle on both sides, `left` bass at the top middle on both sides, `none` both halves run the same way clockwise (left: bass at the bottom, right: bass at the top) |
 | `--stars-speed`, `--bokeh-speed` | each moving background has its own speed: how fast the stars fly and how fast the bokeh's lights drift up, 0.1 - 3 times (default 1, calm). The spores' is `--spores-rise` and the fog's `--fog-travel`. In the GUI "Speed" in each effect's own part of Background effects |

@@ -8281,7 +8281,7 @@ function artPicture(where, side) {
         bright[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255;
     }
 
-    return { where: where, w: w, h: h, scale: scale, picture: c, bright: bright };
+    return { where: where, w: w, h: h, scale: scale, picture: c, px: px, bright: bright };
 }
 
 // The mean of the places within r of each, across and down
@@ -8332,14 +8332,10 @@ function boxMean(from, w, h, r) {
     return out;
 }
 
-// How much of each place of a picture is the thing painted, 0 - 1, null
-// with no paint on it. The paint is rough, places many pixels wide put on
-// with a brush, so it is pulled in to the edges the picture has there (a
-// guided filter: within a small square the thing is taken to go by how
-// bright the picture is, so its edge comes where the brightness turns).
-// Of the background only what is seen: the paint over the cover is meant
-// for the cover's picture
-function artMatte(look, mask) {
+// How much of each place of a picture is under a mask's paint, 0 - 1, null
+// with no paint on it. Of the background only what is seen: the paint over
+// the cover is meant for the cover's picture
+function artPaint(look, mask) {
 
     const paint = maskPicture(mask);
 
@@ -8347,25 +8343,37 @@ function artMatte(look, mask) {
         return null;
     }
 
-    const w = look.w;
-    const h = look.h;
     const covered = litPainted(paint, look.where === "cover" ? frameOverCover : function (ctx) {
-        frameOverBack(ctx, w, h);
+        frameOverBack(ctx, look.w, look.h);
         ctx.beginPath();
         ctx.rect(0, 0, W, H);
         ctx.rect(coverX, coverY, coverW, coverH);
         ctx.clip("evenodd");
-    }, w, h);
+    }, look.w, look.h);
     let any = 0;
 
     for (let i = 0; i < covered.length; i++) {
         any += covered[i];
     }
 
-    if (any < 12) {
+    return any < 12 ? null : covered;
+}
+
+// How much of each place of a picture is the thing painted, 0 - 1, null
+// with no paint on it. The paint is rough, places many pixels wide put on
+// with a brush, so it is pulled in to the edges the picture has there (a
+// guided filter: within a small square the thing is taken to go by how
+// bright the picture is, so its edge comes where the brightness turns).
+function artMatte(look, mask) {
+
+    const covered = artPaint(look, mask);
+
+    if (!covered) {
         return null;
     }
 
+    const w = look.w;
+    const h = look.h;
     const r = Math.max(2, Math.round(1.2 * W / Math.max(120, mask.cols) * look.scale));
     const guide = look.bright;
     const both = new Float32Array(w * h);
@@ -8402,6 +8410,191 @@ function artMatte(look, mask) {
     // (a sliver along the edge of paint that is for the other picture is
     // no thing in this one)
     return there > r * r * 4 ? out : null;
+}
+
+// The figure under the paint cut out of its surroundings, 0 - 1 for each
+// place of a picture, null with no paint on it: for paint that takes in
+// some of what is around the figure, as it does round hair and between the
+// arms. What the figure's colour is and what its surroundings' is are both
+// looked for close around each place, as either can change over the
+// picture (a dark figure before a glow that fades), first from the paint's
+// middle and from just outside of it, then again from what was found, a
+// few times over. Each place then goes to the one it is nearer to; what is
+// not painted is never the figure
+function artCut(look, mask) {
+
+    const covered = artPaint(look, mask);
+
+    if (!covered) {
+        return null;
+    }
+
+    // Only where the paint is, and what is close around it
+    let area = 0;
+
+    for (let i = 0; i < covered.length; i++) {
+        area += covered[i];
+    }
+
+    const size = Math.sqrt(area);
+    const wide = Math.max(4, Math.round(size * 0.16));
+    const box = artBox(covered, look.w, look.h, wide);
+    const w = box[2];
+    const h = box[3];
+    const n = w * h;
+    const paint = new Float32Array(n);
+    const colour = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+
+    for (let y = 0; y < h; y++) {
+
+        for (let x = 0; x < w; x++) {
+            const from = (y + box[1]) * look.w + x + box[0];
+            const i = y * w + x;
+            paint[i] = covered[from];
+
+            // (the square root: what differs in the dark counts too)
+            for (let c = 0; c < 3; c++) {
+                colour[c][i] = Math.sqrt(look.px[from * 4 + c] / 255);
+            }
+        }
+    }
+
+    const wider = boxMean(paint, w, h, wide);
+    const middle = boxMean(paint, w, h, Math.max(1, Math.round(size * 0.05)));
+    const around = new Float32Array(n);
+    const inner = [0, 0, 0];
+    const outer = [0, 0, 0];
+    let inside = 0;
+    let outside = 0;
+
+    for (let i = 0; i < n; i++) {
+        const core = Math.max(0, Math.min(1, (middle[i] - 0.8) / 0.2));
+        around[i] = Math.min(1, wider[i] * 6) * (1 - paint[i]);
+        inside += core;
+        outside += around[i];
+
+        for (let c = 0; c < 3; c++) {
+            inner[c] += core * colour[c][i];
+            outer[c] += around[i] * colour[c][i];
+        }
+    }
+
+    // (paint too thin to have a middle, or over all of the picture)
+    if (inside < 1 || outside < 1) {
+        return artMatte(look, mask);
+    }
+
+    const part = Float32Array.from(paint);
+    const ofIt = new Float32Array(n);
+    const ofRest = new Float32Array(n);
+    const some = new Float32Array(n);
+    const few = 0.02;
+
+    for (let turn = 0; turn < 9; turn++) {
+
+        for (let i = 0; i < n; i++) {
+            ofIt[i] = part[i] * paint[i];
+            ofRest[i] = (1 - part[i]) * Math.max(paint[i], around[i]);
+        }
+
+        const muchIt = boxMean(ofIt, w, h, wide);
+        const muchRest = boxMean(ofRest, w, h, wide);
+        const nearer = new Float32Array(n);
+        const apart = new Float32Array(n);
+
+        for (let c = 0; c < 3; c++) {
+
+            for (let i = 0; i < n; i++) {
+                some[i] = ofIt[i] * colour[c][i];
+            }
+
+            const it = boxMean(some, w, h, wide);
+
+            for (let i = 0; i < n; i++) {
+                some[i] = ofRest[i] * colour[c][i];
+            }
+
+            const rest = boxMean(some, w, h, wide);
+
+            for (let i = 0; i < n; i++) {
+                const a = (it[i] + few * inner[c] / inside) / (muchIt[i] + few);
+                const b = (rest[i] + few * outer[c] / outside) / (muchRest[i] + few);
+                nearer[i] += (colour[c][i] - (a + b) / 2) * (a - b);
+                apart[i] += (a - b) * (a - b);
+            }
+        }
+
+        for (let i = 0; i < n; i++) {
+            nearer[i] /= apart[i] + 0.0015;
+        }
+
+        const smooth = boxMean(nearer, w, h, Math.max(1, Math.round(size * 0.004)));
+
+        for (let i = 0; i < n; i++) {
+            const now = Math.max(0, Math.min(1, 0.5 + 1.6 * smooth[i])) * Math.min(1, paint[i] * 1.5);
+            part[i] = 0.4 * part[i] + 0.6 * now;
+        }
+    }
+
+    // Loose specks go: what hangs together in pieces under a thirtieth of
+    // the largest one
+    const piece = new Int32Array(n);
+    const sizes = [0];
+    const queue = new Int32Array(n);
+
+    for (let i = 0; i < n; i++) {
+
+        if (piece[i] || part[i] < 0.45) {
+            continue;
+        }
+
+        const name = sizes.length;
+        let from = 0;
+        let to = 1;
+        queue[0] = i;
+        piece[i] = name;
+
+        while (from < to) {
+            const at = queue[from++];
+            const x = at % w;
+
+            for (const next of [x > 0 ? at - 1 : -1, x < w - 1 ? at + 1 : -1, at - w, at + w]) {
+
+                if (next >= 0 && next < n && !piece[next] && part[next] >= 0.45) {
+                    piece[next] = name;
+                    queue[to++] = next;
+                }
+            }
+        }
+
+        sizes.push(to);
+    }
+
+    const least = sizes.reduce(function (a, b) {
+        return Math.max(a, b);
+    }) / 30;
+
+    if (least < 1) {
+        return null;
+    }
+
+    const out = new Float32Array(look.w * look.h);
+
+    for (let y = 0; y < h; y++) {
+
+        for (let x = 0; x < w; x++) {
+            const i = y * w + x;
+
+            if (piece[i] && sizes[piece[i]] < least) {
+                continue;
+            }
+
+            const u = Math.max(0, Math.min(1, (part[i] - 0.35) / 0.4));
+            out[(y + box[1]) * look.w + x + box[0]] = u * u * (3 - 2 * u);
+        }
+    }
+
+    return out;
 }
 
 // The part of a picture where something is, a little room round it:
@@ -8836,11 +9029,147 @@ function drawCarvings(sec) {
     }
 }
 
+// --echoes: a figure painted in the picture throws ghosts of itself on the
+// beats: copies of its shape in light that slide out from it to both
+// sides, the one side's in one colour and the other's in another, grow a
+// little and fade. They come out from behind it: where the figure is,
+// nothing of them is drawn, so a dark figure stays as dark. A ghost is
+// brightest along its edge, as a thing lit from behind, and has a little
+// of what is bright on the figure itself
+const ECHOES = CFG.echoes;
+const echoing = [];
+
+if (ECHOES) {
+
+    for (const where of ECHOES.on) {
+        echoing.push({ layer: artLayer("echoes", where, true), where: where, ghosts: null });
+    }
+}
+
+function echoesLook(where) {
+
+    for (const one of echoing) {
+
+        if (one.where !== where) {
+            continue;
+        }
+
+        one.ghosts = null;
+        one.layer.g.clearRect(0, 0, one.layer.el.width, one.layer.el.height);
+        one.layer.drawn = "";
+        const look = artPicture(where, 1280);
+        const matte = artCut(look, ECHOES.mask);
+
+        if (!matte) {
+            continue;
+        }
+
+        const w = look.w;
+        const h = look.h;
+        const box = artBox(matte, w, h, 2);
+        const tall = Math.max(box[2], box[3]);
+        const near = boxMean(boxMean(matte, w, h, Math.max(1, Math.round(tall * 0.008))), w, h,
+                             Math.max(1, Math.round(tall * 0.008)));
+        const far = boxMean(boxMean(matte, w, h, Math.max(2, Math.round(tall * 0.035))), w, h,
+                            Math.max(2, Math.round(tall * 0.035)));
+        const ghost = new Float32Array(w * h);
+
+        for (let i = 0; i < ghost.length; i++) {
+
+            if (matte[i] > 0) {
+                ghost[i] = matte[i] * (0.16 + 0.7 * Math.max(0, 1 - near[i]) * 1.6 + 0.6 * Math.max(0, 1 - far[i])
+                    + 0.8 * look.bright[i]);
+            }
+        }
+
+        one.box = box;
+        one.ghosts = ECHOES.colors.map(function (c) {
+            return artCanvasOf(ghost, w, box, c);
+        });
+        one.figure = artCanvasOf(matte, w, box, [0, 0, 0]);
+        one.layer.el.width = w;
+        one.layer.el.height = h;
+    }
+}
+
+function drawEchoes(sec) {
+
+    track = track || CFG.track || (pcm ? buildTrack() : null);
+    const beats = track ? track.beats : [];
+    const sense = Math.round(ECHOES.sense * 20);
+    const now = [];
+
+    for (let i = firstFrom(beats, sec - ECHOES.life); i < beats.length && beats[i].t <= sec; i++) {
+        const beat = beats[i];
+
+        if (beat.kind === ECHOES.follow && (beat.s === undefined || (beat.s >> sense) & 1)) {
+            now.push({ age: sec - beat.t, much: 0.6 + 0.4 * (beat.v || 0) });
+        }
+    }
+
+    for (const one of echoing) {
+
+        if (!one.ghosts || (!now.length && one.layer.drawn === "nothing")) {
+            continue;
+        }
+
+        const g = one.layer.g;
+        const w = one.layer.el.width;
+        const h = one.layer.el.height;
+        const wide = one.box[2];
+        const high = one.box[3];
+        const times = ECHOES.strength * (one.where === "cover" ? 1 : CFG.bgOpacity);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = "source-over";
+        g.globalAlpha = 1;
+        g.clearRect(0, 0, w, h);
+        g.globalCompositeOperation = "lighter";
+
+        for (const beat of now) {
+
+            // Out fast and slower and slower, fading as they go
+            const p = beat.age / ECHOES.life;
+            const out = 1 - Math.pow(1 - p, 3);
+            const fade = Math.min(1, beat.age / 0.03) * Math.pow(1 - p, 1.4) * beat.much * times;
+
+            for (let k = ECHOES.copies; k >= 1; k--) {
+                const f = k / ECHOES.copies;
+                const far = out * f * ECHOES.distance * high;
+                const size = 1 + ECHOES.grow * out * f;
+                const strong = fade * (1 - 0.55 * (k - 1) / ECHOES.copies);
+
+                for (let side = 0; side < ECHOES.sides.length; side++) {
+                    const way = ECHOES.sides[side];
+                    const x = one.box[0] + wide / 2 + way * far * Math.cos(ECHOES.angle);
+                    const y = one.box[1] + high / 2 - way * far * Math.sin(ECHOES.angle);
+                    g.setTransform(size, 0, 0, size, x, y);
+
+                    for (let left = Math.min(3, strong); left > 0.004; left -= 1) {
+                        g.globalAlpha = Math.min(1, left);
+                        g.drawImage(one.ghosts[way < 0 ? 0 : 1], -wide / 2, -high / 2);
+                    }
+                }
+            }
+        }
+
+        // Behind the figure
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = "destination-out";
+        g.drawImage(one.figure, one.box[0], one.box[1]);
+        one.layer.drawn = now.length ? sec.toFixed(3) : "nothing";
+    }
+}
+
 // A place's picture is there, or another one: what is painted in it
 function artLook(where) {
 
     if (CARVINGS) {
         carvingsLook(where);
+    }
+
+    if (ECHOES) {
+        echoesLook(where);
     }
 }
 
@@ -8848,6 +9177,10 @@ function drawArt(sec) {
 
     if (CARVINGS) {
         drawCarvings(sec);
+    }
+
+    if (ECHOES) {
+        drawEchoes(sec);
     }
 }
 
