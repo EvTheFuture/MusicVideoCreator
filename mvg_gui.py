@@ -1104,7 +1104,7 @@ CHOICE_NAMES = {"echoes_follow": {"kick": "Kick", "snare": "Snare", "hat": "Hi-h
 
 # What the choice of leaving a choice open is called, where auto says too
 # little
-BLANK = {"carvings_color_2": "same"}
+BLANK = {"carvings_color_2": "same", "wake_start": "after the title"}
 
 # The fog's width and height at its path's ends: times, the height as the
 # width unless said

@@ -2261,7 +2261,10 @@ def wake_cfg(opts):
             at = getattr(opts, "wake_%d_at" % n)
             parts.append({"mask": mask, "at": None if at is None else max(0.0, at)})
 
-    return {"end": opts.wake, "start": max(0.0, min(opts.wake, opts.wake_start)), "on": opts.wake_on,
+    # (the first part once the opening is over, unless said)
+    start = getattr(opts, "opening", 0.0) if opts.wake_start is None else opts.wake_start
+
+    return {"end": opts.wake, "start": max(0.0, min(opts.wake, start)), "on": opts.wake_on,
             "dark": max(0.0, min(1.0, opts.wake_dark)), "fade": max(0.1, min(30.0, opts.wake_fade)),
             "flare": max(0.0, min(3.0, opts.wake_flare)), "parts": parts}
 
@@ -4492,8 +4495,9 @@ def build_parser():
                         "loose. A kick within 0.3 s of it is what it comes on. 0 (default): there from the "
                         "start. The parts are painted (--wake-1-mask to --wake-4-mask) or, with none painted, "
                         "found by how bright they are, the brightest first")
-    p.add_argument("--wake-start", type=float, default=2.0, metavar="SECONDS",
-                   help="with --wake: when the first part wakes (default 2)")
+    p.add_argument("--wake-start", type=float, default=None, metavar="SECONDS",
+                   help="with --wake: when the first part wakes (default: when the opening is over, the title "
+                        "card gone and the layout in, or without a card the fade in from black)")
     p.add_argument("--wake-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
                    help="with --wake: which picture, background, cover or both as background,cover (default "
                         "both)")
@@ -5255,6 +5259,13 @@ def main(argv=None):
     # The intro card ends 1.5 s before the first line shown, none if that
     # leaves less than 2 s
     intro = 0.0
+
+    # When the opening is over, for what waits for it: the card gone, or
+    # without one the fade in from black. Of the whole song, whichever part
+    # of it is rendered
+    card = 0.0 if opts.no_intro else min(opts.intro_length, shown[0]["t"] / 1000 - 1.5) if shown \
+        else opts.intro_length
+    opts.opening = card if card >= 2 else max(0.0, opts.fade_in)
 
     if not opts.no_intro and opts.start <= 0:
         intro = min(opts.intro_length, shown[0]["t"] / 1000 - 1.5) if shown else opts.intro_length

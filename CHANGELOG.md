@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.5 (2026-12-23)
+
+- The picture's first part wakes when the opening is over, the title card gone and the layout in, or
+  without a card the fade in from black, whatever length those have. `--wake-start` still says
+  another time (it was 2 s unless said).
+
 ## 1.0.4 (2026-12-23)
 
 - GUI: the times of the picture waking up go as far as the song does, not to 600 s.

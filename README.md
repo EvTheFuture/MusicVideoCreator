@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.4, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.5, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -606,7 +606,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--wake SECONDS` | the picture is all but black as the song starts and wakes up part by part, and at this time of the song all of it is there at once, with a flash: where the song breaks loose (a kick within 0.3 s of it is what it comes on). 0 (default): there from the start. In the GUI under Living picture, Waking up |
 | `--wake-1-mask` ... `--wake-4-mask` | with `--wake`: where in the frame the parts are that wake first, second, third and fourth: pictures of any size, stretched over the frame, light there and dark elsewhere. What is bright under the paint comes alight, and it fades out towards the paint's edge. With none given the parts are found by how bright they are, the brightest first. In the GUI "Paint what wakes" under the preview |
 | `--wake-1-at` ... `--wake-4-at` | with each part's mask: when it wakes, in seconds (default: the parts spread evenly from `--wake-start` to `--wake`) |
-| `--wake-start`, `--wake-fade` | with `--wake`: when the first part wakes (default 2 s) and how long a part takes to come alight (0.1 - 30 s, default 2.5) |
+| `--wake-start`, `--wake-fade` | with `--wake`: when the first part wakes (default: when the opening is over, the title card gone or, without one, the fade in from black) and how long a part takes to come alight (0.1 - 30 s, default 2.5) |
 | `--wake-dark`, `--wake-flare` | with `--wake`: how dark what still sleeps is, 0 - 1 (default 0.94), and how much brighter than itself a part is as it has come alight, and all of the picture as it is all there, 0 (no flash) - 3 times (default 0.6) |
 | `--wake-on` | with `--wake`: `background`, `cover` or both as `background,cover` (default both) |
 | `--carvings` | the lines cut in a thing in the picture (a carved staff, runes, an engraving) glow like embers, and the glow runs along the thing with the sound, as if the sound went through it: how strongly, 0 (off, the default) - 3 times. It needs `--carvings-mask`, and a picture with lines to be seen: a blurred background has none. In the GUI under Living picture |
