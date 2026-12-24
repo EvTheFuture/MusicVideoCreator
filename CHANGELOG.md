@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.9 (2026-12-24)
+
+- Living sound waves (`--strands`): lines of light in the picture, such as sound waves, strings or a
+  net, move with the music. A wave runs along them, as high as what is heard is loud, and the picture
+  behind them stays. The blue and green ones and the red and yellow ones each follow a sound of their
+  own. Which way it runs, how long and fast the wave is and how much brighter the strands get can be
+  set. In the GUI under Living picture; where they are is painted. For pictures that stand still.
+
 ## 1.0.8 (2026-12-24)
 
 - The camera: the background is filmed by one that moves. It wanders slowly (`--camera-drift`), goes

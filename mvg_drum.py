@@ -939,7 +939,8 @@ def full_picture(opts):
     opts.glow = opts.pulse = False
     opts.spectrum = [kind for kind in opts.spectrum if kind != "ring"]
 
-    for dest in ("living_lights_on", "carvings_on", "echoes_on", "wake_on", "spores_on", "fog_on"):
+    for dest in ("living_lights_on", "carvings_on", "echoes_on", "wake_on", "strands_on", "spores_on",
+                 "fog_on"):
         setattr(opts, dest, ["background"])
 
     for dest in ("rain_splash_on", "snow_settle_on"):
@@ -2287,7 +2288,8 @@ def living_cfg(opts):
 # What the effects painted in the picture can follow: a band of the song,
 # a drum's beats found in it, or nothing
 HEARD_BANDS = ("drone", "bass", "mids", "highs")
-HEARD = HEARD_BANDS + ("kick", "snare", "hat", "none")
+DRUMS = ("kick", "snare", "hat")
+HEARD = HEARD_BANDS + DRUMS + ("none",)
 
 
 def carvings_cfg(opts):
@@ -2309,6 +2311,21 @@ def carvings_cfg(opts):
 
 
 CARVINGS_COLOUR = (255, 122, 30)
+
+
+def strands_cfg(opts):
+    """The strands that move with the music as the frame page takes them,
+    None without them (--strands) or with nothing painted for them."""
+
+    mask = painted_bits(opts.strands_mask, "--strands-mask", opts) if opts.strands > 0 else None
+
+    if not mask or not opts.strands_on:
+        return None
+
+    return {"much": min(4.0, opts.strands), "on": opts.strands_on, "mask": mask, "cool": opts.strands_cool,
+            "warm": opts.strands_warm, "way": opts.strands_way, "length": max(0.02, min(2.0, opts.strands_length)),
+            "speed": max(0.02, min(4.0, opts.strands_speed)), "glow": max(0.0, min(3.0, opts.strands_glow)),
+            "thick": max(0.3, min(5.0, opts.strands_thick)), "sense": max(0.0, min(1.0, opts.strands_sensitivity))}
 
 
 def echoes_cfg(opts):
@@ -2369,7 +2386,8 @@ def art_heard(opts):
     """Whether something painted in the picture goes by how the song
     sounds, which then takes its samples."""
 
-    return bool(carvings_cfg(opts) or echoes_cfg(opts) or wake_cfg(opts) or camera_beats(opts))
+    return bool(carvings_cfg(opts) or echoes_cfg(opts) or wake_cfg(opts) or camera_beats(opts)
+                or strands_cfg(opts))
 
 
 def art_beats(opts):
@@ -2377,7 +2395,8 @@ def art_beats(opts):
     are then found in the music."""
 
     return bool(echoes_cfg(opts) or wake_cfg(opts) or camera_beats(opts)) \
-        or (bool(carvings_cfg(opts)) and opts.carvings_follow in ("kick", "snare", "hat"))
+        or (bool(carvings_cfg(opts)) and opts.carvings_follow in DRUMS) \
+        or (bool(strands_cfg(opts)) and bool({opts.strands_cool, opts.strands_warm} & set(DRUMS)))
 
 
 # How many places across the frame a mask from a picture is kept in
@@ -4667,6 +4686,37 @@ def build_parser():
                        help="with --wake-%d-mask: when it wakes (default: the parts spread evenly from "
                             "--wake-start to --wake)" % n)
 
+    p.add_argument("--strands", type=float, default=0.0, metavar="TIMES",
+                   help="lines of light in the picture (sound waves, strings, a net) move with the music: a wave "
+                        "runs along them, as high as what is heard is loud: how far, 0 (off, the default) - 4 "
+                        "times. Where they are is painted: --strands-mask. For a picture that stands still")
+    p.add_argument("--strands-mask", default="", metavar="PICTURE",
+                   help="with --strands: where in the frame they are, as --carvings-mask. What is thin and "
+                        "bright under the paint moves, the ground behind it stays")
+    p.add_argument("--strands-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
+                   help="with --strands: in which picture, background, cover or both as background,cover "
+                        "(default both)")
+    p.add_argument("--strands-cool", choices=HEARD, default="bass",
+                   help="with --strands: what the blue and green ones follow (default bass), as "
+                        "--carvings-follow")
+    p.add_argument("--strands-warm", choices=HEARD, default="mids",
+                   help="with --strands: what the red and yellow ones follow (default mids)")
+    p.add_argument("--strands-way", choices=["out", "in", "forward", "back"], default="out",
+                   help="with --strands: which way the wave runs: out from the picture's middle to both sides "
+                        "(default), in from them, forward, left to right, or back")
+    p.add_argument("--strands-length", type=float, default=0.22, metavar="PART",
+                   help="with --strands: how long the wave is, in parts of the picture's width, 0.02 - 2 "
+                        "(default 0.22)")
+    p.add_argument("--strands-speed", type=float, default=0.3, metavar="PART",
+                   help="with --strands: how fast it runs, in picture widths a second, 0.02 - 4 (default 0.3)")
+    p.add_argument("--strands-glow", type=float, default=0.5, metavar="TIMES",
+                   help="with --strands: how much brighter they are where the sound is, 0 - 3 times (default "
+                        "0.5)")
+    p.add_argument("--strands-thick", type=float, default=1.0, metavar="TIMES",
+                   help="with --strands: how thick a line may be to count as one of them, 0.3 - 5 times the "
+                        "usual (default 1): more for broad ones, less where too much of the picture moves")
+    p.add_argument("--strands-sensitivity", type=float, default=0.5, metavar="PART",
+                   help="with --strands that follow a drum: which of its beats count, 0 - 1 (default 0.5)")
     p.add_argument("--echoes", type=float, default=0.0, metavar="TIMES",
                    help="a figure in the picture throws ghosts of itself on the beats: copies of its shape in "
                         "light that slide out from behind it to both sides, a colour for each side, and fade: "
@@ -5526,7 +5576,7 @@ def main(argv=None):
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
         "full": opts.full_picture, "titleFor": None if opts.title_for is None else max(0.0, opts.title_for),
         "camera": camera_cfg(opts), "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
-        "wake": wake_cfg(opts),
+        "wake": wake_cfg(opts), "strands": strands_cfg(opts),
         "litMask": light_mask(opts), "litAdd": light_added(opts),
         "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
         "pictureSize": picture_sizes(opts),

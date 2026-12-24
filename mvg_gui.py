@@ -124,7 +124,7 @@ HIDDEN = {"analyse", "beats_spread", "rain_wave_splashes", "snow_layer", "beats_
 # Settings that belong to one song and stay out of presets
 PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "living_lights_mask", "living_lights_add",
             "rain_splash_mask", "fog_mask", "snow_mask", "snow_keep_off", "carvings_mask",
-            "echoes_mask"}
+            "echoes_mask", "strands_mask"}
 
 # The light boxes' keyframes, their pull points and the round they go are
 # set to the song's time and its picture: the song's own too, never what
@@ -136,7 +136,7 @@ PER_SONG |= {"beats_%d_%s" % (n, what) for n in (2, 3, 4) for what in ("from_key
 # them: it sets them in a place of its own (the mask painted on the preview)
 UNSEEN = {"living_lights_mask", "living_lights_add", "boxes", "rain_splash_mask", "fog_mask", "snow_mask",
           "snow_keep_off", "carvings_mask",
-            "echoes_mask"}
+            "echoes_mask", "strands_mask"}
 
 # The parts that wake up one by one: painted on the preview, and when each
 # does goes by the song
@@ -161,7 +161,7 @@ MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", 
          "snow_settle_on": ["cover", "title", "artist", "arm", "ground", "mask"],
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "carvings_on": ["background", "cover"], "echoes_on": ["background", "cover"],
-         "wake_on": ["background", "cover"],
+         "wake_on": ["background", "cover"], "strands_on": ["background", "cover"],
          "spores_on": ["background", "cover"], "fog_on": ["background", "cover"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
          "beats_2_kinds": ["kick", "snare", "hat"], "beats_3_kinds": ["kick", "snare", "hat"],
@@ -169,7 +169,8 @@ MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", 
 
 # Of these several-of-a-kind choices one at least stays chosen: there is no
 # such thing as none of them
-AT_LEAST_ONE = {"stars_shape", "living_lights_on", "spores_on", "fog_on", "carvings_on", "echoes_on", "wake_on"}
+AT_LEAST_ONE = {"stars_shape", "living_lights_on", "spores_on", "fog_on", "carvings_on", "echoes_on", "wake_on",
+                "strands_on"}
 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
@@ -363,7 +364,7 @@ PER_SONG.add("camera_push_at")
 
 # What is about the cover has no effect without one (the full picture)
 for _dest in ("cover_aspect", "cover_size", "cover_width", "cover_shadow", "cover_shadow_size", "cover_shadow_y",
-              "cover_right", "cover_down", "living_lights_on", "carvings_on", "echoes_on", "wake_on", "spores_on",
+              "cover_right", "cover_down", "living_lights_on", "carvings_on", "echoes_on", "wake_on", "strands_on", "spores_on",
               "fog_on", "glow", "no_pulse", "pulse"):
     WITH_COVER.add(_dest)
 
@@ -391,6 +392,20 @@ for _set in WAKE_SETS:
 
         if _dest != "wake":
             SHOWN[_dest] = when([("wake", "gt", 0)])
+
+# Lines of light in the picture that move with the music
+STRANDS_SETS = [["strands", "strands_on", "strands_mask"], ["strands_cool", "strands_warm", "strands_sensitivity"],
+                ["strands_way", "strands_length", "strands_speed"], ["strands_glow", "strands_thick"]]
+
+for _set in STRANDS_SETS:
+
+    for _dest in _set:
+
+        if _dest != "strands":
+            SHOWN[_dest] = when([("strands", "gt", 0)])
+
+SHOWN["strands_sensitivity"] = when(*[[("strands", "gt", 0), (_dest, "is", ["kick", "snare", "hat"])]
+                                      for _dest in ("strands_cool", "strands_warm")])
 
 # The ghosts a figure in the picture throws on the beats
 ECHOES_SETS = [["echoes", "echoes_on", "echoes_mask"],
@@ -556,6 +571,7 @@ PARTS.update({_dest: "Rain" for _dest in ("rain",) + RAIN + RAIN_WAVE + RAIN_ON 
 PARTS.update({_dest: "Lightning" for _dest in ("lightning",) + LIGHTNING})
 PARTS.update({_dest: "Glowing carvings" for _set in CARVINGS_SETS for _dest in _set})
 PARTS.update({_dest: "Waking up" for _set in WAKE_SETS for _dest in _set})
+PARTS.update({_dest: "Living sound waves" for _set in STRANDS_SETS for _dest in _set})
 PARTS.update({_dest: "Ghosts on the beat" for _set in ECHOES_SETS for _dest in _set})
 PARTS.update({_dest: "Snow" for _set in SNOW_SETS for _dest in _set})
 PARTS.update({_dest: "Stars" for _dest in (
@@ -639,7 +655,7 @@ GROUP_SETS = [
         ["living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow"],
         ["living_lights_cool", "living_lights_warm", "living_lights_sensitivity", "living_lights_fade",
          "living_lights_mask", "living_lights_add"]]),
-    ("Living picture", None, WAKE_SETS + ECHOES_SETS + CARVINGS_SETS),
+    ("Living picture", None, WAKE_SETS + STRANDS_SETS + ECHOES_SETS + CARVINGS_SETS),
     ("Weather", None, [["rain", "rain_layer"],
                        ["rain_speed", "rain_angle", "rain_length"],
                        ["rain_size", "rain_opacity", "rain_color"],
@@ -817,6 +833,9 @@ LABELS = {
     "wake": "All awake at", "wake_start": "First part at", "wake_on": "On", "wake_dark": "Dark while asleep",
     "wake_fade": "Each part takes", "wake_flare": "Flash", "wake_1_at": "First painted at",
     "wake_2_at": "Second painted at", "wake_3_at": "Third painted at", "wake_4_at": "Fourth painted at",
+    "strands": "How far", "strands_on": "On", "strands_cool": "Blue ones follow", "strands_warm": "Red ones follow",
+    "strands_sensitivity": "Sensitivity", "strands_way": "Run", "strands_length": "Wave length",
+    "strands_speed": "Speed", "strands_glow": "Brighter with the sound", "strands_thick": "Thickest line",
     "echoes": "Brightness", "echoes_on": "On", "echoes_follow": "Thrown by", "echoes_sensitivity": "Sensitivity",
     "echoes_copies": "Ghosts a side", "echoes_distance": "How far", "echoes_life": "Each lasts",
     "echoes_grow": "Grow by", "echoes_sides": "Go to", "echoes_angle": "Direction",
@@ -959,6 +978,8 @@ RANGES.update({"wake_%d_at" % _n: (0, 600, 0.1) for _n in mvg_drum.WAKE_PARTS})
 # Times of the song: the page lets them go as far as the song that is open
 # does, the range said here is for when none is
 SONG_TIMES = {"title_for", "wake", "wake_start"} | {"wake_%d_at" % _n for _n in mvg_drum.WAKE_PARTS}
+RANGES.update({"strands": (0, 4, 0.05), "strands_length": (0.02, 2, 0.01), "strands_speed": (0.02, 4, 0.02),
+               "strands_glow": (0, 3, 0.05), "strands_thick": (0.3, 5, 0.1), "strands_sensitivity": (0, 1, 0.05)})
 RANGES.update({"echoes": (0, 3, 0.05), "echoes_sensitivity": (0, 1, 0.05), "echoes_copies": (1, 6, 1),
                "echoes_distance": (0.05, 4, 0.05), "echoes_life": (0.1, 5, 0.05), "echoes_grow": (-0.5, 2, 0.05),
                "echoes_angle": (-180, 180, 1)})
@@ -996,6 +1017,7 @@ UNITS = {
     "camera_push_length": "s", "camera_punch": "x", "camera_shake": "x",
     "title_for": "s", "wake": "s", "wake_start": "s", "wake_fade": "s", "wake_flare": "x", "wake_1_at": "s", "wake_2_at": "s",
     "wake_3_at": "s", "wake_4_at": "s",
+    "strands": "x", "strands_glow": "x", "strands_thick": "x",
     "echoes": "x", "echoes_distance": "x", "echoes_life": "s", "echoes_angle": "\u00b0",
     "carvings": "x", "carvings_glow": "x", "carvings_travel": "s",
     "living_lights_strength": "x", "living_lights_glow": "x", "spores_size": "x", "spores_life": "s",
@@ -1124,7 +1146,9 @@ HEARD_NAMES = {"drone": "Drone (120 - 400 Hz)", "bass": "Bass", "mids": "Mids", 
                "snare": "Snare", "hat": "Hi-hat", "none": "Nothing, always lit"}
 CHOICE_NAMES = {"echoes_follow": {"kick": "Kick", "snare": "Snare", "hat": "Hi-hat"},
                 "echoes_sides": {"both": "Both sides", "back": "The left", "forward": "The right"},
-                "carvings_follow": HEARD_NAMES,
+                "carvings_follow": HEARD_NAMES, "strands_cool": HEARD_NAMES, "strands_warm": HEARD_NAMES,
+                "strands_way": {"out": "Out from the middle", "in": "In from the sides", "forward": "Left to right",
+                                "back": "Right to left"},
                 "carvings_way": {"forward": "Left to right", "back": "Right to left", "out": "Out from the middle",
                                  "in": "In from the ends"},
                 "carvings_lines": {"ridges": "The bright lines", "grooves": "The dark lines"},
