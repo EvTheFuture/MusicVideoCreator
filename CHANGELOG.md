@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.10 (2026-12-24)
+
+- Layers of the music (`--layer-1` to `--layer-5`): each a painted part of the picture that shows one
+  layer of the sound: the bass, a drone, the mids, the highs and the kick unless said otherwise. The
+  part lights up, sways as seen in water, swells or throws sparks. In the GUI under Living picture,
+  Layers of the music. The layers are bands of the sound, not instruments: what sounds in the same
+  band moves the same part. For pictures that stand still.
+
 ## 1.0.9 (2026-12-24)
 
 - Living sound waves (`--strands`): lines of light in the picture, such as sound waves, strings or a

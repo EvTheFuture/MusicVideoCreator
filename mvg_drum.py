@@ -939,8 +939,8 @@ def full_picture(opts):
     opts.glow = opts.pulse = False
     opts.spectrum = [kind for kind in opts.spectrum if kind != "ring"]
 
-    for dest in ("living_lights_on", "carvings_on", "echoes_on", "wake_on", "strands_on", "spores_on",
-                 "fog_on"):
+    for dest in ("living_lights_on", "carvings_on", "echoes_on", "wake_on", "strands_on", "layers_on",
+                 "spores_on", "fog_on"):
         setattr(opts, dest, ["background"])
 
     for dest in ("rain_splash_on", "snow_settle_on"):
@@ -2313,6 +2313,34 @@ def carvings_cfg(opts):
 CARVINGS_COLOUR = (255, 122, 30)
 
 
+# The layers of the music that can each have a part of the picture, and
+# what each follows and does unless said
+LAYER_KINDS = {1: ("bass", "sway"), 2: ("drone", "light"), 3: ("mids", "light"), 4: ("highs", "sparks"),
+               5: ("kick", "swell")}
+LAYER_DOES = ("light", "sway", "swell", "sparks")
+
+
+def layers_cfg(opts):
+    """The layers of the music as the frame page takes them, None without
+    any (--layer-1 to --layer-5) that has a part of the picture painted."""
+
+    out = []
+
+    for n in LAYER_KINDS:
+        much = getattr(opts, "layer_%d" % n)
+        mask = painted_bits(getattr(opts, "layer_%d_mask" % n), "--layer-%d-mask" % n, opts) if much > 0 else None
+
+        if mask:
+            tint = getattr(opts, "layer_%d_color" % n)
+            out.append({"n": n, "much": min(4.0, much), "mask": mask, "follow": getattr(opts, "layer_%d_follow" % n),
+                        "does": getattr(opts, "layer_%d_does" % n), "color": list(tint) if tint else None})
+
+    if not out or not opts.layers_on:
+        return None
+
+    return {"on": opts.layers_on, "sense": max(0.0, min(1.0, opts.layers_sensitivity)), "list": out}
+
+
 def strands_cfg(opts):
     """The strands that move with the music as the frame page takes them,
     None without them (--strands) or with nothing painted for them."""
@@ -2387,7 +2415,7 @@ def art_heard(opts):
     sounds, which then takes its samples."""
 
     return bool(carvings_cfg(opts) or echoes_cfg(opts) or wake_cfg(opts) or camera_beats(opts)
-                or strands_cfg(opts))
+                or strands_cfg(opts) or layers_cfg(opts))
 
 
 def art_beats(opts):
@@ -2396,6 +2424,7 @@ def art_beats(opts):
 
     return bool(echoes_cfg(opts) or wake_cfg(opts) or camera_beats(opts)) \
         or (bool(carvings_cfg(opts)) and opts.carvings_follow in DRUMS) \
+        or any(own["follow"] in DRUMS for own in (layers_cfg(opts) or {"list": []})["list"]) \
         or (bool(strands_cfg(opts)) and bool({opts.strands_cool, opts.strands_warm} & set(DRUMS)))
 
 
@@ -4686,6 +4715,28 @@ def build_parser():
                        help="with --wake-%d-mask: when it wakes (default: the parts spread evenly from "
                             "--wake-start to --wake)" % n)
 
+    p.add_argument("--layers-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
+                   help="with --layer-1 to --layer-5: in which picture, background, cover or both as "
+                        "background,cover (default both)")
+    p.add_argument("--layers-sensitivity", type=float, default=0.5, metavar="PART",
+                   help="with a layer that follows a drum: which of its beats count, 0 - 1 (default 0.5)")
+
+    for n, (follow, does) in LAYER_KINDS.items():
+        p.add_argument("--layer-%d" % n, type=float, default=0.0, metavar="TIMES",
+                       help="a layer of the music with a part of the picture of its own that shows it, painted "
+                            "with --layer-%d-mask: how much, 0 (off, the default) - 4 times. Layer %d is the %s "
+                            "unless said" % (n, n, follow))
+        p.add_argument("--layer-%d-mask" % n, default="", metavar="PICTURE",
+                       help="with --layer-%d: where in the frame its part is, as --carvings-mask" % n)
+        p.add_argument("--layer-%d-follow" % n, choices=HEARD, default=follow,
+                       help="with --layer-%d: what it follows, as --carvings-follow (default %s)" % (n, follow))
+        p.add_argument("--layer-%d-does" % n, choices=LAYER_DOES, default=does,
+                       help="with --layer-%d: what its part does: light up, sway as seen in water, swell, or throw "
+                            "sparks from its bright places (default %s)" % (n, does))
+        p.add_argument("--layer-%d-color" % n, type=colour, default=None, metavar="COLOUR",
+                       help="with --layer-%d that lights up or sparks: in this colour (default: the picture's own "
+                            "there)" % n)
+
     p.add_argument("--strands", type=float, default=0.0, metavar="TIMES",
                    help="lines of light in the picture (sound waves, strings, a net) move with the music: a wave "
                         "runs along them, as high as what is heard is loud: how far, 0 (off, the default) - 4 "
@@ -5576,7 +5627,7 @@ def main(argv=None):
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
         "full": opts.full_picture, "titleFor": None if opts.title_for is None else max(0.0, opts.title_for),
         "camera": camera_cfg(opts), "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
-        "wake": wake_cfg(opts), "strands": strands_cfg(opts),
+        "wake": wake_cfg(opts), "strands": strands_cfg(opts), "layers": layers_cfg(opts),
         "litMask": light_mask(opts), "litAdd": light_added(opts),
         "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
         "pictureSize": picture_sizes(opts),

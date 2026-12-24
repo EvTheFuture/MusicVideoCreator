@@ -9264,6 +9264,297 @@ function artDim(g, where, w, h) {
     }
 }
 
+// --layer-1 to --layer-5: the layers of the music, each with a painted part
+// of the picture of its own that shows it: the part lights up, swells,
+// sways or throws sparks as loud as its sound is. The layers are bands of
+// the sound and drums, not instruments: what sounds in the same band
+// moves the same part
+const LAYERS = CFG.layers;
+const layered = [];
+
+if (LAYERS) {
+
+    for (const where of LAYERS.on) {
+
+        if (!artMoving(where)) {
+            layered.push({ moves: artLayer("layersMove", where, false, true),
+                           lights: artLayer("layersLight", where, true), where: where, parts: [] });
+        }
+    }
+}
+
+function layersLook(where) {
+
+    for (const one of layered) {
+
+        if (one.where !== where) {
+            continue;
+        }
+
+        const look = artPicture(where, 1920);
+        const w = look.w;
+        const h = look.h;
+        one.look = look;
+        one.parts = [];
+
+        for (const layer of [one.moves, one.lights]) {
+            layer.el.width = w;
+            layer.el.height = h;
+            layer.drawn = "";
+        }
+
+        for (const own of LAYERS.list) {
+            const covered = artPaint(look, own.mask);
+
+            if (!covered) {
+                continue;
+            }
+
+            // Fading out towards the paint's edge, so where the part ends is
+            // not to be seen
+            const r = Math.max(2, Math.round(0.012 * Math.max(w, h)));
+            const pool = boxMean(boxMean(covered, w, h, r), w, h, r);
+            const much = new Float32Array(w * h);
+
+            for (let i = 0; i < much.length; i++) {
+                much[i] = ease(Math.min(1, pool[i] * 1.6 - 0.25));
+            }
+
+            const box = artBox(much, w, h, own.does === "swell" ? 0 : 2);
+            const part = { own: own, box: box };
+            one.parts.push(part);
+
+            if (own.does === "sparks") {
+                sparksFrom(part, look, much);
+                continue;
+            }
+
+            // The picture there, as much of it as belongs to the part; for
+            // light mostly what is bright in it, in a colour of its own if
+            // one is said
+            const img = new ImageData(box[2], box[3]);
+
+            for (let y = 0; y < box[3]; y++) {
+
+                for (let x = 0; x < box[2]; x++) {
+                    const from = (y + box[1]) * w + x + box[0];
+                    const to = (y * box[2] + x) * 4;
+                    const lit = own.does === "light" ? 0.25 + 0.75 * Math.min(1, look.bright[from] / 0.35) : 1;
+
+                    for (let c = 0; c < 3; c++) {
+                        img.data[to + c] = own.color && own.does === "light"
+                            ? own.color[c] * Math.min(1, look.bright[from] * 1.5) : look.px[from * 4 + c];
+                    }
+
+                    img.data[to + 3] = 255 * much[from] * lit;
+                }
+            }
+
+            if (own.does === "sway") {
+                part.from = img;
+                part.out = new ImageData(new Uint8ClampedArray(img.data), box[2], box[3]);
+                part.canvas = document.createElement("canvas");
+                part.canvas.width = box[2];
+                part.canvas.height = box[3];
+            } else {
+                part.picture = document.createElement("canvas");
+                part.picture.width = box[2];
+                part.picture.height = box[3];
+                part.picture.getContext("2d").putImageData(img, 0, 0);
+            }
+        }
+    }
+}
+
+// Where a part's sparks come from: its bright places, the likelier the
+// brighter, each with its colour
+function sparksFrom(part, look, much) {
+
+    const w = look.w;
+    const r = rng(907 + part.own.n);
+    part.places = [];
+
+    for (let tries = 0; tries < 60000 && part.places.length < 600; tries++) {
+        const x = part.box[0] + Math.floor(r() * part.box[2]);
+        const y = part.box[1] + Math.floor(r() * part.box[3]);
+        const i = y * w + x;
+        const bright = look.bright[i] * much[i];
+
+        if (r() < bright * bright * 1.6 + 0.0004) {
+            const own = part.own.color || [look.px[i * 4], look.px[i * 4 + 1], look.px[i * 4 + 2]];
+            const most = Math.max(60, own[0], own[1], own[2]);
+            part.places.push([x, y, own.map(function (v) {
+                return Math.round(255 * v / most);
+            })]);
+        }
+    }
+}
+
+const sparkSprites = {};
+
+function sparkSprite(c) {
+
+    const key = c.map(function (v) {
+        return v >> 5;
+    }).join(" ");
+
+    if (!sparkSprites[key]) {
+        const s = document.createElement("canvas");
+        s.width = s.height = 32;
+        const ctx = s.getContext("2d");
+        const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+        grad.addColorStop(0, "rgba(255, 255, 255, 1)");
+        grad.addColorStop(0.22, rgba(lighter(c, 0.7), 1));
+        grad.addColorStop(0.4, rgba(c, 0.35));
+        grad.addColorStop(1, rgba(c, 0));
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 32, 32);
+        sparkSprites[key] = s;
+    }
+
+    return sparkSprites[key];
+}
+
+// Sparks, a few let go each twenty-fifth of a second, the more the louder
+// it is then: each one's place, way and life from numbers of that moment,
+// so every frame has the same whichever frames were drawn before
+const SPARK_EVERY = 0.04;
+const SPARK_LIFE = 1.1;
+
+function drawSparks(g, part, sec, unit, times) {
+
+    if (!part.places.length) {
+        return;
+    }
+
+    for (let n = Math.ceil((sec - SPARK_LIFE) / SPARK_EVERY); n * SPARK_EVERY <= sec; n++) {
+        const at = n * SPARK_EVERY;
+        const heard = heardAt(part.own.follow, at, LAYERS.sense);
+
+        if (n < 0 || heard < 0.08) {
+            continue;
+        }
+
+        const r = rng(n * 7919 + part.own.n * 101 + 13);
+        const many = Math.floor(14 * Math.min(4, part.own.much) * Math.pow(heard, 1.3) + r());
+
+        for (let k = 0; k < many; k++) {
+            const place = part.places[Math.floor(r() * part.places.length)];
+            const life = SPARK_LIFE * (0.35 + 0.65 * r());
+            const turn = -Math.PI / 2 + (r() - 0.5) * 2.6;
+            const fast = unit * (90 + 330 * r()) * (0.6 + 0.6 * heard);
+            const size = unit * (9 + 17 * r() * r());
+            const age = sec - at - r() * SPARK_EVERY;
+
+            if (age < 0 || age >= life) {
+                continue;
+            }
+
+            // Thrown, slowed by the air, falling
+            const gone = (1 - Math.exp(-2.6 * age)) / 2.6;
+            const x = place[0] + Math.cos(turn) * fast * gone;
+            const y = place[1] + Math.sin(turn) * fast * gone + unit * 130 * age * age;
+            const p = age / life;
+            g.globalAlpha = Math.min(1, times * (1 - p * p) * (0.75 + 0.25 * Math.sin(age * 60 + k)));
+            const wide = size * (1 - 0.5 * p);
+            g.drawImage(sparkSprite(place[2]), x - wide, y - wide, 2 * wide, 2 * wide);
+        }
+    }
+
+    g.globalAlpha = 1;
+}
+
+// A part swaying, as what is seen in water or over heat: its rows slide to
+// and fro, a wave running down them, further the nearer (the lower) they
+// are, each by how loud it was a little earlier the further up it is
+function swayPart(part, sec, w) {
+
+    const wide = part.box[2];
+    const high = part.box[3];
+    const from = part.from.data;
+    const to = part.out.data;
+    const most = 0.011 * w * Math.min(4, part.own.much);
+
+    for (let y = 0; y < high; y++) {
+        const f = y / Math.max(1, high);
+        const heard = heardAt(part.own.follow, sec - (1 - f) * 0.25, LAYERS.sense);
+        const deep = 0.35 + 0.65 * f;
+        const slide = most * deep * (0.08 + 0.92 * heard)
+            * (Math.sin(y / (0.011 * w * deep) - sec * 9) + 0.4 * Math.sin(y / (0.027 * w * deep) + sec * 5.3));
+        const whole = Math.floor(slide);
+        const part1 = slide - whole;
+        let o = y * wide * 4;
+
+        for (let x = 0; x < wide; x++, o += 4) {
+            const a = Math.max(0, Math.min(wide - 1, x - whole));
+            const b = Math.max(0, a - 1);
+            const p = (y * wide + a) * 4;
+            const q = (y * wide + b) * 4;
+            to[o] = from[p] + (from[q] - from[p]) * part1;
+            to[o + 1] = from[p + 1] + (from[q + 1] - from[p + 1]) * part1;
+            to[o + 2] = from[p + 2] + (from[q + 2] - from[p + 2]) * part1;
+        }
+    }
+
+    part.canvas.getContext("2d").putImageData(part.out, 0, 0);
+}
+
+function drawLayers(sec) {
+
+    for (const one of layered) {
+
+        if (!one.parts.length) {
+            continue;
+        }
+
+        const m = one.moves.g;
+        const l = one.lights.g;
+        const w = one.look.w;
+        const h = one.look.h;
+        const unit = h / (one.where === "cover" ? 700 : 1080);
+        const times = one.where === "cover" ? 1 : CFG.bgOpacity;
+        m.globalCompositeOperation = "source-over";
+        m.clearRect(0, 0, w, h);
+        l.clearRect(0, 0, w, h);
+        l.globalCompositeOperation = "lighter";
+
+        for (const part of one.parts) {
+            const box = part.box;
+            const own = part.own;
+
+            if (own.does === "sparks") {
+                drawSparks(l, part, sec, unit, times);
+                continue;
+            }
+
+            if (own.does === "sway") {
+                swayPart(part, sec, w);
+                m.drawImage(part.canvas, box[0], box[1]);
+                continue;
+            }
+
+            const heard = heardAt(own.follow, sec, LAYERS.sense);
+
+            if (own.does === "swell") {
+                const size = 1 + 0.1 * Math.min(4, own.much) * heard;
+                m.drawImage(part.picture, box[0] - box[2] * (size - 1) / 2, box[1] - box[3] * (size - 1) / 2,
+                            box[2] * size, box[3] * size);
+                continue;
+            }
+
+            for (let left = 1.7 * own.much * heard * times; left > 0.004; left -= 1) {
+                l.globalAlpha = Math.min(1, left);
+                l.drawImage(part.picture, box[0], box[1]);
+            }
+
+            l.globalAlpha = 1;
+        }
+
+        artDim(m, one.where, w, h);
+        one.moves.drawn = one.lights.drawn = sec.toFixed(3);
+    }
+}
+
 // --wake: the picture is all but black as the song starts and wakes up
 // part by part: each painted part comes alight in its turn, and at a time
 // of the song all of it is there at once, with a flash. A sheet of dark
@@ -9866,6 +10157,10 @@ function artLook(where) {
         strandsLook(where);
     }
 
+    if (LAYERS) {
+        layersLook(where);
+    }
+
     if (WAKE) {
         wakeLook(where);
     }
@@ -9883,6 +10178,10 @@ function drawArt(sec) {
 
     if (STRANDS) {
         drawStrands(sec);
+    }
+
+    if (LAYERS) {
+        drawLayers(sec);
     }
 
     if (WAKE) {

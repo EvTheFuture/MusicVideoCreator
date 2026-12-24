@@ -144,6 +144,10 @@ UNSEEN |= {"wake_%d_mask" % _n for _n in mvg_drum.WAKE_PARTS}
 PER_SONG |= {"wake", "wake_start"} | {"wake_%d_%s" % (_n, _what) for _n in mvg_drum.WAKE_PARTS
                                       for _what in ("mask", "at")}
 
+# The parts of the picture that show the layers of the music, painted too
+UNSEEN |= {"layer_%d_mask" % _n for _n in mvg_drum.LAYER_KINDS}
+PER_SONG |= {"layer_%d_mask" % _n for _n in mvg_drum.LAYER_KINDS}
+
 # The speed of all the moving backgrounds together is not shown: each has
 # its own. Kept settings with it are turned into those (clean_settings)
 HIDDEN.add("fx_speed")
@@ -162,6 +166,7 @@ MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", 
          "panel": ["vinyl", "visualizer", "notes", "words"], "living_lights_on": ["background", "cover"],
          "carvings_on": ["background", "cover"], "echoes_on": ["background", "cover"],
          "wake_on": ["background", "cover"], "strands_on": ["background", "cover"],
+         "layers_on": ["background", "cover"],
          "spores_on": ["background", "cover"], "fog_on": ["background", "cover"],
          "beats_kinds": ["kick", "snare", "hat"], "beats_box_kinds": ["kick", "snare", "hat"],
          "beats_2_kinds": ["kick", "snare", "hat"], "beats_3_kinds": ["kick", "snare", "hat"],
@@ -170,7 +175,7 @@ MULTI = {"spectrum": ["bars", "wave", "ring"], "time": ["elapsed", "remaining", 
 # Of these several-of-a-kind choices one at least stays chosen: there is no
 # such thing as none of them
 AT_LEAST_ONE = {"stars_shape", "living_lights_on", "spores_on", "fog_on", "carvings_on", "echoes_on", "wake_on",
-                "strands_on"}
+                "strands_on", "layers_on"}
 
 # Numbers where 0 means "worked out from the frame or the computer"
 AUTO_ZERO = {"lyric_size", "bands", "jobs"}
@@ -364,7 +369,7 @@ PER_SONG.add("camera_push_at")
 
 # What is about the cover has no effect without one (the full picture)
 for _dest in ("cover_aspect", "cover_size", "cover_width", "cover_shadow", "cover_shadow_size", "cover_shadow_y",
-              "cover_right", "cover_down", "living_lights_on", "carvings_on", "echoes_on", "wake_on", "strands_on", "spores_on",
+              "cover_right", "cover_down", "living_lights_on", "carvings_on", "echoes_on", "wake_on", "strands_on", "layers_on", "spores_on",
               "fog_on", "glow", "no_pulse", "pulse"):
     WITH_COVER.add(_dest)
 
@@ -406,6 +411,23 @@ for _set in STRANDS_SETS:
 
 SHOWN["strands_sensitivity"] = when(*[[("strands", "gt", 0), (_dest, "is", ["kick", "snare", "hat"])]
                                       for _dest in ("strands_cool", "strands_warm")])
+
+# The layers of the music, each with a part of the picture that shows it
+LAYERS_SETS = [["layer_%d" % _n] + ["layer_%d_%s" % (_n, _what) for _what in ("follow", "does", "color", "mask")]
+               for _n in mvg_drum.LAYER_KINDS] + [["layers_on", "layers_sensitivity"]]
+
+for _n in mvg_drum.LAYER_KINDS:
+
+    for _what in ("follow", "does", "mask"):
+        SHOWN["layer_%d_%s" % (_n, _what)] = when([("layer_%d" % _n, "gt", 0)])
+
+    SHOWN["layer_%d_color" % _n] = when([("layer_%d" % _n, "gt", 0),
+                                         ("layer_%d_does" % _n, "is", ["light", "sparks"])])
+
+SHOWN["layers_on"] = when(*[[("layer_%d" % _n, "gt", 0)] for _n in mvg_drum.LAYER_KINDS])
+SHOWN["layers_sensitivity"] = when(*[[("layer_%d" % _n, "gt", 0), ("layer_%d_follow" % _n, "is",
+                                                                   ["kick", "snare", "hat"])]
+                                     for _n in mvg_drum.LAYER_KINDS])
 
 # The ghosts a figure in the picture throws on the beats
 ECHOES_SETS = [["echoes", "echoes_on", "echoes_mask"],
@@ -572,6 +594,7 @@ PARTS.update({_dest: "Lightning" for _dest in ("lightning",) + LIGHTNING})
 PARTS.update({_dest: "Glowing carvings" for _set in CARVINGS_SETS for _dest in _set})
 PARTS.update({_dest: "Waking up" for _set in WAKE_SETS for _dest in _set})
 PARTS.update({_dest: "Living sound waves" for _set in STRANDS_SETS for _dest in _set})
+PARTS.update({_dest: "Layers of the music" for _set in LAYERS_SETS for _dest in _set})
 PARTS.update({_dest: "Ghosts on the beat" for _set in ECHOES_SETS for _dest in _set})
 PARTS.update({_dest: "Snow" for _set in SNOW_SETS for _dest in _set})
 PARTS.update({_dest: "Stars" for _dest in (
@@ -655,7 +678,7 @@ GROUP_SETS = [
         ["living_lights_on", "living_lights_strength", "living_lights_reach", "living_lights_glow"],
         ["living_lights_cool", "living_lights_warm", "living_lights_sensitivity", "living_lights_fade",
          "living_lights_mask", "living_lights_add"]]),
-    ("Living picture", None, WAKE_SETS + STRANDS_SETS + ECHOES_SETS + CARVINGS_SETS),
+    ("Living picture", None, WAKE_SETS + LAYERS_SETS + STRANDS_SETS + ECHOES_SETS + CARVINGS_SETS),
     ("Weather", None, [["rain", "rain_layer"],
                        ["rain_speed", "rain_angle", "rain_length"],
                        ["rain_size", "rain_opacity", "rain_color"],
@@ -833,6 +856,7 @@ LABELS = {
     "wake": "All awake at", "wake_start": "First part at", "wake_on": "On", "wake_dark": "Dark while asleep",
     "wake_fade": "Each part takes", "wake_flare": "Flash", "wake_1_at": "First painted at",
     "wake_2_at": "Second painted at", "wake_3_at": "Third painted at", "wake_4_at": "Fourth painted at",
+    "layers_on": "On", "layers_sensitivity": "Sensitivity",
     "strands": "How far", "strands_on": "On", "strands_cool": "Blue ones follow", "strands_warm": "Red ones follow",
     "strands_sensitivity": "Sensitivity", "strands_way": "Run", "strands_length": "Wave length",
     "strands_speed": "Speed", "strands_glow": "Brighter with the sound", "strands_thick": "Thickest line",
@@ -978,6 +1002,8 @@ RANGES.update({"wake_%d_at" % _n: (0, 600, 0.1) for _n in mvg_drum.WAKE_PARTS})
 # Times of the song: the page lets them go as far as the song that is open
 # does, the range said here is for when none is
 SONG_TIMES = {"title_for", "wake", "wake_start"} | {"wake_%d_at" % _n for _n in mvg_drum.WAKE_PARTS}
+RANGES.update({"layer_%d" % _n: (0, 4, 0.05) for _n in mvg_drum.LAYER_KINDS})
+RANGES["layers_sensitivity"] = (0, 1, 0.05)
 RANGES.update({"strands": (0, 4, 0.05), "strands_length": (0.02, 2, 0.01), "strands_speed": (0.02, 4, 0.02),
                "strands_glow": (0, 3, 0.05), "strands_thick": (0.3, 5, 0.1), "strands_sensitivity": (0, 1, 0.05)})
 RANGES.update({"echoes": (0, 3, 0.05), "echoes_sensitivity": (0, 1, 0.05), "echoes_copies": (1, 6, 1),
@@ -1246,6 +1272,16 @@ for _part, _side, _what in mvg_drum.STAMPS:
                    _part + "_y": "Down", _part + "_size": "Text size"})
     RANGES.update({_part + "_x": (-1900, 1900, 1), _part + "_y": (-1000, 1000, 1), _part + "_size": (12, 96, 1)})
     UNITS.update({_part + "_x": "px", _part + "_y": "px", _part + "_size": "px"})
+
+# The layers' rows, alike for each
+for _n, (_follow, _does) in mvg_drum.LAYER_KINDS.items():
+    LABELS.update({"layer_%d" % _n: "Layer %d" % _n, "layer_%d_follow" % _n: "%d follows" % _n,
+                   "layer_%d_does" % _n: "%d does" % _n, "layer_%d_color" % _n: "%d colour" % _n})
+    UNITS["layer_%d" % _n] = "x"
+    CHOICE_NAMES["layer_%d_follow" % _n] = HEARD_NAMES
+    CHOICE_NAMES["layer_%d_does" % _n] = {"light": "Lights up", "sway": "Sways, as in water", "swell": "Swells",
+                                          "sparks": "Throws sparks"}
+    BLANK["layer_%d_color" % _n] = "the picture's"
 
 SCHEMA = make_schema()
 

@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.9, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.10, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -637,6 +637,12 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--strands-cool`, `--strands-warm`, `--strands-sensitivity` | with `--strands`: what the blue and green ones follow (default `bass`) and the red and yellow ones (default `mids`), as `--carvings-follow`; and for those that follow a drum which of its beats count, 0 - 1 (default 0.5) |
 | `--strands-way`, `--strands-length`, `--strands-speed` | with `--strands`: which way the wave runs: `out` from the picture's middle (default), `in`, `forward` (left to right) or `back`; how long it is, in parts of the picture's width (0.02 - 2, default 0.22); and how fast, in widths a second (0.02 - 4, default 0.3) |
 | `--strands-glow`, `--strands-thick` | with `--strands`: how much brighter they are where the sound is (0 - 3 times, default 0.5), and how thick a line may be to count as one (0.3 - 5 times the usual, default 1): less where too much of the picture moves |
+| `--layer-1` ... `--layer-5` | the layers of the music, each with a part of the picture that shows it: how much, 0 (off, the default) - 4 times. Each needs its mask, and a picture that stands still, not a video. In the GUI under Living picture, Layers of the music |
+| `--layer-1-mask` ... `--layer-5-mask` | where in the frame each layer's part is: a picture of any size, stretched over the frame, light there and dark elsewhere; it fades out towards the paint's edge. In the GUI "Paint the parts of the layers" under the preview |
+| `--layer-1-follow` ... | what each follows, as `--carvings-follow`. Unless said: 1 `bass`, 2 `drone`, 3 `mids`, 4 `highs`, 5 `kick`. They are bands of the sound and drums, not instruments: what sounds in the same band moves the same part |
+| `--layer-1-does` ... | what each part does: `light` up, `sway` as seen in water, `swell`, or throw `sparks` from its bright places. Unless said: 1 `sway`, 2 and 3 `light`, 4 `sparks`, 5 `swell` |
+| `--layer-1-color` ... | the colour of a part that lights up or sparks (default: the picture's own there) |
+| `--layers-on`, `--layers-sensitivity` | with any of them: `background`, `cover` or both as `background,cover` (default both); and for those that follow a drum which of its beats count, 0 - 1 (default 0.5) |
 | `--spectrum [bars\|wave\|ring]`, or several: `ring,wave` | `bars` under the cover (default), `wave` a mirrored glowing curve along the bottom (bass in the middle), `ring` bars radiating out of the cover's outline in stereo: the left channel on the left half (top middle round the left side to the bottom middle), the right channel on the right half, bass at the bottom middle, highs at the top middle, one gain for both so a louder channel looks louder. Several styles at once each get their own layer (wave at the back, then stars and ring, then bars); with `ring` the bars move below its reach |
 | `--ring-mirror right\|left\|none` | which channel's half of the ring runs mirrored: `right` (default) bass at the bottom middle on both sides, `left` bass at the top middle on both sides, `none` both halves run the same way clockwise (left: bass at the bottom, right: bass at the top) |
 | `--stars-speed`, `--bokeh-speed` | each moving background has its own speed: how fast the stars fly and how fast the bokeh's lights drift up, 0.1 - 3 times (default 1, calm). The spores' is `--spores-rise` and the fog's `--fog-travel`. In the GUI "Speed" in each effect's own part of Background effects |
