@@ -2723,6 +2723,100 @@ dialog p {
     padding: 2px 10px;
 }
 
+/* Whose settings are shown: the video's, or a scene's look (marked, as a
+   change there is for its scenes only) */
+#lookRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+#lookRow[hidden] {
+    display: none;
+}
+
+#lookRow select {
+    flex: 1 1 130px;
+}
+
+#lookRow.own {
+    padding: 6px 8px;
+    margin: 0 -8px 8px;
+    border-radius: var(--radius);
+    background: rgba(229, 164, 106, 0.16);
+}
+
+#scenesTools {
+    display: contents;
+}
+
+#scenesTools[hidden] {
+    display: none;
+}
+
+/* The scenes on the timeline, in place of the song's own parts: a colour
+   for each kind, and an edge at each start to drag it by */
+#timeline .scene {
+    position: absolute;
+    top: 0;
+    bottom: 12px;
+    padding: 4px 6px;
+    border-left: 1px solid var(--ink);
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: #3c4a5e;
+    pointer-events: none;
+}
+
+#timeline .scene[data-kind="intro"] {
+    background: #2d3b52;
+}
+
+#timeline .scene[data-kind="calm"] {
+    background: #2b5063;
+}
+
+#timeline .scene[data-kind="build"] {
+    background: #7a5a2a;
+}
+
+#timeline .scene[data-kind="drop"] {
+    background: #8f3b3b;
+}
+
+#timeline .scene[data-kind="break"] {
+    background: #4d4470;
+}
+
+#timeline .scene[data-kind="end"] {
+    background: #333a44;
+}
+
+#timeline .scene.look {
+    box-shadow: inset 0 -3px 0 var(--copper);
+}
+
+#timeline .sceneEdge {
+    position: absolute;
+    top: 0;
+    bottom: 12px;
+    width: 9px;
+    margin-left: -4px;
+    z-index: 3;
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+#timeline .sceneEdge:hover, #timeline .sceneEdge.held {
+    background: rgba(255, 255, 255, 0.35);
+}
+
 #presetRow, #presetSave {
     display: flex;
     gap: 6px;
@@ -3361,6 +3455,18 @@ dialog p {
                     <button class="btn quiet" type="button" id="loopClear" hidden title="The part of the song that is played over and over. Click: no part marked, Loop is the whole song again"></button>
                     <span id="lineNow"></span>
                 </div>
+                <div class="barRow" id="scenesRow">
+                    <span class="barName">Scenes</span>
+                    <label title="The video in scenes, each with a look of its own: found in the music (intro, calm, build, drop, break, end), and yours to change. Scenes of one kind look the same"><input type="checkbox" id="scenesOn"> In scenes</label>
+                    <span id="scenesTools" hidden>
+                        <select class="field" id="sceneKind" aria-label="What the scene at the playhead is" title="What the scene at the playhead is: scenes of one kind have one look"></select>
+                        <button class="btn" type="button" id="sceneLook" title="The settings at the right become those of this scene's look: what is changed there is changed for scenes of this kind only">Change its look</button>
+                        <button class="btn" type="button" id="sceneSplit" title="A new scene starts where the playhead is. Its start can be dragged on the timeline">Split here</button>
+                        <button class="btn" type="button" id="sceneJoin" title="This scene becomes a part of the one before it">Join to the one before</button>
+                        <button class="btn quiet" type="button" id="sceneFind" title="Scenes where the music has them again, yours forgotten">Find again</button>
+                    </span>
+                    <span class="dim" id="scenesSaid"></span>
+                </div>
                 <div class="barRow">
                     <span class="barName">Preview</span>
                     <label id="videoLabel" title="The whole video in the preview's place, moving with the song as it plays: the bars, the wave, the ring, the glow, the lyrics and the beat lights as the video has them, seen and heard without rendering. Settings change it after a moment. Drawn by this browser at the preview's size, so how smoothly it runs is the browser's doing, not the video's"><input type="checkbox" id="videoOn"> Video live</label>
@@ -3905,6 +4011,12 @@ dialog p {
                 <h2>Settings</h2>
                 <button class="btn" id="undo" disabled>Undo</button>
                 <button class="btn" id="redo" disabled>Redo</button>
+            </div>
+            <div id="lookRow" hidden>
+                <label for="lookFor">Settings of</label>
+                <select class="field" id="lookFor" title="Whose settings these are: the whole video's, or one kind of scene's, which are laid over those"></select>
+                <button class="btn" type="button" id="lookUsual" title="The look this kind of scene has when none is made for it">Usual look</button>
+                <button class="btn" type="button" id="lookNone" title="Nothing of its own: it looks as the whole video's settings say">As the video</button>
             </div>
             <div id="presetRow">
                 <select class="field" id="preset" aria-label="Preset"></select>
@@ -6431,6 +6543,13 @@ function analyse() {
 
                 if (end.state === "done") {
                     vlive.key = "";
+                    call("/api/song?id=" + encodeURIComponent(id)).then(function (song) {
+
+                        if (S.song && S.song.id === id) {
+                            S.song.found = song.found;
+                            showScenes();
+                        }
+                    }).catch(fail);
                     schedulePreview();
                 } else {
                     toast("The music could not be analysed", true);
@@ -6716,7 +6835,7 @@ async function keepTemplate() {
         return;
     }
 
-    const data = await call("/api/template", { name: name, parts: parts, settings: S.settings, poster: S.poster,
+    const data = await call("/api/template", { name: name, parts: parts, settings: videoSettings(), poster: S.poster,
                                                avatar: S.avatar });
     S.templates = data.templates;
     T.name = name;
@@ -7049,6 +7168,7 @@ async function loadState() {
 
     const data = await call("/api/state");
     S.schema = data.schema;
+    S.sceneLooks = data.sceneLooks || {};
     S.groups = data.groups;
     S.builtin = data.builtin;
     S.presets = data.presets;
@@ -7088,6 +7208,7 @@ async function openSong(id) {
         showLoop();
 
         // A song opened for the first time starts from the last settings used
+        S.look = "";
         S.settings = song.saved ? song.settings : Object.assign({}, S.last);
         S.cover = song.cover;
         S.background = song.background || "";
@@ -7134,6 +7255,7 @@ async function openSong(id) {
         showPicker();
         showVideos();
         showAnalysis();
+        showScenes();
 
         // A song opened for the first time has its music analysed at once,
         // in the background, so previews show its own notes
@@ -7169,7 +7291,7 @@ function request() {
     const some = $("partSome").checked;
 
     return {
-        song: S.song.id, settings: S.settings, cover: S.cover, background: S.background, output: $("output").value.trim(), preset: S.preset,
+        song: S.song.id, settings: videoSettings(), cover: S.cover, background: S.background, output: $("output").value.trim(), preset: S.preset,
         poster: S.poster, avatar: S.avatar,
         start: some ? Math.max(0, parseFloat($("start").value) || 0) : 0,
         duration: some ? Math.max(0, parseFloat($("duration").value) || 0) : 0,
@@ -7240,7 +7362,7 @@ const U = { past: [], future: [], now: "", at: 0, what: "", said: null };
 
 function undoState() {
 
-    return JSON.stringify({ settings: S.settings, cover: S.cover, background: S.background, preset: S.preset });
+    return JSON.stringify({ settings: videoSettings(), cover: S.cover, background: S.background, preset: S.preset });
 }
 
 // What differs between two states, in the page's words
@@ -7351,7 +7473,7 @@ function undoStep(way) {
     U.now = from.pop();
     U.at = 0;
     const state = JSON.parse(U.now);
-    S.settings = state.settings;
+    takeSettings(state.settings);
     S.preset = state.preset;
 
     // A cover or background deleted since cannot come back
@@ -7385,6 +7507,7 @@ function changed(replayed) {
 
     remember();
     showCommand();
+    showScenes();
     showPicker();
     showPresetNow();
     bgSizeLoad();
@@ -13064,7 +13187,8 @@ function ruleHolds(rule) {
             let v = key === "@panel" ? panelNow() : key === "@coverVideo" ? coverIsVideo()
                 : key === "@backgroundVideo" ? backgroundIsVideo()
                 : key === "@ownBackgroundVideo" ? ownBackgroundVideo()
-                : key === "@lyrics" ? !!(S.lines && S.lines.length) : valueOf(key);
+                : key === "@lyrics" ? !!(S.lines && S.lines.length)
+                : key === "@scenes" ? !!valueOf("scenes") : valueOf(key);
 
             // A number left to the program counts as its default
             if (v === null && S.byDest[key] && typeof defaultOf(S.byDest[key]) === "number") {
@@ -13114,12 +13238,12 @@ function panelNow() {
     return chosen.length ? chosen : ["none"];
 }
 
-function showTimeline() {
+function showTimeline(moving) {
 
     const box = $("timeline");
     const total = S.song ? S.song.length : 0;
 
-    for (const old of box.querySelectorAll(".sec, .tick, .part")) {
+    for (const old of box.querySelectorAll(".sec, .tick, .part, .scene, .sceneEdge")) {
         old.remove();
     }
 
@@ -13127,7 +13251,25 @@ function showTimeline() {
         return;
     }
 
-    S.sections.forEach(function (sec, i) {
+    // The video's scenes in place of the song's own parts
+    const scenes = moving || scenesNow();
+
+    scenes.forEach(function (one, i) {
+        const end = i + 1 < scenes.length ? scenes[i + 1].t : total;
+        const left = one.t / total * 100;
+        box.append(h("div", { class: "scene" + (one.kind === S.look ? " look" : ""), "data-kind": one.kind,
+                              text: sceneName(one.kind),
+                              style: "left:" + left + "%;width:" + (Math.max(0, end - one.t) / total * 100) + "%" }));
+
+        if (i) {
+            box.append(h("i", { class: "sceneEdge" + (edgeHeld && edgeHeld.k === i ? " held" : ""), "data-k": String(i),
+                                title: sceneName(one.kind) + " from " + clock(one.t, 1)
+                                    + ". Drag it: where it starts, on a kick close by (Alt: anywhere)",
+                                style: "left:" + left + "%" }));
+        }
+    });
+
+    (scenes.length ? [] : S.sections).forEach(function (sec, i) {
         const end = i + 1 < S.sections.length ? S.sections[i + 1].t : total;
         const chorus = /chorus|refr|hook/i.test(sec.name);
         box.append(h("div", {
@@ -13172,6 +13314,434 @@ function showTime() {
 
     $("lineNow").textContent = now ? now.text : "";
     followKeys();
+
+    // Into another scene: its kind beside the timeline
+    const k = S.song && valueOf("scenes") ? sceneAt(S.time, scenesNow()) : -1;
+
+    if (k !== S.sceneNow) {
+        S.sceneNow = k;
+        showScenes();
+    }
+}
+
+// ---------------------------------------------------------------- scenes
+
+// The kinds of scenes the program finds, and two more of one's own
+const SCENE_NAMES = { intro: "Intro", calm: "Calm", build: "Build", drop: "Drop", break: "Break", end: "End",
+                      "own 1": "Own look 1", "own 2": "Own look 2" };
+
+function sceneName(kind) {
+
+    return SCENE_NAMES[kind] || kind;
+}
+
+// The scenes as they are: found in the music (auto), or put where they are
+function scenesNow() {
+
+    const text = S.song ? valueOf("scenes") : "";
+
+    if (!text) {
+        return [];
+    }
+
+    if (text === "auto") {
+        return (S.song.found || []).map(function (one) {
+            return { t: one.t, kind: one.kind };
+        });
+    }
+
+    return text.split(",").map(function (part) {
+        const at = part.indexOf("=");
+
+        return { t: Number(part.slice(0, at)), kind: part.slice(at + 1) };
+    });
+}
+
+function sceneAt(sec, list) {
+
+    let k = 0;
+
+    list.forEach(function (one, n) {
+
+        if (one.t <= sec + 0.001) {
+            k = n;
+        }
+    });
+
+    return k;
+}
+
+// Scenes changed by hand are kept as a list, no two after each other of
+// one kind
+function keepScenes(list) {
+
+    const out = [];
+
+    for (const one of list) {
+
+        if (!out.length || one.kind !== out[out.length - 1].kind) {
+            out.push(one);
+        }
+    }
+
+    if (out.length) {
+        out[0].t = 0;
+    }
+
+    setValue("scenes", out.map(function (one) {
+        return Number(one.t.toFixed(3)) + "=" + one.kind;
+    }).join(","));
+    showScenes();
+}
+
+// Whose settings are shown and changed: the video's ("", S.settings are
+// they), or a kind of scene's. S.settings are then the video's with the
+// look laid over them, and S.video the video's
+S.look = "";
+S.video = null;
+
+function looksKept(settings) {
+
+    try {
+        return JSON.parse(settings.scene_looks || "{}");
+    } catch (err) {
+        return {};
+    }
+}
+
+// What the video has of a setting, under a look
+function videoHas(item) {
+
+    return item.dest in S.video ? S.video[item.dest]
+        : "fullDefault" in item && S.video.full_picture ? item.fullDefault : item.default;
+}
+
+// The look laid over the video's settings
+function layLook() {
+
+    const kept = looksKept(S.video);
+    const look = kept[S.look] || S.sceneLooks[S.look] || {};
+    S.settings = Object.assign({}, S.video);
+
+    if ("full_picture" in look) {
+        S.settings.full_picture = look.full_picture;
+    }
+
+    for (const dest of Object.keys(look)) {
+        const item = S.byDest[dest];
+
+        if (!item || item.sceneNot) {
+            continue;
+        }
+
+        if (same(look[dest], defaultOf(item))) {
+            delete S.settings[dest];
+        } else {
+            S.settings[dest] = look[dest];
+        }
+    }
+}
+
+// The video's settings as they are now, with what was changed in a look
+// put back into it: what is kept, rendered and undone
+function videoSettings() {
+
+    if (!S.look) {
+        return S.settings;
+    }
+
+    const own = {};
+
+    for (const item of S.schema) {
+
+        // (what is not a look's is the video's wherever it is changed)
+        if (item.sceneNot) {
+
+            if (item.dest === "scene_looks") {
+                continue;
+            }
+
+            if (item.dest in S.settings) {
+                S.video[item.dest] = S.settings[item.dest];
+            } else {
+                delete S.video[item.dest];
+            }
+
+            continue;
+        }
+
+        const value = valueOf(item.dest);
+
+        if (!same(value, videoHas(item))) {
+            own[item.dest] = value;
+        }
+    }
+
+    // Kept once it is another than it was: the usual looks are not written
+    // out
+    const kept = looksKept(S.video);
+    const was = kept[S.look] || S.sceneLooks[S.look] || {};
+    const text = function (look) {
+        return JSON.stringify(Object.keys(look).filter(function (dest) {
+            const item = S.byDest[dest];
+
+            return item && !item.sceneNot && !same(look[dest], videoHas(item));
+        }).sort().map(function (dest) {
+            return [dest, look[dest]];
+        }));
+    };
+
+    if (text(own) !== text(was)) {
+        kept[S.look] = own;
+        S.video.scene_looks = JSON.stringify(kept);
+    }
+
+    return S.video;
+}
+
+// Other settings for the whole video (a step back, a preset): under the
+// look that is being changed
+function takeSettings(settings) {
+
+    S.settings = settings;
+
+    if (S.look) {
+        S.video = settings;
+        layLook();
+    }
+}
+
+// From the video's settings to a look's, from one look to another, or back
+function useLook(kind) {
+
+    if (kind === S.look) {
+        return;
+    }
+
+    const video = videoSettings();
+    S.look = kind;
+    S.video = kind ? video : null;
+
+    if (kind) {
+        layLook();
+    } else {
+        S.settings = video;
+    }
+
+    showSettings();
+    showScenes();
+}
+
+function showScenes() {
+
+    const list = scenesNow();
+    const on = !!S.song && !!valueOf("scenes");
+    const k = sceneAt(S.time, list);
+    const here = list[k];
+    $("scenesOn").checked = on;
+    $("scenesTools").hidden = !here;
+    $("scenesSaid").textContent = !on || here ? "" : S.song.analysis === "running" ? "Listening for them..."
+        : "None found in this song";
+
+    if (here) {
+        const kinds = Object.keys(SCENE_NAMES);
+
+        if (!kinds.includes(here.kind)) {
+            kinds.push(here.kind);
+        }
+
+        const select = $("sceneKind");
+
+        if (select.dataset.of !== kinds.join()) {
+            select.dataset.of = kinds.join();
+            select.replaceChildren(...kinds.map(function (kind) {
+                return new Option(sceneName(kind), kind);
+            }));
+        }
+
+        select.value = here.kind;
+        $("sceneJoin").disabled = k === 0;
+        $("sceneSplit").disabled = S.time - here.t < 1;
+        $("sceneFind").hidden = valueOf("scenes") === "auto";
+    }
+
+    // Whose settings: the looks of the scenes there are
+    const row = $("lookRow");
+    const used = Array.from(new Set(list.map(function (one) {
+        return one.kind;
+    })));
+
+    if (S.look && !used.includes(S.look)) {
+        used.push(S.look);
+    }
+
+    row.hidden = !on || !used.length;
+    row.classList.toggle("own", !!S.look);
+    const key = used.join();
+
+    if ($("lookFor").dataset.of !== key) {
+        $("lookFor").dataset.of = key;
+        $("lookFor").replaceChildren(new Option("The whole video", ""), ...used.map(function (kind) {
+            return new Option("Scenes: " + sceneName(kind), kind);
+        }));
+    }
+
+    $("lookFor").value = S.look;
+    $("lookUsual").hidden = !S.look || !S.sceneLooks[S.look];
+    $("lookNone").hidden = !S.look;
+    showTimeline();
+}
+
+$("scenesOn").addEventListener("change", function () {
+
+    if (!this.checked) {
+        useLook("");
+    }
+
+    setValue("scenes", this.checked ? "auto" : "");
+
+    if (this.checked && S.song.analysis === "missing") {
+        analyse();
+    }
+
+    showScenes();
+});
+
+$("sceneKind").addEventListener("change", function () {
+
+    const list = scenesNow();
+    const kind = this.value;
+    list[sceneAt(S.time, list)].kind = kind;
+    keepScenes(list);
+
+    if (S.look) {
+        useLook(kind);
+    }
+});
+
+$("sceneLook").addEventListener("click", function () {
+
+    const list = scenesNow();
+    useLook(list[sceneAt(S.time, list)].kind);
+    toast("The settings are now the look of: " + sceneName(S.look));
+});
+
+$("sceneSplit").addEventListener("click", function () {
+
+    const list = scenesNow();
+    const k = sceneAt(S.time, list);
+
+    // (another kind than the one it is cut from, or they would be one)
+    list.splice(k + 1, 0, { t: S.time, kind: ["own 1", "own 2"].find(function (kind) {
+        return kind !== list[k].kind && (!list[k + 1] || kind !== list[k + 1].kind);
+    }) });
+    keepScenes(list);
+});
+
+$("sceneJoin").addEventListener("click", function () {
+
+    const list = scenesNow();
+    list.splice(sceneAt(S.time, list), 1);
+    keepScenes(list);
+});
+
+$("sceneFind").addEventListener("click", function () {
+    setValue("scenes", "auto");
+    showScenes();
+});
+
+$("lookFor").addEventListener("change", function () {
+
+    const kind = this.value;
+    useLook(kind);
+
+    // To where it is seen
+    const list = scenesNow();
+
+    if (kind && list[sceneAt(S.time, list)].kind !== kind) {
+        const k = list.findIndex(function (one) {
+            return one.kind === kind;
+        });
+
+        if (k >= 0) {
+            seek(list[k].t + Math.min(3, ((list[k + 1] || { t: S.song.length }).t - list[k].t) / 2));
+        }
+    }
+});
+
+for (const [button, look] of [["lookUsual", null], ["lookNone", {}]]) {
+    $(button).addEventListener("click", function () {
+        videoSettings();
+        const kept = looksKept(S.video);
+
+        if (look) {
+            kept[S.look] = look;
+        } else {
+            delete kept[S.look];
+        }
+
+        S.video.scene_looks = JSON.stringify(kept);
+        layLook();
+        showSettings();
+        changed();
+    });
+}
+
+// The start of a scene dragged along the timeline, onto a beat close to it
+// (Alt: wherever it is)
+let edgeHeld = null;
+
+function edgeTime(ev) {
+
+    const r = $("timeline").getBoundingClientRect();
+    const list = edgeHeld.list;
+    const k = edgeHeld.k;
+    const least = list[k - 1].t + 1;
+    const most = (list[k + 1] ? list[k + 1].t : S.song.length) - 1;
+    let t = (ev.clientX - r.left) / r.width * S.song.length;
+    const beats = !ev.altKey && live.data && live.data.track ? live.data.track.beats : [];
+    let near = 4 / r.width * S.song.length;
+
+    for (const beat of beats) {
+
+        if (beat.kind === "kick" && Math.abs(beat.t - t) < near) {
+            near = Math.abs(beat.t - t);
+            edgeHeld.on = beat.t;
+        }
+    }
+
+    t = near < 4 / r.width * S.song.length ? edgeHeld.on : t;
+
+    return Math.max(least, Math.min(most, t));
+}
+
+$("timeline").addEventListener("pointerdown", function (ev) {
+
+    const edge = ev.target.closest(".sceneEdge");
+
+    if (!edge || ev.button !== 0) {
+        return;
+    }
+
+    ev.stopImmediatePropagation();
+    edgeHeld = { k: Number(edge.dataset.k), list: scenesNow(), on: 0 };
+    window.addEventListener("pointermove", edgeMove);
+    window.addEventListener("pointerup", edgeDrop, { once: true });
+});
+
+function edgeMove(ev) {
+
+    edgeHeld.list[edgeHeld.k].t = edgeTime(ev);
+    $("scenesSaid").textContent = clock(edgeHeld.list[edgeHeld.k].t, 1);
+    showTimeline(edgeHeld.list);
+}
+
+function edgeDrop() {
+
+    window.removeEventListener("pointermove", edgeMove);
+    const list = edgeHeld.list;
+    edgeHeld = null;
+    keepScenes(list);
 }
 
 function seek(sec) {
@@ -13185,6 +13755,18 @@ function seek(sec) {
     }
 
     showTime();
+
+    // A look being changed goes with the playhead: it is the look of the
+    // scene that is seen
+    if (S.look && !S.playing) {
+        const list = scenesNow();
+
+        if (list.length) {
+            useLook(list[sceneAt(S.time, list)].kind);
+        }
+    }
+
+    showScenes();
     schedulePreview();
 }
 
@@ -13222,6 +13804,12 @@ function valueOf(dest) {
 function setValue(dest, value) {
 
     const item = S.byDest[dest];
+
+    // Back to the default, in a scene's look: back to what the video has
+    if (value === null && S.look && !item.sceneNot) {
+        value = videoHas(item);
+    }
+
     const was = /^background_(x|y|zoom)$/.test(dest) ? bgPart() : null;
 
     if (value === "" || value === null || value === undefined || same(value, defaultOf(item))) {
@@ -14099,10 +14687,13 @@ function markRows() {
 
         for (const row of group.querySelectorAll(".row")) {
             const item = S.byDest[row.dataset.dest];
-            const now = ruleHolds(item.when);
+
+            // (in a scene's look: what a look can have, marked where it is
+            // other than the video's)
+            const now = ruleHolds(item.when) && !(S.look && item.sceneNot);
             row.classList.toggle("notNow", !now);
             shown += now ? 1 : 0;
-            const is = row.dataset.dest in S.settings;
+            const is = S.look ? !same(valueOf(item.dest), videoHas(item)) : row.dataset.dest in S.settings;
             row.classList.toggle("changed", is);
             row.querySelector(".reset").disabled = !is;
             count += is ? 1 : 0;
@@ -14252,7 +14843,9 @@ function lookOf(settings) {
 
         if (!item.perSong && item.dest in settings && !same(settings[item.dest],
             "fullDefault" in item && settings.full_picture ? item.fullDefault : item.default)) {
-            out.push([item.dest, settings[item.dest]]);
+            // (where a song's scenes are is the song's, that it has any the
+            // look's)
+            out.push([item.dest, item.dest === "scenes" ? "auto" : settings[item.dest]]);
         }
     }
 
@@ -14274,7 +14867,7 @@ function presetInUse() {
 // A preset that holds exactly the settings as they are, one's own first
 function presetLike() {
 
-    const look = lookOf(S.settings);
+    const look = lookOf(videoSettings());
 
     for (const kind of [["mine:", S.presets], ["given:", S.builtin]]) {
 
@@ -14303,7 +14896,7 @@ function showPresetNow() {
     } else {
         line.append("Preset in use: ", h("b", { text: now.name }));
 
-        if (lookOf(now.settings) !== lookOf(S.settings)) {
+        if (lookOf(now.settings) !== lookOf(videoSettings())) {
             line.append(h("span", { class: "changed", text: ", changed since" }));
         }
     }
@@ -14313,7 +14906,7 @@ function showPresetNow() {
     const mine = now && now.kind === "mine";
     $("preset").value = now ? S.preset : "";
     $("presetUpdate").hidden = !mine;
-    $("presetUpdate").classList.toggle("main", !!mine && lookOf(now.settings) !== lookOf(S.settings));
+    $("presetUpdate").classList.toggle("main", !!mine && lookOf(now.settings) !== lookOf(videoSettings()));
     $("presetUpdate").textContent = mine ? "Update" : "";
     $("presetUpdate").title = mine ? "Overwrite the preset " + now.name + " with the settings as they are now" : "";
     $("presetDelete").hidden = !mine;
@@ -14333,7 +14926,7 @@ async function savePreset(name) {
         return false;
     }
 
-    const data = await call("/api/preset", { name: name, settings: S.settings });
+    const data = await call("/api/preset", { name: name, settings: videoSettings() });
     S.presets = data.presets;
     S.preset = "mine:" + name;
     showPresets();
@@ -14377,7 +14970,15 @@ function usePreset(value) {
     }
 
     const look = what === "mine" ? S.presets[name] : what === "given" ? S.builtin[name] : {};
-    S.settings = Object.assign({}, look, keep);
+    const scenes = valueOf("scenes");
+    const next = Object.assign({}, look, keep);
+
+    // Scenes put where they are for this song stay there
+    if (next.scenes === "auto" && scenes.includes("=")) {
+        next.scenes = scenes;
+    }
+
+    takeSettings(next);
     S.preset = what === "reset" ? "" : what + ":" + name;
     showPresets();
     showSettings();

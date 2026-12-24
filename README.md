@@ -7,7 +7,7 @@ Made for Linux (Alpine and Ubuntu), with Python's standard library, ffmpeg and C
 
 Scripts, Python stdlib only:
 
-- `mvg_drum.py` + `mvg_drum.html` + `mvg_lights.js`  lyric video with MurekaPlayer's lyric drum (web view
+- `mvg_drum.py` + `mvg_drum.html` + `mvg_scenes.html` + `mvg_lights.js`  lyric video with MurekaPlayer's lyric drum (web view
   landscape look): real cover, title, the creator's round picture and name, optional effects (keep the files
   together)
 - `mvg_gui.py` + `mvg_gui.html` + `mvg_check.html` + `mvg_lights.html`  the same with a graphical front end in the browser:
@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.10, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.11, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -361,6 +361,9 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--camera-x`, `--camera-y` | what it closes in on, 0 - 1 across and down the frame (default 0.5 and 0.5, the middle) |
 | `--camera-push`, `--camera-push-at`, `--camera-push-length` | the camera closes in, faster and faster, towards a time where the song breaks loose and lets go there, on the kick close to it: how far, 0 (not, the default) - 3 times; where, one time or several like `36.4,1:24` (default: where `--wake` has all of the picture awake); and how long before it starts (0.5 - 120 s, default 8) |
 | `--camera-punch`, `--camera-shake`, `--camera-sensitivity` | the camera jumps a little closer on each kick (0 - 4 times, default 0), and shakes for a moment on it, more where a push lets go (0 - 4 times, default 0); which kicks count, 0 - 1 (default 0.4) |
+| `--scenes` | the video in scenes, each kind with a look of its own: `auto`, found in the music (`intro`, `calm`, `build`, `drop`, `break`, `end`), or said as time=kind: `0=calm,34.1=drop,77.5=break`. Any other word is a kind of your own. In the GUI Scenes under the timeline |
+| `--scene-looks` | what is other in each kind of scene than in the rest of the video, any options by their names: `'{"drop": {"camera-punch": 2, "rain": 0.5}}'`, or a file with that. A kind named there has only that; the others have the usual look for their kind. In the GUI "Change its look" |
+| `--scene-change`, `--scene-change-length` | how a scene comes in: `fade` (default), `cut`, `flash` or `black`, and how long that takes, 0.05 - 10 seconds (default 1.5). In a look: for that kind; a drop comes with a flash unless its look says other |
 | `--cover-x`, `--cover-y`, `--cover-zoom` | which part of its picture or video the cover is cut from: 0 the left or top end, 0.5 the middle (default), 1 the right or bottom end, and how much it is enlarged first (1, the default: as much as the shape takes, to 8). A 16:9 video as a 1:1 cover of its right end: `--cover-aspect 1:1 --cover-x 1`. Ring colours, the record's label and the edge colours follow the part shown; the background is made from the whole picture |
 | `--cover-size` | the tallest the cover gets, as part of the frame's height (default 0.62) |
 | `--cover-width` | the widest it gets, as part of the frame's width (default 0.44), so a wide cover leaves room for the lyrics |

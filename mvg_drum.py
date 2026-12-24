@@ -3079,7 +3079,7 @@ def open_page(cdp, opts, page):
 # the song folder, for every preview and render after: analysis.json, with
 # the audio file they are of (name, size, time) and the way they were found
 ANALYSIS = "analysis.json"
-ANALYSIS_VERSION = 12
+ANALYSIS_VERSION = 13
 
 
 def audio_key(path):
@@ -3104,7 +3104,7 @@ def load_analysis(folder, audio):
         return None
 
     return {"notes": kept.get("notes") or [], "beats": kept.get("beats") or [], "tune": kept.get("tune") or [],
-            "usual": kept.get("usual") or 0}
+            "usual": kept.get("usual") or 0, "sections": kept.get("sections") or []}
 
 
 def kept_beats(beats, opts):
@@ -4606,6 +4606,23 @@ def build_parser():
                         "painted here counts also where that keeps the picture's own lights out. The GUI "
                         "paints it on the preview and keeps it as COLSxROWS:BASE64, a byte for each place, "
                         "row by row, which is taken here as well")
+    p.add_argument("--scenes", type=scene_text, default="", metavar="SCENES",
+                   help="the video in scenes, each with a look of its own: auto, found in the music (intro, calm, "
+                        "build, drop, break and end, where how it sounds changes), or said as time=kind, comma "
+                        "separated, like 0=intro,36.4=drop,1:18=break; kinds may be any words. Scenes of one "
+                        "kind look the same. Empty (default) or off: none")
+    p.add_argument("--scene-looks", default="", metavar="JSON",
+                   help="with --scenes: what is other in each kind of scene than in the rest of the video, any "
+                        "options of this program by their names: "
+                        '\'{"drop": {"camera-punch": 2, "rain": 0.5}, "break": {"background-saturation": 0}}\', or '
+                        "a file with it. A kind left out has a look of its own that suits any picture; {} is one "
+                        "that looks as the rest")
+    p.add_argument("--scene-change", choices=["fade", "cut", "flash", "black"], default="fade",
+                   help="with --scenes: how a scene comes in: fading in over the one before, done where it "
+                        "starts (default), with a cut, a flash, or through black. In a look: for that kind; a "
+                        "drop comes with a flash unless its look says otherwise")
+    p.add_argument("--scene-change-length", type=float, default=1.5, metavar="SECONDS",
+                   help="with --scenes: how long the change takes, 0.05 - 10 (default 1.5)")
     p.add_argument("--camera-drift", type=float, default=0.0, metavar="TIMES",
                    help="the background is filmed by a camera that wanders slowly over it: how far, 0 (stands "
                         "still, the default) - 3 times. What lives in the picture moves with it; the cover, the "
@@ -5363,50 +5380,263 @@ def build_parser():
     return p
 
 
-def main(argv=None):
-    """Command line entry point."""
+# The kinds of parts a song has, as they are found in it (findSections in
+# mvg_drum.html), and how each looks unless a look is given for it
+# (--scene-looks): the camera and the background's colours, which suit any
+# picture. Names of options, without the dashes in front, and their values
+SCENE_KINDS = ("intro", "calm", "build", "drop", "break", "end")
+SCENE_LOOKS = {
+    "intro": {"camera_drift": 0.8, "background_saturation": 0.75, "background_opacity": 0.8},
+    "calm": {"camera_drift": 1.0, "background_saturation": 0.85, "background_opacity": 0.92},
+    "build": {"camera_drift": 0.6, "camera_push": 1.0},
+    "drop": {"camera_drift": 0.6, "camera_punch": 1.0, "camera_shake": 0.6, "background_saturation": 1.2,
+             "scene_change": "flash", "scene_change_length": 0.6},
+    "break": {"camera_drift": 1.2, "camera_zoom": 1.2, "background_saturation": 0.5, "background_opacity": 0.85},
+    "end": {"camera_drift": 0.8, "camera_zoom": 1.2, "camera_zoom_to": 1.0, "background_saturation": 0.75},
+}
 
-    opts = build_parser().parse_args(argv)
+# What is the whole video's, whatever a look says
+SCENE_NOT = {"size", "fps", "codec", "encoder", "quality", "bits", "crf", "qp", "preset", "jobs", "output", "start",
+             "duration", "source", "audio", "song", "lyrics", "lyrics_js", "title", "artist", "avatar", "intro",
+             "intro_length", "no_intro", "fade_in", "fade_out", "bpm", "scenes", "scene_looks", "snapshot", "live",
+             "layout", "analyse", "refresh", "fetch_only", "chrome", "chrome_flag", "no_sandbox", "no_camera", "gpu"}
 
-    # Only the song's folder, nothing rendered
-    if opts.fetch_only:
-        sys.path.insert(0, HERE)
-        import mvg_song
+# The seconds a scene's page runs unseen before it shows, for what eases
+# from frame to frame to be where it settles
+SCENE_AHEAD = 3.0
 
-        show_folder(mvg_song.fetch(opts.source, keep=not opts.refresh))
-        return
 
-    # A snapshot is one frame of the whole song's video
-    snap = opts.snapshot is not None
+def scene_text(text):
+    """argparse type of --scenes: empty (or off), auto, or the scenes as
+    time=kind, comma separated."""
 
-    if snap or opts.live:
-        opts.start, opts.duration = 0, 0
+    text = text.strip()
 
-    # Codec and encoder: the GPU's when it works, else the CPU's; a codec this
-    # ffmpeg cannot encode falls back to H.264
-    opts.encoder = "cpu" if opts.encoder == "x264" else opts.encoder
-    opts.bits = opts.bits or CODECS[opts.codec]["bits"]
+    if text in ("", "off", "auto"):
+        return "" if text == "off" else text
 
-    if opts.codec == "h264":
-        opts.bits = 8
+    out = []
 
-    # Nothing is encoded for a snapshot or a live view, so no encoder is
-    # tried out
-    if snap or opts.live:
-        opts.encoder = "cpu"
-    elif opts.encoder in ("auto", "vaapi") and vaapi_works(opts.vaapi_device, opts.codec, opts.bits):
-        opts.encoder = "vaapi"
-    elif opts.encoder == "vaapi" and opts.bits == 10 and vaapi_works(opts.vaapi_device, opts.codec, 8):
-        print("the GPU does not encode 10 bit %s, using 8 bit" % opts.codec, file=sys.stderr)
-        opts.encoder, opts.bits = "vaapi", 8
-    elif opts.encoder == "vaapi":
-        sys.exit("the GPU cannot encode %s here (VAAPI test encode failed)" % opts.codec)
-    elif cpu_encoder_works(opts.codec):
-        opts.encoder = "cpu"
+    for part in text.split(","):
+        m = re.fullmatch(r"\s*(?:(\d+):)?(\d+(?:\.\d+)?)\s*=\s*([\w -]+?)\s*", part)
+
+        if not m:
+            raise argparse.ArgumentTypeError("no scene: %r (like 36.4=drop or 1:24=break)" % part.strip())
+
+        out.append((int(m.group(1) or 0) * 60 + float(m.group(2)), m.group(3)))
+
+    return ",".join("%.6g=%s" % (at, kind) for at, kind in sorted(out))
+
+
+def scene_marks(opts, folder, total):
+    """The video's scenes, in order: each {"at": seconds, "kind": its
+    look's name}, the first at 0. None of them where there are no scenes or
+    all of the song is one that looks as the rest."""
+
+    if not opts.scenes:
+        return []
+
+    if opts.scenes == "auto":
+        track = load_analysis(folder, opts.audio)
+
+        if not track:
+            analyse_apart(opts)
+            track = load_analysis(folder, opts.audio)
+
+        marks = [{"at": float(one["t"]), "kind": one["kind"]} for one in (track or {}).get("sections") or []]
     else:
-        print("no %s encoder in this ffmpeg, using h264" % opts.codec, file=sys.stderr)
-        opts.codec, opts.bits = "h264", 8
-        opts.encoder = "vaapi" if vaapi_works(opts.vaapi_device, "h264", 8) else "cpu"
+        marks = []
+
+        for part in opts.scenes.split(","):
+            at, _, kind = part.partition("=")
+            marks.append({"at": float(at), "kind": kind})
+
+    marks = [mark for mark in marks if mark["at"] < total]
+
+    if marks and marks[0]["at"] > 0.05:
+        marks.insert(0, {"at": 0.0, "kind": "intro"})
+    elif marks:
+        marks[0]["at"] = 0.0
+
+    return [mark for k, mark in enumerate(marks) if not k or mark["kind"] != marks[k - 1]["kind"]]
+
+
+def scene_looks(opts):
+    """Each kind of scene's look, settings that are other than the video's:
+    those said (--scene-looks, JSON or a file of it), and for the kinds not
+    said the usual ones."""
+
+    text = opts.scene_looks.strip()
+
+    if text and not text.startswith("{"):
+
+        try:
+
+            with open(text, encoding="utf-8") as fh:
+                text = fh.read()
+        except OSError as err:
+            sys.exit("--scene-looks: " + str(err))
+
+    try:
+        said = json.loads(text) if text else {}
+    except ValueError as err:
+        sys.exit("--scene-looks: no JSON (%s)" % err)
+
+    if not isinstance(said, dict) or not all(isinstance(look, dict) for look in said.values()):
+        sys.exit('--scene-looks: to be like {"drop": {"camera-punch": 2}, "break": {}}')
+
+    looks = dict(SCENE_LOOKS)
+    looks.update({kind: {name.lstrip("-").replace("-", "_"): value for name, value in look.items()}
+                  for kind, look in said.items()})
+
+    return looks
+
+
+def with_look(opts, kind, look):
+    """The video's options with a scene's look laid over them."""
+
+    out = argparse.Namespace(**vars(opts))
+    actions = {action.dest: action for action in build_parser()._actions}
+    fog = getattr(opts, "fog", False)
+
+    # The full picture's own defaults come and go with it, where nothing
+    # else is said
+    if "full_picture" in look and bool(look["full_picture"]) != opts.full_picture:
+
+        for dest, own in FULL_PICTURE.items():
+            usual = actions[dest].default
+
+            if getattr(opts, dest) == (own if opts.full_picture else usual):
+                setattr(out, dest, usual if opts.full_picture else own)
+
+    for dest, value in look.items():
+        action = actions.get(dest)
+
+        if not action:
+            sys.exit("--scene-looks: %s has no option %s" % (kind, dest))
+
+        if dest in SCENE_NOT:
+            continue
+
+        if isinstance(action, argparse._StoreTrueAction):
+            setattr(out, dest, bool(value))
+            continue
+
+        if value is None:
+            value = action.default
+
+        if isinstance(value, list) and value and not isinstance(value[0], (int, float)):
+            value = ",".join(value)
+        elif isinstance(value, list) and not value and action.type:
+            setattr(out, dest, [])
+            continue
+
+        try:
+            value = action.type(str(value)) if action.type and value is not None and not isinstance(value, list) \
+                else value
+        except (argparse.ArgumentTypeError, TypeError, ValueError) as err:
+            sys.exit("--scene-looks: %s, %s: %s" % (kind, dest, err))
+
+        if action.choices and value is not None and value not in action.choices:
+            sys.exit("--scene-looks: %s, %s: one of %s" % (kind, dest, ", ".join(map(str, action.choices))))
+
+        setattr(out, dest, value)
+
+    # (the fog is one of --fx as well)
+    if out.fog != fog or "fx" in look:
+        out.fx = [one for one in FX_KINDS if (one in out.fx and one != "fog") or (one == "fog" and out.fog)]
+
+    return out
+
+
+def scenes_page(opts, folder, work, snap, total, length, procs, marks):
+    """The page of a video with scenes: a page for each look, as the video
+    would be if all of it looked so, and one around them that shows the one
+    whose scene it is and goes from one to the next. Returns as frame_page
+    does."""
+
+    looks = scene_looks(opts)
+    kinds = []
+
+    for k, mark in enumerate(marks):
+
+        if mark["kind"] not in kinds:
+            kinds.append(mark["kind"])
+
+        mark["to"] = marks[k + 1]["at"] if k + 1 < len(marks) else total + 1
+
+    owns = {}
+
+    for kind in kinds:
+        own = owns[kind] = with_look(opts.said, kind, looks.get(kind, {}))
+        own.parts = [[mark["at"], min(total, mark["to"])] for mark in marks if mark["kind"] == kind]
+
+        # Closing in, the camera lets go where the next scene starts
+        if own.camera_push > 0 and own.camera_push_at is None:
+            own.camera_push_at = [part[1] for part in own.parts if part[1] < total]
+
+    # How each comes in, and from when it is seen for that
+    for k, mark in enumerate(marks):
+        own = owns[mark["kind"]]
+        mark["change"] = own.scene_change if k else "cut"
+        mark["length"] = max(0.05, min(10.0, own.scene_change_length))
+        mark["from"] = mark["at"] - (mark["length"] if mark["change"] == "fade" else 0)
+
+    # Only the looks that are seen: of one frame, or of the part rendered
+    first = opts.snapshot if snap else opts.start
+    last = opts.snapshot if snap else opts.start + length
+    names = {}
+    fade_out = 0
+    print("%d scenes: %s" % (len(marks), ", ".join("%d:%04.1f %s" % (mark["at"] // 60, mark["at"] % 60, mark["kind"])
+                                                   for mark in marks)), file=sys.stderr)
+
+    for n, kind in enumerate(kinds):
+        seen = any(mark["kind"] == kind and mark["from"] <= last + 0.05 and mark["to"] >= first - 0.05
+                   for mark in marks)
+
+        if not seen:
+            continue
+
+        own = owns[kind]
+        own.scenes = ""
+        own.output, own.encoder, own.bits = opts.output, opts.encoder, opts.bits
+        song_settings(own, snap)
+        names[kind] = "scene-%d.html" % n
+        inner = os.path.join(work, "scene-%d" % n)
+        os.makedirs(inner, exist_ok=True)
+        page, fade_out = frame_page(own, folder, inner, snap, total, length, procs, home=work, name=names[kind],
+                                    said="%s: " % kind)
+        opts.heard, opts.shown = own.heard, own.shown
+
+    cfg = {"width": opts.width, "height": opts.height, "fps": opts.fps, "start": opts.start, "ahead": SCENE_AHEAD,
+           "moving": any(own.background_video or getattr(own, "cover_video", False) for kind, own in owns.items()
+                         if kind in names),
+           "marks": [{"at": mark["at"], "from": mark["from"], "to": mark["to"], "change": mark["change"],
+                      "length": mark["length"], "page": names.get(mark["kind"], "")} for mark in marks]}
+    page = os.path.join(work, "frame.html")
+
+    with open(os.path.join(HERE, "mvg_scenes.html"), encoding="utf-8") as fh:
+        template = fh.read()
+
+    with open(page, "w", encoding="utf-8") as fh:
+        fh.write(template.replace("/*CFG*/", json.dumps(cfg).replace("</", "<\\/")))
+
+    return page, fade_out
+
+
+def analyse_apart(opts):
+    """The music gone through in a run of its own, which keeps what it
+    finds in the song's folder."""
+
+    again = [sys.executable, os.path.abspath(__file__), opts.source, "--analyse", "--audio", opts.audio]
+    again += ["--chrome", opts.chrome] if opts.chrome else []
+    again += ["--no-sandbox"] if opts.no_sandbox else []
+    subprocess.run(again, check=True)
+
+
+def song_settings(opts, snap):
+    """What goes by the song and by the settings, worked out and put into
+    opts. Returns the song's folder and its title."""
 
     opts.channels = 2 if "ring" in opts.spectrum else 1
 
@@ -5415,10 +5645,6 @@ def main(argv=None):
     level = QUALITY[opts.quality]
     opts.frame = level["frame"]
     opts.grain = level["grain"]
-    codec = CODECS[opts.codec]
-    opts.crf = codec["crf"][opts.quality] if opts.crf is None else opts.crf
-    opts.qp = codec["qp"][opts.quality] if opts.qp is None else opts.qp
-    opts.preset = opts.preset or codec["preset"][opts.quality]
 
     folder = song_folder(opts.source, opts.refresh)
     opts.song = os.path.join(folder, "song.json")
@@ -5450,15 +5676,29 @@ def main(argv=None):
             sys.exit("No such file for the background: " + opts.background)
 
         opts.background_video = media_info(opts.background)[2]
+
     opts.lyric_size = opts.lyric_size or round(opts.height / 22)
     opts.output = opts.output or os.path.join(folder, "snapshot.png" if snap else slug(title) + ".mp4")
-    effects = [x for x in ("+".join(opts.fx), opts.glow and "glow", living_cfg(opts) and "living lights",
+
+    return folder, title
+
+
+def effects_of(opts):
+    """The effects that are on, by name."""
+
+    return [x for x in ("+".join(opts.fx), opts.glow and "glow", living_cfg(opts) and "living lights",
                            opts.spectrum and "+".join(opts.spectrum) + " spectrum", opts.rain > 0 and "rain",
                            opts.snow > 0 and "snow",
                            opts.lightning > 0 and "lightning") if x]
-    print("song %s by %s, tempo %s, effects: %s" % (title, opts.artist or "?", opts.bpm or "none",
-                                                     ", ".join(effects) or "none"), file=sys.stderr)
 
+
+def frame_page(opts, folder, work, snap, total, length, procs, home=None, name="frame.html", said=""):
+    """The page that draws the video's frames, written with all it shows
+    prepared in the folder work. home, name: the folder and the name of the
+    page, frame.html in work unless said; said: what the line about it
+    calls it. Returns the page's path and how long the song fades out."""
+
+    home = home or work
     rows, source = load_rows(opts, folder)
 
     # No timed line at all: an instrumental, drawn without the lyric drum,
@@ -5488,9 +5728,6 @@ def main(argv=None):
     with open(os.path.join(HERE, "mvg_drum.html"), encoding="utf-8") as fh:
         template = fh.read()
 
-    total = probe_duration(opts.audio)
-    length = min(opts.duration or total, total - opts.start)
-
     # Lines with a time after the song's end: one that starts there never
     # shows. Most often a slip: 0:28:00 is 28 minutes, where 0:28.00 is 28
     # seconds
@@ -5502,7 +5739,7 @@ def main(argv=None):
               "colons is hours:minutes:seconds: for 28 seconds write 0:28.00, not 0:28:00"
               % (len(late), " has" if len(late) == 1 else "s have", total // 60, total % 60, at // 60000,
                  at // 1000 % 60, late[0]["text"][:40]), file=sys.stderr)
-    frames = int(length * opts.fps + 0.5)
+
     # Fade in when the render starts at the song's start, out when it ends at
     # the song's end, so a test stretch from 0 shows the opening as it will be
     fade_in = opts.fade_in if opts.start <= 0 else 0
@@ -5528,32 +5765,12 @@ def main(argv=None):
 
     opts.intro_colours = intro_look(opts, intro)
 
-    # Each worker is a Chromium (a few threads) plus an encoder; parts of
-    # at least 4 s so the warm-up does not outweigh the work
-    # A worker is worth starting for a second of video or more: what it
-    # runs before its first frame is not painted on canvases, so it costs
-    # little
-    jobs = opts.jobs or default_jobs(opts.width, opts.height, opts.encoder == "vaapi")
-    jobs = max(1, min(jobs, frames // opts.fps or 1))
-    procs = []
-
-    if opts.live:
-        # A live view's folder is kept for the page: whoever asked for it
-        # removes it
-        global LIVE_ROOTS
-        LIVE_ROOTS = []
-        work = os.path.abspath(opts.live)
-        os.makedirs(work, exist_ok=True)
-        atexit.register(stop_all, procs)
-    else:
-        work = tempfile.mkdtemp(prefix="mvg-drum-")
-
-        # Cleaned up however the program ends, Ctrl+C included: a cover
-        # video's pictures alone can be hundreds of MB
-        atexit.register(cleanup, work, procs)
-
-    print("preparing background%s" % (" and audio analysis" if effects else ""), file=sys.stderr)
+    print("preparing %sbackground%s" % (said, " and audio analysis" if effects_of(opts) else ""), file=sys.stderr)
     bg, bg_intro, pcm = prepare(opts, work)
+
+    # (for what is said of the render: whether the page hears the song, and
+    # the lines it shows)
+    opts.heard, opts.shown = bool(pcm), shown
     loop = None
 
     if opts.cover_video:
@@ -5626,7 +5843,7 @@ def main(argv=None):
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
         "full": opts.full_picture, "titleFor": None if opts.title_for is None else max(0.0, opts.title_for),
-        "camera": camera_cfg(opts), "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
+        "camera": camera_cfg(opts), "parts": getattr(opts, "parts", None), "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
         "wake": wake_cfg(opts), "strands": strands_cfg(opts), "layers": layers_cfg(opts),
         "litMask": light_mask(opts), "litAdd": light_added(opts),
         "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
@@ -5694,7 +5911,7 @@ def main(argv=None):
                           "size": getattr(opts, part + "_size") or opts.time_size}
                    for part, _, _ in STAMPS},
     }
-    page = os.path.join(work, "frame.html")
+    page = os.path.join(home, name)
 
     with open(page, "w", encoding="utf-8") as fh:
         fh.write(page_html(template, lyrics_js, cfg))
@@ -5713,21 +5930,117 @@ def main(argv=None):
         # music is gone through in a run of its own, which keeps what it
         # finds for this one
         if not track and opts.live:
-            again = [sys.executable, os.path.abspath(__file__), opts.source, "--analyse", "--audio", opts.audio]
-            again += ["--chrome", opts.chrome] if opts.chrome else []
-            again += ["--no-sandbox"] if opts.no_sandbox else []
-            subprocess.run(again, check=True)
+            analyse_apart(opts)
             track = load_analysis(folder, opts.audio)
 
         track = track or analyse(opts, work, page, procs, folder)
 
         if opts.analyse:
-            return
+            return page, fade_out
 
         cfg["track"] = {"notes": tune_notes(track, opts.notes_sensitivity), "beats": kept_beats(track["beats"], opts)}
 
         with open(page, "w", encoding="utf-8") as fh:
             fh.write(page_html(template, lyrics_js, cfg))
+
+    return page, fade_out
+
+
+def main(argv=None):
+    """Command line entry point."""
+
+    opts = build_parser().parse_args(argv)
+
+    # Only the song's folder, nothing rendered
+    if opts.fetch_only:
+        sys.path.insert(0, HERE)
+        import mvg_song
+
+        show_folder(mvg_song.fetch(opts.source, keep=not opts.refresh))
+        return
+
+    # A snapshot is one frame of the whole song's video
+    snap = opts.snapshot is not None
+
+    if snap or opts.live:
+        opts.start, opts.duration = 0, 0
+
+    # Codec and encoder: the GPU's when it works, else the CPU's; a codec this
+    # ffmpeg cannot encode falls back to H.264
+    opts.encoder = "cpu" if opts.encoder == "x264" else opts.encoder
+    opts.bits = opts.bits or CODECS[opts.codec]["bits"]
+
+    if opts.codec == "h264":
+        opts.bits = 8
+
+    # Nothing is encoded for a snapshot or a live view, so no encoder is
+    # tried out
+    if snap or opts.live:
+        opts.encoder = "cpu"
+    elif opts.encoder in ("auto", "vaapi") and vaapi_works(opts.vaapi_device, opts.codec, opts.bits):
+        opts.encoder = "vaapi"
+    elif opts.encoder == "vaapi" and opts.bits == 10 and vaapi_works(opts.vaapi_device, opts.codec, 8):
+        print("the GPU does not encode 10 bit %s, using 8 bit" % opts.codec, file=sys.stderr)
+        opts.encoder, opts.bits = "vaapi", 8
+    elif opts.encoder == "vaapi":
+        sys.exit("the GPU cannot encode %s here (VAAPI test encode failed)" % opts.codec)
+    elif cpu_encoder_works(opts.codec):
+        opts.encoder = "cpu"
+    else:
+        print("no %s encoder in this ffmpeg, using h264" % opts.codec, file=sys.stderr)
+        opts.codec, opts.bits = "h264", 8
+        opts.encoder = "vaapi" if vaapi_works(opts.vaapi_device, "h264", 8) else "cpu"
+
+    # (as they were said, for the scenes' looks to be laid over)
+    opts.said = argparse.Namespace(**vars(opts))
+    folder, title = song_settings(opts, snap)
+    codec = CODECS[opts.codec]
+    opts.crf = codec["crf"][opts.quality] if opts.crf is None else opts.crf
+    opts.qp = codec["qp"][opts.quality] if opts.qp is None else opts.qp
+    opts.preset = opts.preset or codec["preset"][opts.quality]
+
+    effects = effects_of(opts)
+    print("song %s by %s, tempo %s, effects: %s" % (title, opts.artist or "?", opts.bpm or "none",
+                                                     ", ".join(effects) or "none"), file=sys.stderr)
+
+    total = probe_duration(opts.audio)
+    length = min(opts.duration or total, total - opts.start)
+
+    frames = int(length * opts.fps + 0.5)
+    # Each worker is a Chromium (a few threads) plus an encoder; parts of
+    # at least 4 s so the warm-up does not outweigh the work
+    # A worker is worth starting for a second of video or more: what it
+    # runs before its first frame is not painted on canvases, so it costs
+    # little
+    jobs = opts.jobs or default_jobs(opts.width, opts.height, opts.encoder == "vaapi")
+    jobs = max(1, min(jobs, frames // opts.fps or 1))
+    procs = []
+
+    if opts.live:
+        # A live view's folder is kept for the page: whoever asked for it
+        # removes it
+        global LIVE_ROOTS
+        LIVE_ROOTS = []
+        work = os.path.abspath(opts.live)
+        os.makedirs(work, exist_ok=True)
+        atexit.register(stop_all, procs)
+    else:
+        work = tempfile.mkdtemp(prefix="mvg-drum-")
+
+        # Cleaned up however the program ends, Ctrl+C included: a cover
+        # video's pictures alone can be hundreds of MB
+        atexit.register(cleanup, work, procs)
+
+    scenes = [] if opts.analyse else scene_marks(opts, folder, total)
+
+    if scenes:
+        page, fade_out = scenes_page(opts, folder, work, snap, total, length, procs, scenes)
+    else:
+        page, fade_out = frame_page(opts, folder, work, snap, total, length, procs)
+
+    # Only the music gone through
+    if opts.analyse:
+        return
 
     if opts.live:
 
@@ -5792,7 +6105,7 @@ def main(argv=None):
 
         if info:
 
-            if pcm and info["samples"] <= 0:
+            if opts.heard and info["samples"] <= 0:
                 print("warning: the page could not read the audio, effects stay still", file=sys.stderr)
 
             enc = "%s %d bit, %s" % (opts.codec, opts.bits, ("GPU qp %d" % opts.qp) if opts.encoder == "vaapi" else
@@ -5807,7 +6120,7 @@ def main(argv=None):
 
             print("%d lyric rows, %d drum steps, %d frames (%s of video), %d worker%s, drawing: %s, "
                   "quality %s (frames %s, %s)" % (
-                      len(shown), info["steps"], frames, Progress.clock(length), jobs, "s" if jobs > 1 else "",
+                      len(opts.shown), info["steps"], frames, Progress.clock(length), jobs, "s" if jobs > 1 else "",
                       drawn, opts.quality, "png" if opts.frame == "png" else "jpeg %d" % opts.frame, enc),
                   file=sys.stderr)
 

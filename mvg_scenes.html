@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<!--
+    A video with scenes, one frame of it (mvg_drum.py --scenes): a page for
+    each look (mvg_drum.html, as the video would be if all of it looked so)
+    in a frame of its own over the whole of this one, and here only which
+    is shown when, and how one goes over into the next.
+
+    To mvg_drum.py and the GUI this page is as mvg_drum.html is: the same
+    functions with the same names draw it. Each scene has its look's page
+    loaded anew and run from a few seconds before it is first seen, always
+    from the same frame, so a frame is the same whichever worker draws it.
+
+    mvg_drum.py fills in CFG.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+html, body {
+    margin: 0;
+    overflow: hidden;
+    background: #000;
+}
+
+body {
+    position: relative;
+}
+
+iframe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border: 0;
+    pointer-events: none;
+}
+
+#flash, #dark {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* The picture lit up, not a white sheet: what is bright burns out, what is
+   dark stays */
+#flash {
+    display: none;
+    opacity: 1;
+    mix-blend-mode: color-dodge;
+}
+
+#dark {
+    background: #000;
+}
+</style>
+</head>
+<body>
+<div id="flash"></div>
+<div id="dark"></div>
+
+<script>
+"use strict";
+
+const CFG = /*CFG*/;
+const W = CFG.width;
+const H = CFG.height;
+document.body.style.width = W + "px";
+document.body.style.height = H + "px";
+
+// Each mark is where a scene is (at - to), from when it is seen (from,
+// earlier than at where it fades in), how it comes in (change, length) and
+// its look's page
+const marks = CFG.marks;
+
+// The pages that are there, by their mark's number: the frame, its window,
+// when it is ready, and the next of the video's frames it has not run
+const held = new Map();
+
+function frameMs(i) {
+
+    return (CFG.start + i / CFG.fps) * 1000;
+}
+
+function ease(v) {
+
+    const u = Math.max(0, Math.min(1, v));
+
+    return u * u * (3 - 2 * u);
+}
+
+// The scenes seen at a time, one or, while one fades into another, two
+function seenAt(sec) {
+
+    const out = [];
+
+    marks.forEach(function (mark, k) {
+
+        if (mark.page && sec >= mark.from - 1e-6 && sec < mark.to - 1e-6) {
+            out.push(k);
+        }
+    });
+
+    // (past the last one's end, or before the first)
+    if (!out.length) {
+        const last = marks.reduce(function (best, mark, k) {
+            return mark.page && mark.from <= sec ? k : best;
+        }, -1);
+        out.push(last >= 0 ? last : marks.findIndex(function (mark) {
+            return mark.page;
+        }));
+    }
+
+    return out;
+}
+
+// The frame a scene's page starts from
+function startOf(k) {
+
+    return Math.max(0, Math.floor((marks[k].from - CFG.ahead - CFG.start) * CFG.fps));
+}
+
+function openScene(k) {
+
+    if (held.has(k)) {
+        return held.get(k);
+    }
+
+    const el = document.createElement("iframe");
+    el.width = W;
+    el.height = H;
+    el.scrolling = "no";
+    el.style.width = W + "px";
+    el.style.height = H + "px";
+    el.style.visibility = "hidden";
+    const one = { el: el, win: null, ready: null, next: startOf(k), drum: false };
+    one.ready = new Promise(function (ok) {
+        el.onload = ok;
+    }).then(function () {
+        one.win = el.contentWindow;
+
+        return one.win.ready;
+    }).then(function (said) {
+        one.drum = one.win.eval("CFG.panel") === "drum";
+        one.said = said;
+
+        return one;
+    });
+
+    // In their order, so what comes later lies over what was there
+    let before = document.getElementById("flash");
+
+    for (const [other, there] of held) {
+
+        if (other > k && there.el.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING) {
+            before = there.el;
+        }
+    }
+
+    // (its page set first: an empty frame put in would say it is loaded)
+    el.src = marks[k].page;
+    before.before(el);
+    held.set(k, one);
+
+    return one;
+}
+
+function closeScene(k) {
+
+    held.get(k).el.remove();
+    held.delete(k);
+}
+
+// A scene's page run up to a frame, not drawn. With the lyric drum the
+// last frames are drawn (two seconds of them unless given), for its rolls
+// to be where they are; with 0, as for a still, the drum is at rest
+async function runTo(k, i, last) {
+
+    let one = openScene(k);
+
+    // Back in time: from its start again
+    if (one.next > i) {
+        closeScene(k);
+        one = openScene(k);
+    }
+
+    await one.ready;
+    const drawn = one.drum ? i - (last === undefined ? Math.ceil(2 * CFG.fps) : last) : i;
+
+    while (one.next < i) {
+
+        if (one.next < drawn) {
+            one.win.run(one.next);
+        } else {
+            await one.win.frameAt(one.next);
+        }
+
+        one.next++;
+    }
+}
+
+// Everything there that frame i takes (last: see runTo)
+async function prepare(i, last) {
+
+    const seen = seenAt(frameMs(i) / 1000);
+
+    for (const k of Array.from(held.keys())) {
+
+        if (!seen.includes(k)) {
+            closeScene(k);
+        }
+    }
+
+    for (const k of seen) {
+        await runTo(k, i, last);
+    }
+
+    return seen;
+}
+
+// What lies over the scenes at a time, and how much of each is seen
+function lay(seen, sec) {
+
+    let flash = 0;
+    let dark = 0;
+
+    for (const mark of marks) {
+        const since = sec - mark.at;
+
+        if (mark.change === "flash" && since >= -1e-6 && since < mark.length) {
+            flash = Math.max(flash, 0.75 * Math.pow(1 - since / mark.length, 2.2));
+        }
+
+        if (mark.change === "black") {
+            dark = Math.max(dark, 1 - ease(Math.abs(since) / (mark.length / 2)));
+        }
+    }
+
+    const sheet = document.getElementById("flash");
+    const v = Math.round(255 * flash);
+    sheet.style.display = v > 0 ? "block" : "none";
+    sheet.style.background = "rgb(" + v + ", " + v + ", " + v + ")";
+    document.getElementById("dark").style.opacity = dark.toFixed(3);
+
+    for (const [k, one] of held) {
+        const mark = marks[k];
+        one.el.style.visibility = seen.includes(k) ? "visible" : "hidden";
+        one.el.style.opacity = mark.change === "fade" && sec < mark.at
+            ? ease((sec - mark.from) / mark.length).toFixed(4) : "1";
+    }
+}
+
+// Frame i of each page seen: drawn by the time this returns, but for what
+// a page with videos in it waits for (the promises given back)
+function draw(seen, i) {
+
+    lay(seen, frameMs(i) / 1000);
+
+    return Promise.all(seen.map(function (k) {
+        const one = held.get(k);
+        one.next = i + 1;
+
+        return one.win.frameAt(i);
+    }));
+}
+
+window.frameAt = async function (i) {
+
+    await draw(await prepare(i), i);
+
+    return 0;
+};
+
+window.warm = async function (i0, last) {
+
+    await prepare(i0, last);
+
+    return i0;
+};
+
+// Frames drawn in the round of painting their picture is made in, as
+// mvg_drum.html's arm does it (see there): the pages in it are painted in
+// the same round
+const armable = !CFG.moving;
+let armedFrame = -1;
+let armedDrawn = -1;
+let armedError = "";
+let armedMs = 0;
+let armedTurn = 0;
+
+window.arm = async function (i) {
+
+    let failed = armedError;
+
+    if (!failed && armedFrame >= 0 && armedDrawn !== armedFrame) {
+        failed = "frame " + armedFrame + " was not drawn before its picture was taken";
+    }
+
+    armedError = "";
+    armedFrame = -1;
+
+    if (i < 0 || failed) {
+        return failed;
+    }
+
+    const seen = await prepare(i);
+    armedTurn++;
+    const turn = armedTurn;
+
+    return new Promise(function (answer) {
+        const late = setTimeout(function () {
+            armedTurn++;
+            answer("no rounds");
+        }, 1000);
+
+        requestAnimationFrame(function () {
+
+            if (turn !== armedTurn) {
+                return;
+            }
+
+            clearTimeout(late);
+            armedFrame = i;
+
+            requestAnimationFrame(function () {
+                const began = Date.now();
+                draw(seen, i).catch(function (err) {
+                    armedError = String((err && err.stack) || err);
+                });
+                armedDrawn = i;
+                armedMs += Date.now() - began;
+            });
+            answer("");
+        });
+    });
+};
+
+window.armSpent = function () {
+
+    return armedMs;
+};
+
+// The view that follows the song (the GUI's "Video live"): each page has
+// its own way there. The scene to come is loaded some seconds ahead
+let liveBusy = false;
+let liveAt = -1;
+
+window.live = async function (sec) {
+
+    const i = Math.max(0, Math.round((sec - CFG.start) * CFG.fps));
+
+    if (liveBusy || i === liveAt) {
+        return -1;
+    }
+
+    liveBusy = true;
+
+    try {
+        const now = frameMs(i) / 1000;
+        const seen = seenAt(now);
+        const soon = marks.findIndex(function (mark) {
+            return mark.page && mark.from > now && mark.from < now + 8;
+        });
+
+        for (const k of Array.from(held.keys())) {
+
+            if (!seen.includes(k) && k !== soon) {
+                closeScene(k);
+            }
+        }
+
+        for (const k of seen) {
+            await openScene(k).ready;
+        }
+
+        lay(seen, now);
+
+        for (const k of seen) {
+            await held.get(k).win.live(sec);
+        }
+
+        if (soon >= 0) {
+            openScene(soon);
+        }
+
+        liveAt = i;
+    } finally {
+        liveBusy = false;
+    }
+
+    return i;
+};
+
+// The page of the scene shown, the later one of two
+function shown() {
+
+    let best = null;
+
+    for (const one of held.values()) {
+
+        if (one.win && one.el.style.visibility === "visible") {
+            best = one;
+        }
+    }
+
+    return best || Array.from(held.values()).find(function (one) {
+        return one.win;
+    });
+}
+
+window.lightsLayout = function () {
+
+    return shown().win.lightsLayout();
+};
+
+window.backShow = async function (picture) {
+
+    const one = shown();
+
+    return one ? one.win.backShow(picture) : undefined;
+};
+
+window.renderer = function () {
+
+    const one = shown();
+
+    return one ? one.win.renderer() : "unknown";
+};
+
+// Ready with the first scene seen, which says what the video's page does
+window.ready = openScene(seenAt(CFG.start)[0]).ready.then(function (one) {
+
+    return one.said;
+});
+</script>
+</body>
+</html>

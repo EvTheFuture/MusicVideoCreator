@@ -2,6 +2,19 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.11 (2026-12-24)
+
+- Scenes (`--scenes`): the video in parts that each have a look of their own. They are found in the
+  music (intro, calm, build, drop, break and end, where how it sounds changes), or said by their
+  times. Each kind has a usual look: the build closes in, the drop comes with a flash and jumps on the
+  kicks, the break is drained of colour. Any setting can be another in a kind of scene
+  (`--scene-looks`), and a scene fades in, or comes with a cut, a flash or through black
+  (`--scene-change`).
+- In the GUI: Scenes under the timeline. The scenes are shown on it in colours, can be split, joined
+  and made another kind, and their starts dragged, onto a kick close by. "Change its look" makes the
+  settings those of one kind of scene until "The whole video" is chosen again. A preset keeps the
+  looks, and lets each song have its own times.
+
 ## 1.0.10 (2026-12-24)
 
 - Layers of the music (`--layer-1` to `--layer-5`): each a painted part of the picture that shows one

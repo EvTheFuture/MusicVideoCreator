@@ -2618,7 +2618,219 @@ function* trackSteps(job) {
     });
 
     job.done = n;
-    job.result = { notes: notes, beats: beats, tune: tune, usual: shown };
+    job.result = { notes: notes, beats: beats, tune: tune, usual: shown, sections: findSections(beats) };
+}
+
+// The parts the song is made of, for its scenes: where how it sounds
+// changes, and what each part is by how full it is against the others:
+// intro, calm, build (up to a drop), drop (the song at its fullest), break
+// (the fall between two of those) and end. How it sounds is how loud each
+// of eight bands is and how many kicks there are, a quarter of a second
+// each; it changes where the seconds after differ most from the seconds
+// before
+const SECTION_BANDS = [[35, 90], [90, 180], [180, 400], [400, 900], [900, 2000], [2000, 4000], [4000, 7000],
+                       [7000, 10500]];
+
+// How full a part is, between the song's emptiest and its fullest, to be
+// one where it is at its fullest
+const SECTION_FULL = 0.78;
+
+function findSections(beats) {
+
+    const cell = 0.25;
+    const rows = SECTION_BANDS.map(function (band) {
+        const loud = bandLoud(band[0], band[1]);
+        const n = Math.floor(loud.length / 25);
+        const out = new Float32Array(n);
+
+        for (let i = 0; i < n; i++) {
+            let sum = 0;
+
+            for (let k = 0; k < 25; k++) {
+                sum += loud[i * 25 + k] * loud[i * 25 + k];
+            }
+
+            out[i] = 10 * Math.log10(sum / 25 + 1e-10);
+        }
+
+        // (no quieter than 45 dB under its loudest: silence is silence)
+        const top = Float32Array.from(out).sort()[Math.floor(n * 0.98)] || 0;
+
+        return out.map(function (v) {
+            return Math.max(-45, v - top) / 10;
+        });
+    });
+    const n = rows[0].length;
+
+    if (n < 80) {
+        return [{ t: 0, kind: "calm", level: 0 }];
+    }
+
+    const kicks = new Float32Array(n);
+
+    for (const beat of beats) {
+        const at = Math.floor(beat.t / cell);
+
+        if (beat.kind === "kick" && at < n && (beat.s === undefined || (beat.s >> 10) & 1)) {
+            kicks[at] += 1;
+        }
+    }
+
+    // (kicks a second, two of them as much as 10 dB)
+    rows.push(kicks.map(function (_, i) {
+        let sum = 0;
+
+        for (let k = Math.max(0, i - 4); k < Math.min(n, i + 4); k++) {
+            sum += kicks[k];
+        }
+
+        return Math.min(4, sum / 2) / 2;
+    }));
+    const sums = rows.map(function (row) {
+        const out = new Float64Array(n + 1);
+
+        for (let i = 0; i < n; i++) {
+            out[i + 1] = out[i] + row[i];
+        }
+
+        return out;
+    });
+    const mean = function (k, from, to) {
+        const a = Math.max(0, from);
+        const b = Math.min(n, to);
+
+        return b > a ? (sums[k][b] - sums[k][a]) / (b - a) : 0;
+    };
+    const change = function (i, wide) {
+        let sum = 0;
+
+        for (let k = 0; k < rows.length; k++) {
+            const d = mean(k, i, i + wide) - mean(k, i - wide, i);
+            sum += d * d;
+        }
+
+        return Math.sqrt(sum / rows.length);
+    };
+
+    // The largest changes, none within eight seconds of a larger one
+    const found = [];
+
+    for (let i = 20; i < n - 16; i++) {
+        found.push({ i: i, much: 0.6 * change(i, 28) + 0.4 * change(i, 12) });
+    }
+
+    found.sort(function (a, b) {
+        return b.much - a.much;
+    });
+    const least = Math.max(0.16, 0.3 * found[0].much);
+    const cuts = [];
+
+    for (const one of found) {
+
+        if (one.much < least || cuts.length >= 14) {
+            break;
+        }
+
+        if (cuts.every(function (cut) {
+            return Math.abs(cut.i - one.i) >= 32;
+        })) {
+            cuts.push(one);
+        }
+    }
+
+    // Each to where it is sharpest close by, then on the beat there
+    const times = [0];
+
+    for (const cut of cuts) {
+        let best = cut.i;
+
+        for (let i = Math.max(4, cut.i - 8); i <= Math.min(n - 4, cut.i + 8); i++) {
+
+            if (change(i, 5) > change(best, 5)) {
+                best = i;
+            }
+        }
+
+        let at = best * cell;
+        let near = 0.45;
+
+        for (const beat of beats) {
+            const off = Math.abs(beat.t - best * cell);
+
+            if (beat.kind === "kick" && off < near) {
+                near = off;
+                at = beat.t;
+            }
+        }
+
+        times.push(at);
+    }
+
+    times.sort(function (a, b) {
+        return a - b;
+    });
+
+    // How full each part is, 0 - 1 between the emptiest and the fullest
+    const parts = times.map(function (t, k) {
+        const from = Math.round(t / cell);
+        const to = k + 1 < times.length ? Math.round(times[k + 1] / cell) : n;
+        const half = Math.round((from + to) / 2);
+        const full = function (a, b) {
+            let sum = 0;
+
+            for (let r = 0; r < SECTION_BANDS.length; r++) {
+                sum += mean(r, a, b) * (r < 2 ? 2 : 1);
+            }
+
+            return sum / (SECTION_BANDS.length + 2) + 0.6 * mean(rows.length - 1, a, b);
+        };
+
+        return { t: t, long: (to - from) * cell, full: full(from, to), rises: full(half, to) - full(from, half) };
+    });
+
+    // (a short last part is the song dying away: no measure of how empty
+    // the song gets)
+    const last = parts.length - 1;
+    const counted = parts.filter(function (p, k) {
+        return k < last || p.long >= 15 || !k;
+    }).map(function (p) {
+        return p.full;
+    });
+    const most = Math.max.apply(null, counted);
+    const few = Math.min.apply(null, counted);
+
+    parts.forEach(function (p) {
+        p.level = most - few < 0.25 ? 0.5 : Math.max(0, Math.min(1, (p.full - few) / (most - few)));
+    });
+
+    const out = [];
+
+    parts.forEach(function (p, k) {
+        const next = k < last ? parts[k + 1].level : 0;
+        const before = k > 0 ? parts[k - 1].level : 0;
+        const was = out.length ? out[out.length - 1].kind : "";
+        let kind = "calm";
+
+        if (p.level >= SECTION_FULL) {
+            kind = "drop";
+        } else if (k === 0) {
+            kind = "intro";
+        } else if (k === last && p.level < before) {
+            kind = "end";
+        } else if (next >= SECTION_FULL && p.long <= 30 && (p.rises > 0.1 || p.level > before + 0.1
+                   || (was !== "drop" && p.long <= 16))) {
+            kind = "build";
+        } else if (was === "break" || (before >= SECTION_FULL && p.long <= 40)) {
+            kind = "break";
+        }
+
+        // (one that goes on as the one before is the same part)
+        if (kind !== was) {
+            out.push({ t: Math.round(p.t * 1000) / 1000, kind: kind, level: Math.round(p.level * 100) / 100 });
+        }
+    });
+
+    return out;
 }
 
 // All at once, for a page given no analysis
@@ -8721,19 +8933,9 @@ function artCanvasOf(values, w, box, colour) {
     return c;
 }
 
-// How loud a band of the song is all through it, a hundred times a second,
-// 0 - 1: by where it is between the quiet and the loud it has in the three
-// seconds each way, so a drone that never stops still shows how it wavers,
-// and less where all of that is quiet against the rest of the song. Found once, from the samples: a
-// frame has the same whichever frames were drawn before
-const heardBands = {};
-const HEARD = { drone: [120, 400], bass: [35, 120], mids: [400, 2500], highs: [5000, 10500] };
-
-function heardBand(name) {
-
-    if (heardBands[name] || !pcm) {
-        return heardBands[name] || null;
-    }
+// How loud what is between two pitches (Hz) is all through the song, a
+// hundred times a second
+function bandLoud(lo, hi) {
 
     // Two second order filters, one for each end of the band
     const make = function (at, high) {
@@ -8754,8 +8956,8 @@ function heardBand(name) {
 
         return y;
     };
-    const lowEnd = make(HEARD[name][0], true);
-    const highEnd = make(HEARD[name][1], false);
+    const lowEnd = make(lo, true);
+    const highEnd = make(hi, false);
     const channels = CFG.channels;
     const many = Math.floor(pcm.length / channels);
     const hop = SR / 100;
@@ -8783,6 +8985,26 @@ function heardBand(name) {
             count = 0;
         }
     }
+
+    return loud;
+}
+
+// How loud a band of the song is all through it, a hundred times a second,
+// 0 - 1: by where it is between the quiet and the loud it has in the three
+// seconds each way, so a drone that never stops still shows how it wavers,
+// and less where all of that is quiet against the rest of the song. Found once, from the samples: a
+// frame has the same whichever frames were drawn before
+const heardBands = {};
+const HEARD = { drone: [120, 400], bass: [35, 120], mids: [400, 2500], highs: [5000, 10500] };
+
+function heardBand(name) {
+
+    if (heardBands[name] || !pcm) {
+        return heardBands[name] || null;
+    }
+
+    const loud = bandLoud(HEARD[name][0], HEARD[name][1]);
+    const n = loud.length;
 
     // Up at once and down over an eighth of a second
     for (let i = 1; i < n; i++) {
@@ -10853,6 +11075,18 @@ window.warm = async function (i0, drawn) {
     });
 
     return i0;
+};
+
+// A frame run without being drawn, for the page around the scenes
+// (mvg_scenes.html), which has each look's page run ahead to where its
+// scene starts
+window.run = function (i) {
+
+    const dt = step(frameMs(i));
+
+    if (CFG.fx.includes("stars")) {
+        drawStars(dt, false);
+    }
 };
 
 // For a view that follows the song as it plays (the GUI's "Video live"):
