@@ -319,12 +319,22 @@ const coverSize = Math.round(Math.sqrt(coverW * coverH));
 // moved (--cover-right and --cover-down, parts of the frame's width and
 // height): what is drawn around it goes with it, what is beside it (the
 // title, the lyrics) stays where the cover's own place puts it
-const coverAtX = Math.round(W * 0.06);
+//
+// With the full picture (--full-picture) there is no cover to be seen, but
+// its place is still what some things go by (the bars, the stars): in the
+// frame's middle then
+const FULL = !!CFG.full;
+const coverAtX = FULL ? Math.round((W - coverW) / 2) : Math.round(W * 0.06);
 const coverX = coverAtX + Math.round((CFG.coverRight || 0) * W);
 const coverY = Math.round((H - coverH) / 2) + Math.round((CFG.coverDown || 0) * H);
 const coverCx = coverX + coverW / 2;
 const coverCy = coverY + coverH / 2;
-const panelX = coverAtX + coverW + Math.round(W * 0.05);
+
+// The title and what is under it: beside the cover. With the full picture
+// at the frame's left, low (see the panel), but the lyrics where they are
+// with a cover
+const panelX = FULL && CFG.panel !== "drum" ? Math.round(W * 0.05)
+    : Math.round(W * 0.06) + coverW + Math.round(W * 0.05);
 const panelW = W - panelX - Math.round(W * 0.04);
 
 // What is there instead of lyrics (--panel): any of the record (vinyl),
@@ -419,10 +429,20 @@ if (CFG.glow) {
 
 coverShade.style.boxShadow = coverDrop;
 
+if (FULL) {
+    cover.style.visibility = coverShade.style.visibility = "hidden";
+}
+
 const panel = document.getElementById("panel");
 place(panel, panelX, 0, panelW);
 panel.style.top = "50%";
 panel.style.transform = "translateY(-50%)";
+
+if (FULL && CFG.panel !== "drum") {
+    panel.style.top = "auto";
+    panel.style.bottom = Math.round(H * 0.07) + "px";
+    panel.style.transform = "none";
+}
 
 const titleEl = document.getElementById("title");
 titleEl.textContent = CFG.title;
@@ -430,7 +450,7 @@ titleEl.style.fontSize = Math.round(CFG.lyricSize * 1.6 * CFG.titleScale) + "px"
 
 const artistEl = document.getElementById("artist");
 artistEl.style.fontSize = Math.round(CFG.lyricSize * 0.85 * CFG.artistScale) + "px";
-artistEl.style.marginBottom = Math.round(CFG.lyricSize * 1.3) + "px";
+artistEl.style.marginBottom = FULL && CFG.panel === "none" ? "0" : Math.round(CFG.lyricSize * 1.3) + "px";
 document.getElementById("artistName").textContent = CFG.artist;
 
 const avatar = document.getElementById("avatar");
@@ -473,6 +493,18 @@ if (CFG.titleX || CFG.titleY || CFG.artistX || CFG.artistY) {
 // s, 0 for none
 const intro = document.getElementById("intro");
 const mainParts = [];
+
+// --title-for: how much of the title and the by-line is there after the
+// title card, 0 - 1: all of it for so many seconds (null: always), then
+// fading for one. 0 seconds: none of it, and the card does not slide into
+// its place either but fades out where it is
+const titleGoes = CFG.titleFor === null || CFG.titleFor === undefined ? null : CFG.titleFor;
+
+function titleThere(sec) {
+
+    return titleGoes === null ? 1 : titleGoes <= 0 ? 0
+        : 1 - Math.max(0, Math.min(1, sec - Math.max(CFG.intro, CFG.fadeIn) - titleGoes));
+}
 
 if (CFG.intro > 0) {
     intro.style.display = "flex";
@@ -8347,7 +8379,11 @@ function artPaint(look, mask) {
         frameOverBack(ctx, look.w, look.h);
         ctx.beginPath();
         ctx.rect(0, 0, W, H);
-        ctx.rect(coverX, coverY, coverW, coverH);
+
+        if (!FULL) {
+            ctx.rect(coverX, coverY, coverW, coverH);
+        }
+
         ctx.clip("evenodd");
     }, look.w, look.h);
     let any = 0;
@@ -9631,7 +9667,12 @@ window.frame = async function (ms) {
         // copies of the same text add up to less than one)
         const hand = p >= 1 ? 1 : 0;
 
-        if (slide) {
+        if (titleGoes !== null && titleGoes <= 0) {
+
+            for (const el of intro.children) {
+                el.style.opacity = (1 - p).toFixed(3);
+            }
+        } else if (slide) {
 
             for (const o of slide) {
                 slideTo(o, p);
@@ -9696,6 +9737,18 @@ window.frame = async function (ms) {
         // The background's colours go from the card's to its own with it
         if (introLook) {
             introColours(sec, p);
+        }
+    }
+
+    if (titleGoes !== null) {
+        const there = titleThere(sec);
+        const landed = CFG.intro > 0 && sec < CFG.intro ? 0 : 1;
+        titleEl.style.opacity = (landed * there).toFixed(3);
+        artistEl.style.opacity = (0.9 * landed * there).toFixed(3);
+
+        // (and the boxes that are the title's)
+        for (const el of titleBoxes) {
+            el.style.opacity = (landed * there).toFixed(3);
         }
     }
 
@@ -10046,9 +10099,12 @@ window.lightsLayout = function () {
         return [r.left / W, r.top / H, r.width / W, r.height / H];
     };
 
-    out.parts = { cover: [at.left / W, at.top / H, at.width / W, at.height / H] };
+    out.parts = FULL ? {} : { cover: [at.left / W, at.top / H, at.width / W, at.height / H] };
 
-    if (CFG.title) {
+    // (not where the title is gone: nothing to take hold of)
+    const titled = titleEl.style.opacity === "" || Number(titleEl.style.opacity) > 0.02;
+
+    if (CFG.title && titled) {
         out.parts.title = held(titleEl);
     }
 
@@ -10085,7 +10141,7 @@ window.lightsLayout = function () {
         out.vizSize = [CFG.vizWidth, CFG.vizHeight];
     }
 
-    if (artistEl.getBoundingClientRect().height > 0) {
+    if (artistEl.getBoundingClientRect().height > 0 && titled) {
         out.parts.artist = held(artistEl);
     }
 

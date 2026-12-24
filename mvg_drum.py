@@ -865,6 +865,24 @@ def cover_layout(opts):
     opts.cover_whole = w * opts.cover_w / cw
 
 
+def full_picture(opts):
+    """Without a cover (--full-picture): what is drawn around it, on it or
+    by it is left out, and what would live in both pictures lives in the
+    background's alone."""
+
+    if not opts.full_picture:
+        return
+
+    opts.glow = opts.pulse = False
+    opts.spectrum = [kind for kind in opts.spectrum if kind != "ring"]
+
+    for dest in ("living_lights_on", "carvings_on", "echoes_on", "wake_on", "spores_on", "fog_on"):
+        setattr(opts, dest, ["background"])
+
+    for dest in ("rain_splash_on", "snow_settle_on"):
+        setattr(opts, dest, [place for place in getattr(opts, dest) or [] if place != "cover"])
+
+
 def picture_sizes(opts):
     """How large the picture is shown in the background and in the cover:
     for each, how wide the whole picture would be at the size it is shown
@@ -3697,12 +3715,23 @@ def spent_line(spent):
         "%.1f s" % ready[0] if len(ready) == 1 else "%.1f to %.1f s" % (min(ready), max(ready)))
 
 
+# What is so unless said with --full-picture: the picture sharp and as
+# bright as it is, and nothing over it
+FULL_PICTURE = {"background_blur": 0.0, "background_darken": 0.0, "panel": [], "title_for": 0.0}
+
+
 class Parser(argparse.ArgumentParser):
     """The command line's parser, which settles options that say the same
     thing two ways once they are read: --fog is the fog among --fx."""
 
     def parse_args(self, args=None, namespace=None):
         opts = super().parse_args(args, namespace)
+
+        # The full picture has defaults of its own: read once more with
+        # those, so what is said on the command line still counts
+        if getattr(opts, "full_picture", False):
+            self.set_defaults(**FULL_PICTURE)
+            opts = super().parse_args(args, namespace)
 
         if getattr(opts, "fog", False) and "fog" not in opts.fx:
             opts.fx = [kind for kind in FX_KINDS if kind in opts.fx or kind == "fog"]
@@ -3720,6 +3749,15 @@ def build_parser():
     p.add_argument("--audio", help="default: audio.* in the song folder")
     p.add_argument("--cover", help="picture or video, default: cover.* in the song folder; a video plays "
                                    "looped as the cover and, blurred, as the background")
+    p.add_argument("--full-picture", action="store_true",
+                   help="the picture fills the frame, with no cover beside the rest: it is shown sharp and as "
+                        "bright as it is (--background-blur and --background-darken are 0 unless said), "
+                        "without the record (unless --panel says one), and the title goes with the title card "
+                        "(--title-for). What is around the cover (the glow, the ring) is left out")
+    p.add_argument("--title-for", type=float, default=None, metavar="SECONDS",
+                   help="how long the title and the by-line stay after the title card, before they fade away: "
+                        "0 not at all, the card fades out where it is (default: the whole song; 0 with "
+                        "--full-picture)")
     p.add_argument("--cover-aspect", type=cover_aspect, default=0.0, metavar="W:H",
                    help="the cover's shape: auto (default) the picture's or video's own, or e.g. 1:1, 16:9, "
                         "4:5, cut from its middle or where --cover-x and --cover-y say; ring, bars and glow "
@@ -5190,6 +5228,7 @@ def main(argv=None):
     opts.avatar = opts.avatar or own_avatar(artist) or ensure_avatar(folder, avatar_remote)
     opts.width, opts.height = (int(x) for x in opts.size.split("x"))
     cover_layout(opts)
+    full_picture(opts)
     opts.background_video = False
 
     if opts.background:
@@ -5373,6 +5412,7 @@ def main(argv=None):
         "glowColors": opts.glow_colors, "glowTurn": opts.glow_turn % 360,
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
+        "full": opts.full_picture, "titleFor": None if opts.title_for is None else max(0.0, opts.title_for),
         "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
         "wake": wake_cfg(opts),
         "litMask": light_mask(opts), "litAdd": light_added(opts),

@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.7 (2026-12-24)
+
+- The full picture (`--full-picture`): the picture fills the frame, sharp and as bright as it is, with
+  no cover beside the rest and no record; the title goes with the title card. For instrumentals and
+  pictures worth the whole frame. In the GUI under Cover.
+- `--title-for`: how long the title and the by-line stay after the title card, before they fade away.
+
 ## 1.0.6 (2026-12-23)
 
 - GUI: zoom while a mask is painted, up to 8 times: the scroll wheel (or a pinch on a touchpad) about

@@ -7757,7 +7757,7 @@ function boxesInEffect() {
 // A setting of several numbers, its default when it does not read as them
 function numbersOf(dest, count) {
 
-    for (const text of [valueOf(dest), S.byDest[dest].default]) {
+    for (const text of [valueOf(dest), defaultOf(S.byDest[dest])]) {
         const nums = String(text).split(",").map(Number);
 
         if (nums.length === count && nums.every(isFinite)) {
@@ -13015,8 +13015,8 @@ function ruleHolds(rule) {
                 : key === "@lyrics" ? !!(S.lines && S.lines.length) : valueOf(key);
 
             // A number left to the program counts as its default
-            if (v === null && S.byDest[key] && typeof S.byDest[key].default === "number") {
-                v = S.byDest[key].default;
+            if (v === null && S.byDest[key] && typeof defaultOf(S.byDest[key]) === "number") {
+                v = defaultOf(S.byDest[key]);
             }
 
             // (of several things at once, as what is there instead of
@@ -13156,9 +13156,15 @@ function stepLine(way) {
 
 // ---------------------------------------------------------------- settings
 
+// What a setting is unless said: some are another with the full picture
+function defaultOf(item) {
+
+    return "fullDefault" in item && S.settings.full_picture ? item.fullDefault : item.default;
+}
+
 function valueOf(dest) {
 
-    return dest in S.settings ? S.settings[dest] : S.byDest[dest].default;
+    return dest in S.settings ? S.settings[dest] : defaultOf(S.byDest[dest]);
 }
 
 function setValue(dest, value) {
@@ -13166,7 +13172,7 @@ function setValue(dest, value) {
     const item = S.byDest[dest];
     const was = /^background_(x|y|zoom)$/.test(dest) ? bgPart() : null;
 
-    if (value === "" || value === null || value === undefined || same(value, item.default)) {
+    if (value === "" || value === null || value === undefined || same(value, defaultOf(item))) {
         delete S.settings[dest];
     } else {
         S.settings[dest] = value;
@@ -13174,6 +13180,11 @@ function setValue(dest, value) {
 
     if (was) {
         carryWith(was);
+    }
+
+    // (other settings are something else unless said now)
+    if (dest === "full_picture") {
+        showSettings();
     }
 
     markRows();
@@ -14185,7 +14196,8 @@ function lookOf(settings) {
 
     for (const item of S.schema) {
 
-        if (!item.perSong && item.dest in settings && !same(settings[item.dest], item.default)) {
+        if (!item.perSong && item.dest in settings && !same(settings[item.dest],
+            "fullDefault" in item && settings.full_picture ? item.fullDefault : item.default)) {
             out.push([item.dest, settings[item.dest]]);
         }
     }
@@ -14637,7 +14649,7 @@ function pickSetting(dest) {
 
     const own = S.settings[dest];
 
-    return own === undefined || own === null || own === "" ? S.byDest[dest].default : own;
+    return own === undefined || own === null || own === "" ? defaultOf(S.byDest[dest]) : own;
 }
 
 function pickLiveFit() {
@@ -15197,7 +15209,7 @@ function pickSet(values) {
             continue;
         }
 
-        if (values[dest] === null || same(values[dest], S.byDest[dest].default)) {
+        if (values[dest] === null || same(values[dest], defaultOf(S.byDest[dest]))) {
             delete S.settings[dest];
         } else {
             S.settings[dest] = values[dest];
@@ -15580,7 +15592,7 @@ function carryWith(was) {
     };
     const set = function (dest, value) {
 
-        if (value === null || same(value, S.byDest[dest].default)) {
+        if (value === null || same(value, defaultOf(S.byDest[dest]))) {
             delete S.settings[dest];
         } else {
             S.settings[dest] = value;

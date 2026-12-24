@@ -231,6 +231,10 @@ LIGHTNING = ("lightning_on", "lightning_strength", "lightning_bolts", "lightning
 # turned on (one switch shown, the one of the two that says it)
 PULSING = when([("glow", "on", None), ("no_pulse", "off", None)], [("glow", "off", None), ("pulse", "on", None)])
 
+# Settings that are only shown where there is a cover (added to their rules
+# below, when those are all there)
+WITH_COVER = set()
+
 SHOWN = {
     "cover_shadow_size": when([("cover_shadow", "gt", 0)]), "cover_shadow_y": when([("cover_shadow", "gt", 0)]),
     "cover_loop": when([("@coverVideo", "on", None)]),
@@ -346,6 +350,12 @@ LIVING = when([("living_lights", "on", None)])
 for _dest in ("living_lights_on", "living_lights_strength", "living_lights_glow", "living_lights_cool",
               "living_lights_warm", "living_lights_fade"):
     SHOWN[_dest] = LIVING
+
+# What is about the cover has no effect without one (the full picture)
+for _dest in ("cover_aspect", "cover_size", "cover_width", "cover_shadow", "cover_shadow_size", "cover_shadow_y",
+              "cover_right", "cover_down", "living_lights_on", "carvings_on", "echoes_on", "wake_on", "spores_on",
+              "fog_on", "glow", "no_pulse", "pulse"):
+    WITH_COVER.add(_dest)
 
 # The lines cut in a thing in the picture, glowing with the sound
 CARVINGS_SETS = [["carvings", "carvings_on", "carvings_mask"],
@@ -585,7 +595,7 @@ for _part in PLACED:
 # part stand together, a part within a part last in it. (Group, the rule
 # it is shown by, its sets)
 GROUP_SETS = [
-    ("Cover", None, [["cover_aspect", "cover_size", "cover_width"],
+    ("Cover", None, [["full_picture", "title_for"], ["cover_aspect", "cover_size", "cover_width"],
                      ["cover_shadow", "cover_shadow_size", "cover_shadow_y"],
                      ["cover_loop", "cover_fade"],
                      ["cover_x", "cover_y", "cover_zoom"],
@@ -753,7 +763,7 @@ RANGES = {
 
 # Names shown where the option's own name says too little
 LABELS = {
-    "cover_aspect": "Aspect ratio", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
+    "full_picture": "Full picture, no cover", "title_for": "Title stays for", "cover_aspect": "Aspect ratio", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
     "panel": "Instead of lyrics", "vinyl_rpm": "Record speed", "vinyl_warp": "Record warp", "viz_style": "Bars", "viz_width": "Width", "viz_height": "Height", "bars_layer": "Under or over the cover", "bars_width": "Width", "bars_height": "Height", "bars_x": "Moved right", "bars_y": "Moved down",
     "viz_x": "Moved right", "viz_y": "Moved down", "viz_bar": "Bar's width", "viz_color_1": "Colour, low end",
     "viz_color_2": "Colour, high end", "viz_opacity": "Opacity", "vinyl_size": "Record size",
@@ -919,13 +929,14 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain", "rain_opacity", "rain_s
 RANGES.update({_dest: (0.3, 3, 0.05) for _dest in ("rain_speed", "rain_length", "rain_size")})
 RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave",
                                                  "rain_on_mask")})
+RANGES.update({"title_for": (0, 600, 0.5)})
 RANGES.update({"wake": (0, 600, 0.1), "wake_start": (0, 600, 0.1), "wake_dark": (0, 1, 0.02),
                "wake_fade": (0.1, 30, 0.1), "wake_flare": (0, 3, 0.05)})
 RANGES.update({"wake_%d_at" % _n: (0, 600, 0.1) for _n in mvg_drum.WAKE_PARTS})
 
 # Times of the song: the page lets them go as far as the song that is open
 # does, the range said here is for when none is
-SONG_TIMES = {"wake", "wake_start"} | {"wake_%d_at" % _n for _n in mvg_drum.WAKE_PARTS}
+SONG_TIMES = {"title_for", "wake", "wake_start"} | {"wake_%d_at" % _n for _n in mvg_drum.WAKE_PARTS}
 RANGES.update({"echoes": (0, 3, 0.05), "echoes_sensitivity": (0, 1, 0.05), "echoes_copies": (1, 6, 1),
                "echoes_distance": (0.05, 4, 0.05), "echoes_life": (0.1, 5, 0.05), "echoes_grow": (-0.5, 2, 0.05),
                "echoes_angle": (-180, 180, 1)})
@@ -959,7 +970,7 @@ UNITS = {
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "glow_turn": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "bars_x": "px", "bars_y": "px", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
-    "wake": "s", "wake_start": "s", "wake_fade": "s", "wake_flare": "x", "wake_1_at": "s", "wake_2_at": "s",
+    "title_for": "s", "wake": "s", "wake_start": "s", "wake_fade": "s", "wake_flare": "x", "wake_1_at": "s", "wake_2_at": "s",
     "wake_3_at": "s", "wake_4_at": "s",
     "echoes": "x", "echoes_distance": "x", "echoes_life": "s", "echoes_angle": "\u00b0",
     "carvings": "x", "carvings_glow": "x", "carvings_travel": "s",
@@ -1000,6 +1011,18 @@ KNOWN = {
 }
 
 
+def shown_when(dest):
+    """When a setting is shown, None for always: its rule, and for what is
+    about the cover that there is one."""
+
+    rule = SHOWN.get(dest)
+
+    if dest not in WITH_COVER:
+        return rule
+
+    return [alt + [["full_picture", "off", None]] for alt in rule or [[]]]
+
+
 def make_schema():
     """mvg_drum.py's options as the page needs them: what kind of control,
     its choices, default, range, name, group and help."""
@@ -1014,9 +1037,11 @@ def make_schema():
         if a.dest in HIDDEN or not flags:
             continue
 
+        # (what it is unless said with the full picture, where that is
+        # another)
         item = {"dest": a.dest, "flag": flags[0], "help": " ".join((a.help or "").split()),
                 "label": LABELS.get(a.dest, a.dest.replace("_", " ").capitalize()),
-                "group": grouped.get(a.dest, "Advanced"), "perSong": a.dest in PER_SONG, "when": SHOWN.get(a.dest),
+                "group": grouped.get(a.dest, "Advanced"), "perSong": a.dest in PER_SONG, "when": shown_when(a.dest),
                 "part": PARTS.get(a.dest, ""), "unseen": a.dest in UNSEEN, "cut": a.dest in CUTS,
                 "unit": UNITS.get(a.dest, "")}
 
@@ -1057,6 +1082,9 @@ def make_schema():
                 item["options"] = SIZES
             elif a.dest == "cover_aspect":
                 item["shapes"] = SHAPES
+
+        if a.dest in mvg_drum.FULL_PICTURE:
+            item["fullDefault"] = mvg_drum.FULL_PICTURE[a.dest]
 
         out.append(item)
 
@@ -1104,7 +1132,7 @@ CHOICE_NAMES = {"echoes_follow": {"kick": "Kick", "snare": "Snare", "hat": "Hi-h
 
 # What the choice of leaving a choice open is called, where auto says too
 # little
-BLANK = {"carvings_color_2": "same", "wake_start": "after the title"}
+BLANK = {"title_for": "whole song", "carvings_color_2": "same", "wake_start": "after the title"}
 
 # The fog's width and height at its path's ends: times, the height as the
 # width unless said
@@ -1317,6 +1345,12 @@ def video_presets():
     return {name: clean_settings(settings, True) for name, settings in kept.items() if isinstance(settings, dict)}
 
 
+def default_of(item, settings):
+    """What a setting is unless said, as the settings around it are."""
+
+    return item["fullDefault"] if "fullDefault" in item and settings.get("full_picture") else item["default"]
+
+
 def clean_settings(settings, preset=False):
     """Only settings the schema knows, of the right kind and not at their
     default; for a preset also none that belong to one song."""
@@ -1440,7 +1474,7 @@ def clean_settings(settings, preset=False):
 
             value = [c for c in item["choices"] if isinstance(value, list) and c in value]
         elif item["kind"] == "choice":
-            value = str(value) if str(value) in item["choices"] else item["default"]
+            value = str(value) if str(value) in item["choices"] else default_of(item, settings)
         elif item["kind"] in ("number", "switch"):
 
             try:
@@ -1450,7 +1484,7 @@ def clean_settings(settings, preset=False):
         else:
             value = str(value).strip()
 
-        if value != item["default"] and value != "":
+        if value != default_of(item, settings) and value != "":
             out[dest] = value
 
     return out
