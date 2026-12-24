@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.7, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.8, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -356,6 +356,11 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's or video's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle or where the next say |
 | `--full-picture` | the picture fills the frame, with no cover beside the rest: sharp and as bright as it is (`--background-blur` and `--background-darken` are 0 unless said), without the record (unless `--panel` says something), and the title goes with the title card. What is around the cover (the glow, the ring) is left out. Made for instrumentals; lyrics, where there are any, stay where they are |
 | `--title-for SECONDS` | how long the title and the by-line stay after the title card, before they fade away: 0 not at all, the card fades out where it is (default: the whole song; 0 with `--full-picture`, where a title that stays is low at the left) |
+| `--camera-drift`, `--camera-drift-speed` | the background is filmed by a camera that wanders slowly over it: how far, 0 (stands still, the default) - 3 times, and how fast (0.1 - 5 times, default 1). What lives in the picture moves with it; the cover, the title and what falls before it do not. With `--full-picture` the whole picture moves. The picture's edges never show: the camera is a little closer to have room |
+| `--camera-zoom`, `--camera-zoom-to` | how close the camera is, 1 (all of the background, default) - 4 times, and where it has come to at the song's end, evenly from the first (default: it stays) |
+| `--camera-x`, `--camera-y` | what it closes in on, 0 - 1 across and down the frame (default 0.5 and 0.5, the middle) |
+| `--camera-push`, `--camera-push-at`, `--camera-push-length` | the camera closes in, faster and faster, towards a time where the song breaks loose and lets go there, on the kick close to it: how far, 0 (not, the default) - 3 times; where, one time or several like `36.4,1:24` (default: where `--wake` has all of the picture awake); and how long before it starts (0.5 - 120 s, default 8) |
+| `--camera-punch`, `--camera-shake`, `--camera-sensitivity` | the camera jumps a little closer on each kick (0 - 4 times, default 0), and shakes for a moment on it, more where a push lets go (0 - 4 times, default 0); which kicks count, 0 - 1 (default 0.4) |
 | `--cover-x`, `--cover-y`, `--cover-zoom` | which part of its picture or video the cover is cut from: 0 the left or top end, 0.5 the middle (default), 1 the right or bottom end, and how much it is enlarged first (1, the default: as much as the shape takes, to 8). A 16:9 video as a 1:1 cover of its right end: `--cover-aspect 1:1 --cover-x 1`. Ring colours, the record's label and the edge colours follow the part shown; the background is made from the whole picture |
 | `--cover-size` | the tallest the cover gets, as part of the frame's height (default 0.62) |
 | `--cover-width` | the widest it gets, as part of the frame's width (default 0.44), so a wide cover leaves room for the lyrics |

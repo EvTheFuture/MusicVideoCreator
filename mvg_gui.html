@@ -7402,6 +7402,21 @@ function changed(replayed) {
 let previewRun = 0;
 let shotUrl = "";
 
+// Whether something is being painted on the preview: the picture is then
+// shown as it lies in the frame, as the paint is meant, not as the camera
+// has it just there
+function painted() {
+
+    return !$("maskRow").hidden && $("maskOn").checked;
+}
+
+function cameraMoves() {
+
+    return ["camera_drift", "camera_push", "camera_punch", "camera_shake"].some(function (dest) {
+        return Number(valueOf(dest)) > 0;
+    }) || Number(valueOf("camera_zoom")) > 1 || Number(valueOf("camera_zoom_to")) > 1;
+}
+
 // How high the preview shown was drawn
 let shotHigh = 0;
 
@@ -7424,7 +7439,7 @@ async function preview() {
             method: "POST",
             headers: { "X-MVG-Key": KEY, "Content-Type": "application/json" },
             body: JSON.stringify(Object.assign(request(), {
-                time: S.time, height: high,
+                time: S.time, height: high, still: painted(),
             })),
         });
 
@@ -11103,7 +11118,13 @@ function maskDab(data, cx, cy, wide, value) {
         });
     }
 
-    $("maskOn").addEventListener("change", showMask);
+    $("maskOn").addEventListener("change", function () {
+        showMask();
+
+        if (cameraMoves()) {
+            schedulePreview();
+        }
+    });
     $("maskKind").addEventListener("change", showMask);
     $("maskBrush").addEventListener("change", showRing);
 
@@ -13393,6 +13414,8 @@ function control(item) {
         text.placeholder = S.song.artist;
     } else if (item.default) {
         text.placeholder = item.default;
+    } else if (item.blank) {
+        text.placeholder = item.blank;
     }
 
     // The video's typeface, also chosen by its look

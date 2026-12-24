@@ -118,7 +118,8 @@ VIDEOS = mvg_drum.VIDEO_TYPES
 # Options the page handles in its own places (the song, its files, the
 # render's range and name) or that make no sense in it
 HIDDEN = {"analyse", "beats_spread", "rain_wave_splashes", "snow_layer", "beats_leave_out", "beats_boxes", "layout", "live", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
-          "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag"}
+          "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag",
+          "no_camera"}
 
 # Settings that belong to one song and stay out of presets
 PER_SONG = {"title", "artist", "bpm", "lyrics_offset", "intro", "no_lyrics", "living_lights_mask", "living_lights_add",
@@ -350,6 +351,15 @@ LIVING = when([("living_lights", "on", None)])
 for _dest in ("living_lights_on", "living_lights_strength", "living_lights_glow", "living_lights_cool",
               "living_lights_warm", "living_lights_fade"):
     SHOWN[_dest] = LIVING
+
+# How the background is filmed
+SHOWN["camera_drift_speed"] = when([("camera_drift", "gt", 0)])
+SHOWN["camera_push_at"] = SHOWN["camera_push_length"] = when([("camera_push", "gt", 0)])
+SHOWN["camera_sensitivity"] = when([("camera_punch", "gt", 0)], [("camera_shake", "gt", 0)])
+SHOWN["camera_x"] = SHOWN["camera_y"] = when(
+    [("camera_zoom", "gt", 1)], [("camera_zoom_to", "gt", 1)], [("camera_push", "gt", 0)],
+    [("camera_punch", "gt", 0)])
+PER_SONG.add("camera_push_at")
 
 # What is about the cover has no effect without one (the full picture)
 for _dest in ("cover_aspect", "cover_size", "cover_width", "cover_shadow", "cover_shadow_size", "cover_shadow_y",
@@ -604,6 +614,10 @@ GROUP_SETS = [
                           ["background_saturation", "background_vibrance", "background_color"],
                           ["background_loop", "background_fade", "still_background"],
                           ["background_x", "background_y", "background_zoom"]]),
+    ("Camera", None, [["camera_drift", "camera_drift_speed"],
+                      ["camera_zoom", "camera_zoom_to", "camera_x", "camera_y"],
+                      ["camera_push", "camera_push_at", "camera_push_length"],
+                      ["camera_punch", "camera_shake", "camera_sensitivity"]]),
     ("Vignette", None, [["vignette", "vignette_size", "vignette_soft"],
                         ["vignette_round", "vignette_color", "vignette_layer"]]),
     ("Background effects", None, [
@@ -763,6 +777,10 @@ RANGES = {
 
 # Names shown where the option's own name says too little
 LABELS = {
+    "camera_drift": "Drift", "camera_drift_speed": "Drift speed", "camera_zoom": "Zoom",
+    "camera_zoom_to": "Zoom at the end", "camera_x": "Looks at, across", "camera_y": "Looks at, down",
+    "camera_push": "Push in before the drop", "camera_push_at": "Lets go at", "camera_push_length": "Push takes",
+    "camera_punch": "Punch on kicks", "camera_shake": "Shake on kicks", "camera_sensitivity": "Sensitivity",
     "full_picture": "Full picture, no cover", "title_for": "Title stays for", "cover_aspect": "Aspect ratio", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
     "panel": "Instead of lyrics", "vinyl_rpm": "Record speed", "vinyl_warp": "Record warp", "viz_style": "Bars", "viz_width": "Width", "viz_height": "Height", "bars_layer": "Under or over the cover", "bars_width": "Width", "bars_height": "Height", "bars_x": "Moved right", "bars_y": "Moved down",
     "viz_x": "Moved right", "viz_y": "Moved down", "viz_bar": "Bar's width", "viz_color_1": "Colour, low end",
@@ -929,6 +947,10 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain", "rain_opacity", "rain_s
 RANGES.update({_dest: (0.3, 3, 0.05) for _dest in ("rain_speed", "rain_length", "rain_size")})
 RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave",
                                                  "rain_on_mask")})
+RANGES.update({"camera_drift": (0, 3, 0.05), "camera_drift_speed": (0.1, 5, 0.1), "camera_zoom": (1, 4, 0.01),
+               "camera_zoom_to": (1, 4, 0.01), "camera_x": (0, 1, 0.01), "camera_y": (0, 1, 0.01),
+               "camera_push": (0, 3, 0.05), "camera_push_length": (0.5, 120, 0.5), "camera_punch": (0, 4, 0.05),
+               "camera_shake": (0, 4, 0.05), "camera_sensitivity": (0, 1, 0.05)})
 RANGES.update({"title_for": (0, 600, 0.5)})
 RANGES.update({"wake": (0, 600, 0.1), "wake_start": (0, 600, 0.1), "wake_dark": (0, 1, 0.02),
                "wake_fade": (0.1, 30, 0.1), "wake_flare": (0, 3, 0.05)})
@@ -970,6 +992,8 @@ UNITS = {
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "glow_turn": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "bars_x": "px", "bars_y": "px", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
+    "camera_drift": "x", "camera_drift_speed": "x", "camera_zoom": "x", "camera_zoom_to": "x", "camera_push": "x",
+    "camera_push_length": "s", "camera_punch": "x", "camera_shake": "x",
     "title_for": "s", "wake": "s", "wake_start": "s", "wake_fade": "s", "wake_flare": "x", "wake_1_at": "s", "wake_2_at": "s",
     "wake_3_at": "s", "wake_4_at": "s",
     "echoes": "x", "echoes_distance": "x", "echoes_life": "s", "echoes_angle": "\u00b0",
@@ -1076,7 +1100,8 @@ def make_schema():
             elif isinstance(default, list):
                 default = ",".join("%g" % v for v in default)
 
-            item.update(kind="text", default=default, colour=a.type is mvg_drum.colour)
+            item.update(kind="text", default=default, colour=a.type is mvg_drum.colour,
+                        blank=BLANK.get(a.dest, ""))
 
             if a.dest == "size":
                 item["options"] = SIZES
@@ -1132,7 +1157,7 @@ CHOICE_NAMES = {"echoes_follow": {"kick": "Kick", "snare": "Snare", "hat": "Hi-h
 
 # What the choice of leaving a choice open is called, where auto says too
 # little
-BLANK = {"title_for": "whole song", "carvings_color_2": "same", "wake_start": "after the title"}
+BLANK = {"camera_zoom_to": "same", "camera_push_at": "all awake at", "title_for": "whole song", "carvings_color_2": "same", "wake_start": "after the title"}
 
 # The fog's width and height at its path's ends: times, the height as the
 # width unless said
@@ -3828,7 +3853,8 @@ class Handler(BaseHTTPRequestHandler):
         places = tempfile.NamedTemporaryFile(prefix="lights-", suffix=".json", dir=maker.folder, delete=False)
         places.close()
         cmd, _ = self.library.command(song, body, ["--snapshot=%.3f" % at, "--size=%dx%d" % (width, height),
-                                                   "--layout=" + places.name], height / h)
+                                                   "--layout=" + places.name]
+                                      + (["--no-camera"] if body.get("still") else []), height / h)
         started = time.time()
         analysis_wait(song)
 

@@ -6229,7 +6229,7 @@ function glassBehind() {
     return [backShown, bg.style.opacity, bgIntro.style.display === "block" ? bgIntro.style.opacity : "",
             lights ? lights.drawn + " " + lights.el.style.opacity : ""].concat(artLayers.map(function (layer) {
                 return layer.where === "background" ? layer.drawn + " " + layer.el.style.opacity : "";
-            })).join("|");
+            }), filmedAs).join("|");
 }
 
 // A side's blurred picture of what is behind the wave, made anew
@@ -6245,6 +6245,12 @@ function glassMake(side) {
     ctx.fillRect(0, 0, side.wide, side.high);
     ctx.imageSmoothingQuality = "high";
     ctx.setTransform(side.wide / W, 0, 0, side.high / glassHigh, 0, -(H - glassHigh) * side.high / glassHigh);
+
+    // (as the camera has it)
+    if (filmedBy) {
+        ctx.transform.apply(ctx, filmedBy);
+    }
+
     ctx.globalAlpha = bg.style.opacity === "" ? 1 : Number(bg.style.opacity);
     ctx.drawImage(bg, 0, 0, W, H);
 
@@ -8915,25 +8921,34 @@ function wakeLook(where) {
     }
 }
 
-// When all of it is there: on the kick that is close to the time set, if
-// the song's beats are known
+// A time of the song as the kick that is close to it, if there is one and
+// the song's beats are known: what is to come with the music comes on it
+function onKick(sec) {
+
+    const beats = CFG.track ? CFG.track.beats : [];
+    let near = 0.3;
+    let at = sec;
+
+    for (let i = firstFrom(beats, sec - near); i < beats.length && beats[i].t < sec + 0.3; i++) {
+        const beat = beats[i];
+        const off = Math.abs(beat.t - sec);
+
+        if (beat.kind === "kick" && off < near && (beat.s === undefined || (beat.s >> 8) & 1)) {
+            near = off;
+            at = beat.t;
+        }
+    }
+
+    return at;
+}
+
+// When all of it is there
 let wokenAt = -1;
 
 function wakeEnd() {
 
     if (wokenAt < 0) {
-        wokenAt = WAKE.end;
-        const beats = CFG.track ? CFG.track.beats : [];
-        let near = 0.3;
-
-        for (const beat of beats) {
-            const off = Math.abs(beat.t - WAKE.end);
-
-            if (beat.kind === "kick" && off < near && (beat.s === undefined || (beat.s >> 8) & 1)) {
-                near = off;
-                wokenAt = beat.t;
-            }
-        }
+        wokenAt = onKick(WAKE.end);
     }
 
     return wokenAt;
@@ -9443,6 +9458,149 @@ function drawArt(sec) {
     }
 }
 
+// ---------------------------------------------------------------- camera
+
+// --camera-...: the background's picture filmed by a camera that moves: it
+// wanders slowly (drift), goes from one zoom to another over the part of
+// the song it is in, closes in towards a time where the song breaks loose
+// and lets go there (push), and jumps and shakes on the kicks. All that
+// belongs to the picture moves with it: the background, what lives in it,
+// the snow on its ground, the beat lights that go from place to place of
+// it, and the spores and the fog. It never shows past the picture's edges:
+// what it needs to move is had by being a little closer. From the song's
+// time alone, as all else
+const CAMERA = CFG.camera;
+const filmed = [];
+let filmedAs = "";
+
+// The parts of the song the zoom goes over: all of it as one, unless the
+// video has scenes
+const PARTS = CFG.parts && CFG.parts.length ? CFG.parts : [[0, CFG.total]];
+
+// Slow, smooth, never the same: waves of lengths that do not fit together,
+// within -1 and 1
+function wander(t, seed) {
+
+    return 0.5 * Math.sin(t * 0.9 + seed * 2.1) + 0.3 * Math.sin(t * 1.63 + seed * 4.7)
+        + 0.2 * Math.sin(t * 2.71 + seed * 7.9);
+}
+
+let pushTimes = null;
+
+function cameraAt(sec) {
+
+    // The zoom over the part the song is in
+    let part = PARTS[0];
+
+    for (const one of PARTS) {
+
+        if (sec >= one[0]) {
+            part = one;
+        }
+    }
+
+    const gone = Math.max(0, Math.min(1, (sec - part[0]) / Math.max(0.1, part[1] - part[0])));
+    let zoom = CAMERA.zoom * Math.pow(CAMERA.zoomTo / CAMERA.zoom, gone);
+    const slow = sec * 0.16 * CAMERA.driftSpeed;
+    zoom *= 1 + CAMERA.drift * (0.07 + 0.03 * wander(slow * 0.8, 5));
+    let x = CAMERA.drift * 0.045 * wander(slow, 1);
+    let y = CAMERA.drift * 0.045 * wander(slow, 2);
+    let turn = CAMERA.drift * 0.005 * wander(slow * 0.9, 3);
+    let hit = 0;
+
+    // Closing in, faster and faster, and let go within a quarter second
+    if (CAMERA.push > 0) {
+        pushTimes = pushTimes || CAMERA.pushAt.map(onKick);
+
+        for (const at of pushTimes) {
+            const u = 1 - (at - sec) / CAMERA.pushLength;
+
+            if (sec < at && u > 0) {
+                zoom *= 1 + 0.4 * CAMERA.push * Math.pow(u, 2.4);
+            } else if (sec >= at && sec < at + 1.5) {
+                const back = Math.max(0, 1 - (sec - at) / 0.25);
+                zoom *= 1 + 0.4 * CAMERA.push * back * back * back;
+                hit = Math.max(hit, CAMERA.push * Math.exp(-(sec - at) / 0.3));
+            }
+        }
+    }
+
+    // On the kicks
+    const sense = Math.round(CAMERA.sense * 20);
+
+    if (CAMERA.punch > 0) {
+        zoom *= 1 + 0.045 * CAMERA.punch * beatLevel(sec, "kick", sense, 0.11);
+    }
+
+    if (CAMERA.shake > 0) {
+        const much = CAMERA.shake * Math.max(beatLevel(sec, "kick", sense, 0.13), 1.6 * hit);
+        x += 0.012 * much * wander(sec * 41, 11);
+        y += 0.012 * much * wander(sec * 41, 12);
+        turn += 0.007 * much * wander(sec * 33, 13);
+    }
+
+    // Made larger about the place looked at, then moved, as far as there is
+    // something to show
+    zoom = Math.max(1, zoom);
+    const fx = CAMERA.x * W;
+    const fy = CAMERA.y * H;
+    const px = Math.min(fx * (zoom - 1), Math.max(-(W - fx) * (zoom - 1), x * W)) - fx * (zoom - 1);
+    const py = Math.min(fy * (zoom - 1), Math.max(-(H - fy) * (zoom - 1), y * H)) - fy * (zoom - 1);
+
+    // Then turned about the frame's middle, and made as much larger as it
+    // takes for the corners to stay covered
+    const mx = W / 2;
+    const my = H / 2;
+    const more = Math.cos(turn) + Math.abs(Math.sin(turn)) * Math.max(W / H, H / W);
+    const c = Math.cos(turn) * more;
+    const n = Math.sin(turn) * more;
+
+    return [c * zoom, n * zoom, -n * zoom, c * zoom, mx + c * (px - mx) - n * (py - my),
+            my + n * (px - mx) + c * (py - my)];
+}
+
+function moveCamera(sec) {
+
+    if (!filmed.length) {
+        filmed.push(bg, bgIntro, document.getElementById("living"));
+
+        for (const layer of artLayers) {
+
+            if (layer.where === "background") {
+                filmed.push(layer.el);
+            }
+        }
+
+        if (snowGroundEl) {
+            filmed.push(snowGroundEl);
+        }
+
+        if (boxed) {
+            filmed.push(document.getElementById("lightsBox"));
+        }
+
+        // (not with the ring on the same canvas, which is the cover's)
+        if ((FOG || SPORES) && !hasRing) {
+            filmed.push(fx);
+        }
+    }
+
+    const m = cameraAt(sec);
+    filmedAs = "matrix(" + m.slice(0, 4).map(function (v) {
+        return v.toFixed(6);
+    }).join(",") + "," + m[4].toFixed(3) + "," + m[5].toFixed(3) + ")";
+    filmedBy = m;
+
+    for (const el of filmed) {
+
+        // (about the frame's corner, wherever the thing itself is)
+        el.style.transformOrigin = -(parseFloat(el.style.left) || 0) + "px " + -(parseFloat(el.style.top) || 0) + "px";
+        el.style.transform = filmedAs;
+    }
+}
+
+let filmedBy = null;
+
 // ---------------------------------------------------------------- time
 
 // --time: the song's time as text, any of three stamps: elapsed "1:23",
@@ -9648,6 +9806,10 @@ window.frame = async function (ms) {
 
     if (RAIN || LIGHTNING || SNOW) {
         drawWeather(ms / 1000);
+    }
+
+    if (CAMERA) {
+        moveCamera(ms / 1000);
     }
 
     // Intro card, then the layout fading in under it

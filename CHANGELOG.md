@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.8 (2026-12-24)
+
+- The camera: the background is filmed by one that moves. It wanders slowly (`--camera-drift`), goes
+  from one zoom to another over the song (`--camera-zoom`, `--camera-zoom-to`), closes in towards the
+  drop and lets go on its kick (`--camera-push`), and jumps and shakes on the kicks (`--camera-punch`,
+  `--camera-shake`). What lives in the picture moves with it, and its edges never show. In the GUI
+  under Camera; while a mask is painted the preview stands still.
+- A still background that is closed in on is made larger where its picture has more in it.
+
 ## 1.0.7 (2026-12-24)
 
 - The full picture (`--full-picture`): the picture fills the frame, sharp and as bright as it is, with

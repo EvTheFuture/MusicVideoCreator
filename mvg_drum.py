@@ -865,6 +865,69 @@ def cover_layout(opts):
     opts.cover_whole = w * opts.cover_w / cw
 
 
+def camera_cfg(opts):
+    """How the background is filmed as the frame page takes it, None for
+    a picture that stands still (--camera-...)."""
+
+    zoom = max(1.0, min(4.0, opts.camera_zoom))
+    zoom_to = zoom if opts.camera_zoom_to is None else max(1.0, min(4.0, opts.camera_zoom_to))
+    drift = max(0.0, min(3.0, opts.camera_drift))
+    push = max(0.0, min(3.0, opts.camera_push))
+    punch = max(0.0, min(4.0, opts.camera_punch))
+    shake = max(0.0, min(4.0, opts.camera_shake))
+
+    if opts.no_camera or (max(zoom, zoom_to) <= 1 and max(drift, push, punch, shake) <= 0):
+        return None
+
+    # Where it lets go: as said, else where the picture is all awake
+    at = opts.camera_push_at or ([opts.wake] if opts.wake > 0 else [])
+
+    return {"zoom": zoom, "zoomTo": zoom_to, "drift": drift,
+            "driftSpeed": max(0.1, min(5.0, opts.camera_drift_speed)), "x": max(0.0, min(1.0, opts.camera_x)),
+            "y": max(0.0, min(1.0, opts.camera_y)), "push": push if at else 0.0, "pushAt": at,
+            "pushLength": max(0.5, min(120.0, opts.camera_push_length)), "punch": punch, "shake": shake,
+            "sense": max(0.0, min(1.0, opts.camera_sensitivity))}
+
+
+def camera_grow(opts):
+    """How much larger than the frame a still background is made, for the
+    camera to have something to show as it closes in: 1 without it, for a
+    blurred picture and for one with no more in it than the frame."""
+
+    camera = camera_cfg(opts)
+
+    if not camera or opts.background_blur > 6:
+        return 1.0
+
+    most = max(camera["zoom"], camera["zoomTo"]) * (1 + 0.1 * camera["drift"]) * (1 + 0.2 * camera["push"])
+    w, h = media_info(opts.background)[:2] if opts.background else opts.cover_source
+    shown = min(w, h * opts.width / opts.height) / max(1.0, min(8.0, opts.background_zoom))
+
+    return max(1.0, min(2.0, most, shown / opts.width))
+
+
+def times_list(text):
+    """argparse type of a list of times, seconds or minutes:seconds, comma
+    separated."""
+
+    out = []
+
+    for part in text.replace(";", ",").split(","):
+        part = part.strip()
+
+        if not part:
+            continue
+
+        m = re.fullmatch(r"(?:(\d+):)?(\d+(?:\.\d+)?)", part)
+
+        if not m:
+            raise argparse.ArgumentTypeError("no time: %r (seconds, or minutes:seconds)" % part)
+
+        out.append(int(m.group(1) or 0) * 60 + float(m.group(2)))
+
+    return sorted(out)
+
+
 def full_picture(opts):
     """Without a cover (--full-picture): what is drawn around it, on it or
     by it is left out, and what would live in both pictures lives in the
@@ -1061,14 +1124,15 @@ def backdrop_grain(opts, moving, blur=None):
     return "noise=alls=%d:allf=%s" % (opts.grain, "t+u" if moving else "u")
 
 
-def backdrop_cut(opts, between=""):
+def backdrop_cut(opts, between="", grow=1.0):
     """The part of its picture (the cover, or --background) the background
     is made from, as an ffmpeg filter: the picture scaled to fill the frame
     (--background-zoom times larger than that), then a frame sized piece cut
     out of it, the middle one or where --background-x and --background-y
-    put it. between: a filter to run after the scaling."""
+    put it. between: a filter to run after the scaling. grow: how many
+    times as large as the frame the piece is."""
 
-    w, h = opts.width, opts.height
+    w, h = (round(side * grow / 2) * 2 for side in (opts.width, opts.height))
     zoom = max(1.0, min(8.0, opts.background_zoom))
     x = max(0.0, min(1.0, opts.background_x))
     y = max(0.0, min(1.0, opts.background_y))
@@ -1100,6 +1164,7 @@ def prepare(opts, work):
     if not video or opts.still_background is not None:
         bg = os.path.join(work, "bg.jpg")
         seek = []
+        grow = camera_grow(opts)
 
         # The frame at that time into the video, its last when past the end
         if video and opts.still_background > 0:
@@ -1110,7 +1175,7 @@ def prepare(opts, work):
                 seek = []
 
         subprocess.run(["ffmpeg", "-v", "error", "-y"] + seek + ["-i", source, "-vf",
-                        chain(backdrop_cut(opts), backdrop(opts), backdrop_grain(opts, False)),
+                        chain(backdrop_cut(opts, grow=grow), backdrop(opts), backdrop_grain(opts, False)),
                         "-frames:v", "1", "-q:v", "1", bg], check=True)
 
         if not os.path.exists(bg):
@@ -1120,7 +1185,7 @@ def prepare(opts, work):
         if opts.intro_colours:
             under = os.path.join(work, "bg_intro.jpg")
             subprocess.run(["ffmpeg", "-v", "error", "-y"] + seek + ["-i", source, "-vf",
-                            chain(backdrop_cut(opts), backdrop(opts, opts.intro_colours),
+                            chain(backdrop_cut(opts, grow=grow), backdrop(opts, opts.intro_colours),
                                   backdrop_grain(opts, False, opts.intro_colours[0])),
                             "-frames:v", "1", "-q:v", "1", under], check=True)
 
@@ -2291,18 +2356,27 @@ def wake_cfg(opts):
 WAKE_PARTS = (1, 2, 3, 4)
 
 
+def camera_beats(opts):
+    """Whether the camera goes by the kicks, which it lets go of a push on
+    as well."""
+
+    camera = camera_cfg(opts)
+
+    return bool(camera and (camera["punch"] or camera["shake"] or camera["push"]))
+
+
 def art_heard(opts):
     """Whether something painted in the picture goes by how the song
     sounds, which then takes its samples."""
 
-    return bool(carvings_cfg(opts) or echoes_cfg(opts) or wake_cfg(opts))
+    return bool(carvings_cfg(opts) or echoes_cfg(opts) or wake_cfg(opts) or camera_beats(opts))
 
 
 def art_beats(opts):
     """Whether something painted in the picture follows a drum, whose beats
     are then found in the music."""
 
-    return bool(echoes_cfg(opts) or wake_cfg(opts)) \
+    return bool(echoes_cfg(opts) or wake_cfg(opts) or camera_beats(opts)) \
         or (bool(carvings_cfg(opts)) and opts.carvings_follow in ("kick", "snare", "hat"))
 
 
@@ -4484,6 +4558,44 @@ def build_parser():
                         "painted here counts also where that keeps the picture's own lights out. The GUI "
                         "paints it on the preview and keeps it as COLSxROWS:BASE64, a byte for each place, "
                         "row by row, which is taken here as well")
+    p.add_argument("--camera-drift", type=float, default=0.0, metavar="TIMES",
+                   help="the background is filmed by a camera that wanders slowly over it: how far, 0 (stands "
+                        "still, the default) - 3 times. What lives in the picture moves with it; the cover, the "
+                        "title and what falls before it do not. With --full-picture the whole picture moves")
+    p.add_argument("--camera-drift-speed", type=float, default=1.0, metavar="TIMES",
+                   help="with --camera-drift: how fast it wanders, 0.1 - 5 times (default 1)")
+    p.add_argument("--camera-zoom", type=float, default=1.0, metavar="TIMES",
+                   help="how close the camera is, 1 (all of the background, default) - 4 times; with "
+                        "--camera-zoom-to where it starts from")
+    p.add_argument("--camera-zoom-to", type=float, default=None, metavar="TIMES",
+                   help="the camera goes evenly from --camera-zoom to this over the song, 1 - 4 (default: it "
+                        "stays where it is)")
+    p.add_argument("--camera-x", type=float, default=0.5, metavar="PART",
+                   help="what the camera closes in on, across the frame: 0 its left edge, 0.5 the middle "
+                        "(default), 1 its right edge")
+    p.add_argument("--camera-y", type=float, default=0.5, metavar="PART",
+                   help="the same up and down: 0 the top, 0.5 the middle (default), 1 the bottom")
+    p.add_argument("--camera-push", type=float, default=0.0, metavar="TIMES",
+                   help="the camera closes in, faster and faster, towards a time where the song breaks loose "
+                        "and lets go there (on the kick close to it): how far, 0 (not, the default) - 3 times")
+    p.add_argument("--camera-push-at", type=times_list, default=None, metavar="TIMES",
+                   help="with --camera-push: where it lets go, one time or several, comma separated, seconds or "
+                        "minutes:seconds (default: where --wake has all of the picture awake)")
+    p.add_argument("--camera-push-length", type=float, default=8.0, metavar="SECONDS",
+                   help="with --camera-push: how long before that it starts closing in, 0.5 - 120 (default 8)")
+    p.add_argument("--camera-punch", type=float, default=0.0, metavar="TIMES",
+                   help="the camera jumps a little closer on each kick and sinks back: how far, 0 (not, the "
+                        "default) - 4 times")
+    p.add_argument("--camera-shake", type=float, default=0.0, metavar="TIMES",
+                   help="the camera shakes for a moment on each kick, and more where a push lets go: how much, 0 "
+                        "(not, the default) - 4 times")
+    p.add_argument("--camera-sensitivity", type=float, default=0.4, metavar="PART",
+                   help="with --camera-punch and --camera-shake: which kicks count, 0 - 1 (default 0.4): lower "
+                        "only the clear ones, higher fainter ones too")
+
+    # For the GUI while something is painted on the preview: the picture as
+    # it lies in the frame
+    p.add_argument("--no-camera", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--carvings", type=float, default=0.0, metavar="TIMES",
                    help="the lines cut in a thing in the picture glow like embers, and the glow runs along the "
                         "thing with the sound, as if the sound went through it: how strongly, 0 (off, the "
@@ -5413,7 +5525,7 @@ def main(argv=None):
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
         "full": opts.full_picture, "titleFor": None if opts.title_for is None else max(0.0, opts.title_for),
-        "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
+        "camera": camera_cfg(opts), "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
         "wake": wake_cfg(opts),
         "litMask": light_mask(opts), "litAdd": light_added(opts),
         "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
