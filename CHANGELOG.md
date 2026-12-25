@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.21 (2026-12-26)
+
+- GUI: the playhead is where it was left, for each song, after the program is started again, the
+  page is loaded again or another song was opened in between. Kept by the browser.
+- GUI: another song opened while one plays no longer shows as playing.
+
 ## 1.0.20 (2026-12-26)
 
 - GUI: the painted masks go along when the part of the background shown is moved or zoomed, so they

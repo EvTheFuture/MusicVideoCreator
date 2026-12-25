@@ -7230,6 +7230,45 @@ async function loadState() {
     showPresets();
 }
 
+// Where the playhead is in each song, kept by this browser: a song opened
+// again is where it was left, also after the program was started anew.
+// Written about once a second while it moves, and as the page is left
+const PLACES = { moved: {}, timer: 0 };
+
+function placesKept() {
+
+    try {
+        return JSON.parse(localStorage.getItem("mvg.places") || "{}") || {};
+    } catch (err) {
+        return {};
+    }
+}
+
+function placeKeep() {
+
+    clearTimeout(PLACES.timer);
+    PLACES.timer = 0;
+
+    try {
+        localStorage.setItem("mvg.places", JSON.stringify(Object.assign(placesKept(), PLACES.moved)));
+        PLACES.moved = {};
+    } catch (err) {
+        // (a browser that keeps nothing: songs open at their start)
+    }
+}
+
+function placeMoved() {
+
+    if (!S.song) {
+        return;
+    }
+
+    PLACES.moved[S.song.id] = Number(S.time.toFixed(2));
+    PLACES.timer = PLACES.timer || setTimeout(placeKeep, 1000);
+}
+
+window.addEventListener("pagehide", placeKeep);
+
 async function openSong(id) {
 
     // (a thing's panel is of the song it was opened in)
@@ -7238,7 +7277,14 @@ async function openSong(id) {
     try {
         const song = await call("/api/song?id=" + encodeURIComponent(id));
         const first = !S.song || S.song.id !== id;
+        const place = Object.assign(placesKept(), PLACES.moved)[id];
+
+        // (said here, as the player does not tell of its pause when it gets
+        // another song right after: the playhead would go on with it)
         $("player").pause();
+        check.stopAt = null;
+        S.playing = false;
+        $("play").textContent = "Play";
         S.song = song;
 
         // Another song has no part marked to play over and over
@@ -7305,9 +7351,12 @@ async function openSong(id) {
         }
         readLyrics();
 
-        // The song's very start is black (the fade in): open on the first
-        // sung line instead, where there is something to judge
-        if (first && S.lines.length) {
+        // Where it was left. One not opened before: its very start is black
+        // (the fade in), so on the first sung line instead, where there is
+        // something to judge
+        if (first && place > 0 && place < song.length) {
+            S.time = place;
+        } else if (first && S.lines.length) {
             S.time = Math.min(song.length, S.lines[0].t + 0.5);
         }
 
@@ -13746,6 +13795,7 @@ function showTime() {
     $("clock").textContent = "";
     $("clock").append(clock(S.time, 1), h("small", { text: " / " + clock(total, 0) }));
     $("playhead").style.left = (total ? S.time / total * 100 : 0) + "%";
+    placeMoved();
     let now = null;
 
     for (const line of S.lines) {
