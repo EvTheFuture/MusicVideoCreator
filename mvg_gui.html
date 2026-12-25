@@ -660,6 +660,45 @@ h1, h2, h3 {
     pointer-events: none;
 }
 
+/* The line that a press of the button paints while Shift is held: the
+   brush's width, and its middle, dashed where it erases */
+#maskLine {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 9;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+#maskLine[hidden] {
+    display: none;
+}
+
+#maskLine line {
+    stroke: #fff;
+    stroke-linecap: round;
+}
+
+#maskLine .wide {
+    stroke-opacity: 0.22;
+}
+
+#maskLine .edge {
+    stroke: #000;
+    stroke-opacity: 0.6;
+    stroke-width: 3px;
+}
+
+#maskLine .thin {
+    stroke-width: 1px;
+}
+
+#maskLine.erases .thin {
+    stroke-dasharray: 6 5;
+}
+
 #maskZoomIs {
     min-width: 5.2em;
 }
@@ -3436,6 +3475,7 @@ dialog p {
                     <span id="pullTip" hidden></span>
                 </div>
                 <canvas id="maskPaint" hidden></canvas>
+                <svg id="maskLine" hidden aria-hidden="true"><line class="wide"/><line class="edge"/><line class="thin"/></svg>
                 <div id="maskRing" hidden></div>
                 <pre id="shotError" hidden></pre>
                 <iframe id="checkView" title="The lyric drum alone, live with the song" hidden></iframe>
@@ -3535,7 +3575,7 @@ dialog p {
                         <option value="75">75 %</option>
                         <option value="100" selected>100 %</option>
                     </select></label>
-                    <label title="The brush takes paint away instead of putting it on. Holding Shift while painting does the same for one stroke"><input type="checkbox" id="maskErase"> Erase</label>
+                    <label title="The brush takes paint away instead of putting it on. X switches it; Ctrl held as a stroke is begun turns it round for that stroke. With Shift held a click paints (or erases) a straight line from where the brush was last, shown before the click; with Ctrl too the line goes in steps of 15 degrees"><input type="checkbox" id="maskErase"> Erase</label>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="maskZoomOut" aria-label="Zoom out" title="Further off. The scroll wheel over the picture does it about the pointer">-</button>
                     <button class="btn" type="button" id="maskZoomIs" title="How close the picture is looked at. Click: all of it again. The scroll wheel over the picture zooms about the pointer; dragging with the middle or the right button, or with Alt held, moves the picture">100 %</button>
@@ -10594,8 +10634,9 @@ $("boxesRemove").addEventListener("click", function () {
 // place has none to a full light's worth). cols, rows: the grid, the same
 // for both; out: a byte per place, 1 kept out; add: a byte per place, 0 -
 // 255; of: the two settings' texts the grids were read from; held: the
-// stroke under way
-const MASK = { cols: 0, rows: 0, of: null, held: null };
+// stroke under way; last: where the brush was last, in which song and grid,
+// for a line from there
+const MASK = { cols: 0, rows: 0, of: null, held: null, last: null };
 const MASK_COLS = 192;
 
 // The brush's sizes are said in places of a grid half as fine, as it was
@@ -11018,6 +11059,9 @@ function maskKeep(kind) {
     }).join("\n");
     const values = {};
     values[MASK_DESTS[kind]] = text;
+
+    // Each stroke is a step back of its own, however soon after another
+    U.at = 0;
     pickSet(values);
 }
 
@@ -11081,6 +11125,68 @@ function zoomBy(times, px, py) {
     zoomTo(by, x - (x - ZOOM.x) * by / ZOOM.by, y - (y - ZOOM.y) * by / ZOOM.by);
 }
 
+// Shift and Ctrl as they are held, for what the next press would paint
+const MASK_KEYS = { shift: false, ctrl: false };
+
+// Where a line to a place of the grid starts and ends: from where the brush
+// was last on this song's masks (null: nowhere yet), with Ctrl in steps of
+// 15 degrees
+function maskLine(at, steps) {
+
+    const last = MASK.last;
+
+    if (!last || last.song !== S.song.id || last.cols !== MASK.cols) {
+        return null;
+    }
+
+    const from = last.at;
+
+    if (!steps) {
+        return [from, at];
+    }
+
+    const step = Math.PI / 12;
+    const turn = Math.round(Math.atan2(at[1] - from[1], at[0] - from[0]) / step) * step;
+    const far = (at[0] - from[0]) * Math.cos(turn) + (at[1] - from[1]) * Math.sin(turn);
+
+    return [from, [from[0] + far * Math.cos(turn), from[1] + far * Math.sin(turn)]];
+}
+
+// Dabs along a line of the grid, close enough to run together
+function maskStroke(data, from, to, wide, value) {
+
+    const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (wide / 2)));
+
+    for (let i = 0; i <= steps; i++) {
+        maskDab(data, from[0] + (to[0] - from[0]) * i / steps, from[1] + (to[1] - from[1]) * i / steps, wide, value);
+    }
+}
+
+// The line that would be painted, while Shift is held
+function showLine(seen) {
+
+    const svg = $("maskLine");
+    const one = $("monitor").clientWidth / MASK.cols * ZOOM.by;
+    const line = seen && MASK_KEYS.shift && !MASK.held
+        ? maskLine([(ZOOM.at[0] - ZOOM.x) / one, (ZOOM.at[1] - ZOOM.y) / one], MASK_KEYS.ctrl) : null;
+    svg.toggleAttribute("hidden", !line);
+
+    if (!line) {
+        return;
+    }
+
+    svg.classList.toggle("erases", $("maskErase").checked);
+
+    for (const el of svg.querySelectorAll("line")) {
+        el.setAttribute("x1", (line[0][0] * one + ZOOM.x).toFixed(1));
+        el.setAttribute("y1", (line[0][1] * one + ZOOM.y).toFixed(1));
+        el.setAttribute("x2", (line[1][0] * one + ZOOM.x).toFixed(1));
+        el.setAttribute("y2", (line[1][1] * one + ZOOM.y).toFixed(1));
+    }
+
+    svg.querySelector(".wide").style.strokeWidth = (2 * maskWide() * one).toFixed(1) + "px";
+}
+
 // The brush's ring round the pointer, as large as what a dab covers
 function showRing() {
 
@@ -11094,6 +11200,8 @@ function showRing() {
         ring.style.transform = "translate(" + (ZOOM.at[0] - r).toFixed(1) + "px, " + (ZOOM.at[1] - r).toFixed(1)
             + "px)";
     }
+
+    showLine(seen);
 }
 
 // How far from its middle the brush reaches, in places of the grid
@@ -11159,15 +11267,24 @@ function maskDab(data, cx, cy, wide, value) {
             // (a pointer that cannot be held is followed on the window)
         }
 
-        // Shift turns the brush round for the stroke. Added light is
-        // painted as much as chosen: a place gets that much, whatever it
-        // had, so a stroke with less takes a place down as well
-        const at = placeOf(ev);
+        // With Shift a line from where the brush was last, else Ctrl turns
+        // the brush round for the stroke. Added light is painted as much
+        // as chosen: a place gets that much, whatever it had, so a stroke
+        // with less takes a place down as well
+        const there = placeOf(ev);
+        const line = (ev.shiftKey && maskLine(there, ev.ctrlKey)) || [there, there];
+        const at = line[1];
+        const other = ev.ctrlKey && !ev.shiftKey;
         const kind = maskKind();
         const paint = kind === "add" ? Math.max(1, Math.min(255, Math.round(Number($("maskLevel").value) * 2.55))) : 1;
-        MASK.held = { at: at, kind: kind, value: $("maskErase").checked !== ev.shiftKey ? 0 : paint,
-                      wide: maskWide() };
-        maskDab(MASK[kind], at[0], at[1], MASK.held.wide, MASK.held.value);
+
+        // (off: a line in steps need not end at the pointer. The stroke
+        // goes on from its end, not with a jump to the pointer)
+        MASK.held = { at: at, kind: kind, value: $("maskErase").checked !== other ? 0 : paint,
+                      wide: maskWide(), off: [at[0] - there[0], at[1] - there[1]] };
+        maskStroke(MASK[kind], line[0], at, MASK.held.wide, MASK.held.value);
+        MASK.last = { at: at, song: S.song.id, cols: MASK.cols };
+        showRing();
         maskDraw();
     });
 
@@ -11228,6 +11345,8 @@ function maskDab(data, cx, cy, wide, value) {
         }
 
         if (ev.target === canvas) {
+            MASK_KEYS.shift = ev.shiftKey;
+            MASK_KEYS.ctrl = ev.ctrlKey;
             ZOOM.at = over(ev);
             showRing();
         }
@@ -11238,15 +11357,11 @@ function maskDab(data, cx, cy, wide, value) {
             return;
         }
 
-        const at = placeOf(ev);
-        const steps = Math.max(1, Math.ceil(Math.hypot(at[0] - held.at[0], at[1] - held.at[1]) / (held.wide / 2)));
-
-        for (let i = 1; i <= steps; i++) {
-            maskDab(MASK[held.kind], held.at[0] + (at[0] - held.at[0]) * i / steps,
-                    held.at[1] + (at[1] - held.at[1]) * i / steps, held.wide, held.value);
-        }
-
+        const there = placeOf(ev);
+        const at = [there[0] + held.off[0], there[1] + held.off[1]];
+        maskStroke(MASK[held.kind], held.at, at, held.wide, held.value);
         held.at = at;
+        MASK.last.at = at;
         maskDraw();
     });
 
@@ -11270,8 +11385,43 @@ function maskDab(data, cx, cy, wide, value) {
             const kind = MASK.held.kind;
             MASK.held = null;
             maskKeep(kind);
+            showRing();
         });
     }
+
+    // The line comes and goes with Shift, also with the pointer at rest
+    for (const what of ["keydown", "keyup"]) {
+        window.addEventListener(what, function (ev) {
+
+            if (MASK_KEYS.shift !== ev.shiftKey || MASK_KEYS.ctrl !== ev.ctrlKey) {
+                MASK_KEYS.shift = ev.shiftKey;
+                MASK_KEYS.ctrl = ev.ctrlKey;
+                showRing();
+            }
+        });
+    }
+
+    window.addEventListener("blur", function () {
+        MASK_KEYS.shift = false;
+        MASK_KEYS.ctrl = false;
+        showRing();
+    });
+
+    // X: from painting to erasing and back
+    document.addEventListener("keydown", function (ev) {
+
+        const to = ev.target;
+        const typing = to.isContentEditable || ["TEXTAREA", "SELECT"].includes(to.tagName)
+            || (to.tagName === "INPUT" && !["checkbox", "range"].includes(to.type));
+
+        if ((ev.key === "x" || ev.key === "X") && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.repeat && !typing
+            && painted() && !MASK.held && !document.querySelector("dialog[open]")) {
+            ev.preventDefault();
+            $("maskErase").checked = !$("maskErase").checked;
+            showRing();
+        }
+    });
+    $("maskErase").addEventListener("change", showRing);
 
     $("maskOn").addEventListener("change", function () {
         showMask();

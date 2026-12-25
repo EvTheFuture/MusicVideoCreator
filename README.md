@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.13, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.14, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -258,6 +258,10 @@ always the current one.
   favourite: favourites come first in the list, under their own heading, and first among the names
   the typeface fields suggest; "Favourites" shows only them. They are kept in
   `~/.config/mvg/fonts.json`.
+- **Paint the masks** (under the preview, for the effects that go by a painted place): the brush
+  paints, or erases with Erase or X. Ctrl held as a stroke is begun turns it round for that stroke.
+  Shift shows a line from where the brush was last, and a click paints or erases it, with Ctrl too in
+  steps of 15 degrees. The scroll wheel zooms, dragging with the right button moves the picture
 - **Undo** and **Redo** above the settings (Ctrl+Z, Ctrl+Shift+Z) take back and bring again one
   change at a time, of a setting, the cover or the preset.
 

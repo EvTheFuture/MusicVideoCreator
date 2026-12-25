@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.14 (2026-12-25)
+
+- GUI, painting masks: with Shift held a line is shown from where the brush was last to the pointer,
+  and a click paints it, or erases along it. With Ctrl too the line goes in steps of 15 degrees.
+- X switches between painting and erasing. Ctrl held as a stroke is begun turns the brush round for
+  that stroke, which Shift did before.
+- Each stroke is a step of its own for Undo, also when they come quickly after one another.
+
 ## 1.0.13 (2026-12-25)
 
 - GUI: the camera stands still while a mask is painted with Video live on too, as it did in the
