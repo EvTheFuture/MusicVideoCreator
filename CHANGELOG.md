@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.17 (2026-12-25)
+
+- GUI: lines and strokes painted on a mask have straight edges. They were round dabs in a row, which
+  left them wavy.
+
 ## 1.0.16 (2026-12-25)
 
 - GUI: Video live takes new paint for the living sound waves, the carvings, the ghosts, the layers

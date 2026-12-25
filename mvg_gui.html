@@ -11190,13 +11190,31 @@ function maskLine(at, steps) {
     return [from, [from[0] + far * Math.cos(turn), from[1] + far * Math.sin(turn)]];
 }
 
-// Dabs along a line of the grid, close enough to run together
+// Paint, or its absence, on the places of a grid within the brush along a
+// line, or about one place where both ends are the same: all that is as
+// near to the line as the brush reaches, so its edges are straight (round
+// dabs in a row would leave them wavy)
 function maskStroke(data, from, to, wide, value) {
 
-    const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (wide / 2)));
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    const long = dx * dx + dy * dy;
+    const top = Math.max(0, Math.floor(Math.min(from[1], to[1]) - wide));
+    const bottom = Math.min(MASK.rows - 1, Math.ceil(Math.max(from[1], to[1]) + wide));
+    const left = Math.max(0, Math.floor(Math.min(from[0], to[0]) - wide));
+    const right = Math.min(MASK.cols - 1, Math.ceil(Math.max(from[0], to[0]) + wide));
 
-    for (let i = 0; i <= steps; i++) {
-        maskDab(data, from[0] + (to[0] - from[0]) * i / steps, from[1] + (to[1] - from[1]) * i / steps, wide, value);
+    for (let y = top; y <= bottom; y++) {
+
+        for (let x = left; x <= right; x++) {
+            const px = x + 0.5 - from[0];
+            const py = y + 0.5 - from[1];
+            const along = long > 0 ? Math.max(0, Math.min(1, (px * dx + py * dy) / long)) : 0;
+
+            if (Math.hypot(px - along * dx, py - along * dy) <= wide) {
+                data[y * MASK.cols + x] = value;
+            }
+        }
     }
 }
 
@@ -11246,21 +11264,6 @@ function showRing() {
 function maskWide() {
 
     return (Number($("maskBrush").value) || 3.5) * MASK.cols / MASK_BRUSH_COLS;
-}
-
-// Paint, or its absence, on the places of a grid within the brush around
-// one of them
-function maskDab(data, cx, cy, wide, value) {
-
-    for (let y = Math.max(0, Math.floor(cy - wide)); y <= Math.min(MASK.rows - 1, Math.ceil(cy + wide)); y++) {
-
-        for (let x = Math.max(0, Math.floor(cx - wide)); x <= Math.min(MASK.cols - 1, Math.ceil(cx + wide)); x++) {
-
-            if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= wide) {
-                data[y * MASK.cols + x] = value;
-            }
-        }
-    }
 }
 
 (function () {
@@ -11372,8 +11375,8 @@ function maskDab(data, cx, cy, wide, value) {
         }
     }).observe($("monitor"));
 
-    // A stroke is dabs along the pointer's way, close enough to run
-    // together however fast it goes
+    // A stroke is a line from each place of the pointer to the next, without
+    // gaps however fast it goes
     window.addEventListener("pointermove", function (ev) {
 
         if (ZOOM.pan) {
