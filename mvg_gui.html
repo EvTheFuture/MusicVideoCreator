@@ -7670,12 +7670,46 @@ async function preview() {
     }
 }
 
-const previewSoon = later(preview, 350);
+// While a mask is painted nothing is made anew: not during a stroke, not
+// while Shift shows the line that a click would paint, and not until the
+// brush has rested a moment, as another stroke mostly follows. It is made
+// once then, with all of them in it
+const MASK_REST = 1200;
+
+function maskBusy() {
+
+    return painted() && (!!MASK.held || (MASK_KEYS.shift && !!ZOOM.at) || Date.now() - MASK.done < MASK_REST);
+}
+
+// What makes the preview, or waits for the brush first
+function whenPainted(fn) {
+
+    return function () {
+
+        if (maskBusy()) {
+            maskWait();
+        } else {
+            fn();
+        }
+    };
+}
+
+const maskWait = later(function () {
+    schedulePreview();
+}, 200);
+
+const previewSoon = later(whenPainted(preview), 350);
 
 function schedulePreview() {
 
     // The lyrics check shows the drum live instead
     if (checking()) {
+        return;
+    }
+
+    if (maskBusy()) {
+        $("shotNote").textContent = "Made anew when the brush rests";
+        maskWait();
         return;
     }
 
@@ -10635,8 +10669,8 @@ $("boxesRemove").addEventListener("click", function () {
 // for both; out: a byte per place, 1 kept out; add: a byte per place, 0 -
 // 255; of: the two settings' texts the grids were read from; held: the
 // stroke under way; last: where the brush was last, in which song and grid,
-// for a line from there
-const MASK = { cols: 0, rows: 0, of: null, held: null, last: null };
+// for a line from there; done: when the last stroke ended
+const MASK = { cols: 0, rows: 0, of: null, held: null, last: null, done: 0 };
 const MASK_COLS = 192;
 
 // The brush's sizes are said in places of a grid half as fine, as it was
@@ -11384,6 +11418,7 @@ function maskDab(data, cx, cy, wide, value) {
 
             const kind = MASK.held.kind;
             MASK.held = null;
+            MASK.done = Date.now();
             maskKeep(kind);
             showRing();
         });
@@ -13084,7 +13119,7 @@ async function videoAsk(fresh) {
     }
 }
 
-const videoSoon = later(videoAsk, 400);
+const videoSoon = later(whenPainted(videoAsk), 400);
 
 // How well the live video keeps up, told under it once a second while the
 // song plays: the frames it drew in that second, of those the video has,

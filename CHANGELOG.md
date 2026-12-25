@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.15 (2026-12-25)
+
+- GUI, painting masks: the live video and the preview are not made anew while the brush is at work.
+  They wait while a stroke is painted, while Shift is held for a line, and until the brush has rested
+  about a second, and are then made once with all the strokes in them.
+
 ## 1.0.14 (2026-12-25)
 
 - GUI, painting masks: with Shift held a line is shown from where the brush was last to the pointer,
