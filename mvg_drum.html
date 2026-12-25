@@ -9376,6 +9376,50 @@ function strandsLook(where) {
     }
 }
 
+// How much of a sound is heard at a time, evened out over a fifth of a
+// second: a beat that comes at once would tear the strands. Every
+// hundredth of a second counts in it. A low tone's own swings show in how
+// loud it is from one to the next, and with some of them left out the
+// strands would have zigzags there. Each hundredth is worked out once
+const heardEvens = {};
+
+function heardEven(follow) {
+
+    if (!heardEvens[follow]) {
+        const raw = new Map();
+        const even = new Map();
+        const kept = function (all, i, make) {
+
+            if (!all.has(i)) {
+                all.set(i, make(i));
+            }
+
+            return all.get(i);
+        };
+        const heard = function (i) {
+            return heardAt(follow, i / 100, STRANDS.sense);
+        };
+        const about = function (i) {
+            let sum = 0;
+
+            for (let k = -10; k <= 10; k++) {
+                sum += (11 - Math.abs(k)) * kept(raw, i + k, heard);
+            }
+
+            return sum / 121;
+        };
+
+        heardEvens[follow] = function (t) {
+            const i = Math.floor(t * 100);
+            const one = kept(even, i, about);
+
+            return one + (kept(even, i + 1, about) - one) * (t * 100 - i);
+        };
+    }
+
+    return heardEvens[follow];
+}
+
 function drawStrands(sec) {
 
     for (const one of stranded) {
@@ -9393,17 +9437,7 @@ function drawStrands(sec) {
         for (const kind of one.kinds) {
             const follow = kind.warm ? STRANDS.warm : STRANDS.cool;
 
-            // How much is heard at a time, evened out over a sixth of a
-            // second: a beat that comes at once would tear the strands
-            const heardAbout = function (t) {
-                let sum = 0;
-
-                for (let k = -4; k <= 4; k++) {
-                    sum += (5 - Math.abs(k)) * heardAt(follow, t + k * 0.02, STRANDS.sense);
-                }
-
-                return sum / 25;
-            };
+            const heardAbout = heardEven(follow);
 
             // Where the strands are drawn at a place along them: how far up
             // or down, how much taller about their middle, and how much is

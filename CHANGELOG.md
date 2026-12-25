@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.19 (2026-12-25)
+
+- Living sound waves (`--strands`): no more small zigzags where a low tone runs through them. How loud
+  the sound is was looked at in too few places in time, so a low tone's own swings showed.
+
 ## 1.0.18 (2026-12-25)
 
 - GUI: the live video runs in a process of its own in the browser, so the pointer, the brush and the
