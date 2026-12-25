@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.16 (2026-12-25)
+
+- GUI: Video live takes new paint for the living sound waves, the carvings, the ghosts, the layers
+  and the waking up as it is, without being made anew, within about a second of the last stroke or
+  Undo. For the other masks it waits for the last Undo as it does for the brush.
+
 ## 1.0.15 (2026-12-25)
 
 - GUI, painting masks: the live video and the preview are not made anew while the brush is at work.

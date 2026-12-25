@@ -79,6 +79,9 @@ const marks = CFG.marks;
 // when it is ready, and the next of the video's frames it has not run
 const held = new Map();
 
+// The masks painted since the pages were written (paintMask)
+const repainted = new Map();
+
 // Whether the camera is held still (holdCamera)
 let cameraHeld = false;
 
@@ -145,9 +148,14 @@ function openScene(k) {
         one.win = el.contentWindow;
 
         return one.win.ready;
-    }).then(function (said) {
+    }).then(async function (said) {
         one.drum = one.win.eval("CFG.panel") === "drum";
         one.win.holdCamera(cameraHeld);
+
+        for (const [dest, mask] of repainted) {
+            await one.win.paintMask(dest, mask);
+        }
+
         one.said = said;
 
         return one;
@@ -430,6 +438,31 @@ window.holdCamera = function (on) {
         if (one.win && one.win.holdCamera) {
             one.win.holdCamera(on);
         }
+    }
+};
+
+// Another mask for something painted in the picture (see mvg_drum.html), in
+// all the scenes there and those still to come
+window.paintMask = async function (dest, mask) {
+
+    while (liveBusy) {
+        await new Promise(function (ok) {
+            setTimeout(ok, 4);
+        });
+    }
+
+    liveBusy = true;
+
+    try {
+
+        for (const one of held.values()) {
+            await one.ready;
+            await one.win.paintMask(dest, mask);
+        }
+
+        repainted.set(dest, mask);
+    } finally {
+        liveBusy = false;
     }
 };
 

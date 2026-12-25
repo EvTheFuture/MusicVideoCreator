@@ -11171,6 +11171,46 @@ window.live = async function (sec) {
     return i;
 };
 
+// Another mask for something painted in the picture, at once and in this
+// page alone: for the GUI's brush, without the video being made anew after
+// each stroke. dest: the setting's name; mask: as in CFG, null for no paint.
+// Nothing where the page has not that effect. The frame last shown is drawn
+// again
+window.paintMask = async function (dest, mask) {
+
+    const numbered = /^(layer|wake)_(\d)_mask$/.exec(dest);
+    const list = !numbered ? [] : numbered[1] === "layer" ? LAYERS && LAYERS.list : WAKE && WAKE.parts;
+    const has = numbered ? (list || []).find(function (one) {
+        return one.n === Number(numbered[2]);
+    }) : { strands_mask: STRANDS, carvings_mask: CARVINGS, echoes_mask: ECHOES }[dest];
+    const look = numbered ? { layer: layersLook, wake: wakeLook }[numbered[1]]
+        : { strands_mask: strandsLook, carvings_mask: carvingsLook, echoes_mask: echoesLook }[dest];
+
+    if (!has || !look) {
+        return;
+    }
+
+    while (liveBusy) {
+        await new Promise(function (ok) {
+            setTimeout(ok, 4);
+        });
+    }
+
+    liveBusy = true;
+
+    try {
+        has.mask = mask;
+        look("background");
+        look("cover");
+
+        if (liveAt >= 0) {
+            await frame(frameMs(liveAt));
+        }
+    } finally {
+        liveBusy = false;
+    }
+};
+
 // Another picture as the background, at once and in this page alone: for
 // the GUI's picker of the background's part, which draws the part chosen
 // itself while its frame is moved and has the video's frame shown with it

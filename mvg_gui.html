@@ -7512,6 +7512,10 @@ function undoStep(way) {
     to.push(U.now);
     U.now = from.pop();
     U.at = 0;
+
+    // (while a mask is painted a step is as a stroke: the preview waits for
+    // the last of them)
+    MASK.done = painted() ? Date.now() : MASK.done;
     const state = JSON.parse(U.now);
     takeSettings(state.settings);
     S.preset = state.preset;
@@ -13007,10 +13011,11 @@ for (const el of document.querySelectorAll(".darkFade input[data-side]")) {
 // preview's size. On every screen frame it is asked for the frame at the
 // song's place, which it draws when it is a new one. view: the frame
 // shown; info: what the program said of it (size, frame rate); song: whose
-// it is; key: the song, settings and size it was last asked for; run:
-// counts the askings, so only the newest is shown; rate: the count of the
+// it is; key: the song, settings and size it was last asked for, body: the
+// same as asked; painted: the masks the page for it has; coming: the frame
+// being loaded; run: counts the askings, so only the newest is shown; rate: the count of the
 // frames it draws while the song plays (see videoRate)
-const vlive = { view: null, info: null, song: "", key: "", run: 0,
+const vlive = { view: null, info: null, song: "", key: "", body: null, painted: {}, coming: null, run: 0,
                 rate: { last: -1, since: 0, drawn: 0, missed: 0 } };
 
 function videoOn() {
@@ -13030,9 +13035,78 @@ function videoDrop() {
         vlive.view.remove();
     }
 
+    if (vlive.coming && vlive.coming.remove) {
+        vlive.coming.remove();
+    }
+
     vlive.view = null;
+    vlive.coming = null;
     vlive.key = "";
     vlive.run++;
+}
+
+// The masks the page takes while it is shown, without being made anew: of
+// what is painted in the picture itself
+const VIDEO_MASKS = ["strands_mask", "carvings_mask", "echoes_mask"].concat([1, 2, 3, 4, 5].map(function (n) {
+    return "layer_" + n + "_mask";
+}), [1, 2, 3, 4].map(function (n) {
+    return "wake_" + n + "_mask";
+}));
+
+// A mask's setting as the page has it, null for one it cannot take
+function videoMask(text) {
+
+    const m = /^(\d+)x(\d+):([A-Za-z0-9+\/]*=*)$/.exec(text || "");
+
+    return m ? { cols: Number(m[1]), rows: Number(m[2]), bits: m[3] } : null;
+}
+
+// Whether what is asked for differs from what was in nothing but masks the
+// page can take. It has only the effects that had paint when it was made,
+// and a part that wakes up needs some to be one
+function videoOnlyPainted(was, body) {
+
+    const rest = function (one) {
+        const settings = Object.assign({}, one.settings);
+
+        for (const dest of VIDEO_MASKS) {
+            delete settings[dest];
+        }
+
+        return JSON.stringify(Object.keys(settings).sort().map(function (dest) {
+            return [dest, settings[dest]];
+        }).concat([one.song, one.cover, one.background, one.avatar, one.start, one.duration, one.height]));
+    };
+
+    return rest(was) === rest(body) && VIDEO_MASKS.every(function (dest) {
+        const to = body.settings[dest] || "";
+
+        return to === (was.settings[dest] || "") || (vlive.painted[dest] !== undefined
+            && (videoMask(to) !== null || (to === "" && !dest.startsWith("wake"))));
+    });
+}
+
+// The masks as they are now given to a page that has others, one after
+// another: asked again while it is at it, it goes on with the newest
+let videoPainting = Promise.resolve();
+
+function videoPaint(frame) {
+
+    const run = vlive.run;
+    const done = videoPainting.then(async function () {
+
+        for (const dest of Object.keys(vlive.painted)) {
+            const to = vlive.body.settings[dest] || "";
+
+            if (run === vlive.run && vlive.painted[dest] !== to) {
+                vlive.painted[dest] = to;
+                await frame.contentWindow.paintMask(dest, videoMask(to));
+            }
+        }
+    });
+    videoPainting = done.catch(function () {});
+
+    return done;
 }
 
 // The video's page for the settings as they are, unless it is the one
@@ -13053,7 +13127,39 @@ async function videoAsk(fresh) {
         return;
     }
 
+    // Only paint: the page there takes it, or the one on its way when it is
+    // there
+    if (vlive.key && vlive.body && fresh !== true && videoOnlyPainted(vlive.body, body)) {
+        vlive.key = key;
+
+        // (a copy: the settings asked with go on being changed)
+        vlive.body = JSON.parse(key);
+
+        if (!vlive.coming && videoShown()) {
+            await videoPaint(vlive.view).catch(fail);
+            $("shotNote").textContent = "Live, with the new paint";
+        }
+
+        return;
+    }
+
     vlive.key = key;
+    vlive.body = JSON.parse(key);
+    vlive.painted = {};
+
+    for (const dest of VIDEO_MASKS) {
+
+        if (body.settings[dest]) {
+            vlive.painted[dest] = body.settings[dest];
+        }
+    }
+
+    // One still being loaded is given up at once: it would hold up the page
+    if (vlive.coming && vlive.coming.remove) {
+        vlive.coming.remove();
+    }
+
+    vlive.coming = true;
     const run = ++vlive.run;
     const song = S.song.id;
     const monitor = $("monitor");
@@ -13079,8 +13185,10 @@ async function videoAsk(fresh) {
         });
         frame.src = info.url;
         monitor.insertBefore(frame, $("lightsView"));
+        vlive.coming = frame;
         await loaded;
         await frame.contentWindow.ready;
+        await videoPaint(frame);
         await frame.contentWindow.live(S.playing ? $("player").currentTime : S.time);
 
         if (run !== vlive.run || !videoOn() || S.song.id !== song) {
@@ -13092,6 +13200,8 @@ async function videoAsk(fresh) {
             vlive.view.remove();
         }
 
+        // (what was painted while its first frame was drawn)
+        await videoPaint(frame);
         frame.classList.remove("loading");
         vlive.view = frame;
         vlive.info = info;
@@ -13114,6 +13224,7 @@ async function videoAsk(fresh) {
     } finally {
 
         if (run === vlive.run) {
+            vlive.coming = null;
             monitor.classList.remove("busy");
         }
     }

@@ -2387,7 +2387,7 @@ def wake_cfg(opts):
 
         if mask:
             at = getattr(opts, "wake_%d_at" % n)
-            parts.append({"mask": mask, "at": None if at is None else max(0.0, at)})
+            parts.append({"n": n, "mask": mask, "at": None if at is None else max(0.0, at)})
 
     # (the first part once the opening is over, unless said)
     start = getattr(opts, "opening", 0.0) if opts.wake_start is None else opts.wake_start
