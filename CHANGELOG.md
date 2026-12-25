@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.12 (2026-12-25)
+
+- Living sound waves (`--strands`) stay inside their paint. They faded out up to some 10 pixels
+  outside it, and so bent the edge of what they go in behind.
+
 ## 1.0.11 (2026-12-24)
 
 - Scenes (`--scenes`): the video in parts that each have a look of their own. They are found in the

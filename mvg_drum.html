@@ -9252,7 +9252,11 @@ function strandsLook(where) {
             for (let x = 0; x < bw; x++) {
                 const i = (y * bw + x) * 4;
                 const j = (y + box[1]) * w + x + box[0];
-                const m = Math.max(0, Math.min(1, paint[j] * 1.6 - 0.3));
+
+                // Softly in from the edge of the paint (0.5 is on it) and
+                // nothing outside: what the strands go in behind is left
+                // as it is when the paint ends at it
+                const m = Math.max(0, Math.min(1, paint[j] * 2.5 - 1.25));
                 room[j] = Math.min(1, 2.5 * m);
                 const over = [0, 1, 2].map(function (c) {
                     return Math.max(0, look.px[j * 4 + c] - gpx.data[i + c]) * m;
