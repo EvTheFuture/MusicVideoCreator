@@ -7541,7 +7541,8 @@ function painted() {
 
 function cameraMoves() {
 
-    return ["camera_drift", "camera_push", "camera_punch", "camera_shake"].some(function (dest) {
+    // (a scene's look can have a camera that the video has not)
+    return !!valueOf("scenes") || ["camera_drift", "camera_push", "camera_punch", "camera_shake"].some(function (dest) {
         return Number(valueOf(dest)) > 0;
     }) || Number(valueOf("camera_zoom")) > 1 || Number(valueOf("camera_zoom_to")) > 1;
 }
@@ -13003,6 +13004,8 @@ function videoTick() {
         return;
     }
 
+    // Still while a mask is painted, for the paint to be where it counts
+    vlive.view.contentWindow.holdCamera(painted());
     vlive.view.style.transform = "scale(" + ($("monitor").clientWidth / vlive.info.width).toFixed(5) + ")";
     vlive.view.contentWindow.live(S.playing ? $("player").currentTime : S.time).then(videoRate, function () {});
 }

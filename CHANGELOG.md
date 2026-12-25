@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.13 (2026-12-25)
+
+- GUI: the camera stands still while a mask is painted with Video live on too, as it did in the
+  preview. The paint lay where it counts, but over a picture that was zoomed in and moved, so it was
+  painted in the wrong place.
+
 ## 1.0.12 (2026-12-25)
 
 - Living sound waves (`--strands`) stay inside their paint. They faded out up to some 10 pixels

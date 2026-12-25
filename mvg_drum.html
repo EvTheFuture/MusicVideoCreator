@@ -10550,11 +10550,12 @@ function moveCamera(sec) {
         }
     }
 
-    const m = cameraAt(sec);
+    const m = cameraHeld ? [1, 0, 0, 1, 0, 0] : cameraAt(sec);
     filmedAs = "matrix(" + m.slice(0, 4).map(function (v) {
         return v.toFixed(6);
     }).join(",") + "," + m[4].toFixed(3) + "," + m[5].toFixed(3) + ")";
     filmedBy = m;
+    filmedOf = sec;
 
     for (const el of filmed) {
 
@@ -10565,6 +10566,26 @@ function moveCamera(sec) {
 }
 
 let filmedBy = null;
+let filmedOf = 0;
+
+// The camera held still, in the view that follows the song only: the GUI
+// has it so while a mask is painted, as the paint is where it is on the
+// picture, not on what the camera shows of it. The frame shown is moved at
+// once
+let cameraHeld = false;
+
+window.holdCamera = function (on) {
+
+    if (!CAMERA || on === cameraHeld) {
+        return;
+    }
+
+    cameraHeld = on;
+
+    if (filmedBy) {
+        moveCamera(filmedOf);
+    }
+};
 
 // ---------------------------------------------------------------- time
 

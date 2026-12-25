@@ -79,6 +79,9 @@ const marks = CFG.marks;
 // when it is ready, and the next of the video's frames it has not run
 const held = new Map();
 
+// Whether the camera is held still (holdCamera)
+let cameraHeld = false;
+
 function frameMs(i) {
 
     return (CFG.start + i / CFG.fps) * 1000;
@@ -144,6 +147,7 @@ function openScene(k) {
         return one.win.ready;
     }).then(function (said) {
         one.drum = one.win.eval("CFG.panel") === "drum";
+        one.win.holdCamera(cameraHeld);
         one.said = said;
 
         return one;
@@ -409,6 +413,25 @@ function shown() {
         return one.win;
     });
 }
+
+// The camera held still while a mask is painted (see mvg_drum.html), in all
+// the scenes there and those still to come
+window.holdCamera = function (on) {
+
+    if (on === cameraHeld) {
+        return;
+    }
+
+    cameraHeld = on;
+
+    for (const one of held.values()) {
+
+        // (one still loading gets it when it is ready)
+        if (one.win && one.win.holdCamera) {
+            one.win.holdCamera(on);
+        }
+    }
+};
 
 window.lightsLayout = function () {
 
