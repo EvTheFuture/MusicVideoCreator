@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.20 (2026-12-26)
+
+- GUI: the painted masks go along when the part of the background shown is moved or zoomed, so they
+  stay on what they were painted on. What goes out of the frame is there again when the background is
+  moved back, and paint on the cover stays. "Moving with it: Painted masks", by the background's
+  settings and in its picker, leaves them where they are when it is not ticked.
+
 ## 1.0.19 (2026-12-25)
 
 - Living sound waves (`--strands`): no more small zigzags where a low tone runs through them. How loud

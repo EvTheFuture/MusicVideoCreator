@@ -10906,7 +10906,12 @@ function maskRead() {
 // One of the grids as its setting's text, null with no paint on it
 function maskText(kind) {
 
-    const data = MASK[kind];
+    return gridText(MASK[kind], MASK.cols, MASK.rows, kind);
+}
+
+// A grid as its setting's text, null where nothing is painted
+function gridText(data, cols, rows, kind) {
+
     let packed = "";
     let any = false;
 
@@ -10925,7 +10930,7 @@ function maskText(kind) {
         packed += String.fromCharCode(byte);
     }
 
-    return any ? MASK.cols + "x" + MASK.rows + ":" + btoa(packed) : null;
+    return any ? cols + "x" + rows + ":" + btoa(packed) : null;
 }
 
 // Both grids as paint: red where the lights are kept out, green where
@@ -16543,10 +16548,12 @@ async function backFromClipboard(file) {
 // What goes with the background when the part of its picture shown is
 // moved or zoomed (Part shown, or its picker), so what was set on a place
 // in the picture stays on it: the beat lights' boxes, their pull points
-// and their keyframes; the boxes placed in the frame; the fog's path.
+// and their keyframes; the boxes placed in the frame; the fog's path; the
+// masks painted on it.
 // Kept by this browser, as how one likes to work rather than a look
-const CARRY_KINDS = { lights: "Beat light boxes and pull points", boxes: "Boxes", fog: "Fog's path" };
-const CARRY_DEFAULT = ["lights", "fog"];
+const CARRY_KINDS = { masks: "Painted masks", lights: "Beat light boxes and pull points", boxes: "Boxes",
+                      fog: "Fog's path" };
+const CARRY_DEFAULT = ["masks", "lights", "fog"];
 const BG_SIZE = { url: "", w: 0, h: 0 };
 
 function carryKinds() {
@@ -16554,7 +16561,13 @@ function carryKinds() {
     try {
         const kinds = JSON.parse(localStorage.getItem("mvg.carry") || "null");
 
-        return Array.isArray(kinds) ? kinds : CARRY_DEFAULT.slice();
+        if (!Array.isArray(kinds)) {
+            return CARRY_DEFAULT.slice();
+        }
+
+        // Kept before the masks could go along: they do, until said
+        // otherwise
+        return localStorage.getItem("mvg.carryMasks") ? kinds : kinds.concat(["masks"]);
     } catch (err) {
         return CARRY_DEFAULT.slice();
     }
@@ -16571,6 +16584,7 @@ function carrySet(kind, on) {
     }
 
     localStorage.setItem("mvg.carry", JSON.stringify(kinds));
+    localStorage.setItem("mvg.carryMasks", "chosen");
 
     for (const box of document.querySelectorAll('.carryKinds input[data-kind="' + kind + '"]')) {
         box.checked = on;
@@ -16658,6 +16672,61 @@ function bgPart() {
              zoom: Number(valueOf("background_zoom")) };
 }
 
+// The masks as they were painted, and the part of the picture shown then,
+// for as long as they are only moved: each move is worked out from there.
+// So what goes out of the frame is there again when the background is moved
+// back, and many small moves do not wear the edges
+const carriedMasks = {};
+
+// The masks moved and sized as the picture under them, from the part shown
+// a to the part b (see bgWindow). A piece of the picture that the frame did
+// not show has no paint. Paint on the cover stays, as the cover does
+function carryMasks(a, b, set) {
+
+    const layout = (videoShown() && vlive.view.layout) || live.layout;
+    const cover = !valueOf("full_picture") && layout && layout.parts && layout.parts.cover;
+    const onCover = function (x, y) {
+        return !!cover && x >= cover[0] && x < cover[0] + cover[2] && y >= cover[1] && y < cover[1] + cover[3];
+    };
+
+    for (const kind of MASK_KINDS) {
+        const dest = MASK_DESTS[kind];
+        const text = S.byDest[dest] ? String(valueOf(dest) || "") : "";
+        const last = carriedMasks[dest];
+        const moved = last && last.song === S.song.id && last.now === text;
+        const grid = moved ? last.grid : maskGrid(text, kind);
+
+        // (none, or a picture given on the command line)
+        if (!grid) {
+            continue;
+        }
+
+        const from = moved ? last.part : a;
+        const data = new Uint8Array(grid.data.length);
+
+        for (let i = 0; i < data.length; i++) {
+            const x = (i % grid.cols + 0.5) / grid.cols;
+            const y = (Math.floor(i / grid.cols) + 0.5) / grid.rows;
+
+            if (onCover(x, y)) {
+                data[i] = grid.data[i];
+                continue;
+            }
+
+            const fx = (b.left + x * b.fw - from.left) / from.fw;
+            const fy = (b.top + y * b.fh - from.top) / from.fh;
+
+            if (fx >= 0 && fx < 1 && fy >= 0 && fy < 1 && !onCover(fx, fy)) {
+                data[i] = grid.data[Math.floor(fy * grid.rows) * grid.cols + Math.floor(fx * grid.cols)];
+            }
+        }
+
+        const now = gridText(data, grid.cols, grid.rows, kind);
+        carriedMasks[dest] = { song: S.song.id, grid: grid, part: from, now: now || "" };
+        set(dest, now);
+    }
+}
+
 // The part shown has gone from was to what the settings have now: what is
 // to go with it is moved and sized as the picture under it was. A place in
 // the frame f was on the picture at left + f * fw; it is now where that is
@@ -16732,6 +16801,11 @@ function carryWith(was) {
                 })));
             }
         }
+    }
+
+    // (a mask is the whole video's: a look with a part of its own leaves it)
+    if (kinds.includes("masks") && !S.look) {
+        carryMasks(a, b, set);
     }
 
     // The boxes in the frame, px at 1080p (those with the title go with it)
