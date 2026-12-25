@@ -7478,6 +7478,20 @@ const showCommand = later(function () {
 // reload of the page does not lose them
 const U = { past: [], future: [], now: "", at: 0, what: "", said: null };
 
+// Where the brush was last in each of the states: a line painted after a
+// step back starts where the one taken back did
+const UNDO_BRUSH = new Map();
+
+function undoBrush() {
+
+    // (the oldest ones first out, with room for all the steps there can be)
+    if (UNDO_BRUSH.size > 500) {
+        UNDO_BRUSH.delete(UNDO_BRUSH.keys().next().value);
+    }
+
+    UNDO_BRUSH.set(U.now, MASK.last && Object.assign({}, MASK.last));
+}
+
 function undoState() {
 
     return JSON.stringify({ settings: videoSettings(), cover: S.cover, background: S.background, preset: S.preset });
@@ -7540,6 +7554,7 @@ function undoOpen() {
 
     U.now = undoState();
     U.at = 0;
+    undoBrush();
 
     // Steps kept are good only when they lead to the state that shows
     const fits = kept && kept.now === U.now;
@@ -7570,6 +7585,7 @@ function undoNote() {
 
     U.now = state;
     U.at = Date.now();
+    undoBrush();
     U.what = what;
     U.future = [];
     undoKeep();
@@ -7594,6 +7610,12 @@ function undoStep(way) {
     // (while a mask is painted a step is as a stroke: the preview waits for
     // the last of them)
     MASK.done = painted() ? Date.now() : MASK.done;
+
+    if (UNDO_BRUSH.has(U.now)) {
+        const last = UNDO_BRUSH.get(U.now);
+        MASK.last = last && Object.assign({}, last);
+    }
+
     const state = JSON.parse(U.now);
     takeSettings(state.settings);
     S.preset = state.preset;
@@ -7610,6 +7632,11 @@ function undoStep(way) {
     showSettings();
     showFiles();
     changed(true);
+
+    // (the line shown while Shift is held starts elsewhere now)
+    if (painted()) {
+        showRing();
+    }
 
     // Steps taken quickly: only the last one is said
     if (U.said) {

@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.23 (2026-12-26)
+
+- GUI, painting masks: Undo takes the brush back too. A line painted with Shift after it starts where
+  the one taken back did, so its end can be put elsewhere at once. Redo takes it on again.
+
 ## 1.0.22 (2026-12-26)
 
 - GUI: the background's part shown can be saved as a picture (or copied) in the window where it is
