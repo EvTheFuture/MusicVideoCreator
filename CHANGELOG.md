@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.18 (2026-12-25)
+
+- GUI: the live video runs in a process of its own in the browser, so the pointer, the brush and the
+  settings do not stand still while it works. Its page is opened by another name of the same
+  computer for that (`localhost` for `127.0.0.1`, the address for the name), and by the page's own
+  where no other leads to it.
+- The previews and the live video are made at a low priority on the computer the program runs on.
+
 ## 1.0.17 (2026-12-25)
 
 - GUI: lines and strokes painted on a mask have straight edges. They were round dabs in a row, which

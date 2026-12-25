@@ -7209,6 +7209,7 @@ async function loadState() {
     const data = await call("/api/state");
     S.schema = data.schema;
     S.sceneLooks = data.sceneLooks || {};
+    videoNames(data.names || []);
     S.groups = data.groups;
     S.builtin = data.builtin;
     S.presets = data.presets;
@@ -12014,7 +12015,7 @@ function partShown(part) {
     if (videoShown()) {
 
         try {
-            layout = vlive.view.contentWindow.lightsLayout();
+            layout = vlive.view.layout;
         } catch (err) {
             layout = null;
         }
@@ -12199,7 +12200,7 @@ function sizerShown(kind) {
     if (videoShown()) {
 
         try {
-            layout = vlive.view.contentWindow.lightsLayout();
+            layout = vlive.view.layout;
         } catch (err) {
             layout = null;
         }
@@ -13035,17 +13036,134 @@ function videoShown() {
 function videoDrop() {
 
     if (vlive.view) {
-        vlive.view.remove();
+        videoGone(vlive.view);
     }
 
-    if (vlive.coming && vlive.coming.remove) {
-        vlive.coming.remove();
+    if (vlive.coming && vlive.coming.waits) {
+        videoGone(vlive.coming);
     }
 
     vlive.view = null;
     vlive.coming = null;
     vlive.key = "";
     vlive.run++;
+}
+
+// Where the live video's page is asked for: this page's own address, or
+// another name of the same program where one is found that leads to it. The
+// page is of another site then, which the browser gives a process of its
+// own: this page and the brush go on at once while the video works (see
+// mvg_live.js)
+let videoFrom = "";
+let videoNamed = null;
+
+function videoNames(names) {
+
+    // (once: with no port of its own there is no telling what is in between)
+    if (videoNamed || !location.port) {
+        return;
+    }
+
+    videoNamed = Promise.any(names.filter(function (name) {
+        return name !== location.hostname;
+    }).map(async function (name) {
+        const from = location.protocol + "//" + name + ":" + location.port;
+        const res = await fetch(from + "/live/here", { signal: AbortSignal.timeout(3000) });
+
+        if ((await res.json()).run !== RUN) {
+            throw new Error("Another program");
+        }
+
+        videoFrom = videoFrom || from;
+    })).catch(function () {
+        // (no other name is known here: it stays with this page's own)
+    });
+}
+
+// Something asked of a live video's page (see mvg_live.js): what it answers,
+// or an error, also when its frame goes away before it has. layout: with
+// where its things are, kept with the frame
+let videoAsked = 0;
+
+function videoCall(frame, what, args, layout) {
+
+    return new Promise(function (ok, bad) {
+        videoAsked++;
+        frame.waits.set(videoAsked, [ok, bad]);
+        frame.contentWindow.postMessage({ mvg: videoAsked, what: what, args: args || [], layout: !!layout }, "*");
+    });
+}
+
+window.addEventListener("message", function (ev) {
+
+    const frame = Array.from(document.querySelectorAll(".videoView")).find(function (one) {
+        return one.contentWindow === ev.source;
+    });
+
+    if (!frame || !ev.data) {
+        return;
+    }
+
+    if (ev.data.mvg === "here") {
+        frame.heard = true;
+        frame.here();
+        return;
+    }
+
+    const waits = frame.waits.get(ev.data.mvg);
+
+    if (!waits) {
+        return;
+    }
+
+    frame.waits.delete(ev.data.mvg);
+    frame.layout = ev.data.layout || frame.layout;
+
+    if (ev.data.error) {
+        waits[1](new Error(ev.data.error));
+    } else {
+        waits[0](ev.data.value);
+    }
+});
+
+// A frame with a live video's page, there when the page says it is
+function videoFrame(info) {
+
+    const frame = h("iframe", { class: "videoView loading", title: "The whole video, live with the song" });
+    frame.style.width = info.width + "px";
+    frame.style.height = info.height + "px";
+    frame.waits = new Map();
+    frame.layout = null;
+    frame.still = false;
+    frame.asked = 0;
+    frame.placed = 0;
+    frame.loaded = new Promise(function (ok, bad) {
+        frame.here = ok;
+        frame.lost = bad;
+        frame.addEventListener("load", function () {
+            setTimeout(function () {
+                bad(new Error("The live video's page did not load"));
+            }, 4000);
+        });
+    });
+
+    // (told to whoever waits for it, and to nobody when it was given up)
+    frame.loaded.catch(function () {});
+    frame.src = videoFrom + info.url;
+
+    return frame;
+}
+
+function videoGone(frame) {
+
+    frame.remove();
+
+    for (const waits of frame.waits.values()) {
+        waits[1](new Error("The live video was made anew"));
+    }
+
+    frame.waits.clear();
+    frame.lost(new Error("The live video was made anew"));
 }
 
 // The masks the page takes while it is shown, without being made anew: of
@@ -13103,7 +13221,7 @@ function videoPaint(frame) {
 
             if (run === vlive.run && vlive.painted[dest] !== to) {
                 vlive.painted[dest] = to;
-                await frame.contentWindow.paintMask(dest, videoMask(to));
+                await videoCall(frame, "paintMask", [dest, videoMask(to)]);
             }
         }
     });
@@ -13158,8 +13276,8 @@ async function videoAsk(fresh) {
     }
 
     // One still being loaded is given up at once: it would hold up the page
-    if (vlive.coming && vlive.coming.remove) {
-        vlive.coming.remove();
+    if (vlive.coming && vlive.coming.waits) {
+        videoGone(vlive.coming);
     }
 
     vlive.coming = true;
@@ -13174,33 +13292,27 @@ async function videoAsk(fresh) {
 
     try {
         const info = await call("/api/live", body);
+        await videoNamed;
 
         if (run !== vlive.run) {
             return;
         }
 
-        frame = h("iframe", { class: "videoView loading", title: "The whole video, live with the song" });
-        frame.style.width = info.width + "px";
-        frame.style.height = info.height + "px";
-        const loaded = new Promise(function (ok, bad) {
-            frame.addEventListener("load", ok);
-            frame.addEventListener("error", bad);
-        });
-        frame.src = info.url;
+        frame = videoFrame(info);
         monitor.insertBefore(frame, $("lightsView"));
         vlive.coming = frame;
-        await loaded;
-        await frame.contentWindow.ready;
+        await frame.loaded;
+        await videoCall(frame, "ready");
         await videoPaint(frame);
-        await frame.contentWindow.live(S.playing ? $("player").currentTime : S.time);
+        await videoCall(frame, "live", [S.playing ? $("player").currentTime : S.time], true);
 
         if (run !== vlive.run || !videoOn() || S.song.id !== song) {
-            frame.remove();
+            videoGone(frame);
             return;
         }
 
         if (vlive.view) {
-            vlive.view.remove();
+            videoGone(vlive.view);
         }
 
         // (what was painted while its first frame was drawn)
@@ -13215,10 +13327,15 @@ async function videoAsk(fresh) {
     } catch (err) {
 
         if (frame) {
-            frame.remove();
+            videoGone(frame);
         }
 
-        if (run === vlive.run) {
+        // Not to be had by its other name after all: by this page's own
+        if (run === vlive.run && videoFrom && frame && !frame.heard) {
+            videoFrom = "";
+            vlive.key = "";
+            videoSoon();
+        } else if (run === vlive.run) {
             vlive.key = "";
             $("shotError").textContent = err.message;
             $("shotError").hidden = false;
@@ -13299,14 +13416,33 @@ function videoTick() {
         return;
     }
 
-    if (!videoShown() || !vlive.view.contentWindow || !vlive.view.contentWindow.live) {
+    if (!videoShown()) {
         return;
     }
 
+    const view = vlive.view;
+    const nobody = function () {};
+
     // Still while a mask is painted, for the paint to be where it counts
-    vlive.view.contentWindow.holdCamera(painted());
+    if (view.still !== painted()) {
+        view.still = painted();
+        view.placed = 0;
+        videoCall(view, "holdCamera", [view.still]).catch(nobody);
+    }
+
     vlive.view.style.transform = "scale(" + ($("monitor").clientWidth / vlive.info.width).toFixed(5) + ")";
-    vlive.view.contentWindow.live(S.playing ? $("player").currentTime : S.time).then(videoRate, function () {});
+
+    // Two on their way at most: one it draws and one to go on with. Where
+    // its things are is asked for a few times a second
+    if (view.asked < 2) {
+        const place = performance.now() - view.placed > 200;
+        view.placed = place ? performance.now() : view.placed;
+        view.asked++;
+        videoCall(view, "live", [S.playing ? $("player").currentTime : S.time], place).then(videoRate, nobody)
+            .finally(function () {
+                view.asked--;
+            });
+    }
 }
 
 requestAnimationFrame(videoTick);

@@ -32,6 +32,7 @@ import re
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -102,6 +103,18 @@ def stale():
     """Whether the program's files have changed since it was started."""
 
     return any(not os.path.exists(path) or os.path.getmtime(path) != stamp for path, stamp in STARTED.items())
+
+
+def in_the_back(proc):
+    """A program that draws something to look at, behind all else the
+    computer does: with much to do it leaves the processors to the browser
+    and what else is in use. What it starts itself goes there with it."""
+
+    try:
+        os.setpriority(os.PRIO_PROCESS, proc.pid, 10)
+    except OSError:
+        # Done already, or not allowed: as fast as it goes then
+        pass
 
 
 def page_stamp():
@@ -3289,6 +3302,7 @@ class Preview:
 
             proc = subprocess.Popen(cmd + ["-o", out], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                                     stdin=subprocess.DEVNULL)
+            in_the_back(proc)
             self.proc = proc
 
         err = proc.communicate()[1].decode("utf-8", "replace")
@@ -3350,6 +3364,7 @@ class LiveView:
 
             proc = subprocess.Popen(cmd + ["--live", out], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                                     stdin=subprocess.DEVNULL)
+            in_the_back(proc)
             self.proc = proc
 
         err = proc.communicate()[1].decode("utf-8", "replace")
@@ -3498,6 +3513,41 @@ class Handler(BaseHTTPRequestHandler):
 
         return host in ("127.0.0.1", "localhost", "::1")
 
+    def other_names(self):
+        """Other names this program may be reached by than the one the page
+        was opened with. A frame opened by another name is another site to
+        the browser, which gives it a process of its own (see mvg_live.js).
+        Tried by the page, as not every name is known where it is open."""
+
+        if self.local:
+            return ["localhost", "127.0.0.1"]
+
+        address = self.connection.getsockname()[0]
+        name = socket.gethostname()
+
+        return ["[%s]" % address if ":" in address else address, name, name + ".local"]
+
+    def here(self):
+        """The answer to a page of this program that asks whether another
+        name leads here too: which run it talks to. Only for one on the
+        same port, as others are not to learn that the program runs."""
+
+        # (the port as the browser has it, which a tunnel can make another)
+        origin = self.headers.get("Origin") or ""
+        port = (self.headers.get("Host") or "").rpartition(":")[2]
+        body = json.dumps({"run": RUN}).encode("utf-8")
+
+        if not port.isdigit() or not origin.endswith(":" + port):
+            raise Fault("Not from this program's page", 403)
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Access-Control-Allow-Origin", origin)
+        self.end_headers()
+        self.wfile.write(body)
+
     def body(self):
         """A request's JSON body."""
 
@@ -3542,6 +3592,8 @@ class Handler(BaseHTTPRequestHandler):
                     page = page.replace("/*POSTER_HELP*/{}", json.dumps(poster_help()).replace("</", "<\\/"))
 
                 self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            elif parts == ["live", "here"] and self.meant():
+                self.here()
             elif len(parts) >= 3 and parts[0] == "live" and self.meant():
 
                 # A live view's page and its files: the view's name in the
@@ -3573,7 +3625,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
             elif parts == ["api", "state"]:
                 self.reply(200, {"songs": self.library.songs(), "schema": SCHEMA,
-                                 "sceneLooks": mvg_drum.SCENE_LOOKS,
+                                 "sceneLooks": mvg_drum.SCENE_LOOKS, "names": self.other_names(),
                                  "groups": [{"name": n, "when": rule} for n, rule, _ in GROUPS] +
                                            [{"name": "Advanced", "when": None}],
                                  "builtin": BUILTIN, "presets": video_presets(),

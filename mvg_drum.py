@@ -6044,6 +6044,16 @@ def main(argv=None):
 
     if opts.live:
 
+        # What lets another page drive it (mvg_live.js), last in it
+        with open(os.path.join(HERE, "mvg_live.js"), encoding="utf-8") as fh:
+            driven = "<script>\n%s</script>\n" % fh.read()
+
+        with open(page, encoding="utf-8") as fh:
+            head, end, tail = fh.read().rpartition("</body>")
+
+        with open(page, "w", encoding="utf-8") as fh:
+            fh.write(head + driven + end + tail)
+
         with open(os.path.join(work, "live.json"), "w", encoding="utf-8") as fh:
             json.dump({"roots": LIVE_ROOTS, "fps": opts.fps, "frames": frames, "width": opts.width,
                        "height": opts.height}, fh)

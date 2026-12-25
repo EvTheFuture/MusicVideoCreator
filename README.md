@@ -7,7 +7,7 @@ Made for Linux (Alpine and Ubuntu), with Python's standard library, ffmpeg and C
 
 Scripts, Python stdlib only:
 
-- `mvg_drum.py` + `mvg_drum.html` + `mvg_scenes.html` + `mvg_lights.js`  lyric video with MurekaPlayer's lyric drum (web view
+- `mvg_drum.py` + `mvg_drum.html` + `mvg_scenes.html` + `mvg_lights.js` + `mvg_live.js`  lyric video with MurekaPlayer's lyric drum (web view
   landscape look): real cover, title, the creator's round picture and name, optional effects (keep the files
   together)
 - `mvg_gui.py` + `mvg_gui.html` + `mvg_check.html` + `mvg_lights.html`  the same with a graphical front end in the browser:
@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.17, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.18, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
