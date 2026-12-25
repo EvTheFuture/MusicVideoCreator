@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.21, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.22, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -264,6 +264,10 @@ always the current one.
   steps of 15 degrees. The scroll wheel zooms, dragging with the right button moves the picture.
   When the part of the background shown is moved or zoomed the paint goes with it (Moving with it, by
   the background's settings: Painted masks), and is all there again when it is moved back
+- **Refine it** in the window with the background's part (Choose the part shown): Save the picture or
+  Copy it gives the part inside the frame at the video's size, without the effects. Worked on in
+  another program it comes back with Use the refined picture, dropped or pasted there, fills the
+  frame as the new background, and the masks stay where they are
 - **Undo** and **Redo** above the settings (Ctrl+Z, Ctrl+Shift+Z) take back and bring again one
   change at a time, of a setting, the cover or the preset.
 

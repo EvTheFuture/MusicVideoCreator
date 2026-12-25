@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.22 (2026-12-26)
+
+- GUI: the background's part shown can be saved as a picture (or copied) in the window where it is
+  chosen, worked on in another program, and brought back there as the new background: with Use the
+  refined picture, dropped or pasted. It fills the frame as it is and the masks stay where they are.
+  Each one brought back is a file of its own, so Undo has the one before.
+- GUI: masks moved with the background go on from the paint as it is when the background's picture was
+  another meanwhile, or was moved without them.
+
 ## 1.0.21 (2026-12-26)
 
 - GUI: the playhead is where it was left, for each song, after the program is started again, the

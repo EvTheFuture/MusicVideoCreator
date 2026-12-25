@@ -2433,6 +2433,27 @@ dialog p {
     gap: 6px;
 }
 
+#pickRefine {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+#pickRefine .barName {
+    flex: none;
+    width: auto;
+    text-align: left;
+}
+
+#pickRefine[hidden] {
+    display: none;
+}
+
+#pickDialog.over #pick {
+    outline: 2px dashed var(--copper);
+}
+
 #pickNote {
     margin-top: -4px;
     color: var(--copper);
@@ -4115,6 +4136,13 @@ dialog p {
             <span class="num" id="pickZoomText"></span></label>
         <button class="btn quiet" id="pickCentre">Back to the middle</button>
         <span id="pickCarry" hidden>Moving with it:</span>
+        <span id="pickRefine" hidden>
+            <span class="barName">Refine it</span>
+            <button class="btn" type="button" id="pickSave" title="The part inside the frame as a PNG file, at the video's size, to work on in another program: the picture alone, without the effects, the sound wave, the title, Blur and Darken, as the video lays those on it again. Of a video its frame at the playhead">Save the picture</button>
+            <button class="btn" type="button" id="pickCopy" title="The same picture to the clipboard, to paste into another program">Copy it</button>
+            <button class="btn" type="button" id="pickRefined" title="The picture worked on becomes the background and fills the frame as it is, so the masks and all else stay where they are in the frame. It can be dropped or pasted (Ctrl+V) here as well. Undo brings the old background and its part back">Use the refined picture</button>
+            <input type="file" id="pickRefinedFile" accept="image/*" hidden>
+        </span>
     </div>
     <p id="pickNote"></p>
 </dialog>
@@ -16286,6 +16314,7 @@ function showPicker() {
 
     // What goes along with the background's part
     $("pickCarry").hidden = poster || ofCover;
+    $("pickRefine").hidden = poster || ofCover;
 
     if (!$("pickCarry").querySelector(".carryKinds")) {
         $("pickCarry").append(" ", carryRow());
@@ -16543,9 +16572,26 @@ async function backCopy(part) {
     }
 }
 
-for (const [id, part] of [["backCopyPart", true], ["backCopyAll", false]]) {
+// The part shown as a file, to be worked on
+async function backFile() {
+
+    try {
+        const blob = await backPngNow(true);
+        BACK_COPY.part = true;
+        toast("Saved the part of the background shown as " + backSave(blob, true) + sizeSaid(blob));
+    } catch (err) {
+        fail(err);
+    }
+}
+
+for (const [id, part] of [["backCopyPart", true], ["backCopyAll", false], ["pickCopy", true], ["pickSave", true]]) {
     $(id).addEventListener("click", function () {
-        backCopy(part);
+
+        if (id === "pickSave") {
+            backFile();
+        } else {
+            backCopy(part);
+        }
     });
 
     // (made while the pointer is on its way to click)
@@ -16570,27 +16616,93 @@ async function backFromClipboard(file) {
     const named = file.name && !/^image\.\w+$/.test(file.name) ? file
         : new File([file], pastedName(file.type), { type: file.type });
 
-    if (BACK_COPY.part && /^image\//.test(file.type)) {
-
-        try {
-            const pic = await createImageBitmap(file);
-            const size = String(S.settings.size || "1920x1080").split("x");
-            const want = (parseInt(size[0], 10) || 1920) / (parseInt(size[1], 10) || 1080);
-
-            if (Math.abs(pic.width / pic.height / want - 1) < 0.01) {
-
-                for (const dest of ["background_x", "background_y", "background_zoom"]) {
-                    delete S.settings[dest];
-                }
-            }
-        } catch (err) {
-            // (not a picture this browser reads: taken as it is)
-        }
-    }
-
-    upload(named, true);
+    const shape = BACK_COPY.part && /^image\//.test(file.type) ? await shapeOff(file) : null;
+    upload(named, true, shape !== null && shape < 0.01);
 
     return true;
+}
+
+// How far a picture's shape is from the frame's, as a part of it. Nothing
+// for one that this browser does not read
+async function shapeOff(file) {
+
+    try {
+        const pic = await createImageBitmap(file);
+        const size = String(S.settings.size || "1920x1080").split("x");
+        const want = (parseInt(size[0], 10) || 1920) / (parseInt(size[1], 10) || 1080);
+
+        return Math.abs(pic.width / pic.height / want - 1);
+    } catch (err) {
+        return null;
+    }
+}
+
+// The part shown, worked on in another program, comes back as the
+// background: it fills the frame, and what is on it stays where it is in
+// the frame. One of another shape is cut to fit, which is said, as the
+// masks are then beside what they were painted on
+async function backRefined(file) {
+
+    if (!file || !/^image\//.test(file.type)) {
+        toast("That is not a picture", true);
+
+        return;
+    }
+
+    const off = await shapeOff(file);
+    const given = file.name && !/^image\.\w+$/.test(file.name) ? file.name : pastedName(file.type);
+
+    // Each has a file of its own, also when it is worked on again and saved
+    // by the same name: the one before is there still, for Undo
+    const dot = given.lastIndexOf(".") > 0 ? given.lastIndexOf(".") : given.length;
+    const stem = given.slice(0, dot).replace(/ \d+$/, "");
+    const taken = S.song.files.map(function (f) {
+        return f.name.replace(/\.[^.]*$/, "").toLowerCase();
+    });
+    let name = given.slice(0, dot);
+
+    for (let n = 2; taken.some(function (one) {
+        return one.replace(/[^\p{L}\p{N}]+/gu, "") === name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    }); n++) {
+        name = stem + " " + n;
+    }
+
+    upload(new File([file], name + given.slice(dot), { type: file.type }), true, true);
+
+    if (off !== null && off > 0.02) {
+        toast("The picture has not the video's shape: it is cut to fit, and the masks may not lie right on it", true);
+    }
+}
+
+$("pickRefined").addEventListener("click", function () {
+    $("pickRefinedFile").click();
+});
+
+$("pickRefinedFile").addEventListener("change", function () {
+
+    if (this.files[0]) {
+        backRefined(this.files[0]);
+    }
+
+    // (the same file again, worked on further, is a change too)
+    this.value = "";
+});
+
+// Dropped on the window with the background's part, or pasted there
+for (const what of ["dragover", "dragleave", "drop"]) {
+    $("pickDialog").addEventListener(what, function (ev) {
+
+        if (pick.mode !== "video") {
+            return;
+        }
+
+        ev.preventDefault();
+        this.classList.toggle("over", what === "dragover");
+
+        if (what === "drop" && ev.dataTransfer.files.length) {
+            backRefined(ev.dataTransfer.files[0]);
+        }
+    });
 }
 
 // ---------------------------------------------------------------- carried
@@ -16743,7 +16855,13 @@ function carryMasks(a, b, set) {
         const dest = MASK_DESTS[kind];
         const text = S.byDest[dest] ? String(valueOf(dest) || "") : "";
         const last = carriedMasks[dest];
-        const moved = last && last.song === S.song.id && last.now === text;
+
+        // (only where nothing else was done meanwhile: the same paint, on
+        // the same picture, shown from where it was moved to)
+        const moved = last && last.url === BG_SIZE.url && last.now === text
+            && ["left", "top", "fw", "fh"].every(function (side) {
+                return Math.abs(last.at[side] - a[side]) < 1e-6;
+            });
         const grid = moved ? last.grid : maskGrid(text, kind);
 
         // (none, or a picture given on the command line)
@@ -16772,7 +16890,7 @@ function carryMasks(a, b, set) {
         }
 
         const now = gridText(data, grid.cols, grid.rows, kind);
-        carriedMasks[dest] = { song: S.song.id, grid: grid, part: from, now: now || "" };
+        carriedMasks[dest] = { url: BG_SIZE.url, grid: grid, part: from, at: b, now: now || "" };
         set(dest, now);
     }
 }
@@ -16976,7 +17094,14 @@ document.addEventListener("paste", function (ev) {
 
     const tag = ev.target.tagName;
 
-    if (!S.song || $("tab-files").hidden || tag === "INPUT" || tag === "TEXTAREA" || !ev.clipboardData ||
+    if (S.song && $("pickDialog").open && pick.mode === "video" && ev.clipboardData && ev.clipboardData.files.length) {
+        ev.preventDefault();
+        backRefined(ev.clipboardData.files[0]);
+
+        return;
+    }
+
+    if (!S.song || $("pickDialog").open || $("tab-files").hidden || tag === "INPUT" || tag === "TEXTAREA" || !ev.clipboardData ||
         (ev.target.closest && ev.target.closest(".avatarPick"))) {
         return;
     }
@@ -16996,7 +17121,10 @@ document.addEventListener("paste", function (ev) {
     }
 });
 
-function upload(file, back) {
+// A file added to the song's folder, as a cover or (back) as the
+// background; whole: it is the frame's picture already, so all of it is
+// shown, and nothing is carried along with that
+function upload(file, back, whole) {
 
     if (!file || !S.song) {
         return;
@@ -17033,6 +17161,15 @@ function upload(file, back) {
         // it was added for that
         if (back) {
             S.background = data.name;
+
+            for (const dest of whole ? ["background_x", "background_y", "background_zoom"] : []) {
+                delete S.settings[dest];
+
+                // (the video's, not only the look's that is open)
+                if (S.look) {
+                    delete S.video[dest];
+                }
+            }
         } else {
             S.cover = data.name;
         }
