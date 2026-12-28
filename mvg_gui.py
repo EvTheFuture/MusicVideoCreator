@@ -650,6 +650,8 @@ PLACED = {
                   "vinyl_y", "viz_width", "viz_height", "viz_x", "viz_y", "bars_width", "bars_height", "bars_x", "bars_y",
                   "title_scale",
                   "artist_scale"),
+    "Shadow and outline": tuple(_text + "_" + _what for _text in mvg_drum.TEXT_LOOKS
+                                for _what in mvg_drum.TEXT_LOOKS[_text]),
     "Part shown": ("cover_x", "cover_y", "cover_zoom", "background_x", "background_y", "background_zoom"),
     "Stars/Placement": ("stars_x", "stars_y"),
     "Fog/Placement": tuple("fog_" + _what for _what in FOG_PATH),
@@ -716,6 +718,10 @@ GROUP_SETS = [
                                 ["no_lyrics", "lyric_size", "font", "panel"],
                                 ["drum", "ahead", "fit_min", "keep_semicolons"],
                                 ["lyrics_offset", "bpm"],
+                                ["title_shadow", "title_shadow_size", "title_shadow_x", "title_shadow_y",
+                                 "title_shadow_color"], ["title_outline", "title_outline_color"],
+                                ["artist_shadow", "artist_shadow_size", "artist_shadow_x", "artist_shadow_y",
+                                 "artist_shadow_color"], ["artist_outline", "artist_outline_color"],
                                 ["title_scale", "artist_scale"],
                                 ["title_x", "title_y"], ["artist_x", "artist_y"],
                                 ["lyrics_scale", "lyrics_width"], ["lyrics_x", "lyrics_y"]]),
@@ -1274,6 +1280,24 @@ UNITS.update({"rain_splash_size": "x", "rain_splash_height": "x", "rain_splash_d
               "lightning_strength": "x"})
 UNITS.update({"bars_shadow_blur": "px", "bars_shadow_x": "px", "bars_shadow_y": "px", "bars_mirror_length": "x",
               "bars_mirror_tilt": "\u00b0"})
+# The shadow and the outline of the title and of the creator's name
+for _text, _name in (("title", "Title"), ("artist", "Name")):
+    LABELS.update({_text + "_shadow": _name + ", shadow", _text + "_shadow_size": _name + ", shadow's softness",
+                   _text + "_shadow_x": _name + ", shadow to the right", _text + "_shadow_y": _name + ", shadow down",
+                   _text + "_shadow_color": _name + ", shadow's colour", _text + "_outline": _name + ", outline",
+                   _text + "_outline_color": _name + ", outline's colour"})
+    RANGES.update({_text + "_shadow": (0, 1, 0.05), _text + "_shadow_size": (0, 80, 1),
+                   _text + "_shadow_x": (-60, 60, 1), _text + "_shadow_y": (-60, 60, 1),
+                   _text + "_outline": (0, 20, 0.5)})
+
+    for _what in ("shadow_size", "shadow_x", "shadow_y", "outline"):
+        UNITS[_text + "_" + _what] = "px"
+
+    for _what in ("shadow_size", "shadow_x", "shadow_y", "shadow_color"):
+        SHOWN[_text + "_" + _what] = when([(_text + "_shadow", "gt", 0)])
+
+    SHOWN[_text + "_outline_color"] = when([(_text + "_outline", "gt", 0)])
+
 UNITS.update({"title_scale": "x", "artist_scale": "x", "lyrics_scale": "x", "lyrics_width": "x", "lyrics_x": "px",
               "lyrics_y": "px"})
 BLANK["intro_darken"] = "same"

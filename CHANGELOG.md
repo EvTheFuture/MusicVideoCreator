@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.28 (2026-12-29)
+
+- The title and the creator's name can each have a shadow and an outline of their own:
+  `--title-shadow`, how soft it is, where it falls and its colour, and `--title-outline` with its
+  width and colour; the same with `--artist-`. The title card has them too. In the GUI under Title and
+  lyrics, Shadow and outline.
+
 ## 1.0.27 (2026-12-29)
 
 - `--title-stays` ("Title stays all the song", under Cover): with the full picture the title and the

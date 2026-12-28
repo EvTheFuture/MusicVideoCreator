@@ -790,6 +790,30 @@ def media_info(path):
     return w, h, not (name == "image2" or name.endswith("_pipe"))
 
 
+# The shadow behind the title and the creator's name and the line round
+# their letters: how dark, how soft (px at 1080p), where it falls, and how
+# wide the line is
+TEXT_LOOKS = {"title": {"shadow": 0.6, "shadow_size": 12.0, "shadow_x": 0.0, "shadow_y": 2.0, "shadow_color": None,
+                        "outline": 0.0, "outline_color": None},
+              "artist": {"shadow": 0.6, "shadow_size": 8.0, "shadow_x": 0.0, "shadow_y": 1.0, "shadow_color": None,
+                         "outline": 0.0, "outline_color": None}}
+
+
+def text_look(opts, text):
+    """What the page needs for the shadow and the outline of one of the
+    texts, None for the usual look."""
+
+    own = {what: getattr(opts, text + "_" + what) for what in TEXT_LOOKS[text]}
+
+    if own == TEXT_LOOKS[text]:
+        return None
+
+    return {"shadow": max(0.0, min(1.0, own["shadow"])), "size": max(0.0, min(200.0, own["shadow_size"])),
+            "x": max(-200.0, min(200.0, own["shadow_x"])), "y": max(-200.0, min(200.0, own["shadow_y"])),
+            "color": own["shadow_color"] or [0, 0, 0], "outline": max(0.0, min(20.0, own["outline"])),
+            "outlineColor": own["outline_color"] or [0, 0, 0]}
+
+
 def colour(text):
     """A colour as #rrggbb or #rgb: its red, green and blue, or nothing
     for auto."""
@@ -4942,6 +4966,29 @@ def build_parser():
     p.add_argument("--artist-scale", type=float, default=1.0, metavar="TIMES",
                    help="the by-line's text size (the creator's name and picture), 0.3 - 3 times what "
                         "--lyric-size gives it (default 1)")
+
+    for text, called in (("title", "the title"), ("artist", "the creator's name")):
+        usual = TEXT_LOOKS[text]
+        p.add_argument("--%s-shadow" % text, type=float, default=usual["shadow"], metavar="DARKNESS",
+                       help="how strong the shadow behind %s is, 0 none - 1 (default %g), on the title card too"
+                            % (called, usual["shadow"]))
+        p.add_argument("--%s-shadow-size" % text, type=float, default=usual["shadow_size"], metavar="PX",
+                       help="how softly that shadow spreads, px at 1080p, 0 a sharp one (default %g)"
+                            % usual["shadow_size"])
+        p.add_argument("--%s-shadow-x" % text, type=float, default=usual["shadow_x"], metavar="PX",
+                       help="how far right that shadow falls, px at 1080p; less than 0 to the left (default %g)"
+                            % usual["shadow_x"])
+        p.add_argument("--%s-shadow-y" % text, type=float, default=usual["shadow_y"], metavar="PX",
+                       help="how far down that shadow falls, px at 1080p; less than 0 up (default %g)"
+                            % usual["shadow_y"])
+        p.add_argument("--%s-shadow-color" % text, type=colour, default=None, metavar="#rrggbb",
+                       help="that shadow's colour (default: black); a bright one makes a glow of it")
+        p.add_argument("--%s-outline" % text, type=float, default=usual["outline"], metavar="PX",
+                       help="a line round the letters of %s, so many px wide at 1080p, 0 - 20 (default 0: none)"
+                            % called)
+        p.add_argument("--%s-outline-color" % text, type=colour, default=None, metavar="#rrggbb",
+                       help="that line's colour (default: black)")
+
     p.add_argument("--artist-x", type=float, default=0.0, metavar="PX",
                    help="move the by-line (the creator's picture and name) to the right for itself, px at 1080p, "
                         "besides what --title-x moves it with the title (default 0)")
@@ -5905,6 +5952,7 @@ def frame_page(opts, folder, work, snap, total, length, procs, home=None, name="
                      "soft": max(0.0, min(1.0, opts.vignette_soft)), "round": max(0.0, min(1.0, opts.vignette_round)),
                      "color": list(opts.vignette_color or (0, 0, 0)),
                      "layer": opts.vignette_layer} if opts.vignette > 0 else None,
+        "titleLook": text_look(opts, "title"), "artistLook": text_look(opts, "artist"),
         "titleScale": max(0.3, min(3.0, opts.title_scale)), "artistScale": max(0.3, min(3.0, opts.artist_scale)),
         "titleX": max(-2000.0, min(2000.0, opts.title_x)), "titleY": max(-2000.0, min(2000.0, opts.title_y)),
         "lyricsX": max(-2000.0, min(2000.0, opts.lyrics_x)), "lyricsY": max(-2000.0, min(2000.0, opts.lyrics_y)),
