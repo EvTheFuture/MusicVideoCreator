@@ -3876,6 +3876,9 @@ def build_parser():
                         "bright as it is (--background-blur and --background-darken are 0 unless said), "
                         "without the record (unless --panel says one), and the title goes with the title card "
                         "(--title-for). What is around the cover (the glow, the ring) is left out")
+    p.add_argument("--title-stays", action="store_true",
+                   help="with --full-picture: the title and the by-line stay the whole song, whatever "
+                        "--title-for is, where they go with the title card otherwise")
     p.add_argument("--title-for", type=float, default=None, metavar="SECONDS",
                    help="how long the title and the by-line stay after the title card, before they fade away: "
                         "0 not at all, the card fades out where it is (default: the whole song; 0 with "
@@ -5852,7 +5855,9 @@ def frame_page(opts, folder, work, snap, total, length, procs, home=None, name="
         "glowColors": opts.glow_colors, "glowTurn": opts.glow_turn % 360,
         "glowMore": [c for c in (opts.glow_color_2, opts.glow_color_3, opts.glow_color_4) if c],
         "glowReact": max(0.0, min(1.0, opts.glow_react)), "living": living_cfg(opts),
-        "full": opts.full_picture, "titleFor": None if opts.title_for is None else max(0.0, opts.title_for),
+        "full": opts.full_picture,
+        "titleFor": None if opts.title_for is None or (opts.full_picture and opts.title_stays)
+        else max(0.0, opts.title_for),
         "camera": camera_cfg(opts), "parts": getattr(opts, "parts", None), "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
         "wake": wake_cfg(opts), "strands": strands_cfg(opts), "layers": layers_cfg(opts),
         "litMask": light_mask(opts), "litAdd": light_added(opts),

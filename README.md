@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.26, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.27, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -365,6 +365,7 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--avatar-mirror` | the creator's picture beside the name (and on the title card) mirrored, facing the other way; the thumbnail has its own |
 | `--cover-aspect W:H` | the cover's shape: `auto` (default) the picture's or video's own, or e.g. `1:1`, `16:9`, `4:5`, cut from its middle or where the next say |
 | `--full-picture` | the picture fills the frame, with no cover beside the rest: sharp and as bright as it is (`--background-blur` and `--background-darken` are 0 unless said), without the record (unless `--panel` says something), and the title goes with the title card. What is around the cover (the glow, the ring) is left out. Made for instrumentals; lyrics, where there are any, stay where they are |
+| `--title-stays` | with `--full-picture`: the title and the by-line stay the whole song, whatever `--title-for` is, down to the left above the wave; `--title-x`, `--title-y` and `--title-scale` move and size them |
 | `--title-for SECONDS` | how long the title and the by-line stay after the title card, before they fade away: 0 not at all, the card fades out where it is (default: the whole song; 0 with `--full-picture`, where a title that stays is low at the left) |
 | `--camera-drift`, `--camera-drift-speed` | the background is filmed by a camera that wanders slowly over it: how far, 0 (stands still, the default) - 3 times, and how fast (0.1 - 5 times, default 1). What lives in the picture moves with it; the cover, the title and what falls before it do not. With `--full-picture` the whole picture moves. The picture's edges never show: the camera is a little closer to have room |
 | `--camera-zoom`, `--camera-zoom-to` | how close the camera is, 1 (all of the background, default) - 4 times, and where it has come to at the song's end, evenly from the first (default: it stays) |

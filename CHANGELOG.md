@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.27 (2026-12-29)
+
+- `--title-stays` ("Title stays all the song", under Cover): with the full picture the title and the
+  by-line stay the whole song in place of going with the title card.
+
 ## 1.0.26 (2026-12-29)
 
 - The wave's filling can have colours of its own: `--wave-progress-color` for the part played so far

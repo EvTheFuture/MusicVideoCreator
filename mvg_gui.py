@@ -665,7 +665,7 @@ for _part in PLACED:
 # part stand together, a part within a part last in it. (Group, the rule
 # it is shown by, its sets)
 GROUP_SETS = [
-    ("Cover", None, [["full_picture", "title_for"], ["cover_aspect", "cover_size", "cover_width"],
+    ("Cover", None, [["full_picture", "title_stays", "title_for"], ["cover_aspect", "cover_size", "cover_width"],
                      ["cover_shadow", "cover_shadow_size", "cover_shadow_y"],
                      ["cover_loop", "cover_fade"],
                      ["cover_x", "cover_y", "cover_zoom"],
@@ -843,7 +843,8 @@ LABELS = {
     "camera_zoom_to": "Zoom at the end", "camera_x": "Looks at, across", "camera_y": "Looks at, down",
     "camera_push": "Push in before the drop", "camera_push_at": "Lets go at", "camera_push_length": "Push takes",
     "camera_punch": "Punch on kicks", "camera_shake": "Shake on kicks", "camera_sensitivity": "Sensitivity",
-    "full_picture": "Full picture, no cover", "title_for": "Title stays for", "cover_aspect": "Aspect ratio", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
+    "full_picture": "Full picture, no cover", "title_stays": "Title stays all the song",
+    "title_for": "Title stays for", "cover_aspect": "Aspect ratio", "cover_size": "Tallest", "cover_width": "Widest", "cover_loop": "Video loop", "avatar_mirror": "Creator's picture mirrored",
     "panel": "Instead of lyrics", "vinyl_rpm": "Record speed", "vinyl_warp": "Record warp", "viz_style": "Bars", "viz_width": "Width", "viz_height": "Height", "bars_layer": "Under or over the cover", "bars_width": "Width", "bars_height": "Height", "bars_x": "Moved right", "bars_y": "Moved down",
     "viz_x": "Moved right", "viz_y": "Moved down", "viz_bar": "Bar's width", "viz_color_1": "Colour, low end",
     "viz_color_2": "Colour, high end", "viz_opacity": "Opacity", "vinyl_size": "Record size",
@@ -1020,6 +1021,8 @@ RANGES.update({"camera_drift": (0, 3, 0.05), "camera_drift_speed": (0.1, 5, 0.1)
                "camera_push": (0, 3, 0.05), "camera_push_length": (0.5, 120, 0.5), "camera_punch": (0, 4, 0.05),
                "camera_shake": (0, 4, 0.05), "camera_sensitivity": (0, 1, 0.05)})
 RANGES.update({"title_for": (0, 600, 0.5)})
+SHOWN["title_stays"] = when([("full_picture", "on", None)])
+SHOWN["title_for"] = when([("full_picture", "off", None)], [("title_stays", "off", None)])
 RANGES.update({"wake": (0, 600, 0.1), "wake_start": (0, 600, 0.1), "wake_dark": (0, 1, 0.02),
                "wake_fade": (0.1, 30, 0.1), "wake_flare": (0, 3, 0.05)})
 RANGES.update({"wake_%d_at" % _n: (0, 600, 0.1) for _n in mvg_drum.WAKE_PARTS})
