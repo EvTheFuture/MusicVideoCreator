@@ -6732,17 +6732,44 @@ function drawWave() {
     across.addColorStop(0.5, rgba(waveColor(0), 1));
     across.addColorStop(1, rgba(waveColor(1), 1));
 
-    const fill = sg.createLinearGradient(0, specBase - scale, 0, spec.height);
-    fill.addColorStop(0, rgba(waveColor(0.3), 0.42));
-    fill.addColorStop(1, rgba(waveColor(0), 0.02));
+    // The filling, in the wave's colours or one of its own
+    // (--wave-fill-color, --wave-progress-color): fading towards the foot,
+    // where nothing of it is left, or as strong all the way down as was
+    // said (--wave-fill-opacity). A colour chosen for it is to be seen, so
+    // that counts as said
+    const strong = CFG.waveFillOpacity === null && CFG.waveFillColor ? 0.35 : CFG.waveFillOpacity;
+    const filling = function (own, much) {
+        const down = sg.createLinearGradient(0, specBase - scale, 0, spec.height);
+        down.addColorStop(0, rgba(own || waveColor(0.3), much === null ? 0.42 : much));
+        down.addColorStop(1, rgba(own || waveColor(0), much === null ? 0.02 : much));
+
+        return down;
+    };
 
     sg.beginPath();
     sg.moveTo(0, spec.height);
     curve(pts, true);
     sg.lineTo(spec.width, spec.height);
     sg.closePath();
-    sg.fillStyle = fill;
-    sg.fill();
+
+    // Where either part has a colour of its own the filling is that of the
+    // part to come from there on only: two colours would mix in the part
+    // played
+    const gone = CFG.waveProgress > 0 && CFG.total > 0
+        ? Math.max(0, Math.min(1, vnow / 1000 / CFG.total)) * spec.width : 0;
+
+    if (gone > 0 && (CFG.waveProgressColor || strong !== null)) {
+        sg.save();
+        sg.clip();
+        sg.fillStyle = filling(CFG.waveProgressColor, null);
+        sg.fillRect(0, 0, gone, spec.height);
+        sg.fillStyle = filling(CFG.waveFillColor, strong);
+        sg.fillRect(gone, 0, spec.width - gone, spec.height);
+        sg.restore();
+    } else {
+        sg.fillStyle = filling(CFG.waveFillColor, strong);
+        sg.fill();
+    }
 
     // --wave-progress: the part of the song played so far, as a lighter
     // fill of the wave's area from the left, with a line at its end, the
@@ -6751,8 +6778,8 @@ function drawWave() {
     // in quiet passages too. The head is as tall as the wave where it
     // stands, cut by the wave like the fill, or has a height of its own
     if (CFG.waveProgress > 0 && CFG.total > 0) {
-        const x = Math.max(0, Math.min(1, vnow / 1000 / CFG.total)) * spec.width;
-        const tint = lighter(waveColor(0.3), 0.55);
+        const x = gone;
+        const tint = CFG.waveProgressColor || lighter(waveColor(0.3), 0.55);
         const played = sg.createLinearGradient(0, specBase - scale, 0, spec.height);
         played.addColorStop(0, rgba(tint, CFG.waveProgress));
         played.addColorStop(1, rgba(tint, CFG.waveProgress * 0.45));

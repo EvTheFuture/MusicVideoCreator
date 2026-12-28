@@ -4226,6 +4226,15 @@ def build_parser():
     p.add_argument("--wave-color", type=colour, default=None, metavar="#rrggbb",
                    help="the wave's colour: its line, the filling under it and the part played (default: three "
                         "colours next to each other, made from the cover's strongest one)")
+    p.add_argument("--wave-fill-color", type=colour, default=None, metavar="#rrggbb",
+                   help="a colour of its own for the filling under the wave's line; with --wave-progress that of "
+                        "the part not played yet (default: as --wave-color)")
+    p.add_argument("--wave-fill-opacity", type=float, default=None, metavar="OPACITY",
+                   help="how strong that filling is, 0 - 1 (default: 0.35 with --wave-fill-color, else only a hint "
+                        "of the wave's colour close to its line)")
+    p.add_argument("--wave-progress-color", type=colour, default=None, metavar="#rrggbb",
+                   help="with --wave-progress: a colour of its own for the part played so far, just as it is "
+                        "given (default: a light tint of the wave's colour, over the filling)")
     p.add_argument("--wave-color-2", type=colour, default=None, metavar="#rrggbb",
                    help="a second colour for the wave's line, at its two ends, running into --wave-color in the "
                         "middle (default: the line all in --wave-color)")
@@ -5900,7 +5909,9 @@ def frame_page(opts, folder, work, snap, total, length, procs, home=None, name="
         "coverShadow": {"darkness": max(0.0, min(1.0, opts.cover_shadow)),
                         "size": max(0.0, opts.cover_shadow_size), "y": opts.cover_shadow_y},
         "bgOpacity": max(0.0, min(1.0, opts.background_opacity)), "bgColor": opts.background_color or [0, 0, 0],
-        "waveColor": opts.wave_color, "waveColor2": opts.wave_color_2,
+        "waveColor": opts.wave_color, "waveColor2": opts.wave_color_2, "waveFillColor": opts.wave_fill_color,
+        "waveFillOpacity": None if opts.wave_fill_opacity is None else max(0.0, min(1.0, opts.wave_fill_opacity)),
+        "waveProgressColor": opts.wave_progress_color,
         "waveHead": {"width": 0.0 if opts.no_wave_head else max(0.0, opts.wave_head_width),
                      "opacity": None if opts.wave_head_opacity is None else max(0.0, min(1.0, opts.wave_head_opacity)),
                      "height": None if opts.wave_head_height is None else max(0.0, opts.wave_head_height),

@@ -315,6 +315,7 @@ SHOWN = {
     "smooth": when([("spectrum", "any", None)], [("@panel", "is", "visualizer")]),
     "ring_depth": when([("ring_from", "is", "center")]),
     "no_wave_head": when([("wave_progress", "gt", 0)]), "wave_progress_blur": when([("wave_progress", "gt", 0)]),
+    "wave_progress_color": when([("wave_progress", "gt", 0)]),
     "wave_head_width": HEAD, "wave_head_opacity": HEAD, "wave_head_height": HEAD, "wave_head_color": HEAD,
     "preset": when([("encoder", "not", "vaapi")]), "crf": when([("encoder", "not", "vaapi")]),
     "qp": when([("encoder", "is", ["auto", "vaapi"])]), "vaapi_device": when([("encoder", "is", ["auto", "vaapi"])]),
@@ -766,8 +767,9 @@ GROUP_SETS = [
                                                    ["ring_length", "ring_rest", "ring_offset"],
                                                    ["ring_depth", "ring_shadow"]]),
     ("Wave", when([("spectrum", "has", "wave")]), [["wave_height", "wave_opacity", "wave_blur"],
-                                                   ["wave_color", "wave_color_2"],
-                                                   ["wave_progress", "wave_progress_blur", "no_wave_head", "wave_head_width",
+                                                   ["wave_color", "wave_color_2"], ["wave_fill_color", "wave_fill_opacity"],
+                                                   ["wave_progress", "wave_progress_color", "wave_progress_blur",
+                                                    "no_wave_head", "wave_head_width",
                                                     "wave_head_opacity", "wave_head_height", "wave_head_color"]]),
     ("Video file", None, [["size", "fps"], ["quality", "codec", "bits", "encoder"], ["jobs"]]),
     ("Advanced", None, [["gpu", "gpu_api", "vaapi_device"], ["chrome", "no_sandbox"], ["preset", "crf", "qp"]]),
@@ -804,7 +806,7 @@ RANGES = {
     "glow_smooth": (0, 1, 0.05), "spectrum_opacity": (0, 1, 0.05), "bands": (8, 128, 1), "gain": (0.2, 2, 0.05),
     "smooth": (0, 1, 0.05), "ring_length": (5, 240, 1), "ring_rest": (0, 40, 1), "ring_offset": (0, 80, 1),
     "ring_depth": (0.5, 2, 0.05), "ring_shadow": (0, 1, 0.05), "wave_height": (20, 500, 2),
-    "wave_opacity": (0, 1, 0.05), "wave_blur": (0, 60, 1), "wave_progress_blur": (0, 60, 1), "wave_progress": (0, 1, 0.05), "wave_head_width": (0.5, 40, 0.5),
+    "wave_opacity": (0, 1, 0.05), "wave_fill_opacity": (0, 1, 0.05), "wave_blur": (0, 60, 1), "wave_progress_blur": (0, 60, 1), "wave_progress": (0, 1, 0.05), "wave_head_width": (0.5, 40, 0.5),
     "wave_head_opacity": (0, 1, 0.05), "wave_head_height": (4, 400, 2), "fps": (12, 60, 1), "jobs": (1, 32, 1),
     "crf": (0, 63, 1), "qp": (0, 255, 1), "vinyl_rpm": (10, 78, 0.1), "vinyl_warp": (0, 1, 0.05), "viz_width": (0.2, 3, 0.01), "viz_height": (0.2, 3, 0.01),
     "bars_shadow": (0, 1, 0.05), "bars_shadow_blur": (0, 60, 1), "bars_shadow_x": (-200, 200, 1),
@@ -945,7 +947,8 @@ LABELS = {
     "ring_depth": "3D strength", "ring_shadow": "Shadow", "wave_height": "Height", "wave_opacity": "Wave opacity", "wave_blur": "Blur behind the wave",
     "wave_progress": "Progress fill", "wave_progress_blur": "Blur behind the fill", "no_wave_head": "No line at the fill's end",
     "wave_head_width": "End line, width", "wave_head_opacity": "End line, opacity",
-    "wave_color": "Colour", "wave_color_2": "Colour at the line's ends", "wave_head_height": "End line, height", "wave_head_color": "End line, colour", "size": "Frame size", "fps": "Frames per second", "quality": "Quality",
+    "wave_color": "Colour", "wave_color_2": "Colour at the line's ends",
+    "wave_fill_color": "Fill not played yet, colour", "wave_fill_opacity": "Fill not played yet, opacity", "wave_progress_color": "Progress fill, colour", "wave_head_height": "End line, height", "wave_head_color": "End line, colour", "size": "Frame size", "fps": "Frames per second", "quality": "Quality",
     "codec": "Codec", "bits": "Colour depth", "encoder": "Encoder", "jobs": "Parallel workers",
     "preset": "Encoder preset", "crf": "CRF", "qp": "QP", "vaapi_device": "VAAPI device",
     "chrome": "Chromium binary", "no_sandbox": "Chromium without sandbox", "gpu": "Chromium draws on the GPU", "gpu_api": "GPU through",
@@ -1258,6 +1261,7 @@ UNITS["wave_progress_blur"] = "px"
 UNITS["bokeh_speed"] = "x"
 BLANK["spores_blur"] = "same"
 BLANK["wave_progress_blur"] = "same"
+BLANK["wave_fill_opacity"] = "usual"
 BLANK["intro_saturation"] = "same"
 BLANK["intro_blur"] = "same"
 UNITS.update({"snow_speed": "x", "snow_size": "x", "snow_sway": "x", "snow_build": "s", "snow_depth": "px",

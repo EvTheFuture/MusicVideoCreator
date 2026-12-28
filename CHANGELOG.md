@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.26 (2026-12-29)
+
+- The wave's filling can have colours of its own: `--wave-progress-color` for the part played so far
+  and `--wave-fill-color` for the part not played yet (all of it without `--wave-progress`), with
+  `--wave-fill-opacity` for how strong that one is. In the GUI under Wave.
+
 ## 1.0.25 (2026-12-29)
 
 - Living sound waves (`--strands`) are no longer cut off where their paint ends. What is at the edge
