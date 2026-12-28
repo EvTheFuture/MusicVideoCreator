@@ -4760,7 +4760,8 @@ def build_parser():
                         "times. Where they are is painted: --strands-mask. For a picture that stands still")
     p.add_argument("--strands-mask", default="", metavar="PICTURE",
                    help="with --strands: where in the frame they are, as --carvings-mask. What is thin and "
-                        "bright under the paint moves, the ground behind it stays")
+                        "bright under the paint moves, more the further from the paint's edge it is and not at "
+                        "all at the edge; the ground behind it stays")
     p.add_argument("--strands-on", type=living_places, default=list(LIVING_PLACES), metavar="PLACES",
                    help="with --strands: in which picture, background, cover or both as background,cover "
                         "(default both)")

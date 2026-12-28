@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.25 (2026-12-29)
+
+- Living sound waves (`--strands`) are no longer cut off where their paint ends. What is at the edge
+  of the paint stands still, and what is further in moves more and more, up to as far as it would: the
+  waves are stretched and pressed together as a sheet held fast along the edge, and go on into the
+  picture beside the paint without a seam.
+
 ## 1.0.24 (2026-12-29)
 
 - GUI: Ctrl+Z and Ctrl+Shift+Z also work right after something was chosen in a list, as which mask or

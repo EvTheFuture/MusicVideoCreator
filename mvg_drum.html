@@ -9132,6 +9132,74 @@ function boxEdge(from, w, h, r, most) {
     return out;
 }
 
+// How far it is from each painted place to the nearest one that is not, in
+// px, 0 where there is no paint. The picture's top and bottom count as an
+// edge too, as there is nothing beyond them to be moved in; its sides do
+// not, the strands go on there. Found in two passes over the picture, down
+// and up, each place going by its neighbours. Evened out a little where two
+// edges are as near, or what goes by it would have a fold there
+function strandsDeep(paint, w, h) {
+
+    const deep = new Float32Array(w * h);
+    const across = Math.SQRT2;
+
+    for (let y = 0; y < h; y++) {
+
+        for (let x = 0; x < w; x++) {
+            const i = y * w + x;
+
+            if (paint[i] <= 0.5) {
+                continue;
+            }
+
+            let least = y ? deep[i - w] + 1 : 1;
+
+            if (x) {
+                least = Math.min(least, deep[i - 1] + 1, y ? deep[i - w - 1] + across : 1);
+            }
+
+            if (x < w - 1 && y) {
+                least = Math.min(least, deep[i - w + 1] + across);
+            }
+
+            deep[i] = least;
+        }
+    }
+
+    for (let y = h - 1; y >= 0; y--) {
+
+        for (let x = w - 1; x >= 0; x--) {
+            const i = y * w + x;
+
+            if (!deep[i]) {
+                continue;
+            }
+
+            const under = y < h - 1;
+            let least = Math.min(deep[i], under ? deep[i + w] + 1 : 1);
+
+            if (x < w - 1) {
+                least = Math.min(least, deep[i + 1] + 1, under ? deep[i + w + 1] + across : 1);
+            }
+
+            if (x && under) {
+                least = Math.min(least, deep[i + w - 1] + across);
+            }
+
+            deep[i] = least;
+        }
+    }
+
+    const r = Math.max(2, Math.round(0.012 * Math.max(w, h)));
+    const even = boxMean(boxMean(deep, w, h, r), w, h, r);
+
+    for (let i = 0; i < deep.length; i++) {
+        deep[i] = Math.min(deep[i], even[i]);
+    }
+
+    return deep;
+}
+
 function strandsLook(where) {
 
     for (const one of stranded) {
@@ -9227,7 +9295,7 @@ function strandsLook(where) {
             return { warm: warm, px: new Uint8ClampedArray(bw * bh * 4), sum: 0, weight: new Float32Array(bw),
                      at: new Float32Array(bw) };
         });
-        const room = new Float32Array(w * h);
+        const deep = strandsDeep(paint, w, h);
 
         // Whether the light about each place is warm or cool, not each
         // point's own: a strand is one or the other, not in bits
@@ -9243,6 +9311,7 @@ function strandsLook(where) {
             }
         }
 
+        one.deep = new Float32Array(bw * bh);
         const about = Math.max(2, Math.round(0.012 * Math.max(w, h)));
         const reds = boxMean(boxMean(red, bw, bh, about), bw, bh, about);
         const blues = boxMean(boxMean(blue, bw, bh, about), bw, bh, about);
@@ -9253,11 +9322,12 @@ function strandsLook(where) {
                 const i = (y * bw + x) * 4;
                 const j = (y + box[1]) * w + x + box[0];
 
-                // Softly in from the edge of the paint (0.5 is on it) and
-                // nothing outside: what the strands go in behind is left
-                // as it is when the paint ends at it
-                const m = Math.max(0, Math.min(1, paint[j] * 2.5 - 1.25));
-                room[j] = Math.min(1, 2.5 * m);
+                // All that is inside the paint, and nothing outside: what the
+                // strands go in behind is left as it is when the paint ends
+                // at it. They do not move at the edge (see drawStrands), so
+                // they go on into what is beside it without a seam
+                const m = deep[j] > 0 ? 1 : 0;
+                one.deep[y * bw + x] = deep[j];
                 const over = [0, 1, 2].map(function (c) {
                     return Math.max(0, look.px[j * 4 + c] - gpx.data[i + c]) * m;
                 });
@@ -9267,7 +9337,7 @@ function strandsLook(where) {
                     gpx.data[i + c] = look.px[j * 4 + c] - over[c];
                 }
 
-                gpx.data[i + 3] = 255 * room[j];
+                gpx.data[i + 3] = 255 * m;
 
                 if (light < 1) {
                     continue;
@@ -9300,6 +9370,12 @@ function strandsLook(where) {
                 }
             }
         }
+
+        // (what the brightening goes by: none at the edge)
+        const near = 0.02 * Math.max(w, h);
+        one.fade = one.deep.map(function (d) {
+            return ease(d / near);
+        });
 
         const all = parts.reduce(function (sum, part) {
             return sum + part.sum;
@@ -9420,6 +9496,11 @@ function heardEven(follow) {
     return heardEvens[follow];
 }
 
+// How much of its distance to the paint's edge a strand moves at most.
+// Below 1 no two places come to lie on each other: the picture is stretched
+// and pressed together as a sheet held fast along the edge, not cut
+const STRANDS_GIVE = 0.6;
+
 function drawStrands(sec) {
 
     for (const one of stranded) {
@@ -9481,7 +9562,18 @@ function drawStrands(sec) {
             for (let y = 0; y < h; y++) {
 
                 for (let x = one.rows[y * 2]; x < one.rows[y * 2 + 1]; x++) {
-                    const from = (y - off[x]) * flat[x];
+                    const n = y * w + x;
+                    const most = STRANDS_GIVE * one.deep[n];
+
+                    if (!most) {
+                        continue;
+                    }
+
+                    // As far as it would move, held back softly the nearer
+                    // the edge is: hardly at all well inside, not moved at
+                    // the edge itself
+                    const far = y - (y - off[x]) * flat[x];
+                    const from = y - far / Math.sqrt(1 + far * far / (most * most));
 
                     if (from < 0 || from >= h - 1) {
                         continue;
@@ -9497,10 +9589,10 @@ function drawStrands(sec) {
                     }
 
                     const o = y * row + x * 4;
-                    const most = bright[x];
-                    to[o] += (px[p] + (px[q] - px[p]) * part) * most;
-                    to[o + 1] += (px[p + 1] + (px[q + 1] - px[p + 1]) * part) * most;
-                    to[o + 2] += (px[p + 2] + (px[q + 2] - px[p + 2]) * part) * most;
+                    const much = 1 + (bright[x] - 1) * one.fade[n];
+                    to[o] += (px[p] + (px[q] - px[p]) * part) * much;
+                    to[o + 1] += (px[p + 1] + (px[q + 1] - px[p + 1]) * part) * much;
+                    to[o + 2] += (px[p + 2] + (px[q + 2] - px[p + 2]) * part) * much;
                 }
             }
         }

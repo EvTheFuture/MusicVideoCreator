@@ -21,7 +21,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.24, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.25, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -645,7 +645,7 @@ A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 | `--echoes-sides`, `--echoes-angle` | with `--echoes`: to `both` sides (default), only `back` (to the left) or only `forward` (to the right); and the direction in degrees, 0 straight to the sides (default), 90 up and down |
 | `--echoes-color`, `--echoes-color-2` | with `--echoes`: the colours of the ghosts to the left (default #28b8ff) and to the right (default #ff4a2a) |
 | `--strands` | lines of light in the picture (sound waves, strings, a net) move with the music: a wave runs along them, as high as what is heard is loud, and the picture behind them stays: how far, 0 (off, the default) - 4 times. It needs `--strands-mask`, and a picture that stands still, not a video. In the GUI under Living picture, Living sound waves |
-| `--strands-mask` | where in the frame they are: a picture of any size, stretched over the frame, light there and dark elsewhere. What is thin and bright under the paint moves, as far as the paint goes: leave some room above and below them, and keep off what is to stand still. In the GUI "Paint the sound waves" under the preview |
+| `--strands-mask` | where in the frame they are: a picture of any size, stretched over the frame, light there and dark elsewhere. What is thin and bright under the paint moves: not at all at the paint's edge, more the further in it is, so nothing is cut off there. More room about them lets them move further; keep off what is to stand still. In the GUI "Paint the sound waves" under the preview |
 | `--strands-on` | with `--strands`: `background`, `cover` or both as `background,cover` (default both) |
 | `--strands-cool`, `--strands-warm`, `--strands-sensitivity` | with `--strands`: what the blue and green ones follow (default `bass`) and the red and yellow ones (default `mids`), as `--carvings-follow`; and for those that follow a drum which of its beats count, 0 - 1 (default 0.5) |
 | `--strands-way`, `--strands-length`, `--strands-speed` | with `--strands`: which way the wave runs: `out` from the picture's middle (default), `in`, `forward` (left to right) or `back`; how long it is, in parts of the picture's width (0.02 - 2, default 0.22); and how fast, in widths a second (0.02 - 4, default 0.3) |
