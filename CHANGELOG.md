@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.24 (2026-12-29)
+
+- GUI: Ctrl+Z and Ctrl+Shift+Z also work right after something was chosen in a list, as which mask or
+  brush to paint with, where the keys stayed with the list and did nothing.
+- GUI: Undo and Redo beside the brush too, among the tools for the masks.
+
 ## 1.0.23 (2026-12-26)
 
 - GUI, painting masks: Undo takes the brush back too. A line painted with Shift after it starts where

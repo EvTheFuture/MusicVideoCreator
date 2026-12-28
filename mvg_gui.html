@@ -3597,6 +3597,8 @@ dialog p {
                         <option value="100" selected>100 %</option>
                     </select></label>
                     <label title="The brush takes paint away instead of putting it on. X switches it; Ctrl held as a stroke is begun turns it round for that stroke. With Shift held a click paints (or erases) a straight line from where the brush was last, shown before the click; with Ctrl too the line goes in steps of 15 degrees"><input type="checkbox" id="maskErase"> Erase</label>
+                    <button class="btn" type="button" id="maskUndo" disabled>Undo</button>
+                    <button class="btn" type="button" id="maskRedo" disabled>Redo</button>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="maskZoomOut" aria-label="Zoom out" title="Further off. The scroll wheel over the picture does it about the pointer">-</button>
                     <button class="btn" type="button" id="maskZoomIs" title="How close the picture is looked at. Click: all of it again. The scroll wheel over the picture zooms about the pointer; dragging with the middle or the right button, or with Alt held, moves the picture">100 %</button>
@@ -7535,10 +7537,17 @@ function showUndo() {
 
     const back = U.past.length ? undoNames(U.past[U.past.length - 1], U.now) : "";
     const again = U.future.length ? undoNames(U.now, U.future[U.future.length - 1]) : "";
-    $("undo").disabled = !U.past.length;
-    $("redo").disabled = !U.future.length;
-    $("undo").title = back ? "Undo the change of " + back + " (Ctrl+Z)" : "Nothing to undo";
-    $("redo").title = again ? "Redo the change of " + again + " (Ctrl+Shift+Z)" : "Nothing to redo";
+
+    // (above the settings, and beside the brush: the same steps)
+    for (const id of ["undo", "maskUndo"]) {
+        $(id).disabled = !U.past.length;
+        $(id).title = back ? "Undo the change of " + back + " (Ctrl+Z)" : "Nothing to undo";
+    }
+
+    for (const id of ["redo", "maskRedo"]) {
+        $(id).disabled = !U.future.length;
+        $(id).title = again ? "Redo the change of " + again + " (Ctrl+Shift+Z)" : "Nothing to redo";
+    }
 }
 
 // A song is opened: its steps from before a reload, or none yet
@@ -11411,6 +11420,12 @@ function maskWide() {
         }
 
         ev.preventDefault();
+
+        // (what was chosen or typed in last lets go of the keys: they are
+        // the brush's now, X and Undo among them)
+        if (document.activeElement && document.activeElement !== document.body) {
+            document.activeElement.blur();
+        }
 
         try {
             canvas.setPointerCapture(ev.pointerId);
@@ -18536,13 +18551,11 @@ $("toRender").addEventListener("click", function () {
     $("tabs").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
-$("undo").addEventListener("click", function () {
-    undoStep(-1);
-});
-
-$("redo").addEventListener("click", function () {
-    undoStep(1);
-});
+for (const [id, way] of [["undo", -1], ["redo", 1], ["maskUndo", -1], ["maskRedo", 1]]) {
+    $(id).addEventListener("click", function () {
+        undoStep(way);
+    });
+}
 
 // Ctrl+Space plays and pauses wherever the focus is, in a text field too,
 // and so does a keyboard's play key. Taken before anything else sees it,
@@ -18600,7 +18613,9 @@ document.addEventListener("keydown", function (ev) {
     const typing = tag === "TEXTAREA" || tag === "SELECT"
         || (tag === "INPUT" && !["range", "checkbox", "radio"].includes(ev.target.type));
 
-    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !typing && !$("ask").open) {
+    // (a list something was chosen in has the keys still, and no use for
+    // these)
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && (!typing || tag === "SELECT") && !$("ask").open) {
         const key = ev.key.toLowerCase();
 
         if (key === "z" || key === "y") {
