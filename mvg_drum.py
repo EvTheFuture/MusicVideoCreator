@@ -5580,7 +5580,8 @@ def build_parser():
                         "twice their size (default 0.5)")
     p.add_argument("--beats-grow-time", type=float, default=0.2, metavar="SECONDS",
                    help="how long they take to grow to their largest, 0.05 - 2; they settle in about three times "
-                        "that (default 0.2)")
+                        "that (default 0.2). Those that come out from behind a shape take longer where they are "
+                        "slow to leave it, so that they are not cut off large at its edge")
     p.add_argument("--beats-grow-jelly", type=float, default=0.6, metavar="PART",
                    help="how much they wobble as jelly while they settle, 0 (not at all) - 1 (default 0.6)")
     p.add_argument("--beats-from-point", type=box_point, default=[0.5, 0.5], metavar="X,Y",

@@ -278,16 +278,19 @@ function shapeOuts(shape, pair) {
 // How large a light is for its size, across and up, from when it is born, or
 // comes out from behind a shape (out, seconds into its life): a dot
 // (--beats-grow-from) until then, growing past its size (--beats-grow-past)
-// in --beats-grow-time, then settling at it in three times that. As jelly
+// in --beats-grow-time, or for as long as it is until there is room for it
+// beside the shape (clear), so it is not cut off large at the edge; then
+// settling at it in three times --beats-grow-time. As jelly
 // does (--beats-grow-jelly): swinging past its size and back, less and
 // less, wide and low, then narrow and tall. Sooner where little of its life
 // is left by then
-function growAt(since, out, life) {
+function growAt(since, out, clear, life) {
 
     const G = CFG.beats.grow;
     const most = 1 + G.past;
-    const long = G.time * Math.min(1, Math.max(0.1, (life - out) * 0.8) / (G.time * 4));
-    const t = (since - out) / long;
+    const grow = Math.max(G.time, clear - out);
+    const less = Math.min(1, Math.max(0.1, (life - out) * 0.8) / (grow + 3 * G.time));
+    const t = (since - out) / (grow * less);
     const ease = function (u) {
         const v = Math.max(0, Math.min(1, u));
 
@@ -301,7 +304,7 @@ function growAt(since, out, life) {
     }
 
     // (from its largest without a jerk: the swing starts at rest)
-    const v = (t - 1) / 3;
+    const v = (since - out - grow * less) / (3 * G.time * less);
     const turn = 14;
     const swing = Math.exp(-3.6 * v) * (Math.cos(turn * v) + 3.6 / turn * Math.sin(turn * v));
     const size = 1 + G.past * ((1 - G.jelly) * (1 - ease(v)) + G.jelly * swing);
@@ -609,14 +612,19 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
         };
 
         // How long after its birth it is out from behind the shape its pair
-        // starts behind, null where it never is. By the boxes and points as
+        // starts behind, null where it never is, and has room beside it for
+        // all of its largest size (but no later than well before the middle
+        // of what is left of its life). By the boxes and points as
         // they are on its beat, so it is the same in all of its frames, and
         // looked for once
         const outOfShape = function () {
 
             const shape = shapeBefore(pair.born);
             const outs = shapeOuts(shape, then);
-            const key = beat.t + ":" + lightNumber(beat);
+            const notes = pair.shape === "notes";
+            const widest = (1 + B.grow.past) * tall * B.size * B.kindSize[beat.kind]
+                * (notes ? 2.1 * 0.3 * Math.min(0.17, k[2]) * (0.7 + 0.45 * v) : 0.5 * k[2] * (0.45 + 0.75 * v));
+            const key = beat.t + ":" + lightNumber(beat) + ":" + widest.toFixed(1);
 
             if (outs.has(key)) {
                 return outs.get(key);
@@ -645,22 +653,40 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
                 }
             }
 
-            [tx, ty, bend] = kept;
-            outs.set(key, out);
+            let clear = out;
 
-            return out;
+            for (let k = 0; out !== null && k <= 24; k++) {
+                clear = out + (mine - out) * 0.4 * k / 24;
+                const at = along(clear);
+                const far = widest * Math.pow(nearAt(clear), notes ? 0.4 : 1);
+                let free = true;
+
+                for (let n = 0; n < 12 && free; n++) {
+                    const way = n * Math.PI / 6;
+                    free = coveredAt(shape, at[0] + Math.cos(way) * far, at[1] + Math.sin(way) * far) < 0.3;
+                }
+
+                if (free) {
+                    break;
+                }
+            }
+
+            [tx, ty, bend] = kept;
+            outs.set(key, out === null ? null : [out, clear]);
+
+            return outs.get(key);
         };
 
         if (boxed) {
 
             // (a light that starts behind paint grows as it has come out)
-            const out = paintOf(pair.born) ? outOfShape() : B.grow.all ? 0 : null;
-            grown = out === null ? null : growAt(since, out, mine);
+            const out = paintOf(pair.born) ? outOfShape() : B.grow.all ? [0, 0] : null;
+            grown = out === null ? null : growAt(since, out[0], out[1], mine);
             const at = along(since);
             x = at[0];
             y = at[1];
         } else {
-            grown = B.grow.all ? growAt(since, 0, mine) : null;
+            grown = B.grow.all ? growAt(since, 0, 0, mine) : null;
             const side = B.from === "sides" ? (rand() < 0.5 ? "left" : "right") : B.from;
             const rx = rand();
             let sx = w * k[0] + (rx - 0.5) * B.randomX * unit;

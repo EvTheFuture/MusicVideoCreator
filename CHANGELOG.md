@@ -2,6 +2,12 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.49 (2026-12-29)
+
+- Beat lights and notes that are born behind a painted shape stay small
+  until there is room for them beside it, and only then grow to their
+  largest, so none is cut off large at the shape's edge.
+
 ## 1.0.48 (2026-12-29)
 
 - Beat lights and notes that come out from behind a painted shape are born
