@@ -3623,10 +3623,14 @@ if (RAIN) {
     }
 
     for (let i = 0; i < count; i++) {
-        const z = Math.pow(r(), 1.7);
+        const near = r();
+        const z = Math.pow(near, 1.7);
         const pace = 0.85 + 0.3 * r();
         drops.push({
             z: z,
+
+            // (how many of all the drops are further away than it, 0 - 1)
+            near: near,
             sprite: Math.min(RAIN_DEPTHS - 1, Math.floor(z * RAIN_DEPTHS)),
             x: r(),
             y: r(),
@@ -3676,6 +3680,12 @@ function drawSplashes(t, lift) {
         const x = one() * W;
         const far = Math.pow(one(), 0.75);
         const y = ground + (H - ground) * far;
+
+        // (none on the ground behind a thing that stands in the rain)
+        if (rainThings && rainThings.hides(x, y)) {
+            continue;
+        }
+
         const at = filmedPlace(x, y);
         splashAt(one, at[0], at[1], (0.35 + 0.95 * far) * s * RAIN.size * at[2], age, RAIN.opacity * lift * (0.5 + 0.5 * one()), 1);
     }
@@ -4111,25 +4121,31 @@ function drawRain(t, flash) {
     const wide = W * cos + H * sin;
     const high = H * cos + W * sin;
     rainG.clearRect(0, 0, W, H);
-    filmWeather(rainG, true);
-    rainG.translate(W / 2, H / 2);
-    rainG.rotate(-angle);
 
-    for (const d of drops) {
-        const span = high + d.long;
-        const y = ((d.y * span + d.v * t) % span) - high / 2 - d.long;
-        const sprite = rainSprites[d.sprite];
-        const x = (d.x - 0.5) * wide;
-        rainG.globalAlpha = Math.min(1, d.a * RAIN.opacity * lift);
-        rainG.drawImage(sprite.c, x - sprite.wide / 2, y - sprite.rim * d.long / 96, sprite.wide,
-                        d.long * (96 + 2 * sprite.rim) / 96);
+    if (RAIN.things && RAIN.things.length) {
+        rainThings = rainThings || rainThingsFind();
     }
 
-    rainG.setTransform(1, 0, 0, 1, 0, 0);
-    rainG.globalAlpha = 1;
+    // Those furthest away first, then the things that stand in front of
+    // them, each taking away the rain behind it, then the next nearer drops
+    const things = rainThings ? rainThings.list : [];
+    let from = 0;
+
+    for (const thing of things) {
+        const to = 1 - thing.own.front;
+        drawDrops(t, lift, angle, wide, high, from, to);
+        from = to;
+        thingCuts(thing);
+    }
+
+    drawDrops(t, lift, angle, wide, high, from, 2);
 
     if (RAIN.splashes > 0) {
         drawSplashes(t, lift);
+    }
+
+    if (things.length) {
+        drawThingSplashes(t, lift);
     }
 
     // With the wave: the rain behind it out of focus, and splashing on it
@@ -4148,6 +4164,248 @@ function drawRain(t, flash) {
     if (RAIN.on && RAIN.on.length) {
         drawObjectSplashes(t, lift);
     }
+}
+
+// The drops that are so near, from - to of them all (0 the furthest away)
+function drawDrops(t, lift, angle, wide, high, from, to) {
+
+    filmWeather(rainG, true);
+    rainG.translate(W / 2, H / 2);
+    rainG.rotate(-angle);
+
+    for (const d of drops) {
+
+        if (d.near < from || d.near >= to) {
+            continue;
+        }
+
+        const span = high + d.long;
+        const y = ((d.y * span + d.v * t) % span) - high / 2 - d.long;
+        const sprite = rainSprites[d.sprite];
+        const x = (d.x - 0.5) * wide;
+        rainG.globalAlpha = Math.min(1, d.a * RAIN.opacity * lift);
+        rainG.drawImage(sprite.c, x - sprite.wide / 2, y - sprite.rim * d.long / 96, sprite.wide,
+                        d.long * (96 + 2 * sprite.rim) / 96);
+    }
+
+    rainG.setTransform(1, 0, 0, 1, 0, 0);
+    rainG.globalAlpha = 1;
+}
+
+// --rain-objects: things in the picture that stand in the rain, each
+// painted over the frame. Found once from the paint and the pictures it is
+// on: the shape of each, pulled in to the edges the picture has there, and
+// where its edges face up, for the drops that splash on it. list: the
+// things, the one furthest back (with the most rain in front of it) first
+let rainThings = null;
+
+function rainThingsFind() {
+
+    const looks = {};
+    const list = [];
+
+    for (const own of RAIN.things) {
+        const pieces = [];
+
+        for (const where of FULL ? ["background"] : ["background", "cover"]) {
+
+            if (!own.mask) {
+                continue;
+            }
+
+            // (a video's edges are elsewhere in the next picture: the paint
+            // as it is there)
+            const still = where === "cover" ? !loop : !backLoop;
+            const look = looks[where] = looks[where] || artPicture(where, 1600);
+            const part = (still && artMatte(look, own.mask)) || artPaint(look, own.mask);
+
+            if (part) {
+                pieces.push({ where: where, w: look.w, h: look.h, part: part, picture: thingPicture(part, look.w, look.h) });
+            }
+        }
+
+        if (pieces.length) {
+            list.push({ own: own, pieces: pieces, spots: own.where === "all" ? thingPlaces(pieces) : thingEdges(pieces) });
+        }
+    }
+
+    list.sort(function (a, b) {
+        return b.own.front - a.own.front || a.own.n - b.own.n;
+    });
+
+    return {
+        list: list,
+
+        // Whether a place of the background is behind one of them
+        hides: function (x, y) {
+
+            const now = filmedPlace(x, y);
+
+            return list.some(function (thing) {
+                return thing.own.through < 0.5 && thing.pieces.some(function (piece) {
+                    const cover = piece.where === "cover";
+                    const u = Math.floor(cover ? (now[0] - coverX) / coverW * piece.w : x / W * piece.w);
+                    const v = Math.floor(cover ? (now[1] - coverY) / coverH * piece.h : y / H * piece.h);
+
+                    return u >= 0 && v >= 0 && u < piece.w && v < piece.h && piece.part[v * piece.w + u] > 0.5;
+                });
+            });
+        },
+    };
+}
+
+// A thing's shape as a picture, covered where it is
+function thingPicture(part, w, h) {
+
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const img = new ImageData(w, h);
+
+    for (let i = 0; i < part.length; i++) {
+        img.data[i * 4 + 3] = Math.round(255 * part[i]);
+    }
+
+    c.getContext("2d").putImageData(img, 0, 0);
+
+    return c;
+}
+
+// The rain so far taken away where a thing is, as it is all behind it
+function thingCuts(thing) {
+
+    rainG.save();
+    rainG.globalCompositeOperation = "destination-out";
+    rainG.globalAlpha = 1 - thing.own.through;
+    rainG.imageSmoothingQuality = "high";
+
+    for (const piece of thing.pieces) {
+
+        filmWeather(rainG, piece.where !== "cover");
+
+        if (piece.where === "cover") {
+            rainG.drawImage(piece.picture, coverX, coverY, coverW, coverH);
+        } else {
+            rainG.drawImage(piece.picture, 0, 0, W, H);
+        }
+    }
+
+    rainG.restore();
+}
+
+// Where a thing's edges face up, over all its width: places in the frame,
+// about one a pixel at 1080p, and how many pixels at 1080p that is. An
+// edge counts where there is nothing of the thing for a while above it and
+// something of it for a little below
+function thingEdges(pieces) {
+
+    const at = [];
+
+    for (const piece of pieces) {
+        const cover = piece.where === "cover";
+        const kx = (cover ? coverW : W) / piece.w;
+        const ky = (cover ? coverH : H) / piece.h;
+        const x0 = cover ? coverX : 0;
+        const y0 = cover ? coverY : 0;
+        const step = Math.max(1, Math.round(H / 1080 / kx));
+        const clear = Math.max(3, Math.round(0.02 * H / ky));
+        const solid = Math.max(2, Math.round(0.006 * H / ky));
+
+        for (let x = 0; x < piece.w; x += step) {
+            let free = 0;
+
+            for (let y = 0; y < piece.h - solid; y++) {
+
+                if (piece.part[y * piece.w + x] < 0.5) {
+                    free++;
+                    continue;
+                }
+
+                // (not where it goes out of the frame at the top)
+                if (free >= clear && y > 0) {
+                    let deep = 1;
+
+                    while (deep < solid && piece.part[(y + deep) * piece.w + x] >= 0.5) {
+                        deep++;
+                    }
+
+                    if (deep >= solid) {
+                        at.push([x0 + (x + 0.5) * kx, y0 + y * ky, cover]);
+                    }
+                }
+
+                free = 0;
+            }
+        }
+    }
+
+    return { at: at, many: 0.6 * at.length, jitter: 0, ring: 0.2 };
+}
+
+// Places all over a thing, for one that lies flat, and as many as the
+// ground has for as large a piece of the frame
+function thingPlaces(pieces) {
+
+    const at = [];
+    const step = Math.max(2, Math.round(W / 240));
+    let share = 0;
+
+    for (const piece of pieces) {
+        const cover = piece.where === "cover";
+        const wide = cover ? coverW : W;
+        const high = cover ? coverH : H;
+
+        for (let y = step / 2; y < high; y += step) {
+
+            for (let x = step / 2; x < wide; x += step) {
+
+                if (piece.part[Math.floor(y / high * piece.h) * piece.w + Math.floor(x / wide * piece.w)] > 0.5) {
+                    at.push([(cover ? coverX : 0) + x, (cover ? coverY : 0) + y, cover]);
+                    share += step * step / (W * H);
+                }
+            }
+        }
+    }
+
+    return { at: at, many: 4000 * share, jitter: step, ring: 0.6 };
+}
+
+// The drops that splash on the things, each on its own ones
+function drawThingSplashes(t, lift) {
+
+    const s = H / 1080;
+    rainG.fillStyle = rgba(lighter(RAIN.color, 0.3), 1);
+    rainG.strokeStyle = rgba(lighter(RAIN.color, 0.2), 1);
+
+    for (const thing of rainThings.list) {
+        const spots = thing.spots;
+        const count = spots.at.length ? Math.round(RAIN.amount * thing.own.splashes * spots.many) : 0;
+        const r = rng(211 + thing.own.n);
+
+        for (let j = 0; j < count; j++) {
+            const period = 0.3 + 0.6 * r();
+            const phase = r();
+            const turn = t / period + phase;
+            const k = Math.floor(turn);
+            const age = (turn - k) * period;
+
+            if (age > SPLASH_LAST) {
+                continue;
+            }
+
+            const one = rng(5573 * j + 86243 * k + 31 * thing.own.n);
+            const spot = spots.at[Math.floor(one() * spots.at.length)];
+            const x = spot[0] + (one() - 0.5) * spots.jitter;
+            const y = spot[1] + (one() - 0.5) * spots.jitter;
+
+            // (one on the background goes with it as the camera moves)
+            const at = spot[2] ? [x, y, 1] : filmedPlace(x, y);
+            splashAt(one, at[0], at[1], (0.7 + 0.5 * one()) * s * RAIN.size * at[2], age,
+                     RAIN.opacity * lift * (0.6 + 0.4 * one()), spots.ring);
+        }
+    }
+
+    rainG.globalAlpha = 1;
 }
 
 // The strikes, worked out once for the whole song: at random, about as
@@ -11497,6 +11755,40 @@ window.live = async function (sec) {
 // Nothing where the page has not that effect. The frame last shown is drawn
 // again
 window.paintMask = async function (dest, mask) {
+
+    // (the rain's things are looked for again in the next frame)
+    const thing = /^rain_object_(\d)_mask$/.exec(dest);
+
+    if (thing) {
+        const own = ((RAIN && RAIN.things) || []).find(function (one) {
+            return one.n === Number(thing[1]);
+        });
+
+        if (!own) {
+            return;
+        }
+
+        while (liveBusy) {
+            await new Promise(function (ok) {
+                setTimeout(ok, 4);
+            });
+        }
+
+        liveBusy = true;
+
+        try {
+            own.mask = mask;
+            rainThings = null;
+
+            if (liveAt >= 0) {
+                await frame(frameMs(liveAt));
+            }
+        } finally {
+            liveBusy = false;
+        }
+
+        return;
+    }
 
     const numbered = /^(layer|wake)_(\d)_mask$/.exec(dest);
     const list = !numbered ? [] : numbered[1] === "layer" ? LAYERS && LAYERS.list : WAKE && WAKE.parts;

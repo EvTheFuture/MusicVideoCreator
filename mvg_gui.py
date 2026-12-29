@@ -163,6 +163,11 @@ PER_SONG |= {"wake", "wake_start"} | {"wake_%d_%s" % (_n, _what) for _n in mvg_d
 UNSEEN |= {"layer_%d_mask" % _n for _n in mvg_drum.LAYER_KINDS}
 PER_SONG |= {"layer_%d_mask" % _n for _n in mvg_drum.LAYER_KINDS}
 
+# The things in the picture that stand in the rain, likewise
+RAIN_THINGS = range(1, mvg_drum.RAIN_THINGS + 1)
+UNSEEN |= {"rain_object_%d_mask" % _n for _n in RAIN_THINGS}
+PER_SONG |= {"rain_object_%d_mask" % _n for _n in RAIN_THINGS}
+
 # The scenes and their looks have a place of their own in the page
 UNSEEN |= {"scenes", "scene_looks"}
 
@@ -335,6 +340,20 @@ for _dest in RAIN_WAVE:
     SHOWN[_dest] = when([("rain", "gt", 0), ("spectrum", "has", "wave")])
 
 SHOWN["rain_splash_on"] = when([("rain", "gt", 0)])
+
+# The things in the rain: as many as there are said to be
+RAIN_OBJECTS = [["rain_objects"]] + [["rain_object_%d_%s" % (_n, _what) for _what in ("front", "through", "splashes",
+                                                                                      "where", "mask")]
+                                     for _n in RAIN_THINGS]
+SHOWN["rain_objects"] = when([("rain", "gt", 0)])
+
+for _n in RAIN_THINGS:
+
+    for _dest in RAIN_OBJECTS[_n]:
+        SHOWN[_dest] = when([("rain", "gt", 0), ("rain_objects", "gt", _n - 1)])
+
+    SHOWN["rain_object_%d_where" % _n] = when([("rain", "gt", 0), ("rain_objects", "gt", _n - 1),
+                                               ("rain_object_%d_splashes" % _n, "gt", 0)])
 
 for _set in SNOW_SETS:
 
@@ -622,6 +641,7 @@ PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores
                                            "spores_blur")})
 PARTS["bokeh_speed"] = "Bokeh"
 PARTS.update({_dest: "Rain" for _dest in ("rain",) + RAIN + RAIN_WAVE + RAIN_ON + RAIN_SPLASH})
+PARTS.update({_dest: "Objects in the rain" for _set in RAIN_OBJECTS for _dest in _set})
 PARTS.update({_dest: "Lightning" for _dest in ("lightning",) + LIGHTNING})
 PARTS.update({_dest: "Glowing carvings" for _set in CARVINGS_SETS for _dest in _set})
 PARTS.update({_dest: "Waking up" for _set in WAKE_SETS for _dest in _set})
@@ -723,7 +743,8 @@ GROUP_SETS = [
                        ["rain_wave_blur"],
                        ["rain_splash_on", "rain_on_objects", "rain_splash_mask"],
                        ["rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave", "rain_on_mask"],
-                       ["rain_splash_size", "rain_splash_height", "rain_splash_drops", "rain_splash_brightness"],
+                       ["rain_splash_size", "rain_splash_height", "rain_splash_drops", "rain_splash_brightness"]]
+     + RAIN_OBJECTS + [
                        ["lightning", "lightning_on", "lightning_layer"],
                        ["lightning_strength", "lightning_bolts", "lightning_color"],
                        ["lightning_x", "lightning_spread", "lightning_reach"]] + SNOW_SETS + FOG_SETS),
@@ -1392,6 +1413,17 @@ for _n, (_follow, _does) in mvg_drum.LAYER_KINDS.items():
     CHOICE_NAMES["layer_%d_does" % _n] = {"light": "Lights up", "sway": "Sways, as in water", "swell": "Swells",
                                           "sparks": "Throws sparks"}
     BLANK["layer_%d_color" % _n] = "the picture's"
+
+# The things in the rain, alike for each
+LABELS["rain_objects"] = "How many objects"
+RANGES["rain_objects"] = (0, mvg_drum.RAIN_THINGS, 1)
+
+for _n in RAIN_THINGS:
+    _own = "rain_object_%d_" % _n
+    LABELS.update({_own + "front": "%d: rain in front" % _n, _own + "through": "%d: see-through" % _n,
+                   _own + "splashes": "%d: splashes on it" % _n, _own + "where": "%d: splashes land" % _n})
+    RANGES.update({_own + _what: (0, 1, 0.05) for _what in ("front", "through", "splashes")})
+    CHOICE_NAMES[_own + "where"] = {"top": "On its top edges", "all": "All over it"}
 
 SCHEMA = make_schema()
 

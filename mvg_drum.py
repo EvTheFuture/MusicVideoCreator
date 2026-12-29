@@ -2551,6 +2551,27 @@ def rain_mask(opts):
     return painted_bits(opts.rain_splash_mask, "--rain-splash-mask", opts)
 
 
+# How many things in the picture can stand in the rain, each painted
+RAIN_THINGS = 6
+
+
+def rain_things(opts):
+    """The things in the picture that stand in the rain (--rain-objects), as
+    the frame page takes them: those that are painted."""
+
+    out = []
+
+    for n in range(1, max(0, min(RAIN_THINGS, opts.rain_objects)) + 1):
+        mask = painted_bits(getattr(opts, "rain_object_%d_mask" % n), "--rain-object-%d-mask" % n, opts)
+
+        if mask:
+            own = {what: max(0.0, min(1.0, getattr(opts, "rain_object_%d_%s" % (n, what))))
+                   for what in ("front", "through", "splashes")}
+            out.append(dict(own, n=n, mask=mask, where=getattr(opts, "rain_object_%d_where" % n)))
+
+    return out
+
+
 def painted_bits(text, name, opts):
     """A mask of places painted over the frame (as the GUI paints them, or
     a picture light where they are) as the frame page takes it: a bit for
@@ -2667,7 +2688,8 @@ def weather_cfg(opts):
                 "splashHeight": max(0.3, min(4.0, opts.rain_splash_height)),
                 "splashDrops": max(0.3, min(3.0, opts.rain_splash_drops)),
                 "splashBright": max(0.0, min(3.0, opts.rain_splash_brightness)),
-                "mask": rain_mask(opts) if "mask" in opts.rain_splash_on else None}
+                "mask": rain_mask(opts) if "mask" in opts.rain_splash_on else None,
+                "things": rain_things(opts)}
 
     if opts.lightning > 0:
         lightning = {"rate": min(30.0, opts.lightning), "on": opts.lightning_on,
@@ -4206,6 +4228,31 @@ def build_parser():
                    help="where in the frame drops splash with --rain-splash-on mask: a picture stretched over "
                         "the frame, light where they do; or, as the GUI paints it on its preview, "
                         "COLSxROWS:BASE64, a bit a place")
+    p.add_argument("--rain-objects", type=int, default=0, metavar="N",
+                   help="things in the picture that stand in the rain, each for itself, 0 (default) - %d: a person, "
+                        "a car, a tree, each painted with --rain-object-1-mask, --rain-object-2-mask and so on, "
+                        "and with how much of the rain falls in front of it, behind it and on it. What is painted "
+                        "is pulled in to the edges the picture has there, in a picture that stands still"
+                        % RAIN_THINGS)
+
+    for n in range(1, RAIN_THINGS + 1):
+        p.add_argument("--rain-object-%d-mask" % n, default="", metavar="PICTURE",
+                       help="with --rain-objects %d or more: where in the frame thing %d is, as --rain-splash-mask"
+                            % (n, n))
+        p.add_argument("--rain-object-%d-front" % n, type=float, default=0.3, metavar="PART",
+                       help="how much of the rain falls in front of thing %d, 0 - 1 (default 0.3): that part of the "
+                            "drops, the nearest ones, the rest falls behind it. 0: it stands in front of all the "
+                            "rain, 1: behind all of it" % n)
+        p.add_argument("--rain-object-%d-through" % n, type=float, default=0.0, metavar="PART",
+                       help="how much of the rain behind thing %d shows through it, 0 - 1 (default 0, none: it is "
+                            "solid), for smoke, glass, light" % n)
+        p.add_argument("--rain-object-%d-splashes" % n, type=float, default=0.5, metavar="PART",
+                       help="how many drops splash on thing %d, 0 - 1 (default 0.5)" % n)
+        p.add_argument("--rain-object-%d-where" % n, choices=["top", "all"], default="top",
+                       help="where they splash on thing %d: top, along its edges that face up, as on somebody's "
+                            "head and shoulders (default), or all, all over it, as on something that lies flat"
+                            % n)
+
     p.add_argument("--rain-layer", choices=["behind", "front", "top"], default="front",
                    help="where the rain falls: behind the cover; in front of it and of what is drawn on it, "
                         "under the title and the lyrics (default); or over everything")
@@ -4798,8 +4845,8 @@ def build_parser():
                    help="with --scenes: how long the change takes, 0.05 - 10 (default 1.5)")
     p.add_argument("--camera-drift", type=float, default=0.0, metavar="TIMES",
                    help="the background is filmed by a camera that wanders slowly over it: how far, 0 (stands "
-                        "still, the default) - 3 times. What lives in the picture moves with it; the cover, the "
-                        "title and what falls before it do not. With --full-picture the whole picture moves")
+                        "still, the default) - 3 times. What lives in the picture and the weather move with it; "
+                        "the cover, the title and the wave do not. With --full-picture the whole picture moves")
     p.add_argument("--camera-drift-speed", type=float, default=1.0, metavar="TIMES",
                    help="with --camera-drift: how fast it wanders, 0.1 - 5 times (default 1)")
     p.add_argument("--camera-zoom", type=float, default=1.0, metavar="TIMES",

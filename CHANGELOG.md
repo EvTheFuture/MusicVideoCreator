@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.34 (2026-12-29)
+
+- Things in the picture can stand in the rain, up to six, each painted for
+  itself: `--rain-objects` and `--rain-object-1-mask` and so on, with how
+  much of the rain falls in front of it and how much behind it
+  (`-front`), whether that behind it is seen through it (`-through`), and
+  how many drops splash on it (`-splashes`), along its top edges or all
+  over it (`-where`). In the GUI under Weather, Objects in the rain.
+
 ## 1.0.33 (2026-12-29)
 
 - The rain, the snow, the lightning and the fog go with the camera as the

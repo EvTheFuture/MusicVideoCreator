@@ -3596,6 +3596,12 @@ dialog p {
                         <option value="out" selected>Keep lights out</option>
                         <option value="add">Add light</option>
                         <option value="rain">Rain splashes here</option>
+                        <option value="thing1">Object 1 in the rain</option>
+                        <option value="thing2">Object 2 in the rain</option>
+                        <option value="thing3">Object 3 in the rain</option>
+                        <option value="thing4">Object 4 in the rain</option>
+                        <option value="thing5">Object 5 in the rain</option>
+                        <option value="thing6">Object 6 in the rain</option>
                         <option value="fog">Fog goes here</option>
                         <option value="snow">Snow settles here</option>
                         <option value="snowOff">Keep snow off here</option>
@@ -11206,7 +11212,9 @@ const MASK_DESTS = { out: "living_lights_mask", add: "living_lights_add", rain: 
                      echoes: "echoes_mask", wake1: "wake_1_mask", wake2: "wake_2_mask",
                      wake3: "wake_3_mask", wake4: "wake_4_mask", strands: "strands_mask",
                      layer1: "layer_1_mask", layer2: "layer_2_mask", layer3: "layer_3_mask",
-                     layer4: "layer_4_mask", layer5: "layer_5_mask" };
+                     layer4: "layer_4_mask", layer5: "layer_5_mask",
+                     thing1: "rain_object_1_mask", thing2: "rain_object_2_mask", thing3: "rain_object_3_mask",
+                     thing4: "rain_object_4_mask", thing5: "rain_object_5_mask", thing6: "rain_object_6_mask" };
 const MASK_KINDS = Object.keys(MASK_DESTS);
 
 // The kinds painted alone, each in its own colour
@@ -11214,7 +11222,9 @@ const MASK_ALONE = { rain: [80, 160, 255], fog: [225, 215, 255], snow: [150, 240
                      carvings: [255, 150, 50], echoes: [190, 130, 255],
                      wake1: [255, 225, 90], wake2: [255, 195, 90], wake3: [255, 165, 110], wake4: [255, 140, 140], strands: [90, 230, 255],
                      layer1: [120, 110, 255], layer2: [255, 170, 60], layer3: [120, 230, 120], layer4: [255, 240, 140],
-                     layer5: [255, 110, 170] };
+                     layer5: [255, 110, 170],
+                     thing1: [80, 160, 255], thing2: [120, 220, 255], thing3: [150, 130, 255],
+                     thing4: [90, 235, 190], thing5: [255, 200, 90], thing6: [255, 130, 170] };
 
 // What each is called where it is painted: the switch and the row when it
 // is the only one there is, its button to clear it and what that does
@@ -11242,6 +11252,11 @@ for (const n of [1, 2, 3, 4, 5]) {
     MASK_SAYS["layer" + n] = { on: "Paint the parts of the layers", row: "Layers' parts",
                                clear: "Clear layer " + n + "'s part",
                                cleared: "the layer shows nowhere until it is painted" };
+}
+
+for (const n of [1, 2, 3, 4, 5, 6]) {
+    MASK_SAYS["thing" + n] = { on: "Paint the objects in the rain", row: "Objects in the rain",
+                               clear: "Clear object " + n, cleared: "it does not stand in the rain until it is painted" };
 }
 
 for (const [n, word] of [[1, "first"], [2, "second"], [3, "third"], [4, "fourth"]]) {
@@ -11316,6 +11331,13 @@ function layerInEffect(n) {
     return !!S.song && !checking() && !!S.byDest["layer_" + n + "_mask"] && Number(valueOf("layer_" + n)) > 0;
 }
 
+// Whether a thing in the picture stands in the rain
+function thingInEffect(n) {
+
+    return !!S.song && !checking() && !!S.byDest["rain_object_" + n + "_mask"] && Number(valueOf("rain")) > 0
+        && Number(valueOf("rain_objects")) >= n;
+}
+
 // Whether lines of light in the picture move with the music
 function strandsInEffect() {
 
@@ -11331,11 +11353,17 @@ function wakeInEffect() {
 // What can be painted, as the settings are
 function maskCan() {
 
-    return { lights: lightsMaskInEffect(), rain: rainMaskInEffect(), fog: fogMaskInEffect(),
+    const things = {};
+
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+        things["thing" + n] = thingInEffect(n);
+    }
+
+    return Object.assign(things, { lights: lightsMaskInEffect(), rain: rainMaskInEffect(), fog: fogMaskInEffect(),
              snow: snowMaskInEffect(), snowOff: snowOffInEffect(), carvings: carvingsInEffect(),
              echoes: echoesInEffect(), wake1: wakeInEffect(), wake2: wakeInEffect(), wake3: wakeInEffect(),
              wake4: wakeInEffect(), strands: strandsInEffect(), layer1: layerInEffect(1), layer2: layerInEffect(2),
-             layer3: layerInEffect(3), layer4: layerInEffect(4), layer5: layerInEffect(5) };
+             layer3: layerInEffect(3), layer4: layerInEffect(4), layer5: layerInEffect(5) });
 }
 
 function maskInEffect() {
@@ -13703,6 +13731,8 @@ const VIDEO_MASKS = ["strands_mask", "carvings_mask", "echoes_mask"].concat([1, 
     return "layer_" + n + "_mask";
 }), [1, 2, 3, 4].map(function (n) {
     return "wake_" + n + "_mask";
+}), [1, 2, 3, 4, 5, 6].map(function (n) {
+    return "rain_object_" + n + "_mask";
 }));
 
 // A mask's setting as the page has it, null for one it cannot take
