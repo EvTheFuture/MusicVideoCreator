@@ -38,8 +38,10 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         return pair.onBeat && pair.onBeat !== "start";
     });
 
-    for (let i = firstFrom(track.beats, sec - life); i < track.beats.length; i++) {
-        const beat = track.beats[i];
+    const heardAll = lightBeats();
+
+    for (let i = firstFrom(heardAll, sec - life); i < heardAll.length; i++) {
+        const beat = heardAll[i];
 
         if (beat.t > sec + (ahead ? life : 0)) {
             break;
@@ -71,7 +73,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         // at a side, around its place otherwise), and where it goes
         // likewise by --beats-random-to-x and -to-y. The same in every
         // worker and render, as it comes from its time and kind
-        const rand = rng(Math.round(beat.t * 1000) * 3 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+        const rand = rng(Math.round(beat.t * 1000) * 3 + lightNumber(beat));
 
         // Between two boxes: from a place in one to a place in the other,
         // each drawn at random around its box's point. And how long this
@@ -104,8 +106,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         // steady pull all its life, the one that has it at its place in the
         // end box when the life is over
         const thrownAt = function (u0) {
-            const shot = rng(Math.round(beat.t * 1000) * 5 + 17 +
-                             (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+            const shot = rng(Math.round(beat.t * 1000) * 5 + 17 + lightNumber(beat));
             const u = bend ? speedWarp(u0, viaCentres(bend), viaBoosts(bend))[0] : u0;
             const dx = tx - sx;
             const dy = ty - sy;
@@ -204,8 +205,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
                 // the way and as fast as it came (times the throw over
                 // 1.5, somewhat less at random), and falling: pulled down,
                 // ever faster, to its place in the end box
-                const shot = rng(Math.round(beat.t * 1000) * 5 + 17 +
-                                 (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+                const shot = rng(Math.round(beat.t * 1000) * 5 + 17 + lightNumber(beat));
                 const u = since / mine;
                 const way = [[sx, sy]].concat(bend.map(function (p) {
                     return [p[0], p[1]];
@@ -324,7 +324,8 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         // every light, shared out as they are set when they add up to
         // more. Drawn last of its random numbers, so the places are the
         // same with and without colours of one's own
-        let c = specColor(k[3]);
+        // (a melody's by how high it is, over all the cover's colours)
+        let c = specColor(beat.step === undefined ? k[3] : Math.max(0, Math.min(1, (beat.step + 3) / 14)));
         const own = B.kindColours[beat.kind].length ? B.kindColours[beat.kind] : B.colours;
 
         if (own.length) {
@@ -344,6 +345,15 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             }
         }
 
+        if ((pair ? pair.shape : B.shape) === "notes") {
+            // (a drum's is no more than a melody's, or it hides the picture,
+            // and a soft note is still large enough to be seen as one)
+            const size = tall * Math.min(0.17, k[2]) * B.size * B.kindSize[beat.kind] * (0.7 + 0.45 * v) * (1 + 0.35 * hit);
+            drawLightNote(ctx, x, y, size, c, beat, sec - born, mine, near,
+                          (0.85 + 0.15 * v) * B.opacity * 1.4 * B.kindBright[beat.kind], landing ? 1 - after : null);
+            continue;
+        }
+
         const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
         glow.addColorStop(0, rgba(lighter(c, Math.min(1, 0.7 + Math.max(0, strength - 1) * 0.3)), alpha));
         glow.addColorStop(0.35, rgba(lighter(c, 0.2), Math.min(1, strength * 0.7)));
@@ -353,6 +363,171 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
     }
+}
+
+// The music's drums and the notes of its melody that have lights
+// (--beats-kinds tune), as one list by time, made once for a song's
+const lightHeard = { of: null, tune: null, list: null };
+
+function lightBeats() {
+
+    if (!track.tune || !track.tune.length) {
+        return track.beats;
+    }
+
+    if (lightHeard.of !== track.beats || lightHeard.tune !== track.tune) {
+        lightHeard.of = track.beats;
+        lightHeard.tune = track.tune;
+        lightHeard.list = track.beats.concat(track.tune).sort(function (a, b) {
+            return a.t - b.t;
+        });
+    }
+
+    return lightHeard.list;
+}
+
+// What a beat's random numbers start from besides its time, so those heard
+// together have others: a melody's notes by their voice as well
+function lightNumber(beat) {
+
+    return beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : beat.kind === "hat" ? 2
+        : 3001 + 3001 * (beat.line || 0);
+}
+
+// A music note in the place of a light (--beats-shape notes), at x, y:
+// size as a light's radius is, c its colour, since how long it has been
+// there of its life in s, near how near it still is, alpha how bright, left
+// how much is left of one that has landed on its beat, else null. It comes
+// up with a little swing past its size, sways and leans from side to side
+// (--beats-sway), grows smaller with the depth by less than a light does,
+// as it is to be read, and fades over the last part of its life
+function drawLightNote(ctx, x, y, size, c, beat, since, life, near, alpha, left) {
+
+    const own = rng(Math.round(beat.t * 1000) * 11 + 5 + lightNumber(beat));
+    const pick = own();
+    const lean = (own() - 0.5) * 0.45;
+    const phase = own() * Math.PI * 2;
+
+    // Its shape: a melody's by how long it is until its next one, now and
+    // then two short ones joined; a drum's at random
+    const shape = beat.note === 2 ? "half" : beat.note === 4 ? "quarter"
+        : beat.note === 8 ? (pick < 0.3 ? "pair" : "eighth")
+        : pick < 0.4 ? "eighth" : pick < 0.65 ? "pair" : pick < 0.85 ? "quarter" : "sixteenths";
+    const up = Math.min(1, since / 0.28) - 1;
+    const swell = 1 + 2.7 * up * up * up + 1.7 * up * up;
+    const space = size * 0.3 * Math.pow(near, 0.4) * Math.max(0.05, swell);
+    const from = CFG.beats.fade === "end" ? 0.8 : 0.6;
+    const late = Math.max(0, Math.min(1, (since / life - from) / (1 - from)));
+    const seen = Math.min(1, alpha) * Math.min(1, since / 0.08) * (left === null ? 1 - late * late * (3 - 2 * late) : left);
+
+    if (seen < 0.004 || space < 0.5) {
+        return;
+    }
+
+    const sway = CFG.beats.sway * Math.min(1, since / 0.8);
+    const picture = noteDrawn(shape, c, space);
+    ctx.save();
+    ctx.globalAlpha = seen;
+    ctx.translate(x + Math.sin(since * 2.3 + phase) * space * 1.8 * sway, y);
+    ctx.rotate(lean + Math.sin(since * 1.9 + phase * 1.7) * 0.5 * sway);
+    ctx.scale(space / picture.space, space / picture.space);
+    ctx.drawImage(picture.canvas, -picture.x, -picture.y);
+    ctx.restore();
+}
+
+// The notes' shapes with their glow, each drawn once for a colour and a
+// size (space: a staff's, in px), as a glow drawn anew for each note in each
+// frame would cost far more than all else here
+const noteDrawings = new Map();
+
+function noteDrawn(shape, c, space) {
+
+    const sp = Math.max(8, Math.min(160, Math.ceil(space / 8) * 8));
+    const key = shape + ":" + c.join() + ":" + sp;
+
+    if (noteDrawings.has(key)) {
+        return noteDrawings.get(key);
+    }
+
+    if (noteDrawings.size > 400) {
+        noteDrawings.clear();
+    }
+
+    // The middle of the note, stem and all, is the middle of its picture
+    const wide = shape === "pair" || shape === "sixteenths" ? 6.6 : 5;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(wide * sp);
+    canvas.height = Math.ceil(7 * sp);
+    const g = canvas.getContext("2d");
+    const ink = rgba(lighter(c, 0.5), 1);
+    g.translate(canvas.width / 2, canvas.height / 2 + 1.5 * sp);
+    g.scale(sp, sp);
+    g.fillStyle = ink;
+    g.strokeStyle = ink;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+
+    const head = function (x, y, open) {
+        g.beginPath();
+        g.ellipse(x, y, 0.66, 0.46, -0.38, 0, Math.PI * 2);
+
+        if (open) {
+            g.ellipse(x, y, 0.52, 0.24, -0.6, 0, Math.PI * 2, true);
+        }
+
+        g.fill("evenodd");
+    };
+    const stem = function (x, y, top) {
+        g.lineWidth = 0.16;
+        g.beginPath();
+        g.moveTo(x, y - 0.12);
+        g.lineTo(x, top);
+        g.stroke();
+    };
+    const all = function () {
+
+        if (shape === "pair" || shape === "sixteenths") {
+            head(-1.35, 0.15);
+            head(1.05, -0.15);
+            stem(-0.77, 0.15, -3.0);
+            stem(1.63, -0.15, -3.3);
+
+            for (let n = 0; n < (shape === "pair" ? 1 : 2); n++) {
+                g.beginPath();
+                g.moveTo(-0.85, -3.08 + n * 0.75);
+                g.lineTo(1.71, -3.4 + n * 0.75);
+                g.lineTo(1.71, -2.9 + n * 0.75);
+                g.lineTo(-0.85, -2.58 + n * 0.75);
+                g.closePath();
+                g.fill();
+            }
+
+            return;
+        }
+
+        head(-0.3, 0, shape === "half");
+        stem(0.28, 0, -3.2);
+
+        if (shape === "eighth") {
+            g.beginPath();
+            g.moveTo(0.22, -3.25);
+            g.bezierCurveTo(0.4, -2.3, 1.55, -2.1, 1.05, -0.75);
+            g.bezierCurveTo(1.2, -1.75, 0.5, -1.95, 0.22, -2.1);
+            g.closePath();
+            g.fill();
+        }
+    };
+
+    // The glow of its colour first, then the note on it
+    g.shadowColor = rgba(c, 1);
+    g.shadowBlur = sp * 0.9;
+    all();
+    g.shadowBlur = sp * 0.25;
+    all();
+    const out = { canvas: canvas, space: sp, x: canvas.width / 2, y: canvas.height / 2 };
+    noteDrawings.set(key, out);
+
+    return out;
 }
 
 // A light that lands on its beat (--beats-on-beat end) stays at its place
@@ -779,7 +954,8 @@ function bendAt(bend, g, sx, sy, tx, ty) {
 // lights' reach before it has come to this part of its script
 function lightKinds() {
 
-    return { kick: [0.3, 0.8, 0.22, 0.08], snare: [0.14, 0.74, 0.14, 0.5], hat: [0.46, 0.7, 0.08, 0.92] };
+    return { kick: [0.3, 0.8, 0.22, 0.08], snare: [0.14, 0.74, 0.14, 0.5], hat: [0.46, 0.7, 0.08, 0.92],
+             tune: [0.62, 0.72, 0.17, 0.7] };
 }
 
 // The largest radius a light can have, for the room the lights are given:
@@ -888,7 +1064,7 @@ function lightPair(beat) {
         return from[0];
     }
 
-    const pick = rng(Math.round(beat.t * 1000) * 7 + 11 + (beat.kind === "kick" ? 0 : beat.kind === "snare" ? 1 : 2));
+    const pick = rng(Math.round(beat.t * 1000) * 7 + 11 + lightNumber(beat));
 
     return from[Math.floor(pick() * from.length) % from.length];
 }

@@ -2,6 +2,18 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.29 (2026-12-29)
+
+- Music notes in the place of the beat lights, for example out of an
+  instrument in the picture: `--beats-shape notes`, and `--beats-2-shape`
+  to `-4-shape` for the other pairs of boxes, so that lights and notes can
+  be there together. `--beats-sway` is how much they sway. In the GUI "Add
+  music notes" beside "Add a box" sets a pair of boxes up for it.
+- The beat lights can go by the melody's notes as well as by the drums:
+  `tune` in `--beats-kinds` and in the kinds of the pairs of boxes, with a
+  sensitivity, a size, a brightness and colours of its own
+  (`--beats-tune-...`).
+
 ## 1.0.28 (2026-12-29)
 
 - The title and the creator's name can each have a shadow and an outline of their own:

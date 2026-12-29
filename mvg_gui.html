@@ -3610,7 +3610,7 @@ dialog p {
                 </div>
                 <div class="barRow" id="boxesRow" hidden>
                     <span class="barName">Light boxes</span>
-                    <span id="boxesKindsLabel" class="boxesKinds" hidden title="The beats whose lights go by the pair touched last: the kick, the snare and the hi-hat, any of them. A beat of a kind no pair is for goes by any of them. Pairs for the same kind share its lights">For <label><input type="checkbox" data-kind="kick"> kick</label> <label><input type="checkbox" data-kind="snare"> snare</label> <label><input type="checkbox" data-kind="hat"> hi-hat</label></span>
+                    <span id="boxesKindsLabel" class="boxesKinds" hidden title="The beats whose lights go by the pair touched last: the kick, the snare, the hi-hat and the notes of the melody, any of them. A beat of a kind no pair is for goes by any of them. Pairs for the same kind share its lights">For <label><input type="checkbox" data-kind="kick"> kick</label> <label><input type="checkbox" data-kind="snare"> snare</label> <label><input type="checkbox" data-kind="hat"> hi-hat</label> <label><input type="checkbox" data-kind="tune"> melody</label></span>
                     <label id="boxesGravityLabel" hidden title="The lights of the pair touched last thrown out of their start box and pulled to their end, like drops of a fountain: they slow down, turn and speed up towards where they end. How hard and in which directions they are thrown is set under Beat lights, Where they start and go"><input type="checkbox" id="boxesGravity"> <span id="boxesGravityName">Gravity</span></label>
                     <label id="boxesGroundLabel" hidden title="The gravity of the pair touched last that of its whole end box, as the ground's: a wide end box pulls straight up or down, a tall one sideways. A light is thrown up from it and falls back, and across it keeps one pace to its place in the box: it never turns back sideways and always lands in the box. Without it each light is pulled to its own place"><input type="checkbox" id="boxesGround"> Like the ground</label>
                     <label id="boxesFallLabel" hidden title="The lights of the pair touched last go through its pull points first, in order, as up a stem or along a path, and from the last one on as thrown: leaving it the way and as fast as they came (Gravity, throw 1.5 keeps that speed), then slowed, turned and pulled down to their place in the end box. Without it the pull points only bend the thrown way"><input type="checkbox" id="boxesFall"> Fall from the last pull point</label>
@@ -3649,6 +3649,7 @@ dialog p {
                 <div class="barRow" id="darkRow" hidden>
                     <span class="barName">Boxes</span>
                     <button class="btn" type="button" id="darkAdd" title="A new box over the picture, to drag where it is wanted and size by the square at its corner: a dark (or coloured) area for text to read on">Add a box</button>
+                    <button class="btn" type="button" id="notesAdd" title="Music notes that come out of a box and float away to another, on the notes of the melody: a pair of the beat lights' boxes set up for it. Drag its start box onto an instrument in the picture, and its end box to where the notes should go">Add music notes</button>
                     <select class="field" id="darkPick" aria-label="The box to change" title="The box the settings beside are for; clicking a box in the preview chooses it too"></select>
                     <span class="darkTools" id="darkTools">
                         <label title="Where the box is: in the picture, where it is dragged and as large as it is made, or with the title, going where the title goes and as large as it needs times its size">Place <select class="field" id="darkPlace">
@@ -7863,12 +7864,12 @@ function pairDests(n) {
     return { from: lead + "from_box", fromAt: lead + "from_point", to: lead + "to_box", toAt: lead + "to_point",
              kinds: n === 1 ? "beats_box_kinds" : lead + "kinds", gravity: lead + "gravity",
              ground: lead + "gravity_ground", via: lead + "via", fromKeys: lead + "from_keys",
-             toKeys: lead + "to_keys", fall: lead + "gravity_after_via", onBeat: lead + "on_beat" };
+             toKeys: lead + "to_keys", fall: lead + "gravity_after_via", onBeat: lead + "on_beat", shape: lead + "shape" };
 }
 
 // A pair's settings that are kept as they are written when pairs move up
 // a number, not read as numbers of a box or a point
-const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys", "fall", "onBeat"];
+const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys", "fall", "onBeat", "shape"];
 
 // A number as a setting has it: three decimals at most
 function short3(n) {
@@ -8204,14 +8205,17 @@ function placeBoxes() {
         const pair = Number(el.dataset.pair);
         const b = LB.edit[pair][el.dataset.box];
         const at = LB.edit[pair][el.dataset.box + "At"];
-        const kinds = valueOf(pairDests(pair + 1).kinds) || [];
+        const kinds = (valueOf(pairDests(pair + 1).kinds) || []).map(function (kind) {
+            return kind === "tune" ? "melody" : kind;
+        });
+        const what = valueOf(pairDests(pair + 1).shape) === "notes" ? "Notes" : "Lights";
         const name = el.querySelector(".boxName");
         el.classList.toggle("picked", several && pair === LB.at);
         el.classList.toggle("other", several && pair !== LB.at);
 
         // Its number and the beats it is for where there are several
         const keys = LB.edit[pair][el.dataset.box + "Keys"] || [];
-        name.textContent = (!several ? (el.dataset.box === "from" ? "Lights start" : "Lights end")
+        name.textContent = (!several ? what + (el.dataset.box === "from" ? " start" : " end")
             : (el.dataset.box === "from" ? "Start " : "End ") + (pair + 1)
               + (kinds.length && kinds.length < 3 ? ": " + kinds.join(", ") : ""))
             + (!keys.length ? "" : keyAt(keys, keyTime()) >= 0 ? ", keyframe" : keys.length > 1 ? ", moving" : "");
@@ -9815,9 +9819,65 @@ $("boxesAdd").addEventListener("click", function () {
     values[d.fromKeys] = null;
     values[d.toKeys] = null;
     values[d.fall] = null;
+    values[d.shape] = null;
     LB.at = count;
     pickSet(values);
     showBoxes();
+});
+
+// Music notes from one box to another on the melody's notes: the beat
+// lights turned on for them alone where there are none, else one pair more
+// beside those there are
+$("notesAdd").addEventListener("click", function () {
+
+    if (!S.song || LB.drag) {
+        return;
+    }
+
+    const on = ruleHolds(S.byDest.beats_size.when);
+
+    // (lights without boxes get a pair of their own, so that they do not
+    // come out of the instrument as well)
+    const there = on ? (boxesInEffect() ? pairsCount() : 1) : 0;
+
+    if (there >= 4) {
+        toast("There are four pairs of boxes already: tick Notes and melody on one of them", true);
+
+        return;
+    }
+
+    const d = pairDests(there + 1);
+    const values = { beats_no_boxes: null };
+
+    // (with the music notes' panel the lights are its own, and there
+    // unless turned off)
+    if (!on) {
+        values[S.byDest.notes_no_rhythm && ruleHolds(S.byDest.notes_no_rhythm.when) ? "notes_no_rhythm" : "beats"]
+            = !ruleHolds(S.byDest.notes_no_rhythm.when);
+    }
+
+    values.beats_kinds = (on ? valueOf("beats_kinds") : []).filter(function (kind) {
+        return kind !== "tune";
+    }).concat(["tune"]);
+
+    if (there) {
+        values.beats_pairs = there + 1;
+    } else {
+        values.beats_pairs = null;
+    }
+
+    for (const what of Object.keys(d)) {
+        values[d[what]] = null;
+    }
+
+    values[d.from] = (0.46 - 0.12 * there).toFixed(2) + ",0.44,0.08,0.08";
+    values[d.to] = "0.25,0.04,0.5,0.12";
+    values[d.kinds] = ["tune"];
+    values[d.shape] = "notes";
+    LB.at = there;
+    pickSet(values);
+    showBoxes();
+    toast("Music notes on the melody: drag the start box onto the instrument, and the end box to where they go");
 });
 
 // Gravity for the pair touched last: its lights thrown and pulled to
@@ -10183,7 +10243,7 @@ function renderBoxLines() {
             const kinds = valueOf(d.kinds) || ["kick", "snare", "hat"];
             const span = h("span", { class: "boxesKinds", title: $("boxesKindsLabel").title.replace("the pair touched last", "this pair") }, "For");
 
-            for (const [kind, label] of [["kick", "kick"], ["snare", "snare"], ["hat", "hi-hat"]]) {
+            for (const [kind, label] of [["kick", "kick"], ["snare", "snare"], ["hat", "hi-hat"], ["tune", "melody"]]) {
                 span.append(check(label, kinds.includes(kind), "", function (on) {
                     LB.at = i;
                     showPairKinds(true);
@@ -10196,6 +10256,14 @@ function renderBoxLines() {
             line.append(span);
         }
 
+        // Lights or music notes
+        line.append(check("Notes", valueOf(d.shape) === "notes",
+                          "Music notes in the place of lights go by this pair, a melody's as long as they are played",
+                          function (on) {
+                              LB.at = i;
+                              setValue(d.shape, on ? "notes" : null);
+                              showBoxes();
+                          }));
         const gravity = !!valueOf(d.gravity);
         line.append(check("Gravity", gravity, $("boxesGravityLabel").title.replace("the pair touched last", "this pair"),
                           function (on) {
@@ -11743,7 +11811,7 @@ function liveTick() {
     if (key !== live.sent) {
         live.sent = key;
         view.contentWindow.setup(mine ? { beats: JSON.parse(JSON.stringify(mine.beats)), track: mine.track,
-                                          layout: live.layout } : {});
+                                          tune: mine.tune, layout: live.layout } : {});
     }
 
     // Boxes being moved are followed before they are settings

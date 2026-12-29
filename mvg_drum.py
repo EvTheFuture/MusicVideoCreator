@@ -1672,9 +1672,14 @@ BEATS_MORE_FROM = {2: (-0.006, 0.005, 1.028, 0.145), 3: (0.0, 0.1, 0.08, 0.8), 4
 BEATS_COLOURS = {("kick", "1"): "#ff0000", ("snare", "1"): "#2400ff"}
 
 
+# What the beat lights go by: the drums found in the music, and the notes of
+# its melody
+LIGHT_KINDS = ("kick", "snare", "hat", "tune")
+
+
 def beat_kinds(text):
     """--beats-kinds (and --beats-leave-out, its opposite of before): none,
-    or one or several of kick, snare and hat, comma separated."""
+    or one or several of kick, snare, hat and tune, comma separated."""
 
     kinds = []
 
@@ -1683,8 +1688,8 @@ def beat_kinds(text):
         if kind in ("", "none"):
             continue
 
-        if kind not in ("kick", "snare", "hat"):
-            raise argparse.ArgumentTypeError("%r: use none, or kick, snare, hat or several of them, like "
+        if kind not in LIGHT_KINDS:
+            raise argparse.ArgumentTypeError("%r: use none, or kick, snare, hat, tune or several of them, like "
                                              "snare,hat" % kind)
 
         if kind not in kinds:
@@ -1720,7 +1725,7 @@ def beats_cfg(opts):
     # --beats-spread gave it; 0.5 is what they have when nothing is said
     spread = 0.5 if opts.beats_spread is None else max(0.0, min(1.0, opts.beats_spread))
 
-    return {"leaveOut": [k for k in ("kick", "snare", "hat")
+    return {"leaveOut": [k for k in LIGHT_KINDS
                          if k not in opts.beats_kinds or k in opts.beats_leave_out],
             "opacity": max(0.0, min(2.0, opts.beats_opacity)), "fade": opts.beats_fade, "layer": opts.beats_layer,
             "size": max(0.2, min(4.0, opts.beats_size)), "life": max(0.3, min(10.0, opts.beats_life)),
@@ -1745,13 +1750,14 @@ def beats_cfg(opts):
                       "keysEase": opts.beats_keys_ease,
                       "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
             "colours": light_colours(opts, ""),
-            "kindColours": {kind: light_colours(opts, kind + "_") for kind in ("kick", "snare", "hat")},
+            "kindColours": {kind: light_colours(opts, kind + "_") for kind in LIGHT_KINDS},
+            "shape": opts.beats_shape, "sway": max(0.0, min(1.0, opts.beats_sway)),
             "sense": {kind: round(max(0.0, min(1.0, getattr(opts, "beats_%s_sensitivity" % kind))) * 20)
-                      for kind in ("kick", "snare", "hat")},
+                      for kind in LIGHT_KINDS},
             "kindSize": {kind: max(0.1, min(5.0, getattr(opts, "beats_%s_size" % kind)))
-                         for kind in ("kick", "snare", "hat")},
+                         for kind in LIGHT_KINDS},
             "kindBright": {kind: max(0.0, min(3.0, getattr(opts, "beats_%s_brightness" % kind)))
-                           for kind in ("kick", "snare", "hat")},
+                           for kind in LIGHT_KINDS},
             "strength": max(0.0, min(3.0, opts.beats_strength)), "afterIntro": opts.beats_after_intro}
 
 
@@ -1787,16 +1793,18 @@ def box_pairs(opts):
     pairs = [{"from": opts.beats_from_box, "fromAt": opts.beats_from_point, "to": opts.beats_to_box,
               "toAt": opts.beats_to_point, "kinds": opts.beats_box_kinds, "gravity": opts.beats_gravity,
               "ground": opts.beats_gravity_ground, "via": opts.beats_via, "fromKeys": opts.beats_from_keys,
-              "toKeys": opts.beats_to_keys, "fall": opts.beats_gravity_after_via, "onBeat": opts.beats_on_beat}]
+              "toKeys": opts.beats_to_keys, "fall": opts.beats_gravity_after_via, "onBeat": opts.beats_on_beat,
+              "shape": opts.beats_shape}]
 
     for n in range(2, max(1, min(4, opts.beats_pairs)) + 1):
         mine = {what: getattr(opts, "beats_%d_%s" % (n, what))
                 for what in ("from_box", "from_point", "to_box", "to_point", "kinds", "gravity", "gravity_ground",
-                             "via", "from_keys", "to_keys", "gravity_after_via", "on_beat")}
+                             "via", "from_keys", "to_keys", "gravity_after_via", "on_beat", "shape")}
         pairs.append({"from": mine["from_box"], "fromAt": mine["from_point"], "to": mine["to_box"],
                       "toAt": mine["to_point"], "kinds": mine["kinds"], "gravity": mine["gravity"],
                       "ground": mine["gravity_ground"], "via": mine["via"], "fromKeys": mine["from_keys"],
-                      "toKeys": mine["to_keys"], "fall": mine["gravity_after_via"], "onBeat": mine["on_beat"]})
+                      "toKeys": mine["to_keys"], "fall": mine["gravity_after_via"], "onBeat": mine["on_beat"],
+                      "shape": mine["shape"]})
 
     # A moving pull point's keyframes all of one length: where some say
     # the spread and some do not, those that do not have --beats-via-random,
@@ -3177,6 +3185,19 @@ def tune_notes(track, sensitivity):
                     "line": o["line"]})
 
     return out
+
+
+def light_tune(track, opts):
+    """The melody's notes as beats for the beat lights, where they go by it
+    (--beats-kinds tune): each when it sounds, how strong it is, how long a
+    note it is (2, 4 or 8, a half, a quarter or an eighth) and its place on
+    the staff."""
+
+    if "tune" not in opts.beats_kinds or "tune" in opts.beats_leave_out:
+        return []
+
+    return [{"t": o["t"], "kind": "tune", "v": o["v"], "note": o["kind"], "step": o["step"], "line": o["line"]}
+            for o in tune_notes(track, opts.beats_tune_sensitivity)]
 
 
 def analyse(opts, work, page, procs, folder):
@@ -5100,8 +5121,16 @@ def build_parser():
                         "snare")
     p.add_argument("--beats-kinds", type=beat_kinds, default=["kick", "snare"], metavar="KINDS",
                    help="the beats that get a light, one or several of kick (the bass drum, the largest), "
-                        "snare and hat (the hi-hat), comma separated; default kick,snare. None of them, "
+                        "snare, hat (the hi-hat) and tune (the notes of the melody, as an instrument or a "
+                        "voice plays or sings them), comma separated; default kick,snare. None of them, "
                         "--beats-kinds=none, is no lights at all")
+    p.add_argument("--beats-shape", choices=["lights", "notes"], default="lights",
+                   help="what goes out on the beats: lights (default), or music notes in the lights' colours, a "
+                        "melody's as long as they are played. They come up, sway and fade towards the end of "
+                        "their life, and go the way the lights do. For the first pair of boxes, and for all "
+                        "without boxes; each other pair has its own (--beats-2-shape to -4-shape)")
+    p.add_argument("--beats-sway", type=float, default=0.5, metavar="PART",
+                   help="how much the notes of --beats-shape sway on their way, 0 (not at all) - 1 (default 0.5)")
 
     # The same said the other way round, as it was before --beats-kinds:
     # the kinds without a light. Still taken, so a command line kept from
@@ -5122,7 +5151,7 @@ def build_parser():
                    help="how large a part of the beat lights get --beats-color-2, 0 - 1 (default 0.5)")
 
     for kind, name in (("kick", "a kick (a bass drum's beat)"), ("snare", "a snare's beat"),
-                       ("hat", "a hi-hat's beat")):
+                       ("hat", "a hi-hat's beat"), ("tune", "a note of the melody")):
         p.add_argument("--beats-%s-sensitivity" % kind, type=float, default=0.5, metavar="PART",
                        help="how easily a sound counts as %s and gets its light, 0 - 1 in steps of 0.05 "
                             "(default 0.5). Higher finds more of them, the weaker and the closer ones too; "
@@ -5134,13 +5163,15 @@ def build_parser():
         p.add_argument("--beats-%s-size" % kind, type=float, default=1.0, metavar="TIMES",
                        help="how large the lights of %s are, times what --beats-size makes them, 0.1 - 5 "
                             "(default 1: the kick's the largest, the snare's about two thirds and the "
-                            "hi-hat's a third of that)" % name.replace("a kick (a bass drum's beat)", "the kick")
+                            "hi-hat's a third of that, a melody's near the snare's)"
+                            % name.replace("a kick (a bass drum's beat)", "the kick")
+                            .replace("a note of the melody", "the melody")
                             .replace("a snare's beat", "the snare").replace("a hi-hat's beat", "the hi-hat"))
 
     # Two colours and their chances for each kind of beat, as the two for
     # all of them
     for kind, name in (("kick", "the kick's (the bass drum's)"), ("snare", "the snare's"),
-                       ("hat", "the hi-hat's")):
+                       ("hat", "the hi-hat's"), ("tune", "the melody's")):
 
         for n in ("1", "2"):
             own = BEATS_COLOURS.get((kind, n))
@@ -5331,6 +5362,8 @@ def build_parser():
                             % ",".join("%g" % v for v in BEATS_TO_POINT))
         p.add_argument("--beats-%d-kinds" % n, type=beat_kinds, default=["kick", "snare", "hat"], metavar="KINDS",
                        help="the kinds of beat whose lights go by pair %d (default: all three)" % n)
+        p.add_argument("--beats-%d-shape" % n, choices=["lights", "notes"], default="lights",
+                       help="what goes by pair %d, lights or music notes, as --beats-shape" % n)
         p.add_argument("--beats-%d-gravity" % n, action="store_true",
                        help="the lights of pair %d thrown and pulled to their end, as --beats-gravity" % n)
         p.add_argument("--beats-%d-gravity-ground" % n, action="store_true",
@@ -6003,7 +6036,8 @@ def frame_page(opts, folder, work, snap, total, length, procs, home=None, name="
         if opts.analyse:
             return page, fade_out
 
-        cfg["track"] = {"notes": tune_notes(track, opts.notes_sensitivity), "beats": kept_beats(track["beats"], opts)}
+        cfg["track"] = {"notes": tune_notes(track, opts.notes_sensitivity), "beats": kept_beats(track["beats"], opts),
+                        "tune": light_tune(track, opts)}
 
         with open(page, "w", encoding="utf-8") as fh:
             fh.write(page_html(template, lyrics_js, cfg))

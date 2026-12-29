@@ -72,7 +72,7 @@ window.setup = function (data) {
 
     // How long the video's title card is, for lights that wait for it
     CFG.intro = data.layout ? data.layout.intro || 0 : 0;
-    track = data.track ? { beats: data.track } : null;
+    track = data.track ? { beats: data.track, tune: data.tune || [] } : null;
     layout = data.layout || null;
     stops = layout ? layout.stops : null;
     boxed = CFG.beats ? CFG.beats.boxes : null;
