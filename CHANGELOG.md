@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.51 (2026-12-29)
+
+- The beat lights' boxes and pull points on the preview move and grow with
+  the background where a camera zooms or drifts, as the lights themselves
+  do, in the still preview and in the live video, and are dragged there as
+  they are seen.
+
 ## 1.0.50 (2026-12-29)
 
 - Which pull point the beat lights fall from is a choice: `--beats-fall-from`

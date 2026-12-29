@@ -6,7 +6,7 @@
 // origins cannot call each other, so what is asked for comes as a message
 // {mvg: number, what: name, args: list, layout: whether to say where the
 // things are as well} and is answered by {mvg: number, value or error,
-// layout}
+// layout, camera: where the camera has the frame, with each of live}
 (function () {
 
     // What can be asked for, and nothing else
@@ -28,6 +28,11 @@
                 await window.ready;
             } else if (asked.includes(data.what)) {
                 answer.value = await window[data.what](...data.args);
+            }
+
+            // (where the camera has the frame shown: with each of them)
+            if (data.what === "live" || data.what === "holdCamera") {
+                answer.camera = window.cameraNow();
             }
 
             if (data.layout) {

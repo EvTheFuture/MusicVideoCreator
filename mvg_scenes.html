@@ -466,6 +466,13 @@ window.paintMask = async function (dest, mask) {
     }
 };
 
+window.cameraNow = function () {
+
+    const one = shown();
+
+    return one ? one.win.cameraNow() : null;
+};
+
 window.lightsLayout = function () {
 
     return shown().win.lightsLayout();

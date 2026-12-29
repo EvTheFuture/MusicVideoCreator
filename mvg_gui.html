@@ -639,6 +639,7 @@ h1, h2, h3 {
 #boxes {
     position: absolute;
     inset: 0;
+    transform-origin: 0 0;
     pointer-events: none;
     touch-action: none;
 }
@@ -1068,6 +1069,20 @@ h1, h2, h3 {
     pointer-events: auto;
     cursor: move;
     user-select: none;
+}
+
+/* Where the camera has the picture larger the boxes are too (boxesFilm),
+   but not what there is to take hold of */
+.lightBox .grip, .lightBox .boxPoint, .lightBox .boxName, .pullPoint {
+    scale: var(--unfilm, 1);
+}
+
+.lightBox .boxName {
+    transform-origin: 0 100%;
+}
+
+.lightBox.low .boxName {
+    transform-origin: 0 0;
 }
 
 /* A light box or a pull point with a keyframe at the time shown: red */
@@ -8160,6 +8175,8 @@ async function preview() {
             live.layout = null;
         }
 
+        boxesFilm();
+
         // A round of the keyframes as long as the video's is known now
         if (!$("boxesRow").hidden) {
             showKeysLoop();
@@ -8690,6 +8707,59 @@ function showBoxes() {
     renderBoxLines();
 }
 
+// The boxes over the preview as its picture is there, where a camera moves
+// it (what lights do goes with the background): moved and sized with it
+function filmNow() {
+
+    if (videoShown()) {
+        return vlive.view.camera || null;
+    }
+
+    // (the lights alone have no camera)
+    return !liveOn() && live.layout ? live.layout.camera || null : null;
+}
+
+function filmText(m) {
+
+    const view = $("monitor");
+
+    return m ? "matrix(" + m.slice(0, 4).map(function (v) {
+        return v.toFixed(5);
+    }).join(",") + "," + (m[4] * view.clientWidth).toFixed(2) + "," + (m[5] * view.clientHeight).toFixed(2) + ")" : "";
+}
+
+function boxesFilm() {
+
+    const m = filmNow();
+    const text = filmText(m);
+
+    if ($("boxes").style.transform !== text) {
+        $("boxes").style.transform = text;
+        $("boxes").style.setProperty("--unfilm", m ? (1 / Math.hypot(m[0], m[1])).toFixed(4) : "1");
+    }
+
+    // (the lines a held box is lined up by are where the box is)
+    $("snapVideo").style.transformOrigin = "0 0";
+    $("snapVideo").style.transform = LB.drag ? text : "";
+}
+
+// A place on the preview, px from its corner, as where it is on the picture
+// without the camera
+function unfilmed(x, y) {
+
+    const m = filmNow();
+
+    if (!m) {
+        return [x, y];
+    }
+
+    const px = x - m[4] * $("monitor").clientWidth;
+    const py = y - m[5] * $("monitor").clientHeight;
+    const det = m[0] * m[3] - m[1] * m[2];
+
+    return [(m[3] * px - m[2] * py) / det, (m[0] * py - m[1] * px) / det];
+}
+
 function placeBoxes() {
 
     const high = $("monitor").clientHeight;
@@ -8750,6 +8820,7 @@ function placeBoxes() {
 
     placePulls();
     drawFlow();
+    boxesFilm();
 }
 
 // The pull points of every pair over the preview, made anew when their
@@ -11181,19 +11252,21 @@ $("boxesRemove").addEventListener("click", function () {
         }
 
         const r = $("monitor").getBoundingClientRect();
+        const at = unfilmed(ev.clientX - r.left, ev.clientY - r.top);
+        const held = unfilmed(d.x - r.left, d.y - r.top);
 
         if (d.kind === "pull") {
             const p = LB.edit[d.pair].via[d.n];
-            p[0] = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
-            p[1] = Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height));
+            p[0] = Math.max(0, Math.min(1, at[0] / r.width));
+            p[1] = Math.max(0, Math.min(1, at[1] / r.height));
             pullKeyHere(LB.edit[d.pair], d.n, d.before);
             placeBoxes();
 
             return;
         }
 
-        const dx = (ev.clientX - d.x) / r.width;
-        const dy = (ev.clientY - d.y) / r.height;
+        const dx = (at[0] - held[0]) / r.width;
+        const dy = (at[1] - held[1]) / r.height;
         const b = LB.edit[d.pair][d.which];
         const keep = 0.03;
 
@@ -11202,14 +11275,14 @@ $("boxesRemove").addEventListener("click", function () {
         let guides = [];
 
         if (d.kind === "point") {
-            const at = LB.edit[d.pair][d.which + "At"];
+            const most = LB.edit[d.pair][d.which + "At"];
 
             if (b[2] > 0) {
-                at[0] = Math.max(0, Math.min(1, ((ev.clientX - r.left) / r.width - b[0]) / b[2]));
+                most[0] = Math.max(0, Math.min(1, (at[0] / r.width - b[0]) / b[2]));
             }
 
             if (b[3] > 0) {
-                at[1] = Math.max(0, Math.min(1, ((ev.clientY - r.top) / r.height - b[1]) / b[3]));
+                most[1] = Math.max(0, Math.min(1, (at[1] / r.height - b[1]) / b[3]));
             }
         } else if (d.kind === "move") {
             b[0] = d.box[0] + dx;
@@ -14016,6 +14089,11 @@ window.addEventListener("message", function (ev) {
     frame.waits.delete(ev.data.mvg);
     frame.layout = ev.data.layout || frame.layout;
 
+    if ("camera" in ev.data) {
+        frame.camera = ev.data.camera;
+        boxesFilm();
+    }
+
     if (ev.data.error) {
         waits[1](new Error(ev.data.error));
     } else {
@@ -14310,6 +14388,7 @@ function videoRate(n) {
 function videoTick() {
 
     requestAnimationFrame(videoTick);
+    boxesFilm();
 
     if (!videoOn()) {
 
