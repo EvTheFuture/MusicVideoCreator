@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.38 (2026-12-29)
+
+- The stems are played as WAV files when listened to in the GUI, so they
+  start at once from any place of the song in every browser, also one that
+  is silent for long as a bass can be. One split anew is not mixed up with
+  what the browser kept of the one before, and one that cannot be played
+  says why.
+
 ## 1.0.37 (2026-12-29)
 
 - Nothing of the splashes behind a thing that stands in the rain is seen

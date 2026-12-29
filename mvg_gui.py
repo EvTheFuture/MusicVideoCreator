@@ -25,6 +25,7 @@ Usage:
 
 import argparse
 import collections
+import hashlib
 import json
 import mimetypes
 import os
@@ -3307,7 +3308,7 @@ def stems_state(song, path):
     about = mvg_stems.stems_about(path)
     levels = about.get("levels") if isinstance(about.get("levels"), dict) else {}
     made = about.get("files") or []
-    have = [{"name": name, "file": os.path.basename(file),
+    have = [{"name": name, "file": os.path.basename(file), "version": str(os.stat(file).st_mtime_ns),
              "level": levels.get(name) if os.path.basename(file) in made else None}
             for name, file in mvg_stems.stem_files(path).items()]
     known = mvg_stems.PROGRAMS.get(about.get("program"))
@@ -3315,6 +3316,51 @@ def stems_state(song, path):
 
     return {"have": have, "program": known["name"] if known and have else "", "model": str(about.get("model") or ""),
             "job": job.report() if job else None}
+
+
+# One stem at a time is made ready to be listened to
+LISTEN = threading.Lock()
+
+
+def stem_sound(path):
+    """A stem as a browser plays it from any place at once: a WAV file, kept
+    in the cache. The stems are FLAC files, in which a player has to look
+    for the place it is to start at, and not every browser finds it in a
+    stem that is all but silent for long. Those of the last few stems
+    listened to are kept."""
+
+    st = os.stat(path)
+    place = os.path.join(CACHE, "stems")
+    key = hashlib.sha256(("%s:%d:%d" % (os.path.realpath(path), st.st_size, st.st_mtime_ns)).encode()).hexdigest()
+    sound = os.path.join(place, key[:24] + ".wav")
+
+    with LISTEN:
+
+        if os.path.exists(sound):
+            os.utime(sound)
+
+            return sound
+
+        os.makedirs(place, exist_ok=True)
+        part = sound + ".part"
+
+        try:
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-ac", "2", "-ar", "44100",
+                            "-c:a", "pcm_s16le", "-f", "wav", part], check=True, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.CalledProcessError) as err:
+
+            if os.path.exists(part):
+                os.unlink(part)
+
+            raise Fault("%s cannot be read as sound" % os.path.basename(path), 500) from err
+
+        os.replace(part, sound)
+        kept = sorted((os.path.join(place, name) for name in os.listdir(place)), key=os.path.getmtime, reverse=True)
+
+        for old in kept[8:]:
+            os.unlink(old)
+
+    return sound
 
 
 def start_stems(song, path):
@@ -3883,7 +3929,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not path:
                     raise Fault("No such stem", 404)
 
-                self.send_file(path)
+                self.send_file(stem_sound(path))
             elif len(parts) == 3 and parts[0] == "media":
                 self.send_file(self.library.file(parts[1], parts[2]))
             elif len(parts) == 3 and parts[0] == "thumb":

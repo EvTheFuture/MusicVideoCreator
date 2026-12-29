@@ -6833,7 +6833,14 @@ function stemPlay(name) {
     }
 
     if (name && name !== was) {
-        const sound = new Audio("/stem/" + encodeURIComponent(S.song.id) + "/" + name + "?k=" + KEY);
+
+        // (a stem split anew has an address of its own, or the browser goes
+        // on with what it kept of the one before)
+        const stem = S.song.stems.have.find(function (one) {
+            return one.name === name;
+        });
+        const sound = new Audio("/stem/" + encodeURIComponent(S.song.id) + "/" + name + "?k=" + KEY
+                                + "&v=" + (stem ? stem.version : ""));
         $("player").pause();
         STEM.sound = sound;
         STEM.name = name;
@@ -6844,13 +6851,20 @@ function stemPlay(name) {
                 stemPlay("");
             }
         });
-        sound.play().catch(function () {
+
+        // (it can fail at once or on the way: said once, with the reason)
+        const failed = function (err) {
 
             if (STEM.sound === sound) {
+                const why = (sound.error && sound.error.message) || (err && err.message) || "";
                 stemPlay("");
-                toast("The stem could not be played", true);
+                toast((STEM_NAMES[name] || name) + " could not be played" + (why ? ": " + why : ""), true);
             }
+        };
+        sound.addEventListener("error", function () {
+            failed(null);
         });
+        sound.play().catch(failed);
     }
 
     showStems();
