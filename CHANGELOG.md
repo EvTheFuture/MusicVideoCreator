@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.43 (2026-12-29)
+
+- The settings' group Stems says plainer what each one is: which sound the
+  kick, the snare and the hi-hat are found in, and so on.
+
 ## 1.0.42 (2026-12-29)
 
 - While a mask is painted close up the scroll wheel moves the picture:

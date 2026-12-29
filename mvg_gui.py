@@ -1110,9 +1110,9 @@ LABELS["beats_shape"] = "Lights or notes"
 LABELS["beats_sway"] = "Notes sway"
 
 # What is heard in the whole song or in one of its stems
-LABELS.update({"drums_from": "Drums heard in", "notes_from": "Music notes heard in",
-               "beats_tune_from": "Beat lights' melody", "spectrum_from": "Spectrum shows",
-               "glow_from": "Glow and stars follow"})
+LABELS.update({"drums_from": "Kick, snare and hi-hat from", "notes_from": "Notes on the staff from",
+               "beats_tune_from": "Melody for the beat lights from", "spectrum_from": "Spectrum from",
+               "glow_from": "Glow and stars from"})
 RANGES["beats_sway"] = (0, 1, 0.05)
 RANGES["beats_tune_sensitivity"] = (0, 1, 0.05)
 RANGES["beats_tune_brightness"] = (0, 3, 0.05)
@@ -1122,7 +1122,7 @@ for _n in ("1", "2"):
     RANGES["beats_tune_chance_" + _n] = (0, 1, 0.05)
 
 for _n in (2, 3, 4):
-    LABELS["beats_%d_tune_from" % _n] = "Pair %d, melody heard in" % _n
+    LABELS["beats_%d_tune_from" % _n] = "Pair %d, melody from" % _n
     LABELS["beats_%d_shape" % _n] = "Pair %d, lights or notes" % _n
 
 RANGES["beats_gravity_spread"] = (0, 360, 5)
