@@ -564,12 +564,18 @@ for _dest in ("beats_from_box", "beats_from_mask", "beats_to_mask", "beats_from_
 PAINTED_OVER = []
 
 # How lights come out from behind what is painted, and go in: where a pair is
-SHOWN["beats_from_mask_swell"] = [
+BORN_BEHIND = [
     alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1],
            ["beats_%sfrom_mask" % ("" if _n == 1 else "%d_" % _n), "on", None]]
     for alt in LIGHTS for _n in (1, 2, 3, 4)]
-SHOWN["beats_from_mask_soft"] = SHOWN["beats_from_mask_swell"] + [
-    alt[:-1] + [[alt[-1][0].replace("from_mask", "to_mask"), "on", None]] for alt in SHOWN["beats_from_mask_swell"]]
+SHOWN["beats_from_mask_soft"] = BORN_BEHIND + [
+    alt[:-1] + [[alt[-1][0].replace("from_mask", "to_mask"), "on", None]] for alt in BORN_BEHIND]
+
+# How they grow: where all do, or any comes out from behind paint
+SHOWN["beats_grow"] = LIGHTS
+
+for _dest in ("beats_grow_from", "beats_from_mask_swell", "beats_grow_time", "beats_grow_jelly"):
+    SHOWN[_dest] = [alt + [["beats_grow", "is", ["all"]]] for alt in LIGHTS] + BORN_BEHIND
 
 # Whether a pair's go by all of its paint: where it has any
 for _n in ("", "2_", "3_", "4_"):
@@ -694,8 +700,10 @@ PARTS.update({_dest: "Stars" for _dest in (
     "stars_shape", "stars_color_1", "stars_color_2", "stars_color_mix", "stars_color_random")})
 PARTS.update({_dest: "Colours for all kinds" for _dest in ("beats_color_1", "beats_chance_1", "beats_color_2",
                                                            "beats_chance_2")})
+PARTS.update({_dest: "How they grow" for _dest in (
+    "beats_grow", "beats_grow_from", "beats_from_mask_swell", "beats_grow_time", "beats_grow_jelly")})
 PARTS.update({_dest: "Where they start and go" for _dest in (
-    "beats_from_mask_soft", "beats_from_mask_swell", "beats_mask_all_over", "beats_2_mask_all_over",
+    "beats_from_mask_soft", "beats_mask_all_over", "beats_2_mask_all_over",
     "beats_3_mask_all_over", "beats_4_mask_all_over",
     "beats_no_boxes", "beats_pairs", "beats_box_kinds", "beats_from_box", "beats_from_point", "beats_to_box",
     "beats_to_point", "beats_2_kinds", "beats_2_from_box", "beats_2_from_point", "beats_2_to_box", "beats_2_to_point",
@@ -810,11 +818,12 @@ GROUP_SETS = [
     ("Beat lights", None, [
         ["beats", "notes_no_rhythm", "beats_kinds", "beats_shape", "beats_sway", "beats_after_intro", "beats_layer"],
         ["beats_opacity", "beats_strength", "beats_size"],
-        ["beats_life", "beats_depth", "beats_fade"]]
+        ["beats_life", "beats_depth", "beats_fade"],
+        ["beats_grow", "beats_grow_from", "beats_from_mask_swell", "beats_grow_time", "beats_grow_jelly"]]
         + [_set for k in mvg_drum.LIGHT_KINDS for _set in (LIGHT_KIND[k][:-4], LIGHT_KIND[k][-4:])]
         + [["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2"],
            ["beats_no_boxes", "beats_pairs"],
-           ["beats_from_mask_soft", "beats_from_mask_swell"],
+           ["beats_from_mask_soft"],
            ["beats_box_kinds", "beats_from_mask", "beats_to_mask", "beats_mask_all_over", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
             "beats_gravity", "beats_gravity_ground", "beats_gravity_after_via", "beats_on_beat", "beats_via",
             "beats_from_keys", "beats_to_keys"]]
@@ -1142,8 +1151,6 @@ RANGES["beats_from_mask_soft"] = (0, 100, 1)
 for _dest in PAINTED_OVER:
     LABELS[_dest] = "All over the shape"
 
-LABELS["beats_from_mask_swell"] = "Swell as they come out"
-RANGES["beats_from_mask_swell"] = (0, 2, 0.05)
 
 # What is heard in the whole song or in one of its stems
 LABELS.update({"drums_from": "Kick, snare and hi-hat from", "notes_from": "Notes on the staff from",
@@ -1488,6 +1495,16 @@ for _n in WEATHER_THINGS:
 
 RANGES.update({_dest: (0, 1, 0.05) for _dest in PERCENT})
 UNITS.update({_dest: "%" for _dest in PERCENT})
+
+# How the beat lights grow as they are born
+LABELS.update({"beats_grow": "Born as a dot", "beats_grow_from": "Size when born",
+               "beats_from_mask_swell": "Grow past their size by", "beats_grow_time": "Growing takes",
+               "beats_grow_jelly": "Jelly wobble after"})
+PERCENT |= {"beats_grow_from", "beats_from_mask_swell", "beats_grow_jelly"}
+RANGES.update({"beats_grow_from": (0.02, 1, 0.01), "beats_from_mask_swell": (0, 3, 0.05),
+               "beats_grow_time": (0.05, 2, 0.05), "beats_grow_jelly": (0, 1, 0.05)})
+UNITS.update({"beats_grow_from": "%", "beats_from_mask_swell": "%", "beats_grow_time": "s", "beats_grow_jelly": "%"})
+CHOICE_NAMES["beats_grow"] = {"painted": "From behind a shape", "all": "All"}
 
 SCHEMA = make_schema()
 

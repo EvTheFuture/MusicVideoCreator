@@ -275,16 +275,18 @@ function shapeOuts(shape, pair) {
     return shape.outs.get(key);
 }
 
-// How large a light is for its size as it comes out from behind a shape
-// (--beats-from-mask-swell): smaller behind it, swelling past its size just
-// after it is out, then settling at it. Sooner where little of its life is
-// left by then
-function swellAt(since, out, life) {
+// How large a light is for its size, across and up, from when it is born, or
+// comes out from behind a shape (out, seconds into its life): a dot
+// (--beats-grow-from) until then, growing past its size (--beats-grow-past)
+// in --beats-grow-time, then settling at it in three times that. As jelly
+// does (--beats-grow-jelly): swinging past its size and back, less and
+// less, wide and low, then narrow and tall. Sooner where little of its life
+// is left by then
+function growAt(since, out, life) {
 
-    const much = boxed.bornSwell === undefined ? 0.5 : boxed.bornSwell;
-    const least = 1 - 0.45 * Math.min(1, much);
-    const most = 1 + much;
-    const long = Math.min(1, Math.max(0.1, (life - out) * 0.6) / 0.75);
+    const G = CFG.beats.grow;
+    const most = 1 + G.past;
+    const long = G.time * Math.min(1, Math.max(0.1, (life - out) * 0.8) / (G.time * 4));
     const t = (since - out) / long;
     const ease = function (u) {
         const v = Math.max(0, Math.min(1, u));
@@ -292,11 +294,20 @@ function swellAt(since, out, life) {
         return v * v * (3 - 2 * v);
     };
 
-    if (t < 0.2) {
-        return least + (most - least) * ease((t + 0.05) / 0.25);
+    if (t < 1) {
+        const size = G.from + (most - G.from) * ease(t);
+
+        return [size, size];
     }
 
-    return most + (1 - most) * ease((t - 0.2) / 0.55);
+    // (from its largest without a jerk: the swing starts at rest)
+    const v = (t - 1) / 3;
+    const turn = 14;
+    const swing = Math.exp(-3.6 * v) * (Math.cos(turn * v) + 3.6 / turn * Math.sin(turn * v));
+    const size = 1 + G.past * ((1 - G.jelly) * (1 - ease(v)) + G.jelly * swing);
+    const squash = 0.28 * G.jelly * Math.exp(-3.6 * v) * Math.sin(turn * v);
+
+    return [size * (1 + squash), size * (1 - squash)];
 }
 
 // The lights at a time, of those pairs of boxes that are wanted (null: all)
@@ -500,7 +511,7 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
         const near = nearAt(since);
         let x;
         let y;
-        let swell = 1;
+        let grown = null;
 
         // Where a light between boxes is, so many seconds after its birth
         const along = function (since) {
@@ -642,13 +653,14 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
 
         if (boxed) {
 
-            // (a light that starts behind paint swells as it has come out)
-            const out = paintOf(pair.born) ? outOfShape() : null;
-            swell = out === null ? 1 : swellAt(since, out, mine);
+            // (a light that starts behind paint grows as it has come out)
+            const out = paintOf(pair.born) ? outOfShape() : B.grow.all ? 0 : null;
+            grown = out === null ? null : growAt(since, out, mine);
             const at = along(since);
             x = at[0];
             y = at[1];
         } else {
+            grown = B.grow.all ? growAt(since, 0, mine) : null;
             const side = B.from === "sides" ? (rand() < 0.5 ? "left" : "right") : B.from;
             const rx = rand();
             let sx = w * k[0] + (rx - 0.5) * B.randomX * unit;
@@ -685,7 +697,7 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
         // on the beat
         const hit = lead > 0 ? Math.exp(-Math.pow((sec - beat.t) / 0.08, 2)) : 0;
         const r = tall * k[2] * B.size * B.kindSize[beat.kind] * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare)
-            * (1 + 0.6 * hit) * swell;
+            * (1 + 0.6 * hit);
         // Fading over its life (--beats-fade life), or bright until its
         // last fifth (end), so one with a long way to go is still seen
         // where it lands
@@ -731,11 +743,10 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
         if ((pair ? pair.shape : B.shape) === "notes") {
             // (a drum's is no more than a melody's, or it hides the picture,
             // and a soft note is still large enough to be seen as one)
-            const size = tall * Math.min(0.17, k[2]) * B.size * B.kindSize[beat.kind] * (0.7 + 0.45 * v) * (1 + 0.35 * hit)
-                * swell;
+            const size = tall * Math.min(0.17, k[2]) * B.size * B.kindSize[beat.kind] * (0.7 + 0.45 * v) * (1 + 0.35 * hit);
             drawLightNote(ctx, x, y, size, c, beat, sec - born, mine, near,
                           (0.85 + 0.15 * v) * B.opacity * 1.4 * B.kindBright[beat.kind],
-                          goesBehind ? fading : landing ? 1 - after : null);
+                          goesBehind ? fading : landing ? 1 - after : null, grown);
             continue;
         }
 
@@ -744,9 +755,21 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
         glow.addColorStop(0.35, rgba(lighter(c, 0.2), Math.min(1, strength * 0.7)));
         glow.addColorStop(1, rgba(c, 0));
         ctx.fillStyle = glow;
+
+        if (grown) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(grown[0], grown[1]);
+            ctx.translate(-x, -y);
+        }
+
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
+
+        if (grown) {
+            ctx.restore();
+        }
     }
 }
 
@@ -786,7 +809,7 @@ function lightNumber(beat) {
 // up with a little swing past its size, sways and leans from side to side
 // (--beats-sway), grows smaller with the depth by less than a light does,
 // as it is to be read, and fades over the last part of its life
-function drawLightNote(ctx, x, y, size, c, beat, since, life, near, alpha, left) {
+function drawLightNote(ctx, x, y, size, c, beat, since, life, near, alpha, left, grown) {
 
     const own = rng(Math.round(beat.t * 1000) * 11 + 5 + lightNumber(beat));
     const pick = own();
@@ -799,7 +822,7 @@ function drawLightNote(ctx, x, y, size, c, beat, since, life, near, alpha, left)
         : beat.note === 8 ? (pick < 0.3 ? "pair" : "eighth")
         : pick < 0.4 ? "eighth" : pick < 0.65 ? "pair" : pick < 0.85 ? "quarter" : "sixteenths";
     const up = Math.min(1, since / 0.28) - 1;
-    const swell = 1 + 2.7 * up * up * up + 1.7 * up * up;
+    const swell = grown ? 1 : 1 + 2.7 * up * up * up + 1.7 * up * up;
     const space = size * 0.3 * Math.pow(near, 0.4) * Math.max(0.05, swell);
     const from = CFG.beats.fade === "end" ? 0.8 : 0.6;
     const late = Math.max(0, Math.min(1, (since / life - from) / (1 - from)));
@@ -815,7 +838,7 @@ function drawLightNote(ctx, x, y, size, c, beat, since, life, near, alpha, left)
     ctx.globalAlpha = seen;
     ctx.translate(x + Math.sin(since * 2.3 + phase) * space * 1.8 * sway, y);
     ctx.rotate(lean + Math.sin(since * 1.9 + phase * 1.7) * 0.5 * sway);
-    ctx.scale(space / picture.space, space / picture.space);
+    ctx.scale(space / picture.space * (grown ? grown[0] : 1), space / picture.space * (grown ? grown[1] : 1));
     ctx.drawImage(picture.canvas, -picture.x, -picture.y);
     ctx.restore();
 }
@@ -1354,7 +1377,8 @@ function lightsReach(tall) {
         widest = Math.max(widest, kinds[kind][2] * CFG.beats.kindSize[kind]);
     }
 
-    return tall * widest * CFG.beats.size * 1.2;
+    return tall * widest * CFG.beats.size * 1.2
+        * (CFG.beats.grow.all ? (1 + CFG.beats.grow.past) * 1.15 : 1);
 }
 
 // The longest way a light of a pair of boxes can have, px: between the

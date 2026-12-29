@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.48 (2026-12-29)
+
+- Beat lights and notes that come out from behind a painted shape are born
+  as a dot, grow past their size and wobble as jelly while they settle at
+  it: `--beats-grow-from` (how large they are born), `--beats-grow-past`
+  (was `--beats-from-mask-swell`, which still works), `--beats-grow-time`
+  and `--beats-grow-jelly`. `--beats-grow all` has all of them born so, with
+  or without a shape. In the GUI: Beat lights, "How they grow".
+
 ## 1.0.47 (2026-12-29)
 
 - Settings changed for one kind of scene can be given to the whole video:

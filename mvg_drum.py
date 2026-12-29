@@ -1801,9 +1801,13 @@ def beats_cfg(opts):
                       "keysLoop": keys_loop_seconds(opts), "keysFrom": max(0.0, opts.beats_keys_loop_from),
                       "keysEase": opts.beats_keys_ease,
                       "bornSoft": max(0.0, min(100.0, opts.beats_from_mask_soft)),
-                      "bornSwell": max(0.0, min(2.0, opts.beats_from_mask_swell)), "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
+                      "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
             "colours": light_colours(opts, ""),
             "kindColours": {kind: light_colours(opts, kind + "_") for kind in LIGHT_KINDS},
+            "grow": {"all": opts.beats_grow == "all", "from": max(0.02, min(1.0, opts.beats_grow_from)),
+                     "past": max(0.0, min(3.0, opts.beats_from_mask_swell)),
+                     "time": max(0.05, min(2.0, opts.beats_grow_time)),
+                     "jelly": max(0.0, min(1.0, opts.beats_grow_jelly))},
             "shape": opts.beats_shape, "sway": max(0.0, min(1.0, opts.beats_sway)),
             "sense": {kind: round(max(0.0, min(1.0, getattr(opts, "beats_%s_sensitivity" % kind))) * 20)
                       for kind in LIGHT_KINDS},
@@ -5564,9 +5568,21 @@ def build_parser():
                    help="the first pair's lights start and end anywhere behind what is painted for them "
                         "(--beats-from-mask, --beats-to-mask), whatever its boxes have of it. Each other pair has "
                         "its own (--beats-2-mask-all-over to -4-mask-all-over)")
-    p.add_argument("--beats-from-mask-swell", type=float, default=0.5, metavar="PART",
-                   help="how much they swell just after they have come out from behind it, before they settle at "
-                        "their size: 0 (not at all) - 2, 1 is to twice their size (default 0.5)")
+    p.add_argument("--beats-grow", choices=["painted", "all"], default="painted",
+                   help="which beat lights and notes are born as a dot, grow past their size and settle at it: "
+                        "painted, those that start behind a painted shape, as they come out from it (default); all, "
+                        "the others as well, where they are born")
+    p.add_argument("--beats-grow-from", type=float, default=0.08, metavar="PART",
+                   help="how large they are born, in parts of their size: 0.02 (a dot) - 1 (default 0.08)")
+    p.add_argument("--beats-grow-past", "--beats-from-mask-swell", dest="beats_from_mask_swell", type=float,
+                   default=0.5, metavar="PART",
+                   help="how much past their size they grow before they settle at it: 0 (not at all) - 3, 1 is to "
+                        "twice their size (default 0.5)")
+    p.add_argument("--beats-grow-time", type=float, default=0.2, metavar="SECONDS",
+                   help="how long they take to grow to their largest, 0.05 - 2; they settle in about three times "
+                        "that (default 0.2)")
+    p.add_argument("--beats-grow-jelly", type=float, default=0.6, metavar="PART",
+                   help="how much they wobble as jelly while they settle, 0 (not at all) - 1 (default 0.6)")
     p.add_argument("--beats-from-point", type=box_point, default=[0.5, 0.5], metavar="X,Y",
                    help="where in --beats-from-box most lights flare up, in parts of the box (default "
                         "0.5,0.5: its middle, the lights spread evenly over the box). Half of them start "
