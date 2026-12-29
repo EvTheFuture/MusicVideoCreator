@@ -2574,10 +2574,13 @@ def weather_things(opts):
             continue
 
         rain, snow = "rain_object_%d_" % n, "snow_object_%d_" % n
-        stays = getattr(opts, snow + "stays")
+        where, stays = getattr(opts, rain + "where"), getattr(opts, snow + "stays")
         out.append({"n": n, "mask": mask, "shape": getattr(opts, "weather_object_%d_shape" % n), "through": part("weather_object_%d_through" % n),
                     "rain": {"front": part(rain + "front"), "splashes": part(rain + "splashes"),
-                             "where": getattr(opts, rain + "where")},
+                             "where": where,
+                             "mask": painted_bits(getattr(opts, rain + "splash_mask"),
+                                                  "--rain-object-%d-splash-mask" % n, opts)
+                             if where == "painted" else None},
                     "snow": {"front": part(snow + "front"), "stays": stays, "amount": part(snow + "amount"),
                              "mask": painted_bits(getattr(opts, snow + "mask"), "--snow-object-%d-mask" % n, opts)
                              if stays == "painted" else None}})
@@ -4335,10 +4338,12 @@ def build_parser():
                             "rain, 1: behind all of it" % n)
         p.add_argument("--rain-object-%d-splashes" % n, type=float, default=0.5, metavar="PART",
                        help="how many drops splash on thing %d, 0 - 1 (default 0.5)" % n)
-        p.add_argument("--rain-object-%d-where" % n, choices=["top", "all"], default="top",
+        p.add_argument("--rain-object-%d-where" % n, choices=["top", "all", "painted"], default="top",
                        help="where they splash on thing %d: top, along its edges that face up, as on somebody's "
-                            "head and shoulders (default), or all, all over it, as on something that lies flat"
-                            % n)
+                            "head and shoulders (default); all, all over it, as on something that lies flat; or "
+                            "painted, where --rain-object-%d-splash-mask is painted" % (n, n))
+        p.add_argument("--rain-object-%d-splash-mask" % n, default="", metavar="PICTURE",
+                       help="with --rain-object-%d-where painted: where on it, as --rain-splash-mask" % n)
         p.add_argument("--snow-object-%d-front" % n, type=float, default=0.3, metavar="PART",
                        help="how much of the snow falls in front of thing %d, 0 - 1 (default 0.3): that part of the "
                             "flakes, the nearest ones, the rest falls behind it" % n)

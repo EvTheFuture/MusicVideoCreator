@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.36 (2026-12-29)
+
+- Where the rain splashes on a thing that stands in it can be painted, as
+  where the snow stays on it: `--rain-object-1-where painted` with
+  `--rain-object-1-splash-mask`, in the GUI "Where I paint it" and Rain
+  splashes here on object 1.
+- Splashes on a thing are hidden where a nearer one stands before it.
+
 ## 1.0.35 (2026-12-29)
 
 - The things that stand in the rain stand in the snow too, painted once for

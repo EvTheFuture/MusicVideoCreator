@@ -165,8 +165,10 @@ PER_SONG |= {"layer_%d_mask" % _n for _n in mvg_drum.LAYER_KINDS}
 
 # The things in the picture that stand in the rain and the snow, likewise
 WEATHER_THINGS = range(1, mvg_drum.WEATHER_THINGS + 1)
-UNSEEN |= {_of % _n for _n in WEATHER_THINGS for _of in ("weather_object_%d_mask", "snow_object_%d_mask")}
-PER_SONG |= {_of % _n for _n in WEATHER_THINGS for _of in ("weather_object_%d_mask", "snow_object_%d_mask")}
+UNSEEN |= {_of % _n for _n in WEATHER_THINGS for _of in ("weather_object_%d_mask", "snow_object_%d_mask",
+                                                              "rain_object_%d_splash_mask")}
+PER_SONG |= {_of % _n for _n in WEATHER_THINGS for _of in ("weather_object_%d_mask", "snow_object_%d_mask",
+                                                              "rain_object_%d_splash_mask")}
 
 # The scenes and their looks have a place of their own in the page
 UNSEEN |= {"scenes", "scene_looks"}
@@ -345,7 +347,7 @@ SHOWN["rain_splash_on"] = when([("rain", "gt", 0)])
 # with what is of the weather there is
 WEATHER_OBJECTS = [["weather_objects"]] + [
     ["weather_object_%d_%s" % (_n, _what) for _what in ("shape", "through", "mask")]
-    + ["rain_object_%d_%s" % (_n, _what) for _what in ("front", "splashes", "where")]
+    + ["rain_object_%d_%s" % (_n, _what) for _what in ("front", "splashes", "where", "splash_mask")]
     + ["snow_object_%d_%s" % (_n, _what) for _what in ("front", "stays", "amount", "mask")] for _n in WEATHER_THINGS]
 SHOWN["weather_objects"] = when([("rain", "gt", 0)], [("snow", "gt", 0)])
 
@@ -357,6 +359,9 @@ for _n in WEATHER_THINGS:
             if _dest.startswith("weather") else when([(_dest[:4], "gt", 0), _there])
 
     SHOWN["rain_object_%d_where" % _n] = when([("rain", "gt", 0), _there, ("rain_object_%d_splashes" % _n, "gt", 0)])
+    SHOWN["rain_object_%d_splash_mask" % _n] = when([("rain", "gt", 0), _there,
+                                                     ("rain_object_%d_splashes" % _n, "gt", 0),
+                                                     ("rain_object_%d_where" % _n, "is", ["painted"])])
     SHOWN["snow_object_%d_amount" % _n] = when([("snow", "gt", 0), _there, ("snow_object_%d_stays" % _n, "is",
                                                                             ["top", "all", "painted"])])
     SHOWN["snow_object_%d_mask" % _n] = when([("snow", "gt", 0), _there, ("snow_object_%d_stays" % _n, "is",
@@ -1437,7 +1442,7 @@ for _n in WEATHER_THINGS:
                    _snow + "front": "%d: snow in front" % _n, _snow + "stays": "%d: snow stays" % _n,
                    _snow + "amount": "%d: how much stays" % _n})
     PERCENT |= {_of + "through", _rain + "front", _rain + "splashes", _snow + "front", _snow + "amount"}
-    CHOICE_NAMES[_rain + "where"] = {"top": "On its top edges", "all": "All over it"}
+    CHOICE_NAMES[_rain + "where"] = {"top": "On its top edges", "all": "All over it", "painted": "Where I paint it"}
     CHOICE_NAMES[_snow + "stays"] = {"none": "Nowhere", "top": "On its top edges", "all": "All over it",
                                      "painted": "Where I paint it"}
 

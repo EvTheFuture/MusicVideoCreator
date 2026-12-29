@@ -4224,7 +4224,8 @@ function weatherThingsFind() {
 
         if (pieces.length) {
             list.push({ own: own, pieces: pieces,
-                        spots: !RAIN ? null : own.rain.where === "all" ? thingPlaces(pieces) : thingEdges(pieces) });
+                        spots: !RAIN ? null : own.rain.where === "top" ? thingEdges(pieces)
+                            : thingPlaces(pieces, own.rain) });
         }
     }
 
@@ -4234,8 +4235,32 @@ function weatherThingsFind() {
         });
     };
 
+    const rain = sorted("rain");
+
+    // (no drop is seen to splash where a nearer thing stands before it)
+    rain.forEach(function (thing, k) {
+        const before = rain.slice(k + 1).filter(function (one) {
+            return one.own.through < 0.5;
+        });
+
+        if (!thing.spots || !thing.spots.at.length || !before.length) {
+            return;
+        }
+
+        const all = thing.spots.at.length;
+        thing.spots.at = thing.spots.at.filter(function (spot) {
+            const fx = spot[2] ? (spot[0] - coverX) / coverW : spot[0] / W;
+            const fy = spot[2] ? (spot[1] - coverY) / coverH : spot[1] / H;
+
+            return !before.some(function (one) {
+                return thingAt(one, spot[2] ? "cover" : "background", fx, fy) > 0.5;
+            });
+        });
+        thing.spots.many *= thing.spots.at.length / all;
+    });
+
     return {
-        rain: sorted("rain"), snow: sorted("snow"),
+        rain: rain, snow: sorted("snow"),
 
         // Whether a place of the background is behind one of them
         hides: function (x, y) {
@@ -4397,10 +4422,18 @@ function thingEdges(pieces) {
 }
 
 // Places all over a thing, for one that lies flat, and as many as the
-// ground has for as large a piece of the frame
-function thingPlaces(pieces) {
+// ground has for as large a piece of the frame; or where it is painted for
+// them, closer together, as that is a small part of it
+function thingPlaces(pieces, own) {
 
     const at = [];
+    const painted = own.where === "painted";
+    const paint = painted ? paintedSampler(own.mask) : null;
+
+    if (painted && !paint) {
+        return { at: at, many: 0, jitter: 0, ring: 0 };
+    }
+
     const step = Math.max(2, Math.round(W / 240));
     let share = 0;
 
@@ -4413,7 +4446,8 @@ function thingPlaces(pieces) {
 
             for (let x = step / 2; x < wide; x += step) {
 
-                if (piece.part[Math.floor(y / high * piece.h) * piece.w + Math.floor(x / wide * piece.w)] > 0.5) {
+                if (piece.part[Math.floor(y / high * piece.h) * piece.w + Math.floor(x / wide * piece.w)] > 0.5
+                        && (!paint || paint((cover ? coverX : 0) + x, (cover ? coverY : 0) + y) > 0.5)) {
                     at.push([(cover ? coverX : 0) + x, (cover ? coverY : 0) + y, cover]);
                     share += step * step / (W * H);
                 }
@@ -4421,7 +4455,7 @@ function thingPlaces(pieces) {
         }
     }
 
-    return { at: at, many: 4000 * share, jitter: step, ring: 0.6 };
+    return { at: at, many: (painted ? 12000 : 4000) * share, jitter: step, ring: painted ? 0.35 : 0.6 };
 }
 
 // The drops that splash on the things, each on its own ones
@@ -12151,7 +12185,7 @@ window.live = async function (sec) {
 window.paintMask = async function (dest, mask) {
 
     // (what stands in the weather is looked for again in the next frame)
-    const thing = /^(weather|snow)_object_(\d)_mask$/.exec(dest);
+    const thing = /^(weather|snow|rain)_object_(\d)(?:_splash)?_mask$/.exec(dest);
 
     if (thing) {
         const own = WEATHER_THINGS.find(function (one) {
@@ -12171,7 +12205,7 @@ window.paintMask = async function (dest, mask) {
         liveBusy = true;
 
         try {
-            (thing[1] === "snow" ? own.snow : own).mask = mask;
+            (own[thing[1]] || own).mask = mask;
             weatherThings = null;
 
             if (liveAt >= 0) {

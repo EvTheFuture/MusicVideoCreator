@@ -3597,16 +3597,22 @@ dialog p {
                         <option value="add">Add light</option>
                         <option value="rain">Rain splashes here</option>
                         <option value="thing1">Object 1 in the weather</option>
+                        <option value="wet1">Rain splashes here on object 1</option>
                         <option value="lies1">Snow stays here on object 1</option>
                         <option value="thing2">Object 2 in the weather</option>
+                        <option value="wet2">Rain splashes here on object 2</option>
                         <option value="lies2">Snow stays here on object 2</option>
                         <option value="thing3">Object 3 in the weather</option>
+                        <option value="wet3">Rain splashes here on object 3</option>
                         <option value="lies3">Snow stays here on object 3</option>
                         <option value="thing4">Object 4 in the weather</option>
+                        <option value="wet4">Rain splashes here on object 4</option>
                         <option value="lies4">Snow stays here on object 4</option>
                         <option value="thing5">Object 5 in the weather</option>
+                        <option value="wet5">Rain splashes here on object 5</option>
                         <option value="lies5">Snow stays here on object 5</option>
                         <option value="thing6">Object 6 in the weather</option>
+                        <option value="wet6">Rain splashes here on object 6</option>
                         <option value="lies6">Snow stays here on object 6</option>
                         <option value="fog">Fog goes here</option>
                         <option value="snow">Snow settles here</option>
@@ -11223,7 +11229,10 @@ const MASK_DESTS = { out: "living_lights_mask", add: "living_lights_add", rain: 
                      thing3: "weather_object_3_mask", thing4: "weather_object_4_mask",
                      thing5: "weather_object_5_mask", thing6: "weather_object_6_mask",
                      lies1: "snow_object_1_mask", lies2: "snow_object_2_mask", lies3: "snow_object_3_mask",
-                     lies4: "snow_object_4_mask", lies5: "snow_object_5_mask", lies6: "snow_object_6_mask" };
+                     lies4: "snow_object_4_mask", lies5: "snow_object_5_mask", lies6: "snow_object_6_mask",
+                     wet1: "rain_object_1_splash_mask", wet2: "rain_object_2_splash_mask",
+                     wet3: "rain_object_3_splash_mask", wet4: "rain_object_4_splash_mask",
+                     wet5: "rain_object_5_splash_mask", wet6: "rain_object_6_splash_mask" };
 const MASK_KINDS = Object.keys(MASK_DESTS);
 
 // The kinds painted alone, each in its own colour
@@ -11235,7 +11244,9 @@ const MASK_ALONE = { rain: [80, 160, 255], fog: [225, 215, 255], snow: [150, 240
                      thing1: [80, 160, 255], thing2: [120, 220, 255], thing3: [150, 130, 255],
                      thing4: [90, 235, 190], thing5: [255, 200, 90], thing6: [255, 130, 170],
                      lies1: [230, 240, 255], lies2: [200, 255, 250], lies3: [225, 210, 255],
-                     lies4: [215, 255, 215], lies5: [255, 240, 205], lies6: [255, 220, 235] };
+                     lies4: [215, 255, 215], lies5: [255, 240, 205], lies6: [255, 220, 235],
+                     wet1: [60, 130, 255], wet2: [70, 190, 240], wet3: [120, 100, 240],
+                     wet4: [60, 200, 160], wet5: [235, 170, 60], wet6: [235, 100, 150] };
 
 // What each is called where it is painted: the switch and the row when it
 // is the only one there is, its button to clear it and what that does
@@ -11269,6 +11280,9 @@ for (const n of [1, 2, 3, 4, 5, 6]) {
     MASK_SAYS["thing" + n] = { on: "Paint the objects in the weather", row: "Objects in the weather",
                                clear: "Clear object " + n,
                                cleared: "it does not stand in the rain or the snow until it is painted" };
+    MASK_SAYS["wet" + n] = { on: "Paint where rain splashes", row: "Splashes on objects",
+                             clear: "Clear the splashes on object " + n,
+                             cleared: "no drop splashes on it until it is painted where" };
     MASK_SAYS["lies" + n] = { on: "Paint where snow stays", row: "Snow on objects",
                               clear: "Clear the snow on object " + n,
                               cleared: "no snow stays on it until it is painted where" };
@@ -11353,6 +11367,13 @@ function thingInEffect(n) {
         && (Number(valueOf("rain")) > 0 || Number(valueOf("snow")) > 0) && Number(valueOf("weather_objects")) >= n;
 }
 
+// Whether the rain splashes on it where that is painted
+function wetInEffect(n) {
+
+    return thingInEffect(n) && Number(valueOf("rain")) > 0 && Number(valueOf("rain_object_" + n + "_splashes")) > 0
+        && valueOf("rain_object_" + n + "_where") === "painted";
+}
+
 // Whether the snow stays on it where that is painted
 function liesInEffect(n) {
 
@@ -11378,6 +11399,7 @@ function maskCan() {
 
     for (const n of [1, 2, 3, 4, 5, 6]) {
         things["thing" + n] = thingInEffect(n);
+        things["wet" + n] = wetInEffect(n);
         things["lies" + n] = liesInEffect(n);
     }
 
@@ -13757,6 +13779,8 @@ const VIDEO_MASKS = ["strands_mask", "carvings_mask", "echoes_mask"].concat([1, 
     return "weather_object_" + n + "_mask";
 }), [1, 2, 3, 4, 5, 6].map(function (n) {
     return "snow_object_" + n + "_mask";
+}), [1, 2, 3, 4, 5, 6].map(function (n) {
+    return "rain_object_" + n + "_splash_mask";
 }));
 
 // A mask's setting as the page has it, null for one it cannot take
