@@ -14330,7 +14330,7 @@ function edgeTime(ev) {
     const least = list[k - 1].t + 1;
     const most = (list[k + 1] ? list[k + 1].t : S.song.length) - 1;
     let t = (ev.clientX - r.left) / r.width * S.song.length;
-    const beats = !ev.altKey && live.data && live.data.track ? live.data.track.beats : [];
+    const beats = !ev.altKey && live.data && live.data.track ? live.data.track : [];
     let near = 4 / r.width * S.song.length;
 
     for (const beat of beats) {

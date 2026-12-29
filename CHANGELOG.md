@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.30 (2026-12-29)
+
+- Dragging a scene's edge on the timeline holds on to the kicks near it
+  again; it stopped short with the beats of the song loaded.
+
 ## 1.0.29 (2026-12-29)
 
 - Music notes in the place of the beat lights, for example out of an
