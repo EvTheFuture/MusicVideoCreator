@@ -8686,9 +8686,6 @@ function placeBoxes() {
         names.push({ where: where, wide: name.offsetWidth });
     }
 
-    // (nothing to swap where the lights start behind paint)
-    const born = LB.edit[Math.min(LB.at, LB.edit.length - 1)];
-    $("boxesSwap").disabled = !!(born && born.born);
     placePulls();
     drawFlow();
 }
@@ -10784,10 +10781,13 @@ function renderBoxLines() {
             }));
         }
 
-        line.append(button("Swap start and end", $("boxesSwap").title, function () {
-            LB.at = i;
-            $("boxesSwap").click();
-        }));
+        // (no start box to swap where the lights start behind paint)
+        if (!E.born) {
+            line.append(button("Swap start and end", $("boxesSwap").title, function () {
+                LB.at = i;
+                $("boxesSwap").click();
+            }));
+        }
 
         if (count > 1) {
             line.append(button("Remove pair", "Takes this pair of boxes away; those after it move up a number",

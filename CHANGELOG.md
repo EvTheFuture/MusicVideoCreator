@@ -2,6 +2,15 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.45 (2026-12-29)
+
+- Beat lights and notes that start behind a painted shape swell just after
+  they have come out from behind it: small at its edge, past their size
+  once clear of it, then settling (`--beats-from-mask-swell`, 0 - 2,
+  default 0.5; the GUI: Beat lights, "Swell as they come out").
+- "Swap start and end" is only there for pairs of boxes that have a start
+  box.
+
 ## 1.0.44 (2026-12-29)
 
 - The beat lights and notes can start behind a painted shape in place of

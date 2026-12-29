@@ -560,8 +560,8 @@ for _dest in ("beats_from_box", "beats_from_mask", "beats_from_point", "beats_to
               "beats_from_keys", "beats_to_keys", "beats_keys_loop", "beats_keys_loop_from", "beats_keys_ease"):
     SHOWN[_dest] = [alt + [["beats_no_boxes", "off", None]] for alt in LIGHTS]
 
-# How softly lights come out from behind what is painted: where a pair is
-SHOWN["beats_from_mask_soft"] = [
+# How lights come out from behind what is painted: where a pair is
+SHOWN["beats_from_mask_soft"] = SHOWN["beats_from_mask_swell"] = [
     alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1],
            ["beats_%sfrom_mask" % ("" if _n == 1 else "%d_" % _n), "on", None]]
     for alt in LIGHTS for _n in (1, 2, 3, 4)]
@@ -799,7 +799,7 @@ GROUP_SETS = [
         + [_set for k in mvg_drum.LIGHT_KINDS for _set in (LIGHT_KIND[k][:-4], LIGHT_KIND[k][-4:])]
         + [["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2"],
            ["beats_no_boxes", "beats_pairs"],
-           ["beats_from_mask_soft"],
+           ["beats_from_mask_soft", "beats_from_mask_swell"],
            ["beats_box_kinds", "beats_from_mask", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
             "beats_gravity", "beats_gravity_ground", "beats_gravity_after_via", "beats_on_beat", "beats_via",
             "beats_from_keys", "beats_to_keys"]]
@@ -1122,6 +1122,8 @@ LABELS["beats_shape"] = "Lights or notes"
 LABELS["beats_sway"] = "Notes sway"
 LABELS["beats_from_mask_soft"] = "Soft edge, started behind"
 RANGES["beats_from_mask_soft"] = (0, 100, 1)
+LABELS["beats_from_mask_swell"] = "Swell as they come out"
+RANGES["beats_from_mask_swell"] = (0, 2, 0.05)
 
 # What is heard in the whole song or in one of its stems
 LABELS.update({"drums_from": "Kick, snare and hi-hat from", "notes_from": "Notes on the staff from",

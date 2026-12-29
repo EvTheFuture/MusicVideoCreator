@@ -61,7 +61,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         });
         own.globalAlpha = 1;
         own.globalCompositeOperation = "destination-out";
-        own.drawImage(shapeBefore(pair.born), 0, 0, W, H);
+        own.drawImage(shapeBefore(pair.born).picture, 0, 0, W, H);
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = 1;
@@ -212,9 +212,75 @@ function shapeBefore(mask) {
         g.filter = "none";
     }
 
-    shapesBefore.set(key, c);
+    // How much of each place is covered, a sixth as fine: for when a light
+    // is out from behind it
+    const small = document.createElement("canvas");
+    small.width = Math.ceil(W / 6);
+    small.height = Math.ceil(H / 6);
+    const sg = small.getContext("2d");
+    sg.drawImage(c, 0, 0, small.width, small.height);
+    const made = { picture: c, cols: small.width, rows: small.height,
+                   data: sg.getImageData(0, 0, small.width, small.height).data, outs: new Map() };
+    shapesBefore.set(key, made);
 
-    return c;
+    return made;
+}
+
+// How much of a place of the frame the shape covers, 0 - 1; none past the
+// frame's edges
+function coveredAt(shape, x, y) {
+
+    const col = Math.floor(x / W * shape.cols);
+    const row = Math.floor(y / H * shape.rows);
+
+    if (col < 0 || row < 0 || col >= shape.cols || row >= shape.rows) {
+        return 0;
+    }
+
+    return shape.data[(row * shape.cols + col) * 4 + 3] / 255;
+}
+
+// When each light of a pair came out from behind a shape, as far as looked
+// for: kept for as long as the pair, and how lights go, are the same
+function shapeOuts(shape, pair) {
+
+    const key = JSON.stringify([Object.assign({}, pair, { born: 0, from: 0, to: 0 }), pair.from, pair.to,
+                                Object.assign({}, boxed, { pairs: 0, born: 0 }), CFG.beats.life, CFG.beats.depth]);
+
+    if (!shape.outs.has(key)) {
+
+        if (shape.outs.size > 400) {
+            shape.outs.clear();
+        }
+
+        shape.outs.set(key, new Map());
+    }
+
+    return shape.outs.get(key);
+}
+
+// How large a light is for its size as it comes out from behind a shape
+// (--beats-from-mask-swell): smaller behind it, swelling past its size just
+// after it is out, then settling at it. Sooner where little of its life is
+// left by then
+function swellAt(since, out, life) {
+
+    const much = boxed.bornSwell === undefined ? 0.5 : boxed.bornSwell;
+    const least = 1 - 0.45 * Math.min(1, much);
+    const most = 1 + much;
+    const long = Math.min(1, Math.max(0.1, (life - out) * 0.6) / 0.75);
+    const t = (since - out) / long;
+    const ease = function (u) {
+        const v = Math.max(0, Math.min(1, u));
+
+        return v * v * (3 - 2 * v);
+    };
+
+    if (t < 0.2) {
+        return least + (most - least) * ease((t + 0.05) / 0.25);
+    }
+
+    return most + (1 - most) * ease((t - 0.2) / 0.55);
 }
 
 // The lights at a time, of those pairs of boxes that are wanted (null: all)
@@ -388,12 +454,20 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
 
         // How near it still is, by the seconds since it flared up, so a
         // longer life lets it go further in at the same speed
+        const nearAt = function (since) {
+            return 1 / (1 + since * B.depth * 25 / 6);
+        };
         const since = Math.min(sec - born, mine);
-        const near = 1 / (1 + since * B.depth * 25 / 6);
+        const near = nearAt(since);
         let x;
         let y;
+        let swell = 1;
 
-        if (boxed) {
+        // Where a light between boxes is, so many seconds after its birth
+        const along = function (since) {
+
+            let x;
+            let y;
 
             // All of the way in its life: as the depth has it nearing, with
             // what is left of that way at the end of its life taken out,
@@ -402,7 +476,7 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
             const far = 1 - 1 / (1 + mine * B.depth * 25 / 6);
             const u0 = since / mine;
             const gone = boxed.pace === "even" ? u0 : boxed.pace === "faster" ? u0 * u0
-                : boxed.pace === "ease" ? u0 * u0 * (3 - 2 * u0) : far > 1e-6 ? (1 - near) / far : u0;
+                : boxed.pace === "ease" ? u0 * u0 * (3 - 2 * u0) : far > 1e-6 ? (1 - nearAt(since)) / far : u0;
 
             if (pair.gravity && pair.fall && bend) {
 
@@ -480,6 +554,61 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
                     y += off[1];
                 }
             }
+
+            return [x, y];
+        };
+
+        // How long after its birth it is out from behind the shape its pair
+        // starts behind, null where it never is. By the boxes and points as
+        // they are on its beat, so it is the same in all of its frames, and
+        // looked for once
+        const outOfShape = function () {
+
+            const shape = shapeBefore(pair.born);
+            const outs = shapeOuts(shape, then);
+            const key = beat.t + ":" + lightNumber(beat);
+
+            if (outs.has(key)) {
+                return outs.get(key);
+            }
+
+            const kept = [tx, ty, bend];
+            tx = endX;
+            ty = endY;
+            bend = pair.via && pair.via.length ? lightBend(pair, beat, beat.t) : null;
+            let out = null;
+
+            for (let k = 0; k <= 60 && out === null; k++) {
+                const at = along(mine * k / 60);
+
+                if (coveredAt(shape, at[0], at[1]) < 0.5) {
+                    out = mine * k / 60;
+                }
+            }
+
+            // (between two of the steps, as near as is seen)
+            for (let k = 0, step = mine / 120; out && k < 5; k++, step /= 2) {
+                const at = along(out - step);
+
+                if (coveredAt(shape, at[0], at[1]) < 0.5) {
+                    out -= step;
+                }
+            }
+
+            [tx, ty, bend] = kept;
+            outs.set(key, out);
+
+            return out;
+        };
+
+        if (boxed) {
+
+            // (a light that starts behind paint swells as it has come out)
+            const out = wanted && paintOf(pair.born) ? outOfShape() : null;
+            swell = out === null ? 1 : swellAt(since, out, mine);
+            const at = along(since);
+            x = at[0];
+            y = at[1];
         } else {
             const side = B.from === "sides" ? (rand() < 0.5 ? "left" : "right") : B.from;
             const rx = rand();
@@ -517,7 +646,7 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
         // on the beat
         const hit = lead > 0 ? Math.exp(-Math.pow((sec - beat.t) / 0.08, 2)) : 0;
         const r = tall * k[2] * B.size * B.kindSize[beat.kind] * (0.45 + 0.75 * v) * near * (0.6 + 0.4 * flare)
-            * (1 + 0.6 * hit);
+            * (1 + 0.6 * hit) * swell;
         // Fading over its life (--beats-fade life), or bright until its
         // last fifth (end), so one with a long way to go is still seen
         // where it lands
@@ -558,7 +687,8 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
         if ((pair ? pair.shape : B.shape) === "notes") {
             // (a drum's is no more than a melody's, or it hides the picture,
             // and a soft note is still large enough to be seen as one)
-            const size = tall * Math.min(0.17, k[2]) * B.size * B.kindSize[beat.kind] * (0.7 + 0.45 * v) * (1 + 0.35 * hit);
+            const size = tall * Math.min(0.17, k[2]) * B.size * B.kindSize[beat.kind] * (0.7 + 0.45 * v) * (1 + 0.35 * hit)
+                * swell;
             drawLightNote(ctx, x, y, size, c, beat, sec - born, mine, near,
                           (0.85 + 0.15 * v) * B.opacity * 1.4 * B.kindBright[beat.kind], landing ? 1 - after : null);
             continue;

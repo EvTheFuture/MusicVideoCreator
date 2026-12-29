@@ -1800,7 +1800,8 @@ def beats_cfg(opts):
                       "viaRandom": max(0.0, min(1.0, opts.beats_via_random)), "pace": opts.beats_pace,
                       "keysLoop": keys_loop_seconds(opts), "keysFrom": max(0.0, opts.beats_keys_loop_from),
                       "keysEase": opts.beats_keys_ease,
-                      "bornSoft": max(0.0, min(100.0, opts.beats_from_mask_soft)), "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
+                      "bornSoft": max(0.0, min(100.0, opts.beats_from_mask_soft)),
+                      "bornSwell": max(0.0, min(2.0, opts.beats_from_mask_swell)), "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
             "colours": light_colours(opts, ""),
             "kindColours": {kind: light_colours(opts, kind + "_") for kind in LIGHT_KINDS},
             "shape": opts.beats_shape, "sway": max(0.0, min(1.0, opts.beats_sway)),
@@ -5549,6 +5550,9 @@ def build_parser():
                         "pair has its own (--beats-2-from-mask to -4-from-mask)")
     p.add_argument("--beats-from-mask-soft", type=float, default=24.0, metavar="PX",
                    help="how soft the edge is they come into sight at, px at 1080p, 0 (cut off) - 100 (default 24)")
+    p.add_argument("--beats-from-mask-swell", type=float, default=0.5, metavar="PART",
+                   help="how much they swell just after they have come out from behind it, before they settle at "
+                        "their size: 0 (not at all) - 2, 1 is to twice their size (default 0.5)")
     p.add_argument("--beats-from-point", type=box_point, default=[0.5, 0.5], metavar="X,Y",
                    help="where in --beats-from-box most lights flare up, in parts of the box (default "
                         "0.5,0.5: its middle, the lights spread evenly over the box). Half of them start "
