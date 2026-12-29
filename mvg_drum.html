@@ -11396,16 +11396,48 @@ function wander(t, seed) {
         + 0.2 * Math.sin(t * 2.71 + seed * 7.9);
 }
 
-let pushTimes = null;
+// Where the camera goes over from one scene's view to the next one's
+// (--scene-camera): from and to when, and both cameras
+const TURNS = CFG.cameraTurns || [];
 
+// The kicks each camera lets go of a push on, found once
+const pushTimes = new Map();
+
+// What the camera does to the background at a time, as a canvas takes it
 function cameraAt(sec) {
 
+    const turn = TURNS.find(function (one) {
+        return sec >= one.from && sec < one.to;
+    });
+
+    if (!turn) {
+        return cameraView(CAMERA, PARTS, sec, sec);
+    }
+
+    // (each as in the part of the song it is for: the one to come from its
+    // start on, the one that was up to its end)
+    const a = cameraView(turn.a.camera, turn.a.parts, sec, Math.min(sec, turn.at - 0.001));
+    const b = cameraView(turn.b.camera, turn.b.parts, sec, Math.max(sec, turn.at));
+    const u = (sec - turn.from) / (turn.to - turn.from);
+    const much = u * u * (3 - 2 * u);
+
+    // (what covers the frame in both does so on the way from one to the
+    // other)
+    return a.map(function (v, k) {
+        return v + (b[k] - v) * much;
+    });
+}
+
+// The same of one camera (CAMERA hides the page's own here), whose zoom
+// goes over parts of the song: inPart, a time in the one that counts
+function cameraView(CAMERA, parts, sec, inPart) {
+
     // The zoom over the part the song is in
-    let part = PARTS[0];
+    let part = parts[0];
 
-    for (const one of PARTS) {
+    for (const one of parts) {
 
-        if (sec >= one[0]) {
+        if (inPart >= one[0]) {
             part = one;
         }
     }
@@ -11421,9 +11453,12 @@ function cameraAt(sec) {
 
     // Closing in, faster and faster, and let go within a quarter second
     if (CAMERA.push > 0) {
-        pushTimes = pushTimes || CAMERA.pushAt.map(onKick);
 
-        for (const at of pushTimes) {
+        if (!pushTimes.has(CAMERA)) {
+            pushTimes.set(CAMERA, CAMERA.pushAt.map(onKick));
+        }
+
+        for (const at of pushTimes.get(CAMERA)) {
             const u = 1 - (at - sec) / CAMERA.pushLength;
 
             if (sec < at && u > 0) {

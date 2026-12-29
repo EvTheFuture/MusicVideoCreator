@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.39 (2026-12-29)
+
+- Where a scene fades in the camera goes over from the view it had to the
+  one it has there (`--scene-camera`, 3 seconds, in the GUI "Camera moves
+  over in"), so a drop that ends in a closer scene is a zoom and not two
+  pictures of different sizes fading into each other.
+
 ## 1.0.38 (2026-12-29)
 
 - The stems are played as WAV files when listened to in the GUI, so they

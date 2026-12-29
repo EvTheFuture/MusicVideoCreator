@@ -23,7 +23,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.38, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.39, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -380,6 +380,7 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--scenes` | the video in scenes, each kind with a look of its own: `auto`, found in the music (`intro`, `calm`, `build`, `drop`, `break`, `end`), or said as time=kind: `0=calm,34.1=drop,77.5=break`. Any other word is a kind of your own. In the GUI Scenes under the timeline |
 | `--scene-looks` | what is other in each kind of scene than in the rest of the video, any options by their names: `'{"drop": {"camera-punch": 2, "rain": 0.5}}'`, or a file with that. A kind named there has only that; the others have the usual look for their kind. In the GUI "Change its look" |
 | `--scene-change`, `--scene-change-length` | how a scene comes in: `fade` (default), `cut`, `flash` or `black`, and how long that takes, 0.05 - 10 seconds (default 1.5). In a look: for that kind; a drop comes with a flash unless its look says other |
+| `--scene-camera` | how long the camera takes to go over from the view of the scene before to that of one that fades in, 0 - 20 seconds (default 3), from where that starts to fade in: a zoom, where it would else be one picture fading into a larger one. 0: it does not. In a look: for that kind |
 | `--cover-x`, `--cover-y`, `--cover-zoom` | which part of its picture or video the cover is cut from: 0 the left or top end, 0.5 the middle (default), 1 the right or bottom end, and how much it is enlarged first (1, the default: as much as the shape takes, to 8). A 16:9 video as a 1:1 cover of its right end: `--cover-aspect 1:1 --cover-x 1`. Ring colours, the record's label and the edge colours follow the part shown; the background is made from the whole picture |
 | `--cover-size` | the tallest the cover gets, as part of the frame's height (default 0.62) |
 | `--cover-width` | the widest it gets, as part of the frame's width (default 0.44), so a wide cover leaves room for the lyrics |

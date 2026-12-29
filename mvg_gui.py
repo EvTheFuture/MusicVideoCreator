@@ -411,6 +411,7 @@ for _dest in ("living_lights_on", "living_lights_strength", "living_lights_glow"
 
 # How a scene comes in
 SHOWN["scene_change"] = when([("@scenes", "on", None)])
+SHOWN["scene_camera"] = when([("@scenes", "on", None), ("scene_change", "is", ["fade"])])
 SHOWN["scene_change_length"] = when([("@scenes", "on", None), ("scene_change", "not", "cut")])
 
 # How the background is filmed
@@ -722,7 +723,7 @@ GROUP_SETS = [
                           ["background_saturation", "background_vibrance", "background_color"],
                           ["background_loop", "background_fade", "still_background"],
                           ["background_x", "background_y", "background_zoom"]]),
-    ("Scenes", None, [["scene_change", "scene_change_length", "scenes", "scene_looks"]]),
+    ("Scenes", None, [["scene_change", "scene_change_length", "scene_camera", "scenes", "scene_looks"]]),
     ("Camera", None, [["camera_drift", "camera_drift_speed"],
                       ["camera_zoom", "camera_zoom_to", "camera_x", "camera_y"],
                       ["camera_push", "camera_push_at", "camera_push_length"],
@@ -893,7 +894,7 @@ RANGES = {
 
 # Names shown where the option's own name says too little
 LABELS = {
-    "scenes": "Where they are", "scene_looks": "A scene's look", "scene_change": "A scene comes in", "scene_change_length": "Taking", "camera_drift": "Drift", "camera_drift_speed": "Drift speed", "camera_zoom": "Zoom",
+    "scenes": "Where they are", "scene_looks": "A scene's look", "scene_change": "A scene comes in", "scene_change_length": "Taking", "scene_camera": "Camera moves over in", "camera_drift": "Drift", "camera_drift_speed": "Drift speed", "camera_zoom": "Zoom",
     "camera_zoom_to": "Zoom at the end", "camera_x": "Looks at, across", "camera_y": "Looks at, down",
     "camera_push": "Push in before the drop", "camera_push_at": "Lets go at", "camera_push_length": "Push takes",
     "camera_punch": "Punch on kicks", "camera_shake": "Shake on kicks", "camera_sensitivity": "Sensitivity",
@@ -1069,7 +1070,7 @@ RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain", "rain_opacity", "rain_s
 RANGES.update({_dest: (0.3, 3, 0.05) for _dest in ("rain_speed", "rain_length", "rain_size")})
 RANGES.update({_dest: (0, 1, 0.05) for _dest in ("rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave",
                                                  "rain_on_mask")})
-RANGES.update({"scene_change_length": (0.05, 10, 0.05)})
+RANGES.update({"scene_change_length": (0.05, 10, 0.05), "scene_camera": (0, 20, 0.5)})
 RANGES.update({"camera_drift": (0, 3, 0.05), "camera_drift_speed": (0.1, 5, 0.1), "camera_zoom": (1, 4, 0.01),
                "camera_zoom_to": (1, 4, 0.01), "camera_x": (0, 1, 0.01), "camera_y": (0, 1, 0.01),
                "camera_push": (0, 3, 0.05), "camera_push_length": (0.5, 120, 0.5), "camera_punch": (0, 4, 0.05),
@@ -1142,7 +1143,7 @@ UNITS = {
     "bpm": "BPM", "intro_length": "s", "fade_in": "s", "fade_out": "s", "time_size": "px", "time_x": "px", "time_y": "px", "ring_length": "px",
     "ring_rest": "px", "ring_offset": "px", "wave_height": "px", "drum": "rows", "wave_head_width": "px",
     "wave_head_height": "px", "vinyl_rpm": "rpm", "notes_travel": "s", "notes_early": "s", "stars_arc": "\u00b0", "beats_gravity_spread": "\u00b0", "glow_turn": "\u00b0", "stars_direction": "\u00b0", "words_every": "s", "bars_x": "px", "bars_y": "px", "title_x": "px", "title_y": "px", "artist_x": "px", "artist_y": "px",
-    "scene_change_length": "s", "camera_drift": "x", "camera_drift_speed": "x", "camera_zoom": "x", "camera_zoom_to": "x", "camera_push": "x",
+    "scene_change_length": "s", "scene_camera": "s", "camera_drift": "x", "camera_drift_speed": "x", "camera_zoom": "x", "camera_zoom_to": "x", "camera_push": "x",
     "camera_push_length": "s", "camera_punch": "x", "camera_shake": "x",
     "title_for": "s", "wake": "s", "wake_start": "s", "wake_fade": "s", "wake_flare": "x", "wake_1_at": "s", "wake_2_at": "s",
     "wake_3_at": "s", "wake_4_at": "s",

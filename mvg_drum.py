@@ -914,17 +914,63 @@ def camera_cfg(opts):
             "sense": max(0.0, min(1.0, opts.camera_sensitivity))}
 
 
+# A camera that stands still, for a scene without one next to a scene with
+# one, from or to whose view it goes over
+CAMERA_STILL = {"zoom": 1.0, "zoomTo": 1.0, "drift": 0.0, "driftSpeed": 1.0, "x": 0.5, "y": 0.5, "push": 0.0,
+                "pushAt": [], "pushLength": 1.0, "punch": 0.0, "shake": 0.0, "sense": 0.5}
+
+
+def cameras_seen(opts):
+    """All the cameras that a page of the video has to know: its own, and
+    those of the scenes beside it that it goes over from and to."""
+
+    turns = getattr(opts, "camera_turns", None) or []
+
+    return [camera for camera in [camera_cfg(opts)] + [turn[side]["camera"] for turn in turns for side in ("a", "b")]
+            if camera]
+
+
+def camera_turns(marks, owns):
+    """Where the camera goes over from one scene's view to the next one's:
+    at every scene that fades in (--scene-camera), as two views of the
+    picture fading into each other are seen as two pictures. Kept with the
+    looks of the scenes on both sides."""
+
+    for own in owns.values():
+        own.camera_turns = []
+
+    for k, mark in enumerate(marks[1:], 1):
+        before, after = owns[marks[k - 1]["kind"]], owns[mark["kind"]]
+        cameras = [camera_cfg(before), camera_cfg(after)]
+        takes = max(0.0, min(20.0, after.scene_camera))
+
+        if mark["change"] != "fade" or takes <= 0 or not any(cameras):
+            continue
+
+        # From where the next one is first seen, and done before the one
+        # after that comes in
+        until = mark["from"] + max(takes, mark["length"])
+        until = max(mark["at"], min(until, marks[k + 1]["from"] if k + 1 < len(marks) else until))
+        turn = {"from": mark["from"], "to": until, "at": mark["at"],
+                "a": {"camera": cameras[0] or CAMERA_STILL, "parts": before.parts},
+                "b": {"camera": cameras[1] or CAMERA_STILL, "parts": after.parts}}
+
+        for own in {id(one): one for one in (before, after)}.values():
+            own.camera_turns.append(turn)
+
+
 def camera_grow(opts):
     """How much larger than the frame a still background is made, for the
     camera to have something to show as it closes in: 1 without it, for a
     blurred picture and for one with no more in it than the frame."""
 
-    camera = camera_cfg(opts)
+    cameras = cameras_seen(opts)
 
-    if not camera or opts.background_blur > 6:
+    if not cameras or opts.background_blur > 6:
         return 1.0
 
-    most = max(camera["zoom"], camera["zoomTo"]) * (1 + 0.1 * camera["drift"]) * (1 + 0.2 * camera["push"])
+    most = max(max(camera["zoom"], camera["zoomTo"]) * (1 + 0.1 * camera["drift"]) * (1 + 0.2 * camera["push"])
+               for camera in cameras)
     w, h = media_info(opts.background)[:2] if opts.background else opts.cover_source
     shown = min(w, h * opts.width / opts.height) / max(1.0, min(8.0, opts.background_zoom))
 
@@ -2447,9 +2493,7 @@ def camera_beats(opts):
     """Whether the camera goes by the kicks, which it lets go of a push on
     as well."""
 
-    camera = camera_cfg(opts)
-
-    return bool(camera and (camera["punch"] or camera["shake"] or camera["push"]))
+    return any(camera["punch"] or camera["shake"] or camera["push"] for camera in cameras_seen(opts))
 
 
 def art_heard(opts):
@@ -4886,6 +4930,11 @@ def build_parser():
                         "drop comes with a flash unless its look says otherwise")
     p.add_argument("--scene-change-length", type=float, default=1.5, metavar="SECONDS",
                    help="with --scenes: how long the change takes, 0.05 - 10 (default 1.5)")
+    p.add_argument("--scene-camera", type=float, default=3.0, metavar="SECONDS",
+                   help="with --scenes: how long the camera takes to go over from the view it had in the scene "
+                        "before to the one it has in a scene that fades in, 0 - 20 (default 3), from where that "
+                        "starts to fade in: a zoom, not one picture fading into a larger one. 0: it does not. In a "
+                        "look: for that kind")
     p.add_argument("--camera-drift", type=float, default=0.0, metavar="TIMES",
                    help="the background is filmed by a camera that wanders slowly over it: how far, 0 (stands "
                         "still, the default) - 3 times. What lives in the picture and the weather move with it; "
@@ -5909,6 +5958,8 @@ def scenes_page(opts, folder, work, snap, total, length, procs, marks):
         mark["length"] = max(0.05, min(10.0, own.scene_change_length))
         mark["from"] = mark["at"] - (mark["length"] if mark["change"] == "fade" else 0)
 
+    camera_turns(marks, owns)
+
     # Only the looks that are seen: of one frame, or of the part rendered
     first = opts.snapshot if snap else opts.start
     last = opts.snapshot if snap else opts.start + length
@@ -6195,7 +6246,8 @@ def frame_page(opts, folder, work, snap, total, length, procs, home=None, name="
         "full": opts.full_picture,
         "titleFor": None if opts.title_for is None or (opts.full_picture and opts.title_stays)
         else max(0.0, opts.title_for),
-        "camera": camera_cfg(opts), "parts": getattr(opts, "parts", None), "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
+        "camera": camera_cfg(opts) or (CAMERA_STILL if getattr(opts, "camera_turns", None) else None),
+        "cameraTurns": getattr(opts, "camera_turns", None) or [], "parts": getattr(opts, "parts", None), "carvings": carvings_cfg(opts), "echoes": echoes_cfg(opts),
         "wake": wake_cfg(opts), "strands": strands_cfg(opts), "layers": layers_cfg(opts),
         "litMask": light_mask(opts), "litAdd": light_added(opts),
         "litReach": max(0.0, min(1.0, opts.living_lights_reach)),
