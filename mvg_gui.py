@@ -1435,7 +1435,7 @@ for _n, (_follow, _does) in mvg_drum.LAYER_KINDS.items():
 
 # The things in the weather, alike for each; their parts of it in percent
 LABELS["weather_objects"] = "How many objects"
-LABELS["lightning_behind_objects"] = "Lightning behind them"
+LABELS["lightning_behind_objects"] = "Bolts behind them"
 RANGES["weather_objects"] = (0, mvg_drum.WEATHER_THINGS, 1)
 
 for _n in WEATHER_THINGS:

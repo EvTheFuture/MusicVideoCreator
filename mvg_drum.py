@@ -4424,8 +4424,8 @@ def build_parser():
     p.add_argument("--lightning-color", type=colour, default="#dce4ff", metavar="COLOUR",
                    help="the light's colour, #rrggbb or #rgb (default #dce4ff, a cold white)")
     p.add_argument("--lightning-behind-objects", action="store_true",
-                   help="the lightning strikes behind the things that stand in the weather (--weather-objects): "
-                        "neither its bolts nor its light is over them, they stand dark before it")
+                   help="the lightning's bolts strike behind the things that stand in the weather "
+                        "(--weather-objects), and its light falls on everything, on them as well")
     p.add_argument("--lightning-layer", choices=["behind", "front", "top"], default="behind",
                    help="what the bolt and its flash lie over: the background, behind the spectrum and the "
                         "cover (default); the cover too, under the title and the lyrics; or everything")

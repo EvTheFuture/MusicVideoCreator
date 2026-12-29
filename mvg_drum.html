@@ -3574,8 +3574,17 @@ const flashEl = LIGHTNING ? weatherCanvas("lightning", { behind: "waveGlass", fr
 const flashG = flashEl ? flashEl.getContext("2d") : null;
 let flashDrawn = false;
 
-if (flashEl) {
-    flashEl.style.mixBlendMode = "screen";
+// Where the bolts are behind the things that stand in the weather, the
+// light they throw is not: it falls on all there is, on a canvas of its own
+// over everything
+const lightEl = LIGHTNING && LIGHTNING.behind ? weatherCanvas("lightningLight", "fade") : null;
+const lightG = lightEl ? lightEl.getContext("2d") : flashG;
+
+for (const el of [flashEl, lightEl]) {
+
+    if (el) {
+        el.style.mixBlendMode = "screen";
+    }
 }
 
 const rainEl = RAIN ? weatherCanvas("rain", { behind: "coverShade", front: "panel", top: "fade" }[RAIN.layer] || "panel") : null;
@@ -4655,6 +4664,7 @@ function drawLightning(t) {
 
     if (flashDrawn) {
         flashG.clearRect(0, 0, W, H);
+        lightG.clearRect(0, 0, W, H);
         flashDrawn = false;
     }
 
@@ -4686,15 +4696,16 @@ function drawLightning(t) {
         lit = Math.max(lit, Math.min(1, level));
         flashDrawn = true;
         filmWeather(flashG, true);
+        filmWeather(lightG, true);
 
         // The clouds lit from within around where it is, and the whole
         // sky a little
-        const glow = flashG.createRadialGradient(strike.x, strike.y, 0, strike.x, strike.y, Math.max(W, H) * 0.9);
+        const glow = lightG.createRadialGradient(strike.x, strike.y, 0, strike.x, strike.y, Math.max(W, H) * 0.9);
         glow.addColorStop(0, rgba(LIGHTNING.color, Math.min(1, 0.75 * level)));
         glow.addColorStop(0.35, rgba(LIGHTNING.color, Math.min(1, 0.22 * level)));
         glow.addColorStop(1, rgba(LIGHTNING.color, Math.min(1, 0.04 * level)));
-        flashG.fillStyle = glow;
-        flashG.fillRect(0, 0, W, H);
+        lightG.fillStyle = glow;
+        lightG.fillRect(0, 0, W, H);
 
         // The bolt: a wide soft glow, its light round it, and a white core
         if (strike.bolt) {
@@ -4711,15 +4722,24 @@ function drawLightning(t) {
         }
 
         filmWeather(flashG, false);
+        filmWeather(lightG, false);
     }
 
-    // (behind the things that stand in the weather, as far as they are
-    // solid)
+    // (the bolts behind the things that stand in the weather, as far as
+    // they are solid)
     if (flashDrawn && LIGHTNING.behind && weatherThings) {
 
         for (const thing of weatherThings.rain) {
             thingCuts(flashG, thing);
         }
+
+        // (what is left of them glows a little way in over their edges)
+        lightG.save();
+        lightG.globalCompositeOperation = "lighter";
+        lightG.globalAlpha = 0.7;
+        lightG.filter = "blur(" + (0.014 * H).toFixed(2) + "px)";
+        lightG.drawImage(flashEl, 0, 0);
+        lightG.restore();
     }
 
     return lit;

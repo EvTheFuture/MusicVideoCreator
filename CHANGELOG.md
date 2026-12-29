@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.41 (2026-12-29)
+
+- With `--lightning-behind-objects` only the bolts are behind the things
+  that stand in the weather: the light falls on everything, on them as
+  well, and a bolt's glow reaches a little way in over their edges. In the
+  GUI it is called "Bolts behind them".
+
 ## 1.0.40 (2026-12-29)
 
 - The lightning can strike behind the things that stand in the weather
