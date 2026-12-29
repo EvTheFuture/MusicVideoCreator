@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.47 (2026-12-29)
+
+- Settings changed for one kind of scene can be given to the whole video:
+  "Use for the whole video" beside "Settings of", with a list to choose
+  from (what was set by hand is ticked), and if wanted for the scenes that
+  have a value of their own too.
+
 ## 1.0.46 (2026-12-29)
 
 - Beat lights and notes that start behind a painted shape start in their

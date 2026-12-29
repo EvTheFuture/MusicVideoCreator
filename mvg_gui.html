@@ -2837,6 +2837,42 @@ dialog p {
     background: rgba(229, 164, 106, 0.16);
 }
 
+/* What of a scene's look the whole video is to have */
+#lookGive {
+    margin-bottom: 8px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+#lookGive[hidden] {
+    display: none;
+}
+
+#lookGiveList {
+    max-height: 260px;
+    overflow: auto;
+    margin: 6px 0;
+}
+
+#lookGiveList h4 {
+    margin: 8px 0 2px;
+    font-size: inherit;
+}
+
+#lookGive label {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 2px 0;
+}
+
+#lookGive .lookGiveDo {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+
 #scenesTools {
     display: contents;
 }
@@ -4153,6 +4189,16 @@ dialog p {
                 <select class="field" id="lookFor" title="Whose settings these are: the whole video's, or one kind of scene's, which are laid over those"></select>
                 <button class="btn" type="button" id="lookUsual" title="The look this kind of scene has when none is made for it">Usual look</button>
                 <button class="btn" type="button" id="lookNone" title="Nothing of its own: it looks as the whole video's settings say">As the video</button>
+                <button class="btn" type="button" id="lookToVideo" title="Settings made for this kind of scene, given to the whole video instead: choose which">Use for the whole video</button>
+            </div>
+            <div id="lookGive" hidden>
+                <div id="lookGiveSaid"></div>
+                <div id="lookGiveList"></div>
+                <label title="On: every scene gets them. Off: a kind of scene that has another value of its own keeps that"><input type="checkbox" id="lookGiveAll" checked> Also in scenes with a value of their own</label>
+                <div class="lookGiveDo">
+                    <button class="btn main" type="button" id="lookGiveGo">Use for the whole video</button>
+                    <button class="btn quiet" type="button" id="lookGiveCancel">Cancel</button>
+                </div>
             </div>
             <div id="presetRow">
                 <select class="field" id="preset" aria-label="Preset"></select>
@@ -14755,6 +14801,7 @@ function useLook(kind) {
     const video = videoSettings();
     S.look = kind;
     S.video = kind ? video : null;
+    $("lookGive").hidden = true;
 
     if (kind) {
         layLook();
@@ -14823,6 +14870,7 @@ function showScenes() {
     $("lookFor").value = S.look;
     $("lookUsual").hidden = !S.look || !S.sceneLooks[S.look];
     $("lookNone").hidden = !S.look;
+    $("lookToVideo").hidden = !S.look;
     showTimeline();
 }
 
@@ -14920,6 +14968,120 @@ for (const [button, look] of [["lookUsual", null], ["lookNone", {}]]) {
         changed();
     });
 }
+
+// Settings of a scene's look given to the whole video, as when they were
+// changed with the scene chosen that was meant for all of it. All that the
+// look has of its own is listed: what was set by hand first and ticked,
+// what is the usual look of such a scene after it and not
+$("lookToVideo").addEventListener("click", function () {
+
+    if (!$("lookGive").hidden) {
+        $("lookGive").hidden = true;
+
+        return;
+    }
+
+    videoSettings();
+    const usual = S.sceneLooks[S.look] || {};
+    const list = $("lookGiveList");
+    list.replaceChildren();
+    let count = 0;
+
+    for (const byHand of [true, false]) {
+        let head = "";
+
+        for (const item of S.schema) {
+            const value = valueOf(item.dest);
+
+            if (item.sceneNot || same(value, videoHas(item))
+                || byHand === (item.dest in usual && same(value, usual[item.dest]))) {
+                continue;
+            }
+
+            const under = byHand ? item.group : "The usual look of such a scene";
+
+            if (under !== head) {
+                head = under;
+                list.append(h("h4", { text: head }));
+            }
+
+            const box = h("input", { type: "checkbox" });
+            box.checked = byHand;
+            box.dataset.dest = item.dest;
+            list.append(h("label", { title: item.help }, box, (byHand ? "" : item.group + ": ") + item.label));
+            count++;
+        }
+    }
+
+    $("lookGiveSaid").textContent = count ? "What the whole video is to have from " + sceneName(S.look) + ":"
+        : sceneName(S.look) + " has no settings of its own.";
+    $("lookGiveGo").hidden = !count;
+    $("lookGiveAll").parentElement.hidden = !count;
+    $("lookGive").hidden = false;
+});
+
+$("lookGiveCancel").addEventListener("click", function () {
+    $("lookGive").hidden = true;
+});
+
+$("lookGiveGo").addEventListener("click", function () {
+
+    const give = Array.from($("lookGiveList").querySelectorAll("input:checked")).map(function (box) {
+        return box.dataset.dest;
+    });
+    $("lookGive").hidden = true;
+
+    if (!give.length || !S.look) {
+        return;
+    }
+
+    videoSettings();
+    const kept = looksKept(S.video);
+    const values = give.map(function (dest) {
+        return [dest, valueOf(dest)];
+    });
+
+    // (first what the others' defaults go by)
+    values.sort(function (a, b) {
+        return (b[0] === "full_picture") - (a[0] === "full_picture");
+    });
+
+    for (const [dest, value] of values) {
+        const item = S.byDest[dest];
+        delete S.video[dest];
+
+        if (!same(value, videoHas(item))) {
+            S.video[dest] = value;
+        }
+    }
+
+    // The scenes with a value of their own go by the video's from now on;
+    // a usual look with less in it is one of its own
+    const kinds = $("lookGiveAll").checked ? Object.keys(Object.assign({}, S.sceneLooks, kept)) : [S.look];
+
+    for (const kind of kinds) {
+        const look = Object.assign({}, kept[kind] || S.sceneLooks[kind] || {});
+        const own = give.filter(function (dest) {
+            return dest in look;
+        });
+
+        for (const dest of own) {
+            delete look[dest];
+        }
+
+        if (own.length) {
+            kept[kind] = look;
+        }
+    }
+
+    S.video.scene_looks = JSON.stringify(kept);
+    layLook();
+    showSettings();
+    showScenes();
+    changed();
+    toast(give.length === 1 ? S.byDest[give[0]].label + " is the whole video's now"
+        : give.length + " settings are the whole video's now");
+});
 
 // The start of a scene dragged along the timeline, onto a beat close to it
 // (Alt: wherever it is)
