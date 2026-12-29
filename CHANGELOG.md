@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.37 (2026-12-29)
+
+- Nothing of the splashes behind a thing that stands in the rain is seen
+  before it any more: not the droplets and the rings that reach in over it
+  from beside it, nor those of the places painted for the whole picture
+  (`--rain-splash-on mask`), which are behind all the things. What is to
+  splash on a thing itself is painted for that thing.
+
 ## 1.0.36 (2026-12-29)
 
 - Where the rain splashes on a thing that stands in it can be painted, as

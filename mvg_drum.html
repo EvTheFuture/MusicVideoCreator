@@ -3681,11 +3681,6 @@ function drawSplashes(t, lift) {
         const far = Math.pow(one(), 0.75);
         const y = ground + (H - ground) * far;
 
-        // (none on the ground behind a thing that stands in the rain)
-        if (weatherThings && weatherThings.hides(x, y)) {
-            continue;
-        }
-
         const at = filmedPlace(x, y);
         splashAt(one, at[0], at[1], (0.35 + 0.95 * far) * s * RAIN.size * at[2], age, RAIN.opacity * lift * (0.5 + 0.5 * one()), 1);
     }
@@ -3992,7 +3987,9 @@ function splashSpotsFind() {
     return { spans: kept, length: run, most: most, cells: cells, mask: mask };
 }
 
-function drawObjectSplashes(t, lift) {
+// painted: those on the painted places, else those on the things in the
+// frame
+function drawObjectSplashes(t, lift, painted) {
 
     if (!splashSpots) {
         splashSpots = splashSpotsFind();
@@ -4018,7 +4015,7 @@ function drawObjectSplashes(t, lift) {
         const k = Math.floor(turn);
         const age = (turn - k) * period;
 
-        if (age > SPLASH_LAST) {
+        if (age > SPLASH_LAST || painted === j < onTops) {
             continue;
         }
 
@@ -4122,26 +4119,30 @@ function drawRain(t, flash) {
     const high = H * cos + W * sin;
     rainG.clearRect(0, 0, W, H);
 
-    // Those furthest away first, then the things that stand in front of
-    // them, each taking away the rain behind it, then the next nearer drops
+    // From the back to the front: what splashes on the ground and on the
+    // painted places, which are behind the things that stand in the rain,
+    // and the drops furthest away; then each thing, taking away all that is
+    // behind it, the drops and the splashes with their droplets and rings,
+    // what splashes on it, and the next nearer drops
     const things = weatherThings ? weatherThings.rain : [];
     let from = 0;
+
+    if (things.length) {
+        drawSplashesBehind(t, lift);
+    }
 
     for (const thing of things) {
         const to = 1 - thing.own.rain.front;
         drawDrops(t, lift, angle, wide, high, from, to);
         from = to;
         thingCuts(rainG, thing);
+        drawThingSplashes(t, lift, thing);
     }
 
     drawDrops(t, lift, angle, wide, high, from, 2);
 
-    if (RAIN.splashes > 0) {
-        drawSplashes(t, lift);
-    }
-
-    if (things.length) {
-        drawThingSplashes(t, lift);
+    if (!things.length) {
+        drawSplashesBehind(t, lift);
     }
 
     // With the wave: the rain behind it out of focus, and splashing on it
@@ -4158,7 +4159,19 @@ function drawRain(t, flash) {
     }
 
     if (RAIN.on && RAIN.on.length) {
-        drawObjectSplashes(t, lift);
+        drawObjectSplashes(t, lift, false);
+    }
+}
+
+// The splashes on the ground and on the places painted for them
+function drawSplashesBehind(t, lift) {
+
+    if (RAIN.splashes > 0) {
+        drawSplashes(t, lift);
+    }
+
+    if (RAIN.on && RAIN.on.includes("mask")) {
+        drawObjectSplashes(t, lift, true);
     }
 }
 
@@ -4235,49 +4248,7 @@ function weatherThingsFind() {
         });
     };
 
-    const rain = sorted("rain");
-
-    // (no drop is seen to splash where a nearer thing stands before it)
-    rain.forEach(function (thing, k) {
-        const before = rain.slice(k + 1).filter(function (one) {
-            return one.own.through < 0.5;
-        });
-
-        if (!thing.spots || !thing.spots.at.length || !before.length) {
-            return;
-        }
-
-        const all = thing.spots.at.length;
-        thing.spots.at = thing.spots.at.filter(function (spot) {
-            const fx = spot[2] ? (spot[0] - coverX) / coverW : spot[0] / W;
-            const fy = spot[2] ? (spot[1] - coverY) / coverH : spot[1] / H;
-
-            return !before.some(function (one) {
-                return thingAt(one, spot[2] ? "cover" : "background", fx, fy) > 0.5;
-            });
-        });
-        thing.spots.many *= thing.spots.at.length / all;
-    });
-
-    return {
-        rain: rain, snow: sorted("snow"),
-
-        // Whether a place of the background is behind one of them
-        hides: function (x, y) {
-
-            const now = filmedPlace(x, y);
-
-            return list.some(function (thing) {
-                return thing.own.through < 0.5 && thing.pieces.some(function (piece) {
-                    const cover = piece.where === "cover";
-                    const u = Math.floor(cover ? (now[0] - coverX) / coverW * piece.w : x / W * piece.w);
-                    const v = Math.floor(cover ? (now[1] - coverY) / coverH * piece.h : y / H * piece.h);
-
-                    return u >= 0 && v >= 0 && u < piece.w && v < piece.h && piece.part[v * piece.w + u] > 0.5;
-                });
-            });
-        },
-    };
+    return { rain: sorted("rain"), snow: sorted("snow") };
 }
 
 // A thing's shape in a picture that stands still, from its paint: cut out
@@ -4458,39 +4429,36 @@ function thingPlaces(pieces, own) {
     return { at: at, many: (painted ? 12000 : 4000) * share, jitter: step, ring: painted ? 0.35 : 0.6 };
 }
 
-// The drops that splash on the things, each on its own ones
-function drawThingSplashes(t, lift) {
+// The drops that splash on a thing
+function drawThingSplashes(t, lift, thing) {
 
     const s = H / 1080;
+    const spots = thing.spots;
+    const count = spots.at.length ? Math.round(RAIN.amount * thing.own.rain.splashes * spots.many) : 0;
+    const r = rng(211 + thing.own.n);
     rainG.fillStyle = rgba(lighter(RAIN.color, 0.3), 1);
     rainG.strokeStyle = rgba(lighter(RAIN.color, 0.2), 1);
 
-    for (const thing of weatherThings.rain) {
-        const spots = thing.spots;
-        const count = spots.at.length ? Math.round(RAIN.amount * thing.own.rain.splashes * spots.many) : 0;
-        const r = rng(211 + thing.own.n);
+    for (let j = 0; j < count; j++) {
+        const period = 0.3 + 0.6 * r();
+        const phase = r();
+        const turn = t / period + phase;
+        const k = Math.floor(turn);
+        const age = (turn - k) * period;
 
-        for (let j = 0; j < count; j++) {
-            const period = 0.3 + 0.6 * r();
-            const phase = r();
-            const turn = t / period + phase;
-            const k = Math.floor(turn);
-            const age = (turn - k) * period;
-
-            if (age > SPLASH_LAST) {
-                continue;
-            }
-
-            const one = rng(5573 * j + 86243 * k + 31 * thing.own.n);
-            const spot = spots.at[Math.floor(one() * spots.at.length)];
-            const x = spot[0] + (one() - 0.5) * spots.jitter;
-            const y = spot[1] + (one() - 0.5) * spots.jitter;
-
-            // (one on the background goes with it as the camera moves)
-            const at = spot[2] ? [x, y, 1] : filmedPlace(x, y);
-            splashAt(one, at[0], at[1], (0.7 + 0.5 * one()) * s * RAIN.size * at[2], age,
-                     RAIN.opacity * lift * (0.6 + 0.4 * one()), spots.ring);
+        if (age > SPLASH_LAST) {
+            continue;
         }
+
+        const one = rng(5573 * j + 86243 * k + 31 * thing.own.n);
+        const spot = spots.at[Math.floor(one() * spots.at.length)];
+        const x = spot[0] + (one() - 0.5) * spots.jitter;
+        const y = spot[1] + (one() - 0.5) * spots.jitter;
+
+        // (one on the background goes with it as the camera moves)
+        const at = spot[2] ? [x, y, 1] : filmedPlace(x, y);
+        splashAt(one, at[0], at[1], (0.7 + 0.5 * one()) * s * RAIN.size * at[2], age,
+                 RAIN.opacity * lift * (0.6 + 0.4 * one()), spots.ring);
     }
 
     rainG.globalAlpha = 1;
