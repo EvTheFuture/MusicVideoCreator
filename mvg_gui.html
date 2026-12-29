@@ -3648,7 +3648,7 @@ dialog p {
                     <button class="btn" type="button" id="maskRedo" disabled>Redo</button>
                     <span class="barRule"></span>
                     <button class="btn" type="button" id="maskZoomOut" aria-label="Zoom out" title="Further off. The scroll wheel over the picture does it about the pointer">-</button>
-                    <button class="btn" type="button" id="maskZoomIs" title="How close the picture is looked at. Click: all of it again. The scroll wheel over the picture zooms about the pointer; dragging with the middle or the right button, or with Alt held, moves the picture">100 %</button>
+                    <button class="btn" type="button" id="maskZoomIs" title="How close the picture is looked at. Click: all of it again. The scroll wheel over the picture zooms about the pointer; close up it moves the picture sideways with Shift held and up and down with Alt. Dragging with the middle or the right button, or with Alt held, moves the picture">100 %</button>
                     <button class="btn" type="button" id="maskZoomIn" aria-label="Zoom in" title="Closer. The scroll wheel over the picture does it about the pointer">+</button>
                     <span class="barRule"></span>
                     <select class="field" id="maskTake" hidden aria-label="Copy the paint of another mask" title="Gives this mask the paint of another one, in place of its own: for effects that are about the same thing in the picture"></select>
@@ -11974,6 +11974,21 @@ function maskWide() {
 
         const at = over(ev);
         const lines = ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 400 : 1;
+
+        // Looked at close up, Shift moves the picture sideways and Alt up
+        // and down, as far for a notch whichever way the browser has the
+        // wheel turn then (with Shift many turn it sideways)
+        if (ev.shiftKey || ev.altKey) {
+            const turned = Math.abs(ev.deltaY) >= Math.abs(ev.deltaX) ? ev.deltaY : ev.deltaX;
+            const by = Math.max(-240, Math.min(240, turned * lines));
+
+            if (ZOOM.by > 1) {
+                zoomTo(ZOOM.by, ZOOM.x - (ev.shiftKey ? by : 0), ZOOM.y - (ev.shiftKey ? 0 : by));
+            }
+
+            return;
+        }
+
         const far = Math.max(-240, Math.min(240, ev.deltaY * lines));
 
         // (a pinch on a touchpad comes as small steps with Ctrl)

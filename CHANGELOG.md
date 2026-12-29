@@ -2,6 +2,11 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.42 (2026-12-29)
+
+- While a mask is painted close up the scroll wheel moves the picture:
+  sideways with Shift held, up and down with Alt.
+
 ## 1.0.41 (2026-12-29)
 
 - With `--lightning-behind-objects` only the bolts are behind the things
