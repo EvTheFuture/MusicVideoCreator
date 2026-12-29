@@ -1289,8 +1289,8 @@ if (boxed) {
         // Ways bent through points (--beats-via) and boxes that move
         // (--beats-from-keys, --beats-to-keys) can go past the boxes and
         // their keys on curves of their own: the whole frame
-        // (and where they start behind paint, which can be painted anew)
-        if (pair.born || (pair.via && pair.via.length) || (pair.fromKeys && pair.fromKeys.length)
+        // (and where they start or end behind paint, which can be painted anew)
+        if (pair.born || pair.gone || (pair.via && pair.via.length) || (pair.fromKeys && pair.fromKeys.length)
             || (pair.toKeys && pair.toKeys.length)) {
             every.push([0, 0, 1, 1]);
         }
@@ -12251,8 +12251,8 @@ window.live = async function (sec) {
 // again
 window.paintMask = async function (dest, mask) {
 
-    // (what a pair's beat lights start behind)
-    const born = /^beats_(?:(\d)_)?from_mask$/.exec(dest);
+    // (what a pair's beat lights start or end behind)
+    const born = /^beats_(?:(\d)_)?(from|to)_mask$/.exec(dest);
 
     if (born) {
         const pair = boxed && boxed.pairs ? boxed.pairs[Number(born[1] || 1) - 1] : null;
@@ -12270,7 +12270,7 @@ window.paintMask = async function (dest, mask) {
         liveBusy = true;
 
         try {
-            pair.born = mask;
+            pair[born[2] === "from" ? "born" : "gone"] = mask;
 
             if (liveAt >= 0) {
                 await frame(frameMs(liveAt));

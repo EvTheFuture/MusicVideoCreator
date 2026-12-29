@@ -2,6 +2,19 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.46 (2026-12-29)
+
+- Beat lights and notes that start behind a painted shape start in their
+  start box again, in the part of the shape that the box has, so the box
+  says where: the bell of a saxophone, not all of it. All over the shape,
+  with no box, is a choice of its own (`--beats-mask-all-over`, the GUI:
+  "All over the shape" beside each pair).
+- They can go in behind a shape as well (`--beats-to-mask` and one for each
+  pair; the GUI: Paint the masks, "Lights and notes end behind this"): they
+  stay bright on the way and go out of sight at its edge.
+- "Swap start and end" takes what is painted along, so lights that shoot
+  out of a shape fly into it, and the other way round.
+
 ## 1.0.45 (2026-12-29)
 
 - Beat lights and notes that start behind a painted shape swell just after

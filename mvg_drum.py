@@ -1848,18 +1848,23 @@ def box_pairs(opts):
               "ground": opts.beats_gravity_ground, "via": opts.beats_via, "fromKeys": opts.beats_from_keys,
               "toKeys": opts.beats_to_keys, "fall": opts.beats_gravity_after_via, "onBeat": opts.beats_on_beat,
               "shape": opts.beats_shape, "tuneFrom": opts.beats_tune_from,
-              "born": painted_bits(opts.beats_from_mask, "--beats-from-mask", opts)}]
+              "born": painted_bits(opts.beats_from_mask, "--beats-from-mask", opts),
+              "gone": painted_bits(opts.beats_to_mask, "--beats-to-mask", opts),
+              "allOver": opts.beats_mask_all_over}]
 
     for n in range(2, max(1, min(4, opts.beats_pairs)) + 1):
         mine = {what: getattr(opts, "beats_%d_%s" % (n, what))
                 for what in ("from_box", "from_point", "to_box", "to_point", "kinds", "gravity", "gravity_ground",
-                             "via", "from_keys", "to_keys", "gravity_after_via", "on_beat", "shape", "tune_from", "from_mask")}
+                             "via", "from_keys", "to_keys", "gravity_after_via", "on_beat", "shape", "tune_from", "from_mask",
+                             "to_mask", "mask_all_over")}
         pairs.append({"from": mine["from_box"], "fromAt": mine["from_point"], "to": mine["to_box"],
                       "toAt": mine["to_point"], "kinds": mine["kinds"], "gravity": mine["gravity"],
                       "ground": mine["gravity_ground"], "via": mine["via"], "fromKeys": mine["from_keys"],
                       "toKeys": mine["to_keys"], "fall": mine["gravity_after_via"], "onBeat": mine["on_beat"],
                       "shape": mine["shape"], "tuneFrom": mine["tune_from"],
-                      "born": painted_bits(mine["from_mask"], "--beats-%d-from-mask" % n, opts)})
+                      "born": painted_bits(mine["from_mask"], "--beats-%d-from-mask" % n, opts),
+                      "gone": painted_bits(mine["to_mask"], "--beats-%d-to-mask" % n, opts),
+                      "allOver": mine["mask_all_over"]})
 
     # A moving pull point's keyframes all of one length: where some say
     # the spread and some do not, those that do not have --beats-via-random,
@@ -5543,13 +5548,22 @@ def build_parser():
                         "narrow, without width or height (a line, a point), past the frame's edges"
                         % ",".join("%g" % v for v in BEATS_FROM_BOX))
     p.add_argument("--beats-from-mask", default="", metavar="PICTURE",
-                   help="a shape in the picture that the first pair's lights or notes start behind, in place of "
-                        "--beats-from-box: they are born all over it, out of sight, and come into sight as they "
-                        "leave it. A picture stretched over the frame, light where the shape is, or as the GUI "
+                   help="a shape in the picture that the first pair's lights or notes start behind: they are born "
+                        "out of sight, in the part of it that is in --beats-from-box, and come into sight as they "
+                        "leave it (all over it with --beats-mask-all-over). A picture stretched over the frame, light where the shape is, or as the GUI "
                         "paints it, COLSxROWS:BASE64; pulled in to the edges the background has there. Each other "
                         "pair has its own (--beats-2-from-mask to -4-from-mask)")
     p.add_argument("--beats-from-mask-soft", type=float, default=24.0, metavar="PX",
-                   help="how soft the edge is they come into sight at, px at 1080p, 0 (cut off) - 100 (default 24)")
+                   help="how soft the edge is they come into sight at, and go out of sight at with "
+                        "--beats-to-mask, px at 1080p, 0 (cut off) - 100 (default 24)")
+    p.add_argument("--beats-to-mask", default="", metavar="PICTURE",
+                   help="a shape in the picture that the first pair's lights or notes end behind, in the part of "
+                        "it that is in --beats-to-box, as --beats-from-mask: they stay bright on the way and go in "
+                        "behind it. Each other pair has its own (--beats-2-to-mask to -4-to-mask)")
+    p.add_argument("--beats-mask-all-over", action="store_true",
+                   help="the first pair's lights start and end anywhere behind what is painted for them "
+                        "(--beats-from-mask, --beats-to-mask), whatever its boxes have of it. Each other pair has "
+                        "its own (--beats-2-mask-all-over to -4-mask-all-over)")
     p.add_argument("--beats-from-mask-swell", type=float, default=0.5, metavar="PART",
                    help="how much they swell just after they have come out from behind it, before they settle at "
                         "their size: 0 (not at all) - 2, 1 is to twice their size (default 0.5)")
@@ -5661,6 +5675,10 @@ def build_parser():
                        help="what goes by pair %d, lights or music notes, as --beats-shape" % n)
         p.add_argument("--beats-%d-from-mask" % n, default="", metavar="PICTURE",
                        help="a shape pair %d's lights start behind, as --beats-from-mask" % n)
+        p.add_argument("--beats-%d-to-mask" % n, default="", metavar="PICTURE",
+                       help="a shape pair %d's lights end behind, as --beats-to-mask" % n)
+        p.add_argument("--beats-%d-mask-all-over" % n, action="store_true",
+                       help="pair %d's lights anywhere behind its shapes, as --beats-mask-all-over" % n)
         p.add_argument("--beats-%d-tune-from" % n, choices=SOURCES, default="mix", metavar="SOURCE",
                        help="where the melody pair %d goes by is heard, as --beats-tune-from" % n)
         p.add_argument("--beats-%d-gravity" % n, action="store_true",

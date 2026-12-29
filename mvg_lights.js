@@ -26,7 +26,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
     const pairs = boxed && boxed.pairs ? boxed.pairs : [];
     const hidden = pairs.filter(function (pair) {
-        return paintOf(pair.born);
+        return paintOf(pair.born) || paintOf(pair.gone);
     });
 
     if (!hidden.length) {
@@ -35,7 +35,7 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         return;
     }
 
-    // Those that start behind a painted shape, a pair at a time on a canvas
+    // Those that start or end behind a painted shape, a pair at a time on a canvas
     // of their own, from which what is behind the shape is taken away
     drawLightsOf(ctx, sec, w, h, tall, rhythmAt, function (pair) {
         return !hidden.includes(pair);
@@ -61,7 +61,14 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
         });
         own.globalAlpha = 1;
         own.globalCompositeOperation = "destination-out";
-        own.drawImage(shapeBefore(pair.born).picture, 0, 0, W, H);
+
+        for (const mask of [pair.born, pair.gone]) {
+
+            if (paintOf(mask)) {
+                own.drawImage(shapeBefore(mask).picture, 0, 0, W, H);
+            }
+        }
+
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = 1;
@@ -72,25 +79,34 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
 const lightsApart = document.createElement("canvas");
 
-// --beats-from-mask: a shape painted over the frame that a pair's lights
-// start behind. What is painted, read once: how many painted places each
+// --beats-from-mask, --beats-to-mask: a shape painted over the frame that a
+// pair's lights start or end behind. What is painted, read once: how many painted places each
 // column of its grid has down to each row, and the box round all of them
-// (parts of the frame); null with nothing painted
+// (parts of the frame); null with nothing painted. Of a box only, what is
+// painted in that
 const lightPaints = new Map();
 
-function paintOf(mask) {
+function paintOf(mask, within) {
 
     if (!mask) {
         return null;
     }
 
-    if (lightPaints.has(mask.bits)) {
-        return lightPaints.get(mask.bits);
+    const key = (within ? within.map(function (v) {
+        return v.toFixed(3);
+    }).join() : "") + ":" + mask.bits;
+
+    if (lightPaints.has(key)) {
+        return lightPaints.get(key);
     }
 
-    if (lightPaints.size > 24) {
+    if (lightPaints.size > 60) {
         lightPaints.clear();
     }
+
+    const inside = function (x, y) {
+        return !within || (x >= within[0] && x <= within[0] + within[2] && y >= within[1] && y <= within[1] + within[3]);
+    };
 
     const cols = mask.cols;
     const rows = mask.rows;
@@ -105,7 +121,7 @@ function paintOf(mask) {
         for (let y = 0; y < rows; y++) {
             const i = y * cols + x;
 
-            if ((bits.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1) {
+            if ((bits.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1 && inside((x + 0.5) / cols, (y + 0.5) / rows)) {
                 mine.push(y);
                 box[0] = Math.min(box[0], x);
                 box[1] = Math.min(box[1], y);
@@ -121,7 +137,7 @@ function paintOf(mask) {
     const paint = upTo[cols] ? { cols: cols, rows: rows, down: down, upTo: upTo,
                                  box: [box[0] / cols, box[1] / rows, (box[2] - box[0]) / cols, (box[3] - box[1]) / rows] }
         : null;
-    lightPaints.set(mask.bits, paint);
+    lightPaints.set(key, paint);
 
     return paint;
 }
@@ -244,8 +260,8 @@ function coveredAt(shape, x, y) {
 // for: kept for as long as the pair, and how lights go, are the same
 function shapeOuts(shape, pair) {
 
-    const key = JSON.stringify([Object.assign({}, pair, { born: 0, from: 0, to: 0 }), pair.from, pair.to,
-                                Object.assign({}, boxed, { pairs: 0, born: 0 }), CFG.beats.life, CFG.beats.depth]);
+    const key = JSON.stringify([Object.assign({}, pair, { born: 0, gone: 0, from: 0, to: 0 }), pair.from, pair.to,
+                                Object.assign({}, boxed, { pairs: 0, born: 0, gone: 0 }), CFG.beats.life, CFG.beats.depth]);
 
     if (!shape.outs.has(key)) {
 
@@ -356,6 +372,7 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
         let then = null;
         let endX = 0;
         let endY = 0;
+        let goesBehind = false;
 
         // (the pull points for this light, and how long before its beat it
         // is born: none where it is born on the beat; whether it lands then)
@@ -398,23 +415,45 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
             pair = Object.assign({}, then, { to: keyedBox(kept.to, kept.toKeys, sec, boxed.keysLoop, boxed.keysFrom, boxed.keysEase) });
             const ux = rand();
             const uy = rand();
-            const ex = aroundPoint(followed(ux, rand(), boxed.follow), pair.toAt[0]);
-            const ey = aroundPoint(followed(uy, rand(), boxed.follow), pair.toAt[1]);
+            const vx = followed(ux, rand(), boxed.follow);
+            const vy = followed(uy, rand(), boxed.follow);
+            const ex = aroundPoint(vx, pair.toAt[0]);
+            const ey = aroundPoint(vy, pair.toAt[1]);
             sx = (pair.from[0] + pair.from[2] * aroundPoint(ux, pair.fromAt[0])) * W;
             sy = (pair.from[1] + pair.from[3] * aroundPoint(uy, pair.fromAt[1])) * H;
-            const paint = paintOf(kept.born);
 
-            // (behind a painted shape: anywhere in that, not in the box)
+            // (behind a painted shape: where the box has some of that, only
+            // there, so that none starts beside it; or anywhere in it, box
+            // or not)
+            const paint = paintOf(kept.born, kept.allOver ? null : then.from);
+
             if (paint) {
-                const place = paintedPlace(paint, ux, uy);
+                const place = kept.allOver ? paintedPlace(paint, ux, uy)
+                    : paintedPlace(paint, aroundPoint(ux, pair.fromAt[0]), aroundPoint(uy, pair.fromAt[1]));
                 sx = place[0] * W;
                 sy = place[1] * H;
+
+                if (kept.allOver) {
+                    then.from = pair.from = paint.box;
+                }
             }
 
             tx = (pair.to[0] + pair.to[2] * ex) * W;
             ty = (pair.to[1] + pair.to[3] * ey) * H;
             endX = (then.to[0] + then.to[2] * ex) * W;
             endY = (then.to[1] + then.to[3] * ey) * H;
+            const paintTo = paintOf(kept.gone, kept.allOver ? null : then.to);
+
+            if (paintTo) {
+                const place = kept.allOver ? paintedPlace(paintTo, vx, vy) : paintedPlace(paintTo, ex, ey);
+                tx = endX = place[0] * W;
+                ty = endY = place[1] * H;
+                goesBehind = true;
+
+                if (kept.allOver) {
+                    then.to = pair.to = paintTo.box;
+                }
+            }
 
             if (boxed.byWay > 0) {
                 const part = Math.max(0.2, Math.min(1, Math.hypot(endX - sx, endY - sy) / pairReach(then)));
@@ -604,7 +643,7 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
         if (boxed) {
 
             // (a light that starts behind paint swells as it has come out)
-            const out = wanted && paintOf(pair.born) ? outOfShape() : null;
+            const out = paintOf(pair.born) ? outOfShape() : null;
             swell = out === null ? 1 : swellAt(since, out, mine);
             const at = along(since);
             x = at[0];
@@ -652,7 +691,12 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
         // where it lands
         const late = Math.max(0, Math.min(1, (age - 0.8) / 0.2));
         const after = Math.max(0, Math.min(1, (sec - beat.t) / LANDED));
-        const fading = landing ? (1 - after) * (1 - after)
+
+        // (one that goes in behind a painted shape is bright until it is
+        // there, and out before it could show at the edge of the paint)
+        const behind = Math.max(0, Math.min(1, (age - 0.88) / 0.12));
+        const fading = goesBehind ? 1 - behind * behind * (3 - 2 * behind)
+            : landing ? (1 - after) * (1 - after)
             : B.fade === "end" ? 1 - late * late * (3 - 2 * late) : Math.pow(1 - age, 1.6);
         const strength = (0.25 + 0.75 * v) * fading * B.opacity * B.kindBright[beat.kind] * (1 + 0.8 * hit);
         const alpha = Math.min(1, strength);
@@ -690,7 +734,8 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
             const size = tall * Math.min(0.17, k[2]) * B.size * B.kindSize[beat.kind] * (0.7 + 0.45 * v) * (1 + 0.35 * hit)
                 * swell;
             drawLightNote(ctx, x, y, size, c, beat, sec - born, mine, near,
-                          (0.85 + 0.15 * v) * B.opacity * 1.4 * B.kindBright[beat.kind], landing ? 1 - after : null);
+                          (0.85 + 0.15 * v) * B.opacity * 1.4 * B.kindBright[beat.kind],
+                          goesBehind ? fading : landing ? 1 - after : null);
             continue;
         }
 

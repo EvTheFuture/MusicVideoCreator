@@ -164,8 +164,8 @@ PER_SONG |= {"wake", "wake_start"} | {"wake_%d_%s" % (_n, _what) for _n in mvg_d
 UNSEEN |= {"layer_%d_mask" % _n for _n in mvg_drum.LAYER_KINDS}
 PER_SONG |= {"layer_%d_mask" % _n for _n in mvg_drum.LAYER_KINDS}
 
-# What each pair of the beat lights' boxes starts behind, likewise
-BORN = {"beats_from_mask"} | {"beats_%d_from_mask" % _n for _n in (2, 3, 4)}
+# What each pair of the beat lights' boxes starts and ends behind, likewise
+BORN = {"beats_%s%s_mask" % (_n, _end) for _n in ("", "2_", "3_", "4_") for _end in ("from", "to")}
 UNSEEN |= BORN
 PER_SONG |= BORN
 
@@ -555,16 +555,28 @@ SHOWN["beats_layer"] = [alt + [["beats_no_boxes", "off", None]] for alt in LIGHT
 
 # Where they start and go: by the two boxes drawn on the preview, or by the
 # places and distances of before
-for _dest in ("beats_from_box", "beats_from_mask", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow", "beats_pairs",
+for _dest in ("beats_from_box", "beats_from_mask", "beats_to_mask", "beats_from_point",
+              "beats_to_box", "beats_to_point", "beats_follow", "beats_pairs",
               "beats_gravity", "beats_life_distance", "beats_pace", "beats_via", "beats_via_random",
               "beats_from_keys", "beats_to_keys", "beats_keys_loop", "beats_keys_loop_from", "beats_keys_ease"):
     SHOWN[_dest] = [alt + [["beats_no_boxes", "off", None]] for alt in LIGHTS]
 
-# How lights come out from behind what is painted: where a pair is
-SHOWN["beats_from_mask_soft"] = SHOWN["beats_from_mask_swell"] = [
+PAINTED_OVER = []
+
+# How lights come out from behind what is painted, and go in: where a pair is
+SHOWN["beats_from_mask_swell"] = [
     alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1],
            ["beats_%sfrom_mask" % ("" if _n == 1 else "%d_" % _n), "on", None]]
     for alt in LIGHTS for _n in (1, 2, 3, 4)]
+SHOWN["beats_from_mask_soft"] = SHOWN["beats_from_mask_swell"] + [
+    alt[:-1] + [[alt[-1][0].replace("from_mask", "to_mask"), "on", None]] for alt in SHOWN["beats_from_mask_swell"]]
+
+# Whether a pair's go by all of its paint: where it has any
+for _n in ("", "2_", "3_", "4_"):
+    _dest = "beats_%smask_all_over" % _n
+    SHOWN[_dest] = [alt for alt in SHOWN["beats_from_mask_soft"]
+                    if alt[-1][0] in ("beats_%sfrom_mask" % _n, "beats_%sto_mask" % _n)]
+    PAINTED_OVER.append(_dest)
 
 # The pairs of boxes after the first, each where there are that many, and
 # which beats the first is for where it is not the only one
@@ -572,7 +584,8 @@ SHOWN["beats_box_kinds"] = [alt + [["beats_no_boxes", "off", None], ["beats_pair
 
 for _n in (2, 3, 4):
 
-    for _what in ("kinds", "shape", "tune_from", "from_mask", "from_box", "from_point", "to_box", "to_point", "gravity", "via", "from_keys",
+    for _what in ("kinds", "shape", "tune_from", "from_mask", "to_mask", "from_box", "from_point",
+                  "to_box", "to_point", "gravity", "via", "from_keys",
                   "to_keys", "on_beat"):
         SHOWN["beats_%d_%s" % (_n, _what)] = [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1]]
                                               for alt in LIGHTS]
@@ -682,6 +695,8 @@ PARTS.update({_dest: "Stars" for _dest in (
 PARTS.update({_dest: "Colours for all kinds" for _dest in ("beats_color_1", "beats_chance_1", "beats_color_2",
                                                            "beats_chance_2")})
 PARTS.update({_dest: "Where they start and go" for _dest in (
+    "beats_from_mask_soft", "beats_from_mask_swell", "beats_mask_all_over", "beats_2_mask_all_over",
+    "beats_3_mask_all_over", "beats_4_mask_all_over",
     "beats_no_boxes", "beats_pairs", "beats_box_kinds", "beats_from_box", "beats_from_point", "beats_to_box",
     "beats_to_point", "beats_2_kinds", "beats_2_from_box", "beats_2_from_point", "beats_2_to_box", "beats_2_to_point",
     "beats_3_kinds", "beats_3_from_box", "beats_3_from_point", "beats_3_to_box", "beats_3_to_point",
@@ -800,10 +815,11 @@ GROUP_SETS = [
         + [["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2"],
            ["beats_no_boxes", "beats_pairs"],
            ["beats_from_mask_soft", "beats_from_mask_swell"],
-           ["beats_box_kinds", "beats_from_mask", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
+           ["beats_box_kinds", "beats_from_mask", "beats_to_mask", "beats_mask_all_over", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
             "beats_gravity", "beats_gravity_ground", "beats_gravity_after_via", "beats_on_beat", "beats_via",
             "beats_from_keys", "beats_to_keys"]]
-        + [["beats_%d_%s" % (n, what) for what in ("kinds", "shape", "tune_from", "from_mask", "from_box", "from_point", "to_box", "to_point",
+        + [["beats_%d_%s" % (n, what) for what in ("kinds", "shape", "tune_from", "from_mask", "to_mask", "mask_all_over", "from_box",
+                                                   "from_point", "to_box", "to_point",
                                                    "gravity", "gravity_ground", "gravity_after_via", "on_beat",
                                                    "via", "from_keys", "to_keys")]
            for n in (2, 3, 4)]
@@ -1120,8 +1136,12 @@ RANGES["beats_life_distance"] = (0, 1, 0.05)
 # Notes in the place of lights, and the melody's
 LABELS["beats_shape"] = "Lights or notes"
 LABELS["beats_sway"] = "Notes sway"
-LABELS["beats_from_mask_soft"] = "Soft edge, started behind"
+LABELS["beats_from_mask_soft"] = "Soft edge of the shape"
 RANGES["beats_from_mask_soft"] = (0, 100, 1)
+
+for _dest in PAINTED_OVER:
+    LABELS[_dest] = "All over the shape"
+
 LABELS["beats_from_mask_swell"] = "Swell as they come out"
 RANGES["beats_from_mask_swell"] = (0, 2, 0.05)
 
