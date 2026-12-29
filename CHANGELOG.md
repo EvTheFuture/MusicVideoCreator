@@ -2,6 +2,19 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.32 (2026-12-29)
+
+- A video's effects can go by the song's stems in place of the whole song:
+  the drums (`--drums-from`), the melody of each pair of the beat lights'
+  boxes, so that a guitar's notes come out of the guitar
+  (`--beats-tune-from`, `--beats-2-tune-from`...), the music notes
+  (`--notes-from`), the spectrum (`--spectrum-from`) and the glow, the
+  pulse and the stars (`--glow-from`). The living picture's effects and
+  the living lights can follow how loud a stem is (`stem-vocals` and the
+  others). In the GUI in the settings' new group Stems, and beside each
+  pair of boxes.
+- The stems' notes and beats are found when a song is split.
+
 ## 1.0.31 (2026-12-29)
 
 - A song can be split into its stems (drums, bass, vocals, guitar, piano

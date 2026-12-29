@@ -132,7 +132,7 @@ VIDEOS = mvg_drum.VIDEO_TYPES
 
 # Options the page handles in its own places (the song, its files, the
 # render's range and name) or that make no sense in it
-HIDDEN = {"analyse", "beats_spread", "rain_wave_splashes", "snow_layer", "beats_leave_out", "beats_boxes", "layout", "live", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
+HIDDEN = {"analyse", "stem", "beats_spread", "rain_wave_splashes", "snow_layer", "beats_leave_out", "beats_boxes", "layout", "live", "help", "version", "source", "audio", "cover", "background", "avatar", "lyrics", "lyrics_js", "output", "refresh", "fetch_only",
           "still_cover", "mureka_lyrics", "snapshot", "start", "duration", "chrome_flag",
           "no_camera"}
 
@@ -527,7 +527,7 @@ SHOWN["beats_box_kinds"] = [alt + [["beats_no_boxes", "off", None], ["beats_pair
 
 for _n in (2, 3, 4):
 
-    for _what in ("kinds", "shape", "from_box", "from_point", "to_box", "to_point", "gravity", "via", "from_keys",
+    for _what in ("kinds", "shape", "tune_from", "from_box", "from_point", "to_box", "to_point", "gravity", "via", "from_keys",
                   "to_keys", "on_beat"):
         SHOWN["beats_%d_%s" % (_n, _what)] = [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1]]
                                               for alt in LIGHTS]
@@ -538,6 +538,9 @@ for _n in (2, 3, 4):
 
 # What goes out on the beats, and how much notes sway: where a pair has them
 SHOWN["beats_shape"] = LIGHTS
+SHOWN["beats_tune_from"] = [alt + [["beats_kinds", "has", "tune"]] for alt in LIGHTS]
+SHOWN["notes_from"] = NOTES
+SHOWN["spectrum_from"] = when([("spectrum", "any", None)], [("@panel", "is", "visualizer")])
 SHOWN["beats_sway"] = ([alt + [["beats_shape", "is", ["notes"]]] for alt in LIGHTS]
                        + [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1],
                                  ["beats_%d_shape" % _n, "is", ["notes"]]] for _n in (2, 3, 4) for alt in LIGHTS])
@@ -636,7 +639,8 @@ PARTS.update({_dest: "Where they start and go" for _dest in (
     "beats_no_boxes", "beats_pairs", "beats_box_kinds", "beats_from_box", "beats_from_point", "beats_to_box",
     "beats_to_point", "beats_2_kinds", "beats_2_from_box", "beats_2_from_point", "beats_2_to_box", "beats_2_to_point",
     "beats_3_kinds", "beats_3_from_box", "beats_3_from_point", "beats_3_to_box", "beats_3_to_point",
-    "beats_2_shape", "beats_3_shape", "beats_4_shape",
+    "beats_2_shape", "beats_3_shape", "beats_4_shape", "beats_2_tune_from", "beats_3_tune_from",
+    "beats_4_tune_from",
     "beats_4_kinds", "beats_4_from_box", "beats_4_from_point", "beats_4_to_box", "beats_4_to_point", "beats_follow",
     "beats_life_distance",
     "beats_gravity", "beats_2_gravity", "beats_3_gravity", "beats_4_gravity", "beats_gravity_throw",
@@ -751,7 +755,7 @@ GROUP_SETS = [
            ["beats_box_kinds", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
             "beats_gravity", "beats_gravity_ground", "beats_gravity_after_via", "beats_on_beat", "beats_via",
             "beats_from_keys", "beats_to_keys"]]
-        + [["beats_%d_%s" % (n, what) for what in ("kinds", "shape", "from_box", "from_point", "to_box", "to_point",
+        + [["beats_%d_%s" % (n, what) for what in ("kinds", "shape", "tune_from", "from_box", "from_point", "to_box", "to_point",
                                                    "gravity", "gravity_ground", "gravity_after_via", "on_beat",
                                                    "via", "from_keys", "to_keys")]
            for n in (2, 3, 4)]
@@ -761,6 +765,7 @@ GROUP_SETS = [
            ["beats_keys_ease", "beats_keys_loop", "beats_keys_loop_from"],
            ["beats_from", "beats_x", "beats_y", "beats_random_x", "beats_random_y"],
            ["beats_to_x", "beats_to_y", "beats_random_to_x", "beats_random_to_y"]]),
+    ("Stems", None, [["drums_from", "notes_from", "beats_tune_from", "spectrum_from", "glow_from"]]),
     ("Words", panel_is("words"), [["words", "words_every"]]),
     ("Opening and end", None, [["no_intro", "intro", "intro_length"], ["intro_blur", "intro_darken"], ["intro_saturation", "intro_vibrance"],
                                 ["fade_in", "fade_out"]]),
@@ -1067,6 +1072,11 @@ RANGES["beats_life_distance"] = (0, 1, 0.05)
 # Notes in the place of lights, and the melody's
 LABELS["beats_shape"] = "Lights or notes"
 LABELS["beats_sway"] = "Notes sway"
+
+# What is heard in the whole song or in one of its stems
+LABELS.update({"drums_from": "Drums heard in", "notes_from": "Music notes heard in",
+               "beats_tune_from": "Beat lights' melody", "spectrum_from": "Spectrum shows",
+               "glow_from": "Glow and stars follow"})
 RANGES["beats_sway"] = (0, 1, 0.05)
 RANGES["beats_tune_sensitivity"] = (0, 1, 0.05)
 RANGES["beats_tune_brightness"] = (0, 3, 0.05)
@@ -1076,6 +1086,7 @@ for _n in ("1", "2"):
     RANGES["beats_tune_chance_" + _n] = (0, 1, 0.05)
 
 for _n in (2, 3, 4):
+    LABELS["beats_%d_tune_from" % _n] = "Pair %d, melody heard in" % _n
     LABELS["beats_%d_shape" % _n] = "Pair %d, lights or notes" % _n
 
 RANGES["beats_gravity_spread"] = (0, 360, 5)
@@ -1231,9 +1242,19 @@ def make_schema():
 # little to someone who has not read its help
 HEARD_NAMES = {"drone": "Drone (120 - 400 Hz)", "bass": "Bass", "mids": "Mids", "highs": "Highs", "kick": "Kick",
                "snare": "Snare", "hat": "Hi-hat", "none": "Nothing, always lit"}
+STEM_NAMES = {"drums": "Drums", "bass": "Bass", "vocals": "Vocals", "guitar": "Guitar", "piano": "Piano",
+              "other": "The rest"}
+FOLLOWED = {"stem-" + _stem: "%s stem" % _name if _stem != "other" else "The rest's stem"
+            for _stem, _name in STEM_NAMES.items()}
+HEARD_NAMES.update(FOLLOWED)
+SOURCE_NAMES = dict({"mix": "The whole song"}, **{_stem: _name if _stem != "other" else "The rest"
+                                                  for _stem, _name in STEM_NAMES.items()})
 LIGHT_NAMES = {"kick": "Kick", "snare": "Snare", "hat": "Hi-hat", "tune": "Melody"}
 LIGHT_SHAPES = {"lights": "Lights", "notes": "Music notes"}
-CHOICE_NAMES = {"beats_kinds": LIGHT_NAMES, "beats_box_kinds": LIGHT_NAMES, "beats_2_kinds": LIGHT_NAMES,
+CHOICE_NAMES = {"drums_from": SOURCE_NAMES, "notes_from": SOURCE_NAMES, "beats_tune_from": SOURCE_NAMES,
+                "beats_2_tune_from": SOURCE_NAMES, "beats_3_tune_from": SOURCE_NAMES,
+                "beats_4_tune_from": SOURCE_NAMES, "spectrum_from": SOURCE_NAMES, "glow_from": SOURCE_NAMES,
+                "beats_kinds": LIGHT_NAMES, "beats_box_kinds": LIGHT_NAMES, "beats_2_kinds": LIGHT_NAMES,
                 "beats_3_kinds": LIGHT_NAMES, "beats_4_kinds": LIGHT_NAMES, "beats_shape": LIGHT_SHAPES,
                 "beats_2_shape": LIGHT_SHAPES, "beats_3_shape": LIGHT_SHAPES, "beats_4_shape": LIGHT_SHAPES,
                 "scene_change": {"fade": "Fading in", "cut": "With a cut", "flash": "With a flash",
@@ -4199,8 +4220,11 @@ class Handler(BaseHTTPRequestHandler):
         except SystemExit:
             opts.cover = None
 
-        return {"beats": mvg_drum.beats_cfg(opts), "track": mvg_drum.kept_beats(kept["beats"], opts) if kept else None,
-                "tune": mvg_drum.light_tune(kept, opts) if kept else []}
+        opts.stems_missed = []
+        heard = mvg_drum.heard_track(opts, path, kept, False) if kept else None
+
+        return {"beats": mvg_drum.beats_cfg(opts), "track": heard["beats"] if heard else None,
+                "tune": heard["tune"] if heard else []}
 
     def upload(self, query):
         """A picture or video of one's own into the song's folder. The body

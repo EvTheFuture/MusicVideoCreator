@@ -23,7 +23,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.31, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.32, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -628,6 +628,21 @@ What a program makes is checked before it is kept: some graphics cards and drive
 noise in place of stems, without an error. The song's old stems stay then. Stems made elsewhere can be put in
 `stems/` by hand, as files with `drums`, `bass`, `vocals`, `guitar`, `piano` or `other` in their names.
 
+What goes by the stems, each `mix` (the whole song) unless said. In the GUI they are in the settings' group
+Stems, and Melody of beside a pair of the beat lights' boxes:
+
+| Option | What it is for |
+|---|---|
+| `--drums-from drums` | the kicks, snares and hi-hats are found in the drums alone, for all that goes by them: what else is in the song is not taken for a drum |
+| `--beats-tune-from guitar`, `--beats-2-tune-from vocals` ... | the melody the beat lights and the music notes among them go by, for each pair of boxes: the guitar's notes come out of the guitar in the picture, the singer's out of the singer |
+| `--notes-from piano` | the music notes on the staff (`--panel notes`) |
+| `--spectrum-from vocals` | what the spectrum shows, with `--spectrum` and `--panel visualizer` |
+| `--glow-from vocals` | the glow, the pulse on the bass and the stars go by how loud a stem is, not by the song's bass |
+| `--carvings-follow stem-other`, and `--layer-1-follow` ..., `--strands-cool`, `--strands-warm`, `--living-lights-cool`, `--living-lights-warm` | the parts of the picture move or light up by how loud a stem is |
+
+The notes, the beats and the loudness of each stem are found when the song is split, and kept beside it. For a
+song without the stem that is asked for, the whole song is used and a line says so, so presets work for both.
+
 ## Effects (all optional, off by default)
 
 | Option | |
@@ -651,7 +666,7 @@ noise in place of stems, without an error. The song's old stems stay then. Stems
 | `--pulse-smooth` | with `--glow`: how slowly the pulse follows, 0 a quick jump - 1 calm (default: as `--glow-smooth`) |
 | `--living-lights` | the picture's own lights come alive. What is bright and strong in colour in the picture and stands out from what is around it (lamps, neon, a fire, anything that glows; not a bright sky or haze, which is bright all over) is found once, and lit up further in time with the music, with light spreading around it: the lights of the picture itself flare on the beats and sink back. Nothing is laid over the picture but light where it has light already. In the GUI "The picture's lights come alive" under Background effects, with the part "Living lights" |
 | `--living-lights-on` | with `--living-lights`: `background`, `cover` or both as `background,cover` (default both). The background goes by how it is shown: blurred, as it is unless said, its lights are soft swells of colour; shown sharp (`--background-blur 0 --background-darken 0`) each light is lit for itself. Light added over the whole frame costs render time, as the glow does: with the background's lights a render takes nearly half again as long, with the cover's alone hardly longer. A video's pictures are looked at one by one as they come, which takes longer still |
-| `--living-lights-cool`, `--living-lights-warm` | with `--living-lights`: what the cool lights (green, blue, violet) and the warm ones (red, orange, yellow) each follow: `kick`, `snare` or `hat`, that drum's beats as found in the music (the ones the beat lights show; kept in `analysis.json`), `bass`, how strong the bass is, or `none`. Default: cool on the kick, warm on the snare. A picture whose lights are all of one kind follows one of them only: set both to the same for all its lights on one drum |
+| `--living-lights-cool`, `--living-lights-warm` | with `--living-lights`: what the cool lights (green, blue, violet) and the warm ones (red, orange, yellow) each follow: how loud a stem of the song is (`stem-vocals` and the others, see Stems), `kick`, `snare` or `hat`, that drum's beats as found in the music (the ones the beat lights show; kept in `analysis.json`), `bass`, how strong the bass is, or `none`. Default: cool on the kick, warm on the snare. A picture whose lights are all of one kind follows one of them only: set both to the same for all its lights on one drum |
 | `--living-lights-strength`, `--living-lights-glow` | with `--living-lights`: how much light a beat adds, 0 - 3 times (default 1; from about 2 the lights burn out to white on strong beats), and how far the light of a strong beat spreads around a lit part, 0 - 3 times (default 1; 0: only the part itself) |
 | `--living-lights-reach` | with `--living-lights`: how much of the picture counts as its lights, 0 - 1 (default 0.5): lower only the brightest, strongest colours, higher dimmer and paler parts too |
 | `--living-lights-sensitivity`, `--living-lights-fade` | with `--living-lights`: which of a drum's beats count, 0 - 1 (default 0.5, as `--beats-kick-sensitivity`), and how slowly a light sinks back after a beat, 0 a flash - 1 a slow afterglow (default 0.5, about a third of a second) |
@@ -666,7 +681,7 @@ noise in place of stems, without an error. The song's old stems stay then. Stems
 | `--carvings` | the lines cut in a thing in the picture (a carved staff, runes, an engraving) glow like embers, and the glow runs along the thing with the sound, as if the sound went through it: how strongly, 0 (off, the default) - 3 times. It needs `--carvings-mask`, and a picture with lines to be seen: a blurred background has none. In the GUI under Living picture |
 | `--carvings-mask` | where in the frame the thing is: a picture of any size, stretched over the frame, light there and dark elsewhere. Roughly is enough, the paint is pulled in to the edges in the picture. What is painted over the cover counts for the cover, the rest for the background. In the GUI "Paint the carved thing" under the preview |
 | `--carvings-on` | with `--carvings`: `background`, `cover` or both as `background,cover` (default both) |
-| `--carvings-follow`, `--carvings-sensitivity` | with `--carvings`: what the glow follows: `drone` (120 - 400 Hz, where a didgeridoo's or another low instrument's drone is, the default), `bass`, `mids`, `highs`, a drum's beats (`kick`, `snare`, `hat`; which of them count is the sensitivity, 0 - 1) or `none`, always lit. A band is shown by where it is between the quiet and the loud it has in the seconds around, so a drone that never stops still moves |
+| `--carvings-follow`, `--carvings-sensitivity` | with `--carvings`: what the glow follows: `drone` (120 - 400 Hz, where a didgeridoo's or another low instrument's drone is, the default), how loud a stem of the song is (`stem-drums`, `stem-bass`, `stem-vocals`, `stem-guitar`, `stem-piano`, `stem-other`, see Stems), `bass`, `mids`, `highs`, a drum's beats (`kick`, `snare`, `hat`; which of them count is the sensitivity, 0 - 1) or `none`, always lit. A band is shown by where it is between the quiet and the loud it has in the seconds around, so a drone that never stops still moves |
 | `--carvings-way`, `--carvings-travel` | with `--carvings`: which way the glow runs along the thing, the way it is longest: `forward` (left to right, the default), `back`, `out` from the middle or `in` from the ends; and how many seconds it takes from end to end, 0 (all at once) - 10 (default 0.8) |
 | `--carvings-lines` | with `--carvings`: what glows, the `ridges`, brighter than what is close around them (default), or the `grooves`, darker, which lights more of the thing |
 | `--carvings-rest`, `--carvings-glow` | with `--carvings`: how much the lines glow when nothing is heard, 0 - 1 (default 0.12), and how far the light spreads around them, 0 - 4 times (default 1) |
@@ -686,7 +701,7 @@ noise in place of stems, without an error. The song's old stems stay then. Stems
 | `--strands-glow`, `--strands-thick` | with `--strands`: how much brighter they are where the sound is (0 - 3 times, default 0.5), and how thick a line may be to count as one (0.3 - 5 times the usual, default 1): less where too much of the picture moves |
 | `--layer-1` ... `--layer-5` | the layers of the music, each with a part of the picture that shows it: how much, 0 (off, the default) - 4 times. Each needs its mask, and a picture that stands still, not a video. In the GUI under Living picture, Layers of the music |
 | `--layer-1-mask` ... `--layer-5-mask` | where in the frame each layer's part is: a picture of any size, stretched over the frame, light there and dark elsewhere; it fades out towards the paint's edge. In the GUI "Paint the parts of the layers" under the preview |
-| `--layer-1-follow` ... | what each follows, as `--carvings-follow`. Unless said: 1 `bass`, 2 `drone`, 3 `mids`, 4 `highs`, 5 `kick`. They are bands of the sound and drums, not instruments: what sounds in the same band moves the same part |
+| `--layer-1-follow` ... | what each follows, as `--carvings-follow`. Unless said: 1 `bass`, 2 `drone`, 3 `mids`, 4 `highs`, 5 `kick`. These are bands of the sound and drums, not instruments: what sounds in the same band moves the same part. An instrument of its own is a stem: `stem-guitar` and the others (see Stems) |
 | `--layer-1-does` ... | what each part does: `light` up, `sway` as seen in water, `swell`, or throw `sparks` from its bright places. Unless said: 1 `sway`, 2 and 3 `light`, 4 `sparks`, 5 `swell` |
 | `--layer-1-color` ... | the colour of a part that lights up or sparks (default: the picture's own there) |
 | `--layers-on`, `--layers-sensitivity` | with any of them: `background`, `cover` or both as `background,cover` (default both); and for those that follow a drum which of its beats count, 0 - 1 (default 0.5) |

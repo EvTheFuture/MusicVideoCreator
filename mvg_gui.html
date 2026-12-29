@@ -3727,7 +3727,9 @@ dialog p {
                     </div>
                     <h4>Stems</h4>
                     <p>The song taken apart into its drums, bass, vocals, guitar, piano and all the rest, by a stem
-                    separator installed on this computer. They are kept in the song's folder.</p>
+                    separator installed on this computer. They are kept in the song's folder. What goes by a stem in
+                    place of the whole song is chosen in the settings: the group Stems, and Follows of the living
+                    picture's effects.</p>
                     <div class="tools">
                         <label>With <select class="field" id="stemsProgram" title="The program that splits a song. Automatic takes the first one there is on this computer, those that count on the processor first"></select></label>
                         <label id="stemsModelLabel">Model <select class="field" id="stemsModel" title="What the program splits a song by: into six stems, or into four"></select></label>
@@ -6886,6 +6888,13 @@ function stemsFollow(job) {
             if (S.song && S.song.id === id) {
                 S.song.stems = song.stems;
                 showStems();
+                showBoxes();
+
+                // What goes by a stem goes by the new ones
+                if (end.state === "done") {
+                    vlive.key = "";
+                    schedulePreview();
+                }
             }
         }).catch(fail);
 
@@ -8164,12 +8173,12 @@ function pairDests(n) {
     return { from: lead + "from_box", fromAt: lead + "from_point", to: lead + "to_box", toAt: lead + "to_point",
              kinds: n === 1 ? "beats_box_kinds" : lead + "kinds", gravity: lead + "gravity",
              ground: lead + "gravity_ground", via: lead + "via", fromKeys: lead + "from_keys",
-             toKeys: lead + "to_keys", fall: lead + "gravity_after_via", onBeat: lead + "on_beat", shape: lead + "shape" };
+             toKeys: lead + "to_keys", fall: lead + "gravity_after_via", onBeat: lead + "on_beat", shape: lead + "shape", tune: lead + "tune_from" };
 }
 
 // A pair's settings that are kept as they are written when pairs move up
 // a number, not read as numbers of a box or a point
-const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys", "fall", "onBeat", "shape"];
+const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys", "fall", "onBeat", "shape", "tune"];
 
 // A number as a setting has it: three decimals at most
 function short3(n) {
@@ -10120,6 +10129,7 @@ $("boxesAdd").addEventListener("click", function () {
     values[d.toKeys] = null;
     values[d.fall] = null;
     values[d.shape] = null;
+    values[d.tune] = null;
     LB.at = count;
     pickSet(values);
     showBoxes();
@@ -10564,6 +10574,35 @@ function renderBoxLines() {
                               setValue(d.shape, on ? "notes" : null);
                               showBoxes();
                           }));
+
+        // Whose melody it is, where the song has stems (or one is chosen)
+        const melody = (count > 1 ? valueOf(d.kinds) || [] : valueOf("beats_kinds") || []).includes("tune");
+
+        if (melody && (S.song.stems.have.length || valueOf(d.tune) !== "mix")) {
+            const from = h("select", { class: "field", "aria-label": "Where pair " + (i + 1) + "'s melody is heard" });
+            const have = S.song.stems.have.map(function (stem) {
+                return stem.name;
+            });
+
+            for (const [name, label] of [["mix", "the whole song"], ["vocals", "the vocals"], ["guitar", "the guitar"],
+                                         ["piano", "the piano"], ["bass", "the bass"], ["drums", "the drums"],
+                                         ["other", "the rest"]]) {
+
+                if (name === "mix" || have.includes(name) || valueOf(d.tune) === name) {
+                    from.append(h("option", { value: name, text: label }));
+                }
+            }
+
+            from.value = valueOf(d.tune) || "mix";
+            from.addEventListener("change", function () {
+                LB.at = i;
+                setValue(d.tune, this.value === "mix" ? null : this.value);
+                showBoxes();
+            });
+            line.append(h("label", { title: "Where the melody this pair goes by is heard: in the whole song, or in "
+                                           + "one of its stems" }, "Melody of", from));
+        }
+
         const gravity = !!valueOf(d.gravity);
         line.append(check("Gravity", gravity, $("boxesGravityLabel").title.replace("the pair touched last", "this pair"),
                           function (on) {

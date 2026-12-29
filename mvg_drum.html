@@ -2619,6 +2619,14 @@ function* trackSteps(job) {
 
     job.done = n;
     job.result = { notes: notes, beats: beats, tune: tune, usual: shown, sections: findSections(beats) };
+
+    // How loud a stem is all through the song, a hundred times a second,
+    // for what follows it (see heardBand)
+    if (CFG.stem) {
+        job.result.loud = Array.from(bandLoud(30, 10000), function (v) {
+            return Math.round(v * 10000) / 10000;
+        });
+    }
 }
 
 // The parts the song is made of, for its scenes: where how it sounds
@@ -5210,6 +5218,9 @@ const N = 2048;
 const BANDS = CFG.bands;
 let pcm = null;
 
+// The stem the spectrum shows, where it is not the song (--spectrum-from)
+let pcmSpectrum = null;
+
 // Hann window and the FFT's bit reversal and twiddles, made once
 const hann = new Float32Array(N);
 const rev = new Uint32Array(N);
@@ -5489,8 +5500,22 @@ function analyse(ms) {
     // Bass 40 - 150 Hz and mids 300 Hz - 3 kHz of the mix, while its FFT is
     // still in mag
     const lowBin = Math.round(40 * N / SR);
-    const bassNow = norm(binsDb(lowBin, Math.round(150 * N / SR) + 1), CFG.floorDb + 6, 42);
-    const midNow = norm(binsDb(Math.round(300 * N / SR), Math.round(3000 * N / SR)), CFG.floorDb, 48);
+    let bassNow = norm(binsDb(lowBin, Math.round(150 * N / SR) + 1), CFG.floorDb + 6, 42);
+    let midNow = norm(binsDb(Math.round(300 * N / SR), Math.round(3000 * N / SR)), CFG.floorDb, 48);
+
+    // (--glow-from: a stem's loudness in their place)
+    if (CFG.glowFrom && CFG.stemLoud && CFG.stemLoud[CFG.glowFrom.slice(5)]) {
+        bassNow = midNow = heardAt(CFG.glowFrom, ms / 1000, 1);
+    }
+
+    // The spectrum of a stem (--spectrum-from): what follows listens to that
+    const whole = pcm;
+
+    if (pcmSpectrum) {
+        pcm = pcmSpectrum;
+        loud = spectrumOf(centre, -1, raw);
+    }
+
     bass = bassNow > bass ? bass + (bassNow - bass) * 0.6 : bass * Math.pow(0.9, 30 / CFG.fps);
     bassSlow += (bassNow - bassSlow) * (1 - Math.pow(0.97, 30 / CFG.fps));
     mid += (midNow - mid) * 0.2;
@@ -5519,6 +5544,8 @@ function analyse(ms) {
         loud = Math.max(loud, spectrumOf(centre, 0, rawL), spectrumOf(centre, 1, rawR));
     }
 
+    pcm = whole;
+
     agcTop = loud > agcTop ? agcTop + (loud - agcTop) * 0.5 : agcTop - (agcTop - loud) * agcFall;
     agcTop = Math.max(agcTop, 0.3);
     settle(raw, level);
@@ -5546,22 +5573,23 @@ function analyse(ms) {
     }
 }
 
-function loadPcm() {
+function loadPcm(url, take) {
 
     return new Promise(function (ok) {
 
-        if (!CFG.pcm) {
+        if (!url) {
             ok(0);
             return;
         }
 
         const x = new XMLHttpRequest();
-        x.open("GET", CFG.pcm);
+        x.open("GET", url);
         x.responseType = "arraybuffer";
 
         x.onload = function () {
-            pcm = new Float32Array(x.response);
-            ok(pcm.length);
+            const samples = new Float32Array(x.response);
+            take(samples);
+            ok(samples.length);
         };
 
         x.onerror = function () {
@@ -8507,6 +8535,10 @@ function livingLevel(what, sec) {
         return Math.min(1, 0.8 * bass + 0.3 * kick);
     }
 
+    if (what.startsWith("stem-")) {
+        return heardAt(what, sec, 1);
+    }
+
     return beatLevel(sec, what, Math.round(living.sense * 20), 0.06 + 0.5 * living.fade);
 }
 
@@ -9085,11 +9117,19 @@ const HEARD = { drone: [120, 400], bass: [35, 120], mids: [400, 2500], highs: [5
 
 function heardBand(name) {
 
-    if (heardBands[name] || !pcm) {
+    // A stem's loudness is found with its notes and beats and comes with
+    // the page; where the song has no such stem, it is the bass it follows
+    const stem = name.startsWith("stem-");
+
+    if (stem && !(CFG.stemLoud && CFG.stemLoud[name.slice(5)])) {
+        return heardBand("bass");
+    }
+
+    if (heardBands[name] || (!pcm && !stem)) {
         return heardBands[name] || null;
     }
 
-    const loud = bandLoud(HEARD[name][0], HEARD[name][1]);
+    const loud = stem ? Float32Array.from(CFG.stemLoud[name.slice(5)]) : bandLoud(HEARD[name][0], HEARD[name][1]);
     const n = loud.length;
 
     // Up at once and down over an eighth of a second
@@ -9116,7 +9156,9 @@ function heardBand(name) {
         most.push(some[Math.floor(some.length * 0.92)] || 0);
     }
 
-    const top = Math.max(1e-6, Float32Array.from(loud).sort()[Math.floor(n * 0.9)]);
+    // (a stem with next to nothing in it, under -48 dB, stays as quiet as
+    // it is: what is left of the others in it is nothing to follow)
+    const top = Math.max(stem ? 0.004 : 1e-6, Float32Array.from(loud).sort()[Math.floor(n * 0.9)]);
     const out = new Float32Array(n);
 
     for (let i = 0; i < n; i++) {
@@ -9141,7 +9183,7 @@ function heardAt(what, sec, sense) {
         return 1;
     }
 
-    if (!HEARD[what]) {
+    if (!HEARD[what] && !what.startsWith("stem-")) {
         return sec < 0 ? 0 : beatLevel(sec, what, Math.round(sense * 20), 0.12);
     }
 
@@ -11660,7 +11702,18 @@ function imageReady(img) {
     });
 }
 
-window.ready = Promise.all([document.fonts.ready, loadPcm(), imageReady(bg), imageReady(bgIntro), imageReady(cover),
+const heardLoaded = loadPcm(CFG.pcm, function (samples) {
+    pcm = samples;
+}).then(function (length) {
+
+    return loadPcm(CFG.pcmSpectrum, function (samples) {
+        pcmSpectrum = samples;
+    }).then(function (more) {
+        return more < 0 ? more : length;
+    });
+});
+
+window.ready = Promise.all([document.fonts.ready, heardLoaded, imageReady(bg), imageReady(bgIntro), imageReady(cover),
                             imageReady(avatar), imageReady(document.getElementById("introAvatar")),
                             loadEdges()]).then(function (r) {
 

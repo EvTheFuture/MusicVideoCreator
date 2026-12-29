@@ -506,7 +506,7 @@ def split(folder, key, path, model, config, said):
         fill = {"{in}": song, "{out}": made, "{model}": model}
         words = shlex.split(config["own"])[1:] if key == "own" else PROGRAMS[key]["args"]
         cmd = [path] + [re.sub(r"\{(in|out|model)\}", lambda m: fill[m.group(0)], word) for word in words]
-        said.part(0.02, 0.82, "splitting the song with %s" % (PROGRAMS[key]["name"] if key != "own" else
+        said.part(0.02, 0.78, "splitting the song with %s" % (PROGRAMS[key]["name"] if key != "own" else
                                                               os.path.basename(path)))
         run_program(cmd, said)
         files = {}
@@ -521,7 +521,7 @@ def split(folder, key, path, model, config, said):
         if not files:
             raise Failed("%s ended without an error, but wrote no stems" % os.path.basename(path))
 
-        said.part(0.82, 0.9, "checking the stems")
+        said.part(0.78, 0.82, "checking the stems")
         _, song_level = loudness([song])
         levels = {}
 
@@ -536,7 +536,7 @@ def split(folder, key, path, model, config, said):
 
         # Those of the last time go only now that there are new ones
         before = [name for name in stems_about(folder).get("files") or [] if os.path.basename(name) == name]
-        said.part(0.9, 0.94, "keeping the stems")
+        said.part(0.82, 0.85, "keeping the stems")
         kept = []
 
         for n, (stem, file) in enumerate(files.items()):
@@ -562,6 +562,35 @@ def split(folder, key, path, model, config, said):
         shutil.rmtree(work, ignore_errors=True)
 
     return stem_files(folder)
+
+
+def analyse_stems(folder, files, said):
+    """Go through each stem for its notes and beats and how loud it is, all
+    that a video's effects go by, so the first preview has not to wait for
+    it. One that does not work out is found when it is needed."""
+
+    said.part(0.85, 1.0, "listening to the stems")
+
+    for n, stem in enumerate(files):
+        proc = subprocess.Popen([sys.executable, os.path.join(HERE, "mvg_drum.py"), folder, "--analyse", "--stem",
+                                 stem], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
+        RUNNING.append(proc)
+        lines = []
+
+        for line in proc.stderr:
+            done = progress_in(line)
+
+            if line.startswith("[") and done is not None:
+                said.at((n + done) / len(files), stem)
+            else:
+                lines.append(line.rstrip())
+
+        code = proc.wait()
+        RUNNING.remove(proc)
+
+        if code:
+            said.say("the %s could not be gone through: %s" % (stem, (lines or ["?"])[-1]))
 
 
 def stopped(*_):
@@ -642,6 +671,7 @@ def main(argv=None):
         key, path, model = choose(opts.program, opts.model, config)
         began = time.time()
         files = split(opts.folder, key, path, model, config, said)
+        analyse_stems(opts.folder, files, said)
         said.at(1.0)
         said.say("split into %s in %d:%02d" % ((", ".join(files),) + divmod(int(time.time() - began), 60)))
     except Failed as err:

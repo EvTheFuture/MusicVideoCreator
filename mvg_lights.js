@@ -1056,7 +1056,8 @@ function lightPair(beat) {
 
     const all = boxed.pairs && boxed.pairs.length ? boxed.pairs : [boxed];
     const mine = all.filter(function (pair) {
-        return !pair.kinds || pair.kinds.includes(beat.kind);
+        return (!pair.kinds || pair.kinds.includes(beat.kind))
+            && (beat.kind !== "tune" || (pair.tuneFrom || "mix") === (beat.from || "mix"));
     });
     const from = mine.length ? mine : all;
 

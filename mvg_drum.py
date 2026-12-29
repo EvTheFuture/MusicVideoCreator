@@ -108,6 +108,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import mvg_stems
 import mvg_version
 
 # Chromium binaries tried in order when --chrome is not given
@@ -1224,6 +1225,11 @@ def prepare(opts, work):
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.audio, "-ac", str(opts.channels),
                         "-ar", str(SAMPLE_RATE), "-f", "f32le", pcm], check=True)
 
+        # The stem the spectrum shows, as the song is
+        if opts.spectrum_audio:
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", opts.spectrum_audio, "-ac", str(opts.channels),
+                            "-ar", str(SAMPLE_RATE), "-f", "f32le", pcm + ".stem"], check=True)
+
     return bg, under, pcm
 
 
@@ -1794,17 +1800,17 @@ def box_pairs(opts):
               "toAt": opts.beats_to_point, "kinds": opts.beats_box_kinds, "gravity": opts.beats_gravity,
               "ground": opts.beats_gravity_ground, "via": opts.beats_via, "fromKeys": opts.beats_from_keys,
               "toKeys": opts.beats_to_keys, "fall": opts.beats_gravity_after_via, "onBeat": opts.beats_on_beat,
-              "shape": opts.beats_shape}]
+              "shape": opts.beats_shape, "tuneFrom": opts.beats_tune_from}]
 
     for n in range(2, max(1, min(4, opts.beats_pairs)) + 1):
         mine = {what: getattr(opts, "beats_%d_%s" % (n, what))
                 for what in ("from_box", "from_point", "to_box", "to_point", "kinds", "gravity", "gravity_ground",
-                             "via", "from_keys", "to_keys", "gravity_after_via", "on_beat", "shape")}
+                             "via", "from_keys", "to_keys", "gravity_after_via", "on_beat", "shape", "tune_from")}
         pairs.append({"from": mine["from_box"], "fromAt": mine["from_point"], "to": mine["to_box"],
                       "toAt": mine["to_point"], "kinds": mine["kinds"], "gravity": mine["gravity"],
                       "ground": mine["gravity_ground"], "via": mine["via"], "fromKeys": mine["from_keys"],
                       "toKeys": mine["to_keys"], "fall": mine["gravity_after_via"], "onBeat": mine["on_beat"],
-                      "shape": mine["shape"]})
+                      "shape": mine["shape"], "tuneFrom": mine["tune_from"]})
 
     # A moving pull point's keyframes all of one length: where some say
     # the spread and some do not, those that do not have --beats-via-random,
@@ -2221,7 +2227,7 @@ def panel_kinds(text):
 
 
 LIVING_PLACES = ("background", "cover")
-LIVING_FOLLOWS = ("kick", "snare", "hat", "bass", "none")
+LIVING_FOLLOWS = ("kick", "snare", "hat", "bass") + tuple("stem-" + stem for stem in mvg_stems.STEMS) + ("none",)
 
 
 def living_places(text):
@@ -2321,7 +2327,11 @@ def living_cfg(opts):
 # a drum's beats found in it, or nothing
 HEARD_BANDS = ("drone", "bass", "mids", "highs")
 DRUMS = ("kick", "snare", "hat")
-HEARD = HEARD_BANDS + DRUMS + ("none",)
+FOLLOWED_STEMS = tuple("stem-" + stem for stem in mvg_stems.STEMS)
+HEARD = HEARD_BANDS + DRUMS + FOLLOWED_STEMS + ("none",)
+
+# Where something is heard: in the whole song, or in one of its stems
+SOURCES = ("mix",) + mvg_stems.STEMS
 
 
 def carvings_cfg(opts):
@@ -3122,12 +3132,19 @@ def audio_key(path):
     return "%s:%d:%d" % (os.path.basename(path), st.st_size, int(st.st_mtime))
 
 
-def load_analysis(folder, audio):
+def analysis_file(folder, stem=""):
+    """Where the analysis of a song is kept, or of one of its stems: beside
+    the stem."""
+
+    return os.path.join(folder, mvg_stems.FOLDER, stem + ".json") if stem else os.path.join(folder, ANALYSIS)
+
+
+def load_analysis(folder, audio, stem=""):
     """The kept analysis, if it is of this audio and made the current way."""
 
     try:
 
-        with open(os.path.join(folder, ANALYSIS), encoding="utf-8") as fh:
+        with open(analysis_file(folder, stem), encoding="utf-8") as fh:
             kept = json.load(fh)
     except (OSError, ValueError):
         return None
@@ -3136,7 +3153,75 @@ def load_analysis(folder, audio):
         return None
 
     return {"notes": kept.get("notes") or [], "beats": kept.get("beats") or [], "tune": kept.get("tune") or [],
-            "usual": kept.get("usual") or 0, "sections": kept.get("sections") or []}
+            "usual": kept.get("usual") or 0, "sections": kept.get("sections") or [], "loud": kept.get("loud") or []}
+
+
+def stem_track(opts, folder, stem, find=True):
+    """What is found in one of the song's stems, kept as the song's own is.
+    None where the song has no such stem, which is told once: what goes by
+    it goes by the whole song then, so that settings made for a song with
+    stems do for one without. find: found now where it is not yet, else
+    False is given for it."""
+
+    path = mvg_stems.stem_files(folder).get(stem)
+
+    if not path:
+
+        if find and stem not in opts.stems_missed:
+            opts.stems_missed.append(stem)
+            print("no %s stem in %s: going by the whole song (mvg_stems.py splits it)"
+                  % (stem, os.path.join(folder, mvg_stems.FOLDER)), file=sys.stderr)
+
+        return None
+
+    kept = load_analysis(folder, path, stem)
+
+    if not kept and find:
+        analyse_apart(opts, stem)
+        kept = load_analysis(folder, path, stem)
+
+    return kept or False
+
+
+def stems_followed(opts):
+    """The stems whose loudness something in the video follows: those that
+    are on, by the stem's name."""
+
+    said = [opts.carvings_follow] if carvings_cfg(opts) else []
+    said += [own["follow"] for own in (layers_cfg(opts) or {"list": []})["list"]]
+    said += [opts.strands_cool, opts.strands_warm] if strands_cfg(opts) else []
+    said += [opts.living_lights_cool, opts.living_lights_warm] if living_cfg(opts) else []
+    said += ["stem-" + opts.glow_from] if opts.glow_from != "mix" else []
+
+    return sorted({what[5:] for what in said if what.startswith("stem-")})
+
+
+def heard_track(opts, folder, mix, find=True):
+    """The notes and beats a video goes by, each from where it is to be
+    heard: the drums, the music notes and the melody of the beat lights in
+    the whole song (mix, its analysis) or in a stem of it. None where a
+    stem is not gone through yet and is not to be now (find)."""
+
+    found = {"mix": mix}
+
+    def of(source):
+        """The analysis of the song or of a stem, the song's where there is
+        no such stem."""
+
+        if source not in found:
+            track = stem_track(opts, folder, source, find)
+            found[source] = mix if track is None else track
+
+        return found[source]
+
+    drums, notes = of(opts.drums_from), of(opts.notes_from)
+    tunes = {source: of(source) for source in tune_sources(opts)}
+
+    if not drums or not notes or not all(tunes.values()):
+        return None
+
+    return {"notes": tune_notes(notes, opts.notes_sensitivity), "beats": kept_beats(drums["beats"], opts),
+            "tune": light_tune(tunes, opts)}
 
 
 def kept_beats(beats, opts):
@@ -3187,17 +3272,45 @@ def tune_notes(track, sensitivity):
     return out
 
 
-def light_tune(track, opts):
-    """The melody's notes as beats for the beat lights, where they go by it
-    (--beats-kinds tune): each when it sounds, how strong it is, how long a
-    note it is (2, 4 or 8, a half, a quarter or an eighth) and its place on
-    the staff."""
+def tune_sources(opts):
+    """Where the beat lights' melodies are heard: in the whole song (mix) or
+    in stems, one or several, as each pair of boxes can have one of its
+    own (--beats-tune-from, --beats-2-tune-from...). None where no lights go
+    by a melody."""
 
     if "tune" not in opts.beats_kinds or "tune" in opts.beats_leave_out:
         return []
 
-    return [{"t": o["t"], "kind": "tune", "v": o["v"], "note": o["kind"], "step": o["step"], "line": o["line"]}
-            for o in tune_notes(track, opts.beats_tune_sensitivity)]
+    if opts.beats_no_boxes:
+        return [opts.beats_tune_from]
+
+    pairs = [pair for pair in box_pairs(opts) if "tune" in pair["kinds"]]
+
+    return sorted({pair["tuneFrom"] for pair in pairs}, key=SOURCES.index) or [opts.beats_tune_from]
+
+
+def light_tune(tracks, opts):
+    """The melodies' notes as beats for the beat lights, where they go by
+    them (--beats-kinds tune): each when it sounds, how strong it is, how
+    long a note it is (2, 4 or 8, a half, a quarter or an eighth), its
+    place on the staff, its voice (a number of its own for each voice of
+    each source) and the stem it is from, if it is not the whole song.
+    tracks: the analyses by their source."""
+
+    out = []
+
+    for source, track in tracks.items():
+
+        for o in tune_notes(track, opts.beats_tune_sensitivity):
+            note = {"t": o["t"], "kind": "tune", "v": o["v"], "note": o["kind"], "step": o["step"],
+                    "line": o["line"] + 2 * SOURCES.index(source)}
+
+            if source != "mix":
+                note["from"] = source
+
+            out.append(note)
+
+    return sorted(out, key=lambda o: o["t"]) if len(tracks) > 1 else out
 
 
 def analyse(opts, work, page, procs, folder):
@@ -3245,11 +3358,13 @@ def analyse(opts, work, page, procs, folder):
     kept = {"version": ANALYSIS_VERSION, "audio": audio_key(opts.audio)}
     kept.update(track)
 
-    with open(os.path.join(folder, ANALYSIS), "w", encoding="utf-8") as fh:
+    place = analysis_file(folder, opts.stem)
+
+    with open(place, "w", encoding="utf-8") as fh:
         json.dump(kept, fh, separators=(",", ":"))
 
-    print("found %d notes and %d beats, kept in %s" % (len(track["notes"]), len(track["beats"]), ANALYSIS),
-          file=sys.stderr)
+    print("found %d notes and %d beats, kept in %s" % (len(track["notes"]), len(track["beats"]),
+                                                       os.path.relpath(place, folder)), file=sys.stderr)
 
     return track
 
@@ -4638,7 +4753,8 @@ def build_parser():
                    help="with --living-lights: what the cool lights (green, blue, violet) follow: kick "
                         "(default), snare or hat, the drum's beats as they are found in the music (the ones "
                         "the beat lights show; the music is gone through for them once), bass, how strong the "
-                        "bass is, or none")
+                        "bass is, stem-drums, stem-bass, stem-vocals, stem-guitar, stem-piano or stem-other, "
+                        "how loud that stem of the song is (see mvg_stems.py), or none")
     p.add_argument("--living-lights-warm", choices=LIVING_FOLLOWS, default="snare",
                    help="with --living-lights: what the warm lights (red, orange, yellow) follow, as "
                         "--living-lights-cool (default snare)")
@@ -4735,7 +4851,9 @@ def build_parser():
                    help="with --carvings: what glows: the ridges, what is brighter than what is close around "
                         "it (default), or the grooves, what is darker, which lights more of the thing")
     p.add_argument("--carvings-follow", choices=HEARD, default="drone",
-                   help="with --carvings: what the glow follows: drone (120 - 400 Hz, where a didgeridoo's or "
+                   help="with --carvings: what the glow follows: stem-drums, stem-bass, stem-vocals, stem-guitar, "
+                        "stem-piano or stem-other, how loud that stem of the song is (see mvg_stems.py), or of "
+                        "the whole song drone (120 - 400 Hz, where a didgeridoo's or "
                         "another low instrument's drone is, default), bass (35 - 120 Hz), mids (400 - 2500 Hz), "
                         "highs (over 5 kHz), a drum's beats as they are found in the music (kick, snare, hat), "
                         "or none, always lit")
@@ -5081,6 +5199,9 @@ def build_parser():
                         "voices' notes, at most 4 a second; under it fewer, the strongest, a quarter of them "
                         "at 0; over it the softer starts between them too, all there are at 1. The music is "
                         "not gone through again for it")
+    p.add_argument("--notes-from", choices=SOURCES, default="mix", metavar="SOURCE",
+                   help="where the music notes are heard: mix, the whole song (default), or one of its stems (see "
+                        "mvg_stems.py): " + ", ".join(mvg_stems.STEMS))
     p.add_argument("--notes-travel", type=float, default=6.0, metavar="SECONDS",
                    help="how long a music note takes along the staff (default 6)")
     p.add_argument("--notes-wave", type=float, default=0.5, metavar="STRENGTH",
@@ -5111,6 +5232,18 @@ def build_parser():
                         "snare and the hi-hat as lights going into the screen, set by the --beats-... options. "
                         "With the music notes (--panel notes) they are there without this, unless "
                         "--notes-no-rhythm")
+    p.add_argument("--drums-from", choices=SOURCES, default="mix", metavar="SOURCE",
+                   help="where the kicks, the snares and the hi-hats are heard: mix, the whole song (default), or "
+                        "one of its stems (see mvg_stems.py), drums above all: what else is in the song is not "
+                        "taken for a drum there. For all that goes by the drums: the beat lights, the cover's "
+                        "pulse on the kicks, the living lights, the lightning, the camera, the echoes")
+    p.add_argument("--glow-from", choices=SOURCES, default="mix", metavar="SOURCE",
+                   help="what the glow, the pulse on the bass and the stars go by: mix, the whole song's bass "
+                        "(default), or how loud one of its stems is (see mvg_stems.py): the vocals, for a glow "
+                        "that swells with the singing")
+    p.add_argument("--spectrum-from", choices=SOURCES, default="mix", metavar="SOURCE",
+                   help="what the spectrum shows, of --spectrum and of --panel visualizer: mix, the whole song "
+                        "(default), or one of its stems (see mvg_stems.py)")
     p.add_argument("--beats-snare-short", type=float, default=0.0, metavar="PART",
                    help="only snare beats that die away fast, 0 - 1: 0 (default) all found; higher keeps fewer "
                         "of those still sounding 0.15 s on. A snare's skin and wires leave little of it by "
@@ -5129,6 +5262,11 @@ def build_parser():
                         "melody's as long as they are played. They come up, sway and fade towards the end of "
                         "their life, and go the way the lights do. For the first pair of boxes, and for all "
                         "without boxes; each other pair has its own (--beats-2-shape to -4-shape)")
+    p.add_argument("--beats-tune-from", choices=SOURCES, default="mix", metavar="SOURCE",
+                   help="where the melody of --beats-kinds tune is heard: mix, the whole song (default), or one of "
+                        "its stems (see mvg_stems.py), " + ", ".join(mvg_stems.STEMS) + ", so that the notes that "
+                        "come out of a guitar in the picture are the guitar's. For the first pair of boxes, and "
+                        "for all without boxes; each other pair has its own (--beats-2-tune-from to -4-tune-from)")
     p.add_argument("--beats-sway", type=float, default=0.5, metavar="PART",
                    help="how much the notes of --beats-shape sway on their way, 0 (not at all) - 1 (default 0.5)")
 
@@ -5364,6 +5502,8 @@ def build_parser():
                        help="the kinds of beat whose lights go by pair %d (default: all three)" % n)
         p.add_argument("--beats-%d-shape" % n, choices=["lights", "notes"], default="lights",
                        help="what goes by pair %d, lights or music notes, as --beats-shape" % n)
+        p.add_argument("--beats-%d-tune-from" % n, choices=SOURCES, default="mix", metavar="SOURCE",
+                       help="where the melody pair %d goes by is heard, as --beats-tune-from" % n)
         p.add_argument("--beats-%d-gravity" % n, action="store_true",
                        help="the lights of pair %d thrown and pulled to their end, as --beats-gravity" % n)
         p.add_argument("--beats-%d-gravity-ground" % n, action="store_true",
@@ -5418,6 +5558,9 @@ def build_parser():
     p.add_argument("--analyse", action="store_true",
                    help="only find the music's notes and beats anew and keep them in analysis.json in the song "
                         "folder (otherwise found once, when --panel notes first needs them)")
+    p.add_argument("--stem", choices=mvg_stems.STEMS, default="", metavar="STEM",
+                   help="with --analyse: go through this stem of the song, in stems/ in the song folder, and keep "
+                        "what is found beside it")
     p.add_argument("--words", metavar="TEXT",
                    help="the words, separated by |; default words.txt in the song folder, one a line, else "
                         "genres, moods, tempo and that it is an instrumental, from Mureka")
@@ -5717,11 +5860,12 @@ def scenes_page(opts, folder, work, snap, total, length, procs, marks):
     return page, fade_out
 
 
-def analyse_apart(opts):
-    """The music gone through in a run of its own, which keeps what it
-    finds in the song's folder."""
+def analyse_apart(opts, stem=""):
+    """The music, or one of its stems, gone through in a run of its own,
+    which keeps what it finds in the song's folder."""
 
-    again = [sys.executable, os.path.abspath(__file__), opts.source, "--analyse", "--audio", opts.audio]
+    again = [sys.executable, os.path.abspath(__file__), opts.source, "--analyse"]
+    again += ["--stem", stem] if stem else ["--audio", opts.audio]
     again += ["--chrome", opts.chrome] if opts.chrome else []
     again += ["--no-sandbox"] if opts.no_sandbox else []
     subprocess.run(again, check=True)
@@ -5742,6 +5886,25 @@ def song_settings(opts, snap):
     folder = song_folder(opts.source, opts.refresh)
     opts.song = os.path.join(folder, "song.json")
     opts.audio = opts.audio or first_file(folder, "audio")
+    opts.stems_missed = getattr(opts, "stems_missed", None) or []
+
+    # One of the song's stems gone through in place of the song
+    if opts.analyse and opts.stem:
+        opts.audio = mvg_stems.stem_files(folder).get(opts.stem)
+
+        if not opts.audio:
+            sys.exit("no %s stem in %s" % (opts.stem, os.path.join(folder, mvg_stems.FOLDER)))
+
+    # What the spectrum shows, where that is a stem
+    opts.spectrum_audio = ""
+
+    if opts.spectrum_from != "mix" and (opts.spectrum or "visualizer" in opts.panels):
+        opts.spectrum_audio = mvg_stems.stem_files(folder).get(opts.spectrum_from) or ""
+
+        if not opts.spectrum_audio:
+            print("no %s stem in %s: the spectrum shows the whole song"
+                  % (opts.spectrum_from, os.path.join(folder, mvg_stems.FOLDER)), file=sys.stderr)
+
     # Mureka's moving cover, also for a folder fetched before it was saved
     if not opts.cover and not opts.still_cover:
         ensure_cover_video(folder, opts.song, not opts.refresh)
@@ -5899,6 +6062,9 @@ def frame_page(opts, folder, work, snap, total, length, procs, home=None, name="
                     else loop["bgIntro"] + first if loop and loop["bgIntro"] else url(bg_intro)),
         "cover": loop["cover"] + first if loop else url(still), "loop": loop, "bgLoop": back,
         "avatar": url(opts.avatar), "pcm": url(pcm),
+        "pcmSpectrum": url(pcm + ".stem") if pcm and opts.spectrum_audio else "",
+        "glowFrom": "stem-" + opts.glow_from if opts.glow_from != "mix" else "",
+        "stem": opts.stem if opts.analyse else "",
         "rows": shown, "panel": opts.panel, "panels": opts.panels, "vinylRpm": max(1.0, min(120.0, opts.vinyl_rpm)),
         "barsWidth": max(0.2, min(3.0, opts.bars_width)), "barsHeight": max(0.2, min(3.0, opts.bars_height)),
         "barsMirror": [max(0.0, min(1.0, opts.bars_mirror)), max(0.05, min(1.5, opts.bars_mirror_length)),
@@ -6019,6 +6185,15 @@ def frame_page(opts, folder, work, snap, total, length, procs, home=None, name="
     # (the beats also where the cover pulses on the kicks found, or the
     # picture's own lights follow a drum)
     kicked = pulsing(opts) and opts.pulse_on == "kicks"
+    followed = [] if opts.analyse else stems_followed(opts)
+
+    # How loud the stems something follows are, each all through the song
+    if followed:
+        tracks = {stem: stem_track(opts, folder, stem) for stem in followed}
+        cfg["stemLoud"] = {stem: track["loud"] for stem, track in tracks.items() if track}
+
+        with open(page, "w", encoding="utf-8") as fh:
+            fh.write(page_html(template, lyrics_js, cfg))
 
     if opts.analyse or "notes" in opts.panels or opts.beats or kicked or living_beats(opts) or struck_on_beats(opts) \
             or art_beats(opts):
@@ -6036,8 +6211,7 @@ def frame_page(opts, folder, work, snap, total, length, procs, home=None, name="
         if opts.analyse:
             return page, fade_out
 
-        cfg["track"] = {"notes": tune_notes(track, opts.notes_sensitivity), "beats": kept_beats(track["beats"], opts),
-                        "tune": light_tune(track, opts)}
+        cfg["track"] = heard_track(opts, folder, track) or {"notes": [], "beats": [], "tune": []}
 
         with open(page, "w", encoding="utf-8") as fh:
             fh.write(page_html(template, lyrics_js, cfg))
