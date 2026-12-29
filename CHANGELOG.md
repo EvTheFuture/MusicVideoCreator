@@ -2,6 +2,19 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.35 (2026-12-29)
+
+- The things that stand in the rain stand in the snow too, painted once for
+  both (`--weather-objects`, `--weather-object-1-mask`; the names they had
+  for the rain alone still work). For each: how much of the snow falls in
+  front of it (`--snow-object-1-front`), where the snow stays on it
+  (`-stays`: on its top edges, all over it, where it is painted, or
+  nowhere) and how much (`-amount`). Snow on the ground lies behind them.
+- Their shapes are cut out of the picture by their colours where they stand
+  out from what is behind them, so paint round hair and arms may be rough;
+  `--weather-object-1-shape` says which way.
+- The GUI has these parts in percent.
+
 ## 1.0.34 (2026-12-29)
 
 - Things in the picture can stand in the rain, up to six, each painted for

@@ -163,10 +163,10 @@ PER_SONG |= {"wake", "wake_start"} | {"wake_%d_%s" % (_n, _what) for _n in mvg_d
 UNSEEN |= {"layer_%d_mask" % _n for _n in mvg_drum.LAYER_KINDS}
 PER_SONG |= {"layer_%d_mask" % _n for _n in mvg_drum.LAYER_KINDS}
 
-# The things in the picture that stand in the rain, likewise
-RAIN_THINGS = range(1, mvg_drum.RAIN_THINGS + 1)
-UNSEEN |= {"rain_object_%d_mask" % _n for _n in RAIN_THINGS}
-PER_SONG |= {"rain_object_%d_mask" % _n for _n in RAIN_THINGS}
+# The things in the picture that stand in the rain and the snow, likewise
+WEATHER_THINGS = range(1, mvg_drum.WEATHER_THINGS + 1)
+UNSEEN |= {_of % _n for _n in WEATHER_THINGS for _of in ("weather_object_%d_mask", "snow_object_%d_mask")}
+PER_SONG |= {_of % _n for _n in WEATHER_THINGS for _of in ("weather_object_%d_mask", "snow_object_%d_mask")}
 
 # The scenes and their looks have a place of their own in the page
 UNSEEN |= {"scenes", "scene_looks"}
@@ -341,19 +341,26 @@ for _dest in RAIN_WAVE:
 
 SHOWN["rain_splash_on"] = when([("rain", "gt", 0)])
 
-# The things in the rain: as many as there are said to be
-RAIN_OBJECTS = [["rain_objects"]] + [["rain_object_%d_%s" % (_n, _what) for _what in ("front", "through", "splashes",
-                                                                                      "where", "mask")]
-                                     for _n in RAIN_THINGS]
-SHOWN["rain_objects"] = when([("rain", "gt", 0)])
+# The things in the rain and the snow: as many as there are said to be, each
+# with what is of the weather there is
+WEATHER_OBJECTS = [["weather_objects"]] + [
+    ["weather_object_%d_%s" % (_n, _what) for _what in ("shape", "through", "mask")]
+    + ["rain_object_%d_%s" % (_n, _what) for _what in ("front", "splashes", "where")]
+    + ["snow_object_%d_%s" % (_n, _what) for _what in ("front", "stays", "amount", "mask")] for _n in WEATHER_THINGS]
+SHOWN["weather_objects"] = when([("rain", "gt", 0)], [("snow", "gt", 0)])
 
-for _n in RAIN_THINGS:
+for _n in WEATHER_THINGS:
+    _there = ("weather_objects", "gt", _n - 1)
 
-    for _dest in RAIN_OBJECTS[_n]:
-        SHOWN[_dest] = when([("rain", "gt", 0), ("rain_objects", "gt", _n - 1)])
+    for _dest in WEATHER_OBJECTS[_n]:
+        SHOWN[_dest] = when([("rain", "gt", 0), _there], [("snow", "gt", 0), _there]) \
+            if _dest.startswith("weather") else when([(_dest[:4], "gt", 0), _there])
 
-    SHOWN["rain_object_%d_where" % _n] = when([("rain", "gt", 0), ("rain_objects", "gt", _n - 1),
-                                               ("rain_object_%d_splashes" % _n, "gt", 0)])
+    SHOWN["rain_object_%d_where" % _n] = when([("rain", "gt", 0), _there, ("rain_object_%d_splashes" % _n, "gt", 0)])
+    SHOWN["snow_object_%d_amount" % _n] = when([("snow", "gt", 0), _there, ("snow_object_%d_stays" % _n, "is",
+                                                                            ["top", "all", "painted"])])
+    SHOWN["snow_object_%d_mask" % _n] = when([("snow", "gt", 0), _there, ("snow_object_%d_stays" % _n, "is",
+                                                                          ["painted"])])
 
 for _set in SNOW_SETS:
 
@@ -641,7 +648,7 @@ PARTS.update({_dest: "Spores" for _dest in ("spores_on", "spores_count", "spores
                                            "spores_blur")})
 PARTS["bokeh_speed"] = "Bokeh"
 PARTS.update({_dest: "Rain" for _dest in ("rain",) + RAIN + RAIN_WAVE + RAIN_ON + RAIN_SPLASH})
-PARTS.update({_dest: "Objects in the rain" for _set in RAIN_OBJECTS for _dest in _set})
+PARTS.update({_dest: "Objects in the weather" for _set in WEATHER_OBJECTS for _dest in _set})
 PARTS.update({_dest: "Lightning" for _dest in ("lightning",) + LIGHTNING})
 PARTS.update({_dest: "Glowing carvings" for _set in CARVINGS_SETS for _dest in _set})
 PARTS.update({_dest: "Waking up" for _set in WAKE_SETS for _dest in _set})
@@ -744,10 +751,10 @@ GROUP_SETS = [
                        ["rain_splash_on", "rain_on_objects", "rain_splash_mask"],
                        ["rain_on_cover", "rain_on_title", "rain_on_artist", "rain_on_wave", "rain_on_mask"],
                        ["rain_splash_size", "rain_splash_height", "rain_splash_drops", "rain_splash_brightness"]]
-     + RAIN_OBJECTS + [
+     + [
                        ["lightning", "lightning_on", "lightning_layer"],
                        ["lightning_strength", "lightning_bolts", "lightning_color"],
-                       ["lightning_x", "lightning_spread", "lightning_reach"]] + SNOW_SETS + FOG_SETS),
+                       ["lightning_x", "lightning_spread", "lightning_reach"]] + SNOW_SETS + WEATHER_OBJECTS + FOG_SETS),
     ("Title and lyrics", None, [["title", "artist", "avatar_mirror"],
                                 ["no_lyrics", "lyric_size", "font", "panel"],
                                 ["drum", "ahead", "fit_min", "keep_semicolons"],
@@ -1185,6 +1192,10 @@ def shown_when(dest):
     return [alt + [["full_picture", "off", None]] for alt in rule or [[]]]
 
 
+# Parts of a whole, 0 - 1, that the page shows as 0 - 100 %
+PERCENT = set()
+
+
 def make_schema():
     """mvg_drum.py's options as the page needs them: what kind of control,
     its choices, default, range, name, group and help."""
@@ -1205,7 +1216,7 @@ def make_schema():
                 "label": LABELS.get(a.dest, a.dest.replace("_", " ").capitalize()),
                 "group": grouped.get(a.dest, "Advanced"), "perSong": a.dest in PER_SONG, "when": shown_when(a.dest),
                 "part": PARTS.get(a.dest, ""), "unseen": a.dest in UNSEEN, "cut": a.dest in CUTS,
-                "unit": UNITS.get(a.dest, "")}
+                "unit": UNITS.get(a.dest, ""), "percent": a.dest in PERCENT}
 
         if isinstance(a, argparse._StoreTrueAction):
             item.update(kind="bool", default=False, invert=a.dest in INVERTED)
@@ -1414,16 +1425,24 @@ for _n, (_follow, _does) in mvg_drum.LAYER_KINDS.items():
                                           "sparks": "Throws sparks"}
     BLANK["layer_%d_color" % _n] = "the picture's"
 
-# The things in the rain, alike for each
-LABELS["rain_objects"] = "How many objects"
-RANGES["rain_objects"] = (0, mvg_drum.RAIN_THINGS, 1)
+# The things in the weather, alike for each; their parts of it in percent
+LABELS["weather_objects"] = "How many objects"
+RANGES["weather_objects"] = (0, mvg_drum.WEATHER_THINGS, 1)
 
-for _n in RAIN_THINGS:
-    _own = "rain_object_%d_" % _n
-    LABELS.update({_own + "front": "%d: rain in front" % _n, _own + "through": "%d: see-through" % _n,
-                   _own + "splashes": "%d: splashes on it" % _n, _own + "where": "%d: splashes land" % _n})
-    RANGES.update({_own + _what: (0, 1, 0.05) for _what in ("front", "through", "splashes")})
-    CHOICE_NAMES[_own + "where"] = {"top": "On its top edges", "all": "All over it"}
+for _n in WEATHER_THINGS:
+    _of, _rain, _snow = "weather_object_%d_" % _n, "rain_object_%d_" % _n, "snow_object_%d_" % _n
+    CHOICE_NAMES[_of + "shape"] = {"auto": "Automatic", "cut": "Cut out by its colours", "painted": "As I paint it"}
+    LABELS.update({_of + "shape": "%d: its shape" % _n, _of + "through": "%d: see-through" % _n, _rain + "front": "%d: rain in front" % _n,
+                   _rain + "splashes": "%d: splashes on it" % _n, _rain + "where": "%d: splashes land" % _n,
+                   _snow + "front": "%d: snow in front" % _n, _snow + "stays": "%d: snow stays" % _n,
+                   _snow + "amount": "%d: how much stays" % _n})
+    PERCENT |= {_of + "through", _rain + "front", _rain + "splashes", _snow + "front", _snow + "amount"}
+    CHOICE_NAMES[_rain + "where"] = {"top": "On its top edges", "all": "All over it"}
+    CHOICE_NAMES[_snow + "stays"] = {"none": "Nowhere", "top": "On its top edges", "all": "All over it",
+                                     "painted": "Where I paint it"}
+
+RANGES.update({_dest: (0, 1, 0.05) for _dest in PERCENT})
+UNITS.update({_dest: "%" for _dest in PERCENT})
 
 SCHEMA = make_schema()
 
@@ -1583,7 +1602,7 @@ def clean_settings(settings, preset=False):
     default; for a preset also none that belong to one song."""
 
     out = {}
-    settings = dict(settings or {})
+    settings = {mvg_drum.option_now(dest): value for dest, value in (settings or {}).items()}
 
     # Random spread, the one setting the beat lights' two random starts
     # took over from: kept settings with it become those two

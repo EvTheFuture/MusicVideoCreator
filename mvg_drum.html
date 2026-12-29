@@ -3682,7 +3682,7 @@ function drawSplashes(t, lift) {
         const y = ground + (H - ground) * far;
 
         // (none on the ground behind a thing that stands in the rain)
-        if (rainThings && rainThings.hides(x, y)) {
+        if (weatherThings && weatherThings.hides(x, y)) {
             continue;
         }
 
@@ -4122,20 +4122,16 @@ function drawRain(t, flash) {
     const high = H * cos + W * sin;
     rainG.clearRect(0, 0, W, H);
 
-    if (RAIN.things && RAIN.things.length) {
-        rainThings = rainThings || rainThingsFind();
-    }
-
     // Those furthest away first, then the things that stand in front of
     // them, each taking away the rain behind it, then the next nearer drops
-    const things = rainThings ? rainThings.list : [];
+    const things = weatherThings ? weatherThings.rain : [];
     let from = 0;
 
     for (const thing of things) {
-        const to = 1 - thing.own.front;
+        const to = 1 - thing.own.rain.front;
         drawDrops(t, lift, angle, wide, high, from, to);
         from = to;
-        thingCuts(thing);
+        thingCuts(rainG, thing);
     }
 
     drawDrops(t, lift, angle, wide, high, from, 2);
@@ -4192,19 +4188,21 @@ function drawDrops(t, lift, angle, wide, high, from, to) {
     rainG.globalAlpha = 1;
 }
 
-// --rain-objects: things in the picture that stand in the rain, each
-// painted over the frame. Found once from the paint and the pictures it is
-// on: the shape of each, pulled in to the edges the picture has there, and
-// where its edges face up, for the drops that splash on it. list: the
-// things, the one furthest back (with the most rain in front of it) first
-let rainThings = null;
+// --weather-objects: things in the picture that stand in the rain and the
+// snow, each painted over the frame. Found once from the paint and the
+// pictures it is on: the shape of each, pulled in to the edges the picture
+// has there, and where its edges face up, for the drops that splash on it.
+// rain, snow: the things for each, the one furthest back (with the most of
+// it in front) first
+const WEATHER_THINGS = WEATHER.things || [];
+let weatherThings = null;
 
-function rainThingsFind() {
+function weatherThingsFind() {
 
     const looks = {};
     const list = [];
 
-    for (const own of RAIN.things) {
+    for (const own of WEATHER_THINGS) {
         const pieces = [];
 
         for (const where of FULL ? ["background"] : ["background", "cover"]) {
@@ -4217,7 +4215,7 @@ function rainThingsFind() {
             // as it is there)
             const still = where === "cover" ? !loop : !backLoop;
             const look = looks[where] = looks[where] || artPicture(where, 1600);
-            const part = (still && artMatte(look, own.mask)) || artPaint(look, own.mask);
+            const part = still ? thingShape(look, own) : artPaint(look, own.mask);
 
             if (part) {
                 pieces.push({ where: where, w: look.w, h: look.h, part: part, picture: thingPicture(part, look.w, look.h) });
@@ -4225,16 +4223,19 @@ function rainThingsFind() {
         }
 
         if (pieces.length) {
-            list.push({ own: own, pieces: pieces, spots: own.where === "all" ? thingPlaces(pieces) : thingEdges(pieces) });
+            list.push({ own: own, pieces: pieces,
+                        spots: !RAIN ? null : own.rain.where === "all" ? thingPlaces(pieces) : thingEdges(pieces) });
         }
     }
 
-    list.sort(function (a, b) {
-        return b.own.front - a.own.front || a.own.n - b.own.n;
-    });
+    const sorted = function (what) {
+        return list.slice().sort(function (a, b) {
+            return b.own[what].front - a.own[what].front || a.own.n - b.own.n;
+        });
+    };
 
     return {
-        list: list,
+        rain: sorted("rain"), snow: sorted("snow"),
 
         // Whether a place of the background is behind one of them
         hides: function (x, y) {
@@ -4254,6 +4255,58 @@ function rainThingsFind() {
     };
 }
 
+// A thing's shape in a picture that stands still, from its paint: cut out
+// of its surroundings by its colours (artCut), or as painted, pulled in to
+// the edges there are (artMatte). Unless one is asked for, cut out where the
+// colours of what is cut out are well apart from those around it, as a dark
+// figure's before a light are: a thing with a pattern, lighter and darker
+// than what is behind it, would get holes
+const THING_APART = 0.42;
+
+function thingShape(look, own) {
+
+    const cut = own.shape === "painted" ? null : artCut(look, own.mask);
+
+    if (cut && (own.shape === "cut" || coloursApart(look, cut, artPaint(look, own.mask)) > THING_APART)) {
+        return cut;
+    }
+
+    return artMatte(look, own.mask) || artPaint(look, own.mask);
+}
+
+// How far the mean colour of a part of a picture is from that of what is
+// close around it or left out of its paint: 0 the same - 1.7 black and
+// white (of the square roots, as what differs in the dark counts too)
+function coloursApart(look, part, paint) {
+
+    let size = 0;
+
+    for (let i = 0; i < paint.length; i++) {
+        size += paint[i];
+    }
+
+    const near = boxMean(paint, look.w, look.h, Math.max(2, Math.round(Math.sqrt(size) * 0.16)));
+    const sums = [0, 0, 0, 0, 0, 0];
+    let inside = 1e-6;
+    let outside = 1e-6;
+
+    for (let i = 0; i < part.length; i++) {
+        const out = Math.min(1, near[i] * 6) * (1 - part[i]);
+        inside += part[i];
+        outside += out;
+
+        for (let c = 0; c < 3; c++) {
+            const v = Math.sqrt(look.px[i * 4 + c] / 255);
+            sums[c] += part[i] * v;
+            sums[c + 3] += out * v;
+        }
+    }
+
+    return Math.hypot(...[0, 1, 2].map(function (c) {
+        return sums[c] / inside - sums[c + 3] / outside;
+    }));
+}
+
 // A thing's shape as a picture, covered where it is
 function thingPicture(part, w, h) {
 
@@ -4271,26 +4324,27 @@ function thingPicture(part, w, h) {
     return c;
 }
 
-// The rain so far taken away where a thing is, as it is all behind it
-function thingCuts(thing) {
+// What has fallen so far on a canvas taken away where a thing is, as it is
+// all behind it
+function thingCuts(ctx, thing) {
 
-    rainG.save();
-    rainG.globalCompositeOperation = "destination-out";
-    rainG.globalAlpha = 1 - thing.own.through;
-    rainG.imageSmoothingQuality = "high";
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.globalAlpha = 1 - thing.own.through;
+    ctx.imageSmoothingQuality = "high";
 
     for (const piece of thing.pieces) {
 
-        filmWeather(rainG, piece.where !== "cover");
+        filmWeather(ctx, piece.where !== "cover");
 
         if (piece.where === "cover") {
-            rainG.drawImage(piece.picture, coverX, coverY, coverW, coverH);
+            ctx.drawImage(piece.picture, coverX, coverY, coverW, coverH);
         } else {
-            rainG.drawImage(piece.picture, 0, 0, W, H);
+            ctx.drawImage(piece.picture, 0, 0, W, H);
         }
     }
 
-    rainG.restore();
+    ctx.restore();
 }
 
 // Where a thing's edges face up, over all its width: places in the frame,
@@ -4377,9 +4431,9 @@ function drawThingSplashes(t, lift) {
     rainG.fillStyle = rgba(lighter(RAIN.color, 0.3), 1);
     rainG.strokeStyle = rgba(lighter(RAIN.color, 0.2), 1);
 
-    for (const thing of rainThings.list) {
+    for (const thing of weatherThings.rain) {
         const spots = thing.spots;
-        const count = spots.at.length ? Math.round(RAIN.amount * thing.own.splashes * spots.many) : 0;
+        const count = spots.at.length ? Math.round(RAIN.amount * thing.own.rain.splashes * spots.many) : 0;
         const r = rng(211 + thing.own.n);
 
         for (let j = 0; j < count; j++) {
@@ -4671,6 +4725,12 @@ function drawLightning(t) {
 const SNOW = WEATHER.snow || null;
 const snowGroundEl = SNOW ? weatherCanvas("snowGround", "waveGlass") : null;
 const snowLayEl = SNOW ? weatherCanvas("snowLay", "fade") : null;
+
+// The snow on the things that stand in it: on those in the background, over
+// what lies on its ground, and on those on the cover
+const snowOnThings = SNOW && WEATHER_THINGS.length ? { background: weatherCanvas("snowThings", "waveGlass"),
+                                                       cover: weatherCanvas("snowThingsCover", "panel") } : null;
+let snowThingsAt = -1;
 // The flakes fall in three layers, each a part of them (--snow-front-cover
 // and --snow-front-player): behind the cover; in front of it but behind
 // the record player, the title and the lyrics; in front of all. Each flake
@@ -4802,8 +4862,12 @@ if (SNOW) {
     }
 
     for (let i = 0; i < count; i++) {
-        const z = Math.pow(r(), 1.5);
+        const near = r();
+        const z = Math.pow(near, 1.5);
         flakes.push({
+
+            // (how many of all the flakes are further away, 0 - 1)
+            near: near,
             shape: Math.floor(r() * SNOW_SHAPES),
             angle: r() * Math.PI * 2,
             spin: (r() - 0.5) * 2.4,
@@ -4832,9 +4896,6 @@ if (SNOW) {
 
 function drawFlakes(t, lift) {
 
-    const margin = 60 * H / 1080;
-    const wind = SNOW.wind;
-
     for (const tier of snowTiers) {
 
         if (tier.g) {
@@ -4842,10 +4903,36 @@ function drawFlakes(t, lift) {
         }
     }
 
+    // (those furthest away first, then what stands in front of them, as
+    // for the rain)
+    let from = 0;
+
+    for (const thing of weatherThings ? weatherThings.snow : []) {
+        const to = 1 - thing.own.snow.front;
+        drawFlakesOf(t, lift, from, to);
+        from = to;
+
+        for (const tier of snowTiers) {
+
+            if (tier.g) {
+                thingCuts(tier.g, thing);
+            }
+        }
+    }
+
+    drawFlakesOf(t, lift, from, 2);
+}
+
+// The flakes that are so near, from - to of them all (0 the furthest away)
+function drawFlakesOf(t, lift, from, to) {
+
+    const margin = 60 * H / 1080;
+    const wind = SNOW.wind;
+
     for (const f of flakes) {
         const snowG = snowTiers[f.tier].g;
 
-        if (!snowG) {
+        if (!snowG || f.near < from || f.near >= to) {
             continue;
         }
 
@@ -5130,7 +5217,7 @@ function drawCaps(t) {
         const path = new Path2D();
 
         if (top.outline) {
-            drawOutlineSnow(top.outline, deep, n, shade);
+            drawOutlineSnow(snowLayG, top.outline, deep, n, shade, 1.1);
             continue;
         }
 
@@ -5199,7 +5286,7 @@ function drawCaps(t) {
 // ink is steep there and none where it is steeper than snow can hold on,
 // then evened out a little with its neighbours; drawn where there is some,
 // from the outline up, a little into the ink so no gap shows
-function drawOutlineSnow(line, deep, n, shade) {
+function drawOutlineSnow(ctx, line, deep, n, shade, steepest) {
 
     const s = H / 1080;
     const tops = line.tops;
@@ -5217,7 +5304,7 @@ function drawOutlineSnow(line, deep, n, shade) {
 
         // (an edge, where the ink stops beside it: as steep as can be)
         const steep = a < 0 || b < 0 ? 9 : Math.abs(b - a) / 4;
-        const hold = Math.pow(Math.max(0, 1 - steep / 1.1), 1.4);
+        const hold = Math.pow(Math.max(0, 1 - steep / steepest), 1.4);
         const gx = line.left + x;
         want[x] = deep * hold * (0.72 + 0.4 * noiseAt(gx / (12 * s), n * 5.1) + 0.12 * noiseAt(gx / (3.5 * s), n * 5.1 + 7));
     }
@@ -5279,12 +5366,12 @@ function drawOutlineSnow(line, deep, n, shade) {
         }
 
         path.closePath();
-        const grad = snowLayG.createLinearGradient(0, high, 0, low + s);
+        const grad = ctx.createLinearGradient(0, high, 0, low + s);
         grad.addColorStop(0, rgba(SNOW.color, 1));
         grad.addColorStop(0.7, rgba(SNOW.color, 1));
         grad.addColorStop(1, rgba(shade, 1));
-        snowLayG.fillStyle = grad;
-        snowLayG.fill(path);
+        ctx.fillStyle = grad;
+        ctx.fill(path);
         x = end + 1;
     }
 }
@@ -5328,6 +5415,19 @@ function snowLightOf(cols, rows) {
 const snowMask = SNOW ? paintedSampler(SNOW.mask) : null;
 const snowOff = SNOW ? paintedSampler(SNOW.keepOff) : null;
 
+// The two small canvases the patches are worked out on, there
+function snowSmallReady(cols, rows) {
+
+    if (!snowSmall) {
+        snowSmall = [document.createElement("canvas"), document.createElement("canvas")];
+
+        for (const c of snowSmall) {
+            c.width = cols;
+            c.height = rows;
+        }
+    }
+}
+
 function drawGround(t) {
 
     // (worked out again only when a little more has settled: it grows
@@ -5348,21 +5448,11 @@ function drawGround(t) {
     const cols = Math.ceil(W / 3);
     const rows = Math.ceil(H / 3);
 
-    if (!snowSmall) {
-        snowSmall = [document.createElement("canvas"), document.createElement("canvas")];
-
-        for (const c of snowSmall) {
-            c.width = cols;
-            c.height = rows;
-        }
-    }
-
+    snowSmallReady(cols, rows);
     const g = snowSmall[0].getContext("2d");
     const img = g.createImageData(cols, rows);
     const light = snowLightOf(cols, rows);
     const ground = SNOW.on.includes("ground") ? SNOW.ground : 2;
-    const c = SNOW.color;
-    const s = H / 1080;
 
     // (how much is covered, as the part of the noise under it: the noise
     // is mostly between 0.2 and 0.8)
@@ -5374,7 +5464,6 @@ function drawGround(t) {
         for (let x = 0; x < cols; x++) {
             const fx = (x + 0.5) / cols;
             let here = 0;
-            let n;
 
             // (patches larger nearer, and flatter, as ground seen from
             // the side: in px of the frame)
@@ -5400,50 +5489,336 @@ function drawGround(t) {
                 here *= 1 - snowOff(fx * W, fy * H);
             }
 
+            // (nor where a thing stands: the ground is behind it)
+            for (const thing of weatherThings ? weatherThings.snow : []) {
+                here *= 1 - thingAt(thing, "background", fx, fy);
+            }
+
             if (here <= 0.01) {
                 continue;
             }
 
-            // (patches a little wider than high, as lying ground is seen;
-            // no finer than a few of the grid's places, which would shimmer)
-            const sx = fx * W / (120 * s * big);
-            const sy = fy * H / (75 * s * big);
-            n = 0.6 * noiseAt(sx, sy) + 0.3 * noiseAt(sx * 2.3 + 17, sy * 2.3 + 5)
-                + 0.1 * noiseAt(sx * 6.1 + 3, sy * 6.1 + 11);
-
-            // (first where the picture is light)
-            if (light) {
-                n = 0.45 * n + 0.55 * (1 - light[y * cols + x]);
-            }
-
-            // (its edge grainy, a dusting before it is whole, and how full
-            // it is there: thin at its edge, so it is bluer there, as thin
-            // snow lets the shade through)
-            const grain = noiseAt(sx * 14 + 7, sy * 14 + 2) - 0.5;
-            const full = Math.max(0, Math.min(1, (under - n) / 0.05 + 0.35 + 0.5 * grain));
-            const a = full * here;
-
-            if (a > 0.004) {
-                const i = (y * cols + x) * 4;
-                const lit = (0.8 + 0.2 * full) * (0.92 + 0.08 * noiseAt(sx * 1.7 + 50, sy * 1.7));
-                img.data[i] = Math.round(c[0] * lit * (0.9 + 0.1 * full));
-                img.data[i + 1] = Math.round(c[1] * lit * (0.93 + 0.07 * full));
-                img.data[i + 2] = Math.round(c[2] * lit);
-                img.data[i + 3] = Math.round(255 * Math.min(1, a * 1.1) * 0.85);
-            }
+            snowPatch(img.data, (y * cols + x) * 4, fx, fy, big, here, under, light ? light[y * cols + x] : null);
         }
     }
 
-    // (softened over a couple of the grid's places, so no step of it shows
-    // when it is drawn large)
+    snowLarge(snowGroundG, g, img, 0, 0, W, H);
+}
+
+// One place of a patch of lying snow, into data at i: fx, fy where in the
+// frame, 0 - 1; big how large the patches are there; here how much there
+// may be, 0 - 1; under how much of the noise is under snow; light how light
+// the picture is there (null: not known)
+function snowPatch(data, i, fx, fy, big, here, under, light) {
+
+    const c = SNOW.color;
+    const s = H / 1080;
+
+    // (patches a little wider than high, as lying ground is seen;
+    // no finer than a few of the grid's places, which would shimmer)
+    const sx = fx * W / (120 * s * big);
+    const sy = fy * H / (75 * s * big);
+    let n = 0.6 * noiseAt(sx, sy) + 0.3 * noiseAt(sx * 2.3 + 17, sy * 2.3 + 5)
+        + 0.1 * noiseAt(sx * 6.1 + 3, sy * 6.1 + 11);
+
+    // (first where the picture is light)
+    if (light !== null) {
+        n = 0.45 * n + 0.55 * (1 - light);
+    }
+
+    // (its edge grainy, a dusting before it is whole, and how full
+    // it is there: thin at its edge, so it is bluer there, as thin
+    // snow lets the shade through)
+    const grain = noiseAt(sx * 14 + 7, sy * 14 + 2) - 0.5;
+    const full = Math.max(0, Math.min(1, (under - n) / 0.05 + 0.35 + 0.5 * grain));
+    const a = full * here;
+
+    if (a > 0.004) {
+        const lit = (0.8 + 0.2 * full) * (0.92 + 0.08 * noiseAt(sx * 1.7 + 50, sy * 1.7));
+        data[i] = Math.round(c[0] * lit * (0.9 + 0.1 * full));
+        data[i + 1] = Math.round(c[1] * lit * (0.93 + 0.07 * full));
+        data[i + 2] = Math.round(c[2] * lit);
+        data[i + 3] = Math.round(255 * Math.min(1, a * 1.1) * 0.85);
+    }
+}
+
+// The patches worked out on a small grid (img, for the context g of the
+// first of snowSmall) drawn large on a canvas, at a place of it; softened
+// over a couple of the grid's places, so no step of it shows
+function snowLarge(to, g, img, x, y, w, h) {
+
+    const [cols, rows] = [snowSmall[0].width, snowSmall[0].height];
     g.putImageData(img, 0, 0);
     const soft = snowSmall[1].getContext("2d");
     soft.clearRect(0, 0, cols, rows);
     soft.filter = "blur(0.8px)";
     soft.drawImage(snowSmall[0], 0, 0);
     soft.filter = "none";
-    snowGroundG.imageSmoothingQuality = "high";
-    snowGroundG.drawImage(snowSmall[1], 0, 0, W, H);
+    to.imageSmoothingQuality = "high";
+    to.drawImage(snowSmall[1], x, y, w, h);
+}
+
+// How much of a place is a thing's, 0 - 1: fx, fy where in the picture
+// (background or cover) it is on, 0 - 1
+function thingAt(thing, where, fx, fy) {
+
+    let most = 0;
+
+    for (const piece of thing.pieces) {
+
+        if (piece.where === where) {
+            most = Math.max(most, piece.part[Math.min(piece.h - 1, Math.floor(fy * piece.h)) * piece.w
+                                             + Math.min(piece.w - 1, Math.floor(fx * piece.w))]);
+        }
+    }
+
+    return most;
+}
+
+// The lines a thing's edges make that face up, for the snow to lie on:
+// each as inkOutline has a text's, a height for each pixel across it. An
+// edge goes on from one column to the next as long as it is close to where
+// it was; short ones, a lock of hair, a splinter, hold no snow
+function thingLines(piece) {
+
+    const cover = piece.where === "cover";
+    const [x0, y0, wide, high] = cover ? [coverX, coverY, coverW, coverH] : [0, 0, W, H];
+    const s = H / 1080;
+    const clear = Math.max(3, 0.02 * H * piece.h / high);
+    const solid = Math.max(2, Math.round(0.006 * H * piece.h / high));
+    const done = [];
+    let open = [];
+
+    for (let x = 0; x < wide; x++) {
+        const u = Math.min(piece.w - 1, Math.floor((x + 0.5) / wide * piece.w));
+        const now = [];
+        let free = 0;
+
+        for (let v = 0; v < piece.h - solid; v++) {
+
+            if (piece.part[v * piece.w + u] < 0.5) {
+                free++;
+                continue;
+            }
+
+            if (free >= clear && piece.part[(v + solid) * piece.w + u] >= 0.5) {
+                now.push(y0 + v / piece.h * high);
+            }
+
+            free = 0;
+        }
+
+        const next = [];
+
+        for (const y of now) {
+            const k = open.findIndex(function (line) {
+                return Math.abs(line.ys[line.ys.length - 1] - y) < 4 * s + 2;
+            });
+            const line = k < 0 ? { left: Math.round(x0 + x), ys: [] } : open.splice(k, 1)[0];
+            line.ys.push(y);
+            next.push(line);
+        }
+
+        done.push(...open);
+        open = next;
+    }
+
+    const least = Math.max(6, 14 * s);
+    const reach = Math.max(1, Math.round(4 * s));
+
+    return done.concat(open).filter(function (line) {
+        return line.ys.length >= least;
+    }).map(function (line) {
+        const ys = line.ys;
+
+        // (evened out a little: the shape's edge is not smooth to the pixel)
+        return { left: line.left, tops: Float32Array.from(ys, function (_, i) {
+            let sum = 0;
+            let n = 0;
+
+            for (let d = -reach; d <= reach; d++) {
+
+                if (i + d >= 0 && i + d < ys.length) {
+                    sum += ys[i + d];
+                    n++;
+                }
+            }
+
+            return sum / n;
+        }) };
+    });
+}
+
+// The snow that stays on the things (--snow-object-1-stays), as much of it
+// as has settled by t: a bank along their edges that face up, or patches
+// all over them or where they are painted for it. The one furthest back
+// first, each covering what lies on those behind it
+function drawThingSnow(t) {
+
+    // (drawn again only when a little more has settled)
+    const grown = Math.round(snowGrown(t) * 200) / 200;
+
+    if (grown === snowThingsAt) {
+        return;
+    }
+
+    snowThingsAt = grown;
+    const s = H / 1080;
+    const shade = [SNOW.color[0] * 0.8, SNOW.color[1] * 0.84, SNOW.color[2] * 0.93].map(Math.round);
+
+    for (const where of Object.keys(snowOnThings)) {
+        const ctx = snowOnThings[where].getContext("2d");
+        const [x0, y0, wide, high] = where === "cover" ? [coverX, coverY, coverW, coverH] : [0, 0, W, H];
+        ctx.clearRect(0, 0, W, H);
+
+        for (const thing of weatherThings.snow) {
+            const own = thing.own.snow;
+            const much = own.amount * grown;
+
+            for (const piece of thing.pieces) {
+
+                if (piece.where !== where) {
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalCompositeOperation = "destination-out";
+                ctx.globalAlpha = 1 - thing.own.through;
+                ctx.drawImage(piece.picture, x0, y0, wide, high);
+                ctx.restore();
+
+                if (much < 0.01 || own.stays === "none") {
+                    continue;
+                }
+
+                if (own.stays === "top") {
+                    piece.lines = piece.lines || thingLines(piece);
+                    ctx.globalAlpha = 0.96;
+
+                    // (a slope holds it better than a letter's does)
+                    piece.lines.forEach(function (line, k) {
+                        drawOutlineSnow(ctx, line, SNOW.depth * s * much, 31 * thing.own.n + k, shade, 1.7);
+                    });
+                    ctx.globalAlpha = 1;
+                    continue;
+                }
+
+                thingPatches(ctx, thing, piece, much, x0, y0, wide, high);
+            }
+        }
+    }
+}
+
+// Patches of snow all over a thing, or where it is painted for it, over as
+// much of that as is asked for: the patches grow from the same places, the
+// upper and the lighter ones of the thing a little sooner. Which place is
+// covered when is worked out once
+function thingPatches(ctx, thing, piece, much, x0, y0, wide, high) {
+
+    const cols = Math.ceil(W / 2.5);
+    const rows = Math.ceil(H / 2.5);
+
+    if (!piece.lies) {
+        const own = thing.own.snow;
+        const paint = own.stays === "painted" ? paintedSampler(own.mask) : null;
+        const s = H / 1080;
+        const look = artPicture(piece.where, 640);
+        const here = new Float32Array(cols * rows);
+        const when = new Float32Array(cols * rows);
+        const all = [];
+        let light = 0;
+        let square = 0;
+        let count = 0;
+
+        for (let i = 0; i < cols * rows; i++) {
+            const fx = (i % cols + 0.5) / cols;
+            const fy = (Math.floor(i / cols) + 0.5) / rows;
+            let much = own.stays === "painted" && !paint ? 0 : thingAt({ pieces: [piece] }, piece.where, fx, fy);
+
+            if (much > 0.01 && paint) {
+                much *= paint(x0 + fx * wide, y0 + fy * high);
+            }
+
+            if (much <= 0.01) {
+                continue;
+            }
+
+            here[i] = much;
+            const v = look.bright[Math.floor(fy * look.h) * look.w + Math.floor(fx * look.w)];
+            when[i] = v;
+            light += v;
+            square += v * v;
+            count++;
+        }
+
+        const mean = light / Math.max(1, count);
+        const apart = Math.sqrt(Math.max(0, square / Math.max(1, count) - mean * mean)) + 0.03;
+
+        for (let i = 0; i < cols * rows; i++) {
+
+            if (!here[i]) {
+                continue;
+            }
+
+            const x = (i % cols + 0.5) / cols * wide / s;
+            const y = (Math.floor(i / cols) + 0.5) / rows * high / s;
+            const noise = 0.5 * noiseAt(x / 46, y / 30) + 0.32 * noiseAt(x / 19 + 17, y / 14 + 5)
+                + 0.18 * noiseAt(x / 9 + 3, y / 8 + 11);
+
+            // (how much more of the thing is above it than there is of it:
+            // sooner where nothing is)
+            const above = Math.max(0, Math.floor(i / cols) - Math.round(rows * 0.03)) * cols + i % cols;
+            const lit = Math.max(0, Math.min(1, 0.5 + (when[i] - mean) / apart * 0.25));
+            when[i] = noise - 0.12 * lit - 0.12 * (1 - (here[above] || 0));
+            all.push(when[i]);
+        }
+
+        all.sort(function (p, q) {
+            return p - q;
+        });
+        piece.lies = { here: here, when: when, all: all };
+    }
+
+    const lies = piece.lies;
+
+    if (!lies.all.length) {
+        return;
+    }
+
+    // (what part of the places are earlier than this: as many as are to be
+    // covered)
+    const until = lies.all[Math.min(lies.all.length - 1, Math.floor(much * lies.all.length))] + (much > 0.995 ? 1 : 0);
+    const c = document.createElement("canvas");
+    c.width = cols;
+    c.height = rows;
+    const g = c.getContext("2d");
+    const img = g.createImageData(cols, rows);
+
+    for (let i = 0; i < cols * rows; i++) {
+
+        if (!lies.here[i]) {
+            continue;
+        }
+
+        // (thin at a patch's edge, where the shade comes through it bluer)
+        const full = Math.max(0, Math.min(1, (until - lies.when[i]) / 0.09 + 0.5));
+
+        if (full > 0.01) {
+            const lit = 0.86 + 0.14 * full;
+            img.data[i * 4] = Math.round(SNOW.color[0] * lit * (0.93 + 0.07 * full));
+            img.data[i * 4 + 1] = Math.round(SNOW.color[1] * lit * (0.95 + 0.05 * full));
+            img.data[i * 4 + 2] = Math.round(SNOW.color[2] * lit);
+            img.data[i * 4 + 3] = Math.round(255 * 0.94 * full * lies.here[i]);
+        }
+    }
+
+    g.putImageData(img, 0, 0);
+    // (softened over one of the grid's places, so no step of it shows)
+    ctx.save();
+    ctx.imageSmoothingQuality = "high";
+    ctx.filter = "blur(" + (0.4 * wide / cols).toFixed(2) + "px)";
+    ctx.drawImage(c, x0, y0, wide, high);
+    ctx.restore();
 }
 
 function drawSnow(t, flash) {
@@ -5470,6 +5845,10 @@ function drawSnow(t, flash) {
 
     if (SNOW.on.includes("ground") || snowMask) {
         drawGround(t);
+    }
+
+    if (snowOnThings) {
+        drawThingSnow(t);
     }
 }
 
@@ -5502,6 +5881,13 @@ function filmedPlace(x, y) {
 function drawWeather(t) {
 
     weatherMoved = CAMERA && !cameraHeld ? cameraAt(t) : null;
+
+    if (WEATHER_THINGS.length && !weatherThings) {
+        weatherThings = weatherThingsFind();
+        snowThingsAt = -1;
+        snowGroundAt = -1;
+    }
+
     const flash = LIGHTNING ? drawLightning(t) : 0;
 
     if (RAIN) {
@@ -11098,6 +11484,10 @@ function moveCamera(sec) {
             filmed.push(snowGroundEl);
         }
 
+        if (snowOnThings) {
+            filmed.push(snowOnThings.background);
+        }
+
         if (boxed) {
             filmed.push(document.getElementById("lightsBox"));
         }
@@ -11453,6 +11843,10 @@ window.frame = async function (ms) {
             if (snowGroundEl) {
                 mainParts.push(snowGroundEl, snowLayEl);
             }
+
+            if (snowOnThings) {
+                mainParts.push(snowOnThings.background, snowOnThings.cover);
+            }
         }
 
         for (const el of mainParts) {
@@ -11756,12 +12150,12 @@ window.live = async function (sec) {
 // again
 window.paintMask = async function (dest, mask) {
 
-    // (the rain's things are looked for again in the next frame)
-    const thing = /^rain_object_(\d)_mask$/.exec(dest);
+    // (what stands in the weather is looked for again in the next frame)
+    const thing = /^(weather|snow)_object_(\d)_mask$/.exec(dest);
 
     if (thing) {
-        const own = ((RAIN && RAIN.things) || []).find(function (one) {
-            return one.n === Number(thing[1]);
+        const own = WEATHER_THINGS.find(function (one) {
+            return one.n === Number(thing[2]);
         });
 
         if (!own) {
@@ -11777,8 +12171,8 @@ window.paintMask = async function (dest, mask) {
         liveBusy = true;
 
         try {
-            own.mask = mask;
-            rainThings = null;
+            (thing[1] === "snow" ? own.snow : own).mask = mask;
+            weatherThings = null;
 
             if (liveAt >= 0) {
                 await frame(frameMs(liveAt));
