@@ -3676,7 +3676,8 @@ function drawSplashes(t, lift) {
         const x = one() * W;
         const far = Math.pow(one(), 0.75);
         const y = ground + (H - ground) * far;
-        splashAt(one, x, y, (0.35 + 0.95 * far) * s * RAIN.size, age, RAIN.opacity * lift * (0.5 + 0.5 * one()), 1);
+        const at = filmedPlace(x, y);
+        splashAt(one, at[0], at[1], (0.35 + 0.95 * far) * s * RAIN.size * at[2], age, RAIN.opacity * lift * (0.5 + 0.5 * one()), 1);
     }
 
     rainG.globalAlpha = 1;
@@ -4015,6 +4016,7 @@ function drawObjectSplashes(t, lift) {
         let x;
         let y;
         let show = 1;
+        let large = 1;
 
         if (j < onTops) {
 
@@ -4047,13 +4049,19 @@ function drawObjectSplashes(t, lift) {
             const cell = spots.cells[Math.floor(one() * spots.cells.length)];
             x = (cell % spots.mask.cols + one()) * W / spots.mask.cols;
             y = (Math.floor(cell / spots.mask.cols) + one()) * H / spots.mask.rows;
+
+            // (what is painted is in the background, unless it is on the
+            // cover)
+            if (FULL || x < coverX || x > coverX + coverW || y < coverY || y > coverY + coverH) {
+                [x, y, large] = filmedPlace(x, y);
+            }
         }
 
         if (show < 0.02) {
             continue;
         }
 
-        splashAt(one, x, y, (0.8 + 0.5 * one()) * s * RAIN.size, age,
+        splashAt(one, x, y, (0.8 + 0.5 * one()) * s * RAIN.size * large, age,
                  RAIN.opacity * lift * show * (0.6 + 0.4 * one()), j < onTops ? 0.2 : 0.6);
     }
 
@@ -4103,7 +4111,8 @@ function drawRain(t, flash) {
     const wide = W * cos + H * sin;
     const high = H * cos + W * sin;
     rainG.clearRect(0, 0, W, H);
-    rainG.setTransform(1, 0, 0, 1, W / 2, H / 2);
+    filmWeather(rainG, true);
+    rainG.translate(W / 2, H / 2);
     rainG.rotate(-angle);
 
     for (const d of drops) {
@@ -4362,6 +4371,7 @@ function drawLightning(t) {
 
         lit = Math.max(lit, Math.min(1, level));
         flashDrawn = true;
+        filmWeather(flashG, true);
 
         // The clouds lit from within around where it is, and the whole
         // sky a little
@@ -4385,6 +4395,8 @@ function drawLightning(t) {
             flashG.filter = "none";
             strokeLines(strike.bolt.lines, 1.3 * s, rgba([255, 255, 255], b));
         }
+
+        filmWeather(flashG, false);
     }
 
     return lit;
@@ -4591,7 +4603,14 @@ function drawFlakes(t, lift) {
         const narrow = 0.45 + 0.55 * Math.abs(Math.cos(f.tumble * t + f.phase));
         const cos = Math.cos(a);
         const sin = Math.sin(a);
-        snowG.setTransform(cos * narrow, sin * narrow, -sin, cos, x, y);
+
+        if (weatherMoved) {
+            filmWeather(snowG, true);
+            snowG.transform(cos * narrow, sin * narrow, -sin, cos, x, y);
+        } else {
+            snowG.setTransform(cos * narrow, sin * narrow, -sin, cos, x, y);
+        }
+
         snowG.drawImage(snowSprites[f.sprite][f.shape], -f.big, -f.big, f.big * 2, f.big * 2);
     }
 
@@ -5196,8 +5215,35 @@ function drawSnow(t, flash) {
     }
 }
 
+// What the camera does to the background in this frame, which the weather
+// goes with, as it is out there and not on the glass: [a, b, c, d, e, f] as
+// a canvas takes it, null while it stands still. Not so what lands on the
+// cover, the words and the wave: they do not move
+let weatherMoved = null;
+
+// All that is drawn on a canvas from here on as the camera has it, or as
+// it is in the frame
+function filmWeather(ctx, on) {
+
+    if (on && weatherMoved) {
+        ctx.setTransform(...weatherMoved);
+    } else {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+}
+
+// Where a place of the background is in the frame now: x, y, and how many
+// times larger things are there
+function filmedPlace(x, y) {
+
+    const m = weatherMoved;
+
+    return m ? [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5], Math.hypot(m[0], m[1])] : [x, y, 1];
+}
+
 function drawWeather(t) {
 
+    weatherMoved = CAMERA && !cameraHeld ? cameraAt(t) : null;
     const flash = LIGHTNING ? drawLightning(t) : 0;
 
     if (RAIN) {
@@ -10838,6 +10884,10 @@ window.holdCamera = function (on) {
 
     if (filmedBy) {
         moveCamera(filmedOf);
+
+        if (RAIN || LIGHTNING || SNOW) {
+            drawWeather(filmedOf);
+        }
     }
 };
 
@@ -10979,9 +11029,19 @@ window.frame = async function (ms) {
             fxPlaces.cover.g.clearRect(0, 0, coverW, coverH);
         }
 
-        // (several together: the fog lowest, the stars on top)
+        // (several together: the fog lowest, the stars on top. The fog and
+        // the spores go with the camera: with the ring on this canvas, which
+        // stays on the cover, they are drawn so, else all of it is moved)
+        const film = CAMERA && hasRing && !cameraHeld ? cameraAt(ms / 1000) : null;
+
         if (FOG) {
+
+            if (film) {
+                g.setTransform(...film);
+            }
+
             drawFog(ms / 1000);
+            g.setTransform(1, 0, 0, 1, 0, 0);
         }
 
         if (CFG.fx.includes("bokeh")) {
@@ -10989,7 +11049,13 @@ window.frame = async function (ms) {
         }
 
         if (SPORES) {
+
+            if (film) {
+                g.setTransform(...film);
+            }
+
             drawSpores(ms / 1000);
+            g.setTransform(1, 0, 0, 1, 0, 0);
         }
 
         if (CFG.fx.includes("stars")) {

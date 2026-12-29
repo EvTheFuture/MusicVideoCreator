@@ -2,6 +2,14 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.33 (2026-12-29)
+
+- The rain, the snow, the lightning and the fog go with the camera as the
+  background does, as it closes in, wanders, shakes and jumps on the
+  kicks: the drops and the flakes grow with the picture, and drops splash
+  on the same places of it. What splashes and settles on the cover, the
+  words and the wave stays on them.
+
 ## 1.0.32 (2026-12-29)
 
 - A video's effects can go by the song's stems in place of the whole song:

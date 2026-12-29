@@ -23,7 +23,7 @@ Scripts, Python stdlib only:
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.32, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.33, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -371,7 +371,7 @@ colours from the edge of the cover frame showing, so they follow the video.
 | `--full-picture` | the picture fills the frame, with no cover beside the rest: sharp and as bright as it is (`--background-blur` and `--background-darken` are 0 unless said), without the record (unless `--panel` says something), and the title goes with the title card. What is around the cover (the glow, the ring) is left out. Made for instrumentals; lyrics, where there are any, stay where they are |
 | `--title-stays` | with `--full-picture`: the title and the by-line stay the whole song, whatever `--title-for` is, down to the left above the wave; `--title-x`, `--title-y` and `--title-scale` move and size them |
 | `--title-for SECONDS` | how long the title and the by-line stay after the title card, before they fade away: 0 not at all, the card fades out where it is (default: the whole song; 0 with `--full-picture`, where a title that stays is low at the left) |
-| `--camera-drift`, `--camera-drift-speed` | the background is filmed by a camera that wanders slowly over it: how far, 0 (stands still, the default) - 3 times, and how fast (0.1 - 5 times, default 1). What lives in the picture moves with it; the cover, the title and what falls before it do not. With `--full-picture` the whole picture moves. The picture's edges never show: the camera is a little closer to have room |
+| `--camera-drift`, `--camera-drift-speed` | the background is filmed by a camera that wanders slowly over it: how far, 0 (stands still, the default) - 3 times, and how fast (0.1 - 5 times, default 1). What lives in the picture moves with it, and so do the rain, the snow, the lightning and the fog; the cover, the title and the wave do not, nor what splashes and settles on them. With `--full-picture` the whole picture moves. The picture's edges never show: the camera is a little closer to have room |
 | `--camera-zoom`, `--camera-zoom-to` | how close the camera is, 1 (all of the background, default) - 4 times, and where it has come to at the song's end, evenly from the first (default: it stays) |
 | `--camera-x`, `--camera-y` | what it closes in on, 0 - 1 across and down the frame (default 0.5 and 0.5, the middle) |
 | `--camera-push`, `--camera-push-at`, `--camera-push-length` | the camera closes in, faster and faster, towards a time where the song breaks loose and lets go there, on the kick close to it: how far, 0 (not, the default) - 3 times; where, one time or several like `36.4,1:24` (default: where `--wake` has all of the picture awake); and how long before it starts (0.5 - 120 s, default 8) |
