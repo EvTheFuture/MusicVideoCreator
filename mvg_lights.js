@@ -24,6 +24,202 @@
 // strong each beat is
 function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
+    const pairs = boxed && boxed.pairs ? boxed.pairs : [];
+    const hidden = pairs.filter(function (pair) {
+        return paintOf(pair.born);
+    });
+
+    if (!hidden.length) {
+        drawLightsOf(ctx, sec, w, h, tall, rhythmAt, null);
+
+        return;
+    }
+
+    // Those that start behind a painted shape, a pair at a time on a canvas
+    // of their own, from which what is behind the shape is taken away
+    drawLightsOf(ctx, sec, w, h, tall, rhythmAt, function (pair) {
+        return !hidden.includes(pair);
+    });
+    const at = ctx.getTransform();
+    const apart = lightsApart;
+
+    if (apart.width !== ctx.canvas.width || apart.height !== ctx.canvas.height) {
+        apart.width = ctx.canvas.width;
+        apart.height = ctx.canvas.height;
+    }
+
+    const own = apart.getContext("2d");
+
+    for (const pair of hidden) {
+        own.setTransform(1, 0, 0, 1, 0, 0);
+        own.globalCompositeOperation = "source-over";
+        own.clearRect(0, 0, apart.width, apart.height);
+        own.setTransform(at);
+        own.globalCompositeOperation = "lighter";
+        drawLightsOf(own, sec, w, h, tall, rhythmAt, function (one) {
+            return one === pair;
+        });
+        own.globalAlpha = 1;
+        own.globalCompositeOperation = "destination-out";
+        own.drawImage(shapeBefore(pair.born), 0, 0, W, H);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.drawImage(apart, 0, 0);
+        ctx.restore();
+    }
+}
+
+const lightsApart = document.createElement("canvas");
+
+// --beats-from-mask: a shape painted over the frame that a pair's lights
+// start behind. What is painted, read once: how many painted places each
+// column of its grid has down to each row, and the box round all of them
+// (parts of the frame); null with nothing painted
+const lightPaints = new Map();
+
+function paintOf(mask) {
+
+    if (!mask) {
+        return null;
+    }
+
+    if (lightPaints.has(mask.bits)) {
+        return lightPaints.get(mask.bits);
+    }
+
+    if (lightPaints.size > 24) {
+        lightPaints.clear();
+    }
+
+    const cols = mask.cols;
+    const rows = mask.rows;
+    const bits = atob(mask.bits);
+    const down = [];
+    const upTo = [0];
+    const box = [cols, rows, 0, 0];
+
+    for (let x = 0; x < cols; x++) {
+        const mine = [];
+
+        for (let y = 0; y < rows; y++) {
+            const i = y * cols + x;
+
+            if ((bits.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1) {
+                mine.push(y);
+                box[0] = Math.min(box[0], x);
+                box[1] = Math.min(box[1], y);
+                box[2] = Math.max(box[2], x + 1);
+                box[3] = Math.max(box[3], y + 1);
+            }
+        }
+
+        down.push(mine);
+        upTo.push(upTo[x] + mine.length);
+    }
+
+    const paint = upTo[cols] ? { cols: cols, rows: rows, down: down, upTo: upTo,
+                                 box: [box[0] / cols, box[1] / rows, (box[2] - box[0]) / cols, (box[3] - box[1]) / rows] }
+        : null;
+    lightPaints.set(mask.bits, paint);
+
+    return paint;
+}
+
+// A place in what is painted from two even random numbers, in parts of the
+// frame: as even over the paint, from its left to its right by the one and
+// from its top to its bottom there by the other
+function paintedPlace(paint, u, v) {
+
+    const total = paint.upTo[paint.cols];
+    const n = Math.max(0, Math.min(total - 1e-6, u * total));
+    let lo = 0;
+    let hi = paint.cols - 1;
+
+    while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+
+        if (paint.upTo[mid] <= n) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+
+    // (the last column begun by then can be an empty one)
+    while (!paint.down[lo].length) {
+        lo--;
+    }
+
+    const mine = paint.down[lo];
+    const m = Math.max(0, Math.min(mine.length - 1e-6, v * mine.length));
+
+    return [(lo + Math.min(1, (n - paint.upTo[lo]) / mine.length)) / paint.cols,
+            (mine[Math.floor(m)] + m % 1) / paint.rows];
+}
+
+// The shape lights start behind as it covers them: all of it, and out past
+// its edge less and less, so they come into sight softly
+// (--beats-from-mask-soft, px at 1080p). The shape itself is what is
+// painted; where there is a picture to go by its page finds it there
+// (lightShape)
+const shapesBefore = new Map();
+let lightShape = null;
+
+function shapeBefore(mask) {
+
+    const soft = (boxed.bornSoft === undefined ? 24 : boxed.bornSoft) * H / 1080;
+    const key = W + "x" + H + ":" + soft + ":" + mask.bits;
+
+    if (shapesBefore.has(key)) {
+        return shapesBefore.get(key);
+    }
+
+    if (shapesBefore.size > 7) {
+        shapesBefore.clear();
+    }
+
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d");
+    let shape = lightShape ? lightShape(mask) : null;
+
+    if (!shape) {
+        shape = document.createElement("canvas");
+        shape.width = mask.cols;
+        shape.height = mask.rows;
+        const sg = shape.getContext("2d");
+        const paint = paintOf(mask);
+        paint.down.forEach(function (mine, x) {
+
+            for (const y of mine) {
+                sg.fillRect(x, y, 1, 1);
+            }
+        });
+    }
+
+    // (blurred and added up twice, it is whole at the shape's own edge and
+    // gone as far outside of it as the blur reaches)
+    g.imageSmoothingQuality = "high";
+    g.globalCompositeOperation = "lighter";
+    g.drawImage(shape, 0, 0, W, H);
+
+    if (soft > 0.5) {
+        g.filter = "blur(" + (soft / 1.6).toFixed(2) + "px)";
+        g.drawImage(shape, 0, 0, W, H);
+        g.drawImage(shape, 0, 0, W, H);
+        g.filter = "none";
+    }
+
+    shapesBefore.set(key, c);
+
+    return c;
+}
+
+// The lights at a time, of those pairs of boxes that are wanted (null: all)
+function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
+
     const B = CFG.beats;
     const life = B.life;
     const unit = H / 1080;
@@ -126,6 +322,11 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
 
         if (boxed) {
             const kept = lightPair(beat);
+
+            if (wanted && !wanted(kept)) {
+                continue;
+            }
+
             then = Object.assign({}, kept, { from: keyedBox(kept.from, kept.fromKeys, beat.t, boxed.keysLoop, boxed.keysFrom, boxed.keysEase),
                                              to: keyedBox(kept.to, kept.toKeys, beat.t, boxed.keysLoop, boxed.keysFrom, boxed.keysEase) });
             pair = Object.assign({}, then, { to: keyedBox(kept.to, kept.toKeys, sec, boxed.keysLoop, boxed.keysFrom, boxed.keysEase) });
@@ -135,6 +336,15 @@ function drawLights(ctx, sec, w, h, tall, rhythmAt) {
             const ey = aroundPoint(followed(uy, rand(), boxed.follow), pair.toAt[1]);
             sx = (pair.from[0] + pair.from[2] * aroundPoint(ux, pair.fromAt[0])) * W;
             sy = (pair.from[1] + pair.from[3] * aroundPoint(uy, pair.fromAt[1])) * H;
+            const paint = paintOf(kept.born);
+
+            // (behind a painted shape: anywhere in that, not in the box)
+            if (paint) {
+                const place = paintedPlace(paint, ux, uy);
+                sx = place[0] * W;
+                sy = place[1] * H;
+            }
+
             tx = (pair.to[0] + pair.to[2] * ex) * W;
             ty = (pair.to[1] + pair.to[3] * ey) * H;
             endX = (then.to[0] + then.to[2] * ex) * W;

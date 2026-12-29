@@ -1289,7 +1289,8 @@ if (boxed) {
         // Ways bent through points (--beats-via) and boxes that move
         // (--beats-from-keys, --beats-to-keys) can go past the boxes and
         // their keys on curves of their own: the whole frame
-        if ((pair.via && pair.via.length) || (pair.fromKeys && pair.fromKeys.length)
+        // (and where they start behind paint, which can be painted anew)
+        if (pair.born || (pair.via && pair.via.length) || (pair.fromKeys && pair.fromKeys.length)
             || (pair.toKeys && pair.toKeys.length)) {
             every.push([0, 0, 1, 1]);
         }
@@ -3155,6 +3156,40 @@ function drawStaff(sec) {
 }
 
 /*LIGHTS_JS*/
+
+// What lights start behind (--beats-from-mask) as it is in the pictures
+// there: cut out of them, or pulled in to their edges, as the things that
+// stand in the weather are (thingShape)
+lightShape = function (mask) {
+
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    let any = false;
+
+    for (const where of FULL ? ["background"] : ["background", "cover"]) {
+        const look = artPicture(where, 1600);
+        const part = (where === "cover" ? !loop : !backLoop) ? thingShape(look, { mask: mask, shape: "auto" })
+            : artPaint(look, mask);
+
+        if (!part) {
+            continue;
+        }
+
+        any = true;
+        const picture = thingPicture(part, look.w, look.h);
+
+        if (where === "cover") {
+            ctx.drawImage(picture, coverX, coverY, coverW, coverH);
+        } else {
+            ctx.drawImage(picture, 0, 0, W, H);
+        }
+    }
+
+    return any ? c : null;
+};
 
 // The beat lights from box to box (--beats-boxes), on their own canvas
 // under the cover
@@ -12215,6 +12250,37 @@ window.live = async function (sec) {
 // Nothing where the page has not that effect. The frame last shown is drawn
 // again
 window.paintMask = async function (dest, mask) {
+
+    // (what a pair's beat lights start behind)
+    const born = /^beats_(?:(\d)_)?from_mask$/.exec(dest);
+
+    if (born) {
+        const pair = boxed && boxed.pairs ? boxed.pairs[Number(born[1] || 1) - 1] : null;
+
+        if (!pair) {
+            return;
+        }
+
+        while (liveBusy) {
+            await new Promise(function (ok) {
+                setTimeout(ok, 4);
+            });
+        }
+
+        liveBusy = true;
+
+        try {
+            pair.born = mask;
+
+            if (liveAt >= 0) {
+                await frame(frameMs(liveAt));
+            }
+        } finally {
+            liveBusy = false;
+        }
+
+        return;
+    }
 
     // (what stands in the weather is looked for again in the next frame)
     const thing = /^(weather|snow|rain)_object_(\d)(?:_splash)?_mask$/.exec(dest);

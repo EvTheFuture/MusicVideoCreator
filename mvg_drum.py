@@ -1800,7 +1800,7 @@ def beats_cfg(opts):
                       "viaRandom": max(0.0, min(1.0, opts.beats_via_random)), "pace": opts.beats_pace,
                       "keysLoop": keys_loop_seconds(opts), "keysFrom": max(0.0, opts.beats_keys_loop_from),
                       "keysEase": opts.beats_keys_ease,
-                      "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
+                      "bornSoft": max(0.0, min(100.0, opts.beats_from_mask_soft)), "pairs": box_pairs(opts)} if not opts.beats_no_boxes else None,
             "colours": light_colours(opts, ""),
             "kindColours": {kind: light_colours(opts, kind + "_") for kind in LIGHT_KINDS},
             "shape": opts.beats_shape, "sway": max(0.0, min(1.0, opts.beats_sway)),
@@ -1846,17 +1846,19 @@ def box_pairs(opts):
               "toAt": opts.beats_to_point, "kinds": opts.beats_box_kinds, "gravity": opts.beats_gravity,
               "ground": opts.beats_gravity_ground, "via": opts.beats_via, "fromKeys": opts.beats_from_keys,
               "toKeys": opts.beats_to_keys, "fall": opts.beats_gravity_after_via, "onBeat": opts.beats_on_beat,
-              "shape": opts.beats_shape, "tuneFrom": opts.beats_tune_from}]
+              "shape": opts.beats_shape, "tuneFrom": opts.beats_tune_from,
+              "born": painted_bits(opts.beats_from_mask, "--beats-from-mask", opts)}]
 
     for n in range(2, max(1, min(4, opts.beats_pairs)) + 1):
         mine = {what: getattr(opts, "beats_%d_%s" % (n, what))
                 for what in ("from_box", "from_point", "to_box", "to_point", "kinds", "gravity", "gravity_ground",
-                             "via", "from_keys", "to_keys", "gravity_after_via", "on_beat", "shape", "tune_from")}
+                             "via", "from_keys", "to_keys", "gravity_after_via", "on_beat", "shape", "tune_from", "from_mask")}
         pairs.append({"from": mine["from_box"], "fromAt": mine["from_point"], "to": mine["to_box"],
                       "toAt": mine["to_point"], "kinds": mine["kinds"], "gravity": mine["gravity"],
                       "ground": mine["gravity_ground"], "via": mine["via"], "fromKeys": mine["from_keys"],
                       "toKeys": mine["to_keys"], "fall": mine["gravity_after_via"], "onBeat": mine["on_beat"],
-                      "shape": mine["shape"], "tuneFrom": mine["tune_from"]})
+                      "shape": mine["shape"], "tuneFrom": mine["tune_from"],
+                      "born": painted_bits(mine["from_mask"], "--beats-%d-from-mask" % n, opts)})
 
     # A moving pull point's keyframes all of one length: where some say
     # the spread and some do not, those that do not have --beats-via-random,
@@ -5539,6 +5541,14 @@ def build_parser():
                         "parts of the frame (default %s). Any size and place: wide and flat, tall and "
                         "narrow, without width or height (a line, a point), past the frame's edges"
                         % ",".join("%g" % v for v in BEATS_FROM_BOX))
+    p.add_argument("--beats-from-mask", default="", metavar="PICTURE",
+                   help="a shape in the picture that the first pair's lights or notes start behind, in place of "
+                        "--beats-from-box: they are born all over it, out of sight, and come into sight as they "
+                        "leave it. A picture stretched over the frame, light where the shape is, or as the GUI "
+                        "paints it, COLSxROWS:BASE64; pulled in to the edges the background has there. Each other "
+                        "pair has its own (--beats-2-from-mask to -4-from-mask)")
+    p.add_argument("--beats-from-mask-soft", type=float, default=24.0, metavar="PX",
+                   help="how soft the edge is they come into sight at, px at 1080p, 0 (cut off) - 100 (default 24)")
     p.add_argument("--beats-from-point", type=box_point, default=[0.5, 0.5], metavar="X,Y",
                    help="where in --beats-from-box most lights flare up, in parts of the box (default "
                         "0.5,0.5: its middle, the lights spread evenly over the box). Half of them start "
@@ -5645,6 +5655,8 @@ def build_parser():
                        help="the kinds of beat whose lights go by pair %d (default: all three)" % n)
         p.add_argument("--beats-%d-shape" % n, choices=["lights", "notes"], default="lights",
                        help="what goes by pair %d, lights or music notes, as --beats-shape" % n)
+        p.add_argument("--beats-%d-from-mask" % n, default="", metavar="PICTURE",
+                       help="a shape pair %d's lights start behind, as --beats-from-mask" % n)
         p.add_argument("--beats-%d-tune-from" % n, choices=SOURCES, default="mix", metavar="SOURCE",
                        help="where the melody pair %d goes by is heard, as --beats-tune-from" % n)
         p.add_argument("--beats-%d-gravity" % n, action="store_true",

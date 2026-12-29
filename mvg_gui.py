@@ -164,6 +164,11 @@ PER_SONG |= {"wake", "wake_start"} | {"wake_%d_%s" % (_n, _what) for _n in mvg_d
 UNSEEN |= {"layer_%d_mask" % _n for _n in mvg_drum.LAYER_KINDS}
 PER_SONG |= {"layer_%d_mask" % _n for _n in mvg_drum.LAYER_KINDS}
 
+# What each pair of the beat lights' boxes starts behind, likewise
+BORN = {"beats_from_mask"} | {"beats_%d_from_mask" % _n for _n in (2, 3, 4)}
+UNSEEN |= BORN
+PER_SONG |= BORN
+
 # The things in the picture that stand in the rain and the snow, likewise
 WEATHER_THINGS = range(1, mvg_drum.WEATHER_THINGS + 1)
 UNSEEN |= {_of % _n for _n in WEATHER_THINGS for _of in ("weather_object_%d_mask", "snow_object_%d_mask",
@@ -550,10 +555,16 @@ SHOWN["beats_layer"] = [alt + [["beats_no_boxes", "off", None]] for alt in LIGHT
 
 # Where they start and go: by the two boxes drawn on the preview, or by the
 # places and distances of before
-for _dest in ("beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow", "beats_pairs",
+for _dest in ("beats_from_box", "beats_from_mask", "beats_from_point", "beats_to_box", "beats_to_point", "beats_follow", "beats_pairs",
               "beats_gravity", "beats_life_distance", "beats_pace", "beats_via", "beats_via_random",
               "beats_from_keys", "beats_to_keys", "beats_keys_loop", "beats_keys_loop_from", "beats_keys_ease"):
     SHOWN[_dest] = [alt + [["beats_no_boxes", "off", None]] for alt in LIGHTS]
+
+# How softly lights come out from behind what is painted: where a pair is
+SHOWN["beats_from_mask_soft"] = [
+    alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1],
+           ["beats_%sfrom_mask" % ("" if _n == 1 else "%d_" % _n), "on", None]]
+    for alt in LIGHTS for _n in (1, 2, 3, 4)]
 
 # The pairs of boxes after the first, each where there are that many, and
 # which beats the first is for where it is not the only one
@@ -561,7 +572,7 @@ SHOWN["beats_box_kinds"] = [alt + [["beats_no_boxes", "off", None], ["beats_pair
 
 for _n in (2, 3, 4):
 
-    for _what in ("kinds", "shape", "tune_from", "from_box", "from_point", "to_box", "to_point", "gravity", "via", "from_keys",
+    for _what in ("kinds", "shape", "tune_from", "from_mask", "from_box", "from_point", "to_box", "to_point", "gravity", "via", "from_keys",
                   "to_keys", "on_beat"):
         SHOWN["beats_%d_%s" % (_n, _what)] = [alt + [["beats_no_boxes", "off", None], ["beats_pairs", "gt", _n - 1]]
                                               for alt in LIGHTS]
@@ -788,10 +799,11 @@ GROUP_SETS = [
         + [_set for k in mvg_drum.LIGHT_KINDS for _set in (LIGHT_KIND[k][:-4], LIGHT_KIND[k][-4:])]
         + [["beats_color_1", "beats_chance_1", "beats_color_2", "beats_chance_2"],
            ["beats_no_boxes", "beats_pairs"],
-           ["beats_box_kinds", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
+           ["beats_from_mask_soft"],
+           ["beats_box_kinds", "beats_from_mask", "beats_from_box", "beats_from_point", "beats_to_box", "beats_to_point",
             "beats_gravity", "beats_gravity_ground", "beats_gravity_after_via", "beats_on_beat", "beats_via",
             "beats_from_keys", "beats_to_keys"]]
-        + [["beats_%d_%s" % (n, what) for what in ("kinds", "shape", "tune_from", "from_box", "from_point", "to_box", "to_point",
+        + [["beats_%d_%s" % (n, what) for what in ("kinds", "shape", "tune_from", "from_mask", "from_box", "from_point", "to_box", "to_point",
                                                    "gravity", "gravity_ground", "gravity_after_via", "on_beat",
                                                    "via", "from_keys", "to_keys")]
            for n in (2, 3, 4)]
@@ -1108,6 +1120,8 @@ RANGES["beats_life_distance"] = (0, 1, 0.05)
 # Notes in the place of lights, and the melody's
 LABELS["beats_shape"] = "Lights or notes"
 LABELS["beats_sway"] = "Notes sway"
+LABELS["beats_from_mask_soft"] = "Soft edge, started behind"
+RANGES["beats_from_mask_soft"] = (0, 100, 1)
 
 # What is heard in the whole song or in one of its stems
 LABELS.update({"drums_from": "Kick, snare and hi-hat from", "notes_from": "Notes on the staff from",

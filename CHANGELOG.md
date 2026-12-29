@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.44 (2026-12-29)
+
+- The beat lights and notes can start behind a painted shape in place of
+  their start box: they are born all over it, out of sight, and shoot out
+  from behind it, as notes from an instrument in the picture. Each pair of
+  boxes has its own (`--beats-from-mask`, `--beats-2-from-mask` and on; the
+  GUI: Paint the masks, "Lights and notes start behind this"). The shape is
+  pulled in to the edges in the picture, and `--beats-from-mask-soft` says
+  how softly they come into sight at it.
+
 ## 1.0.43 (2026-12-29)
 
 - The settings' group Stems says plainer what each one is: which sound the

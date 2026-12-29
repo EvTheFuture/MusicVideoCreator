@@ -3595,6 +3595,10 @@ dialog p {
                     <label title="What the brush paints. Keep lights out (red): a bright spot under the paint does not count as one of the picture's lights. Add light (green): there is light under the paint whatever the picture shows, for a part that is to glow, send out spores and show through the fog but is too dim or too even to count by itself. The two are kept apart, and added light counts also where the picture's own lights are kept out. Rain splashes here (blue): where drops splash, with Rain, Splashes on: painted places. Fog goes here (pale): where the fog is, its path saying only which way it flows. Snow settles here (ice green): where snow builds up, with Snow, Settles on: painted places. Keep snow off here (red): where no snow lies on the ground or the painted places, as on a person standing there. Carved lines glow here (orange): the thing whose lines glow (Living picture). A figure with ghosts (violet): the figure that throws ghosts of itself on the beats, all of it and a little around it, so it can be cut out. Sound waves move here (cyan): lines of light that move with the music, and the room they may move in. Layer 1's to layer 5's part: what shows each layer of the music. Wakes first to fourth (yellow to pink): the parts that come alight one by one as the picture wakes up. Roughly is enough for things in the picture: the paint is pulled in to their edges">Paints <select class="field" id="maskKind" aria-label="What the brush paints">
                         <option value="out" selected>Keep lights out</option>
                         <option value="add">Add light</option>
+                        <option value="born1">Lights and notes start behind this, pair 1</option>
+                        <option value="born2">Lights and notes start behind this, pair 2</option>
+                        <option value="born3">Lights and notes start behind this, pair 3</option>
+                        <option value="born4">Lights and notes start behind this, pair 4</option>
                         <option value="rain">Rain splashes here</option>
                         <option value="thing1">Object 1 in the weather</option>
                         <option value="wet1">Rain splashes here on object 1</option>
@@ -8205,17 +8209,105 @@ function pairDests(n) {
     return { from: lead + "from_box", fromAt: lead + "from_point", to: lead + "to_box", toAt: lead + "to_point",
              kinds: n === 1 ? "beats_box_kinds" : lead + "kinds", gravity: lead + "gravity",
              ground: lead + "gravity_ground", via: lead + "via", fromKeys: lead + "from_keys",
-             toKeys: lead + "to_keys", fall: lead + "gravity_after_via", onBeat: lead + "on_beat", shape: lead + "shape", tune: lead + "tune_from" };
+             toKeys: lead + "to_keys", fall: lead + "gravity_after_via", onBeat: lead + "on_beat", shape: lead + "shape", tune: lead + "tune_from",
+             born: lead + "from_mask" };
 }
 
 // A pair's settings that are kept as they are written when pairs move up
 // a number, not read as numbers of a box or a point
-const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys", "fall", "onBeat", "shape", "tune"];
+const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys", "fall", "onBeat", "shape", "tune", "born"];
 
 // A number as a setting has it: three decimals at most
 function short3(n) {
 
     return String(Number(Number(n).toFixed(3)));
+}
+
+// (as in mvg_lights.js, for the ways drawn over the preview)
+// --beats-from-mask: a shape painted over the frame that a pair's lights
+// start behind. What is painted, read once: how many painted places each
+// column of its grid has down to each row, and the box round all of them
+// (parts of the frame); null with nothing painted
+const lightPaints = new Map();
+
+function paintOf(mask) {
+
+    if (!mask) {
+        return null;
+    }
+
+    if (lightPaints.has(mask.bits)) {
+        return lightPaints.get(mask.bits);
+    }
+
+    if (lightPaints.size > 24) {
+        lightPaints.clear();
+    }
+
+    const cols = mask.cols;
+    const rows = mask.rows;
+    const bits = atob(mask.bits);
+    const down = [];
+    const upTo = [0];
+    const box = [cols, rows, 0, 0];
+
+    for (let x = 0; x < cols; x++) {
+        const mine = [];
+
+        for (let y = 0; y < rows; y++) {
+            const i = y * cols + x;
+
+            if ((bits.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1) {
+                mine.push(y);
+                box[0] = Math.min(box[0], x);
+                box[1] = Math.min(box[1], y);
+                box[2] = Math.max(box[2], x + 1);
+                box[3] = Math.max(box[3], y + 1);
+            }
+        }
+
+        down.push(mine);
+        upTo.push(upTo[x] + mine.length);
+    }
+
+    const paint = upTo[cols] ? { cols: cols, rows: rows, down: down, upTo: upTo,
+                                 box: [box[0] / cols, box[1] / rows, (box[2] - box[0]) / cols, (box[3] - box[1]) / rows] }
+        : null;
+    lightPaints.set(mask.bits, paint);
+
+    return paint;
+}
+
+// A place in what is painted from two even random numbers, in parts of the
+// frame: as even over the paint, from its left to its right by the one and
+// from its top to its bottom there by the other
+function paintedPlace(paint, u, v) {
+
+    const total = paint.upTo[paint.cols];
+    const n = Math.max(0, Math.min(total - 1e-6, u * total));
+    let lo = 0;
+    let hi = paint.cols - 1;
+
+    while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+
+        if (paint.upTo[mid] <= n) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+
+    // (the last column begun by then can be an empty one)
+    while (!paint.down[lo].length) {
+        lo--;
+    }
+
+    const mine = paint.down[lo];
+    const m = Math.max(0, Math.min(mine.length - 1e-6, v * mine.length));
+
+    return [(lo + Math.min(1, (n - paint.upTo[lo]) / mine.length)) / paint.cols,
+            (mine[Math.floor(m)] + m % 1) / paint.rows];
 }
 
 // A pair's pull points as their setting has them, as mvg_drum.py reads
@@ -8507,7 +8599,7 @@ function showBoxes() {
             const fromKeys = keysOf(d.fromKeys);
             const toKeys = keysOf(d.toKeys);
             const via = viaOf(d.via);
-            LB.edit.push({ from: keyedBox(numbersOf(d.from, 4), fromKeys, S.time, keysLoopNow(), keysFromNow(), valueOf("beats_keys_ease")),
+            LB.edit.push({ born: videoMask(valueOf(d.born)), from: keyedBox(numbersOf(d.from, 4), fromKeys, S.time, keysLoopNow(), keysFromNow(), valueOf("beats_keys_ease")),
                            fromAt: numbersOf(d.fromAt, 2),
                            to: keyedBox(numbersOf(d.to, 4), toKeys, S.time, keysLoopNow(), keysFromNow(), valueOf("beats_keys_ease")), toAt: numbersOf(d.toAt, 2),
                            via: via.map(function (p) {
@@ -8545,6 +8637,9 @@ function placeBoxes() {
     for (const el of document.querySelectorAll(".lightBox")) {
         const pair = Number(el.dataset.pair);
         const b = LB.edit[pair][el.dataset.box];
+
+        // (no start box where the lights start behind paint)
+        el.hidden = el.dataset.box === "from" && !!LB.edit[pair].born;
         const at = LB.edit[pair][el.dataset.box + "At"];
         const kinds = (valueOf(pairDests(pair + 1).kinds) || []).map(function (kind) {
             return kind === "tune" ? "melody" : kind;
@@ -8591,6 +8686,9 @@ function placeBoxes() {
         names.push({ where: where, wide: name.offsetWidth });
     }
 
+    // (nothing to swap where the lights start behind paint)
+    const born = LB.edit[Math.min(LB.at, LB.edit.length - 1)];
+    $("boxesSwap").disabled = !!(born && born.born);
     placePulls();
     drawFlow();
 }
@@ -9857,8 +9955,10 @@ function drawFlow() {
         const ground = !!valueOf(pairDests(Math.floor((n - 1) / each) + 1).ground);
         const ax = spreadNumber(n, 2);
         const ay = spreadNumber(n, 3);
-        const sx = (E.from[0] + E.from[2] * aroundPoint(ax, E.fromAt[0])) * wide;
-        const sy = (E.from[1] + E.from[3] * aroundPoint(ay, E.fromAt[1])) * high;
+        const paint = paintOf(E.born);
+        const place = paint ? paintedPlace(paint, ax, ay) : null;
+        const sx = (place ? place[0] : E.from[0] + E.from[2] * aroundPoint(ax, E.fromAt[0])) * wide;
+        const sy = (place ? place[1] : E.from[1] + E.from[3] * aroundPoint(ay, E.fromAt[1])) * high;
         const tx = (E.to[0] + E.to[2] * aroundPoint(followed(ax, spreadNumber(n, 5), follow), E.toAt[0])) * wide;
         const ty = (E.to[1] + E.to[3] * aroundPoint(followed(ay, spreadNumber(n, 7), follow), E.toAt[1])) * high;
         const far = Math.hypot(tx - sx, ty - sy);
@@ -10162,6 +10262,7 @@ $("boxesAdd").addEventListener("click", function () {
     values[d.fall] = null;
     values[d.shape] = null;
     values[d.tune] = null;
+    values[d.born] = null;
     LB.at = count;
     pickSet(values);
     showBoxes();
@@ -11244,6 +11345,8 @@ const MASK_DESTS = { out: "living_lights_mask", add: "living_lights_add", rain: 
                      thing5: "weather_object_5_mask", thing6: "weather_object_6_mask",
                      lies1: "snow_object_1_mask", lies2: "snow_object_2_mask", lies3: "snow_object_3_mask",
                      lies4: "snow_object_4_mask", lies5: "snow_object_5_mask", lies6: "snow_object_6_mask",
+                     born1: "beats_from_mask", born2: "beats_2_from_mask", born3: "beats_3_from_mask",
+                     born4: "beats_4_from_mask",
                      wet1: "rain_object_1_splash_mask", wet2: "rain_object_2_splash_mask",
                      wet3: "rain_object_3_splash_mask", wet4: "rain_object_4_splash_mask",
                      wet5: "rain_object_5_splash_mask", wet6: "rain_object_6_splash_mask" };
@@ -11259,6 +11362,7 @@ const MASK_ALONE = { rain: [80, 160, 255], fog: [225, 215, 255], snow: [150, 240
                      thing4: [90, 235, 190], thing5: [255, 200, 90], thing6: [255, 130, 170],
                      lies1: [230, 240, 255], lies2: [200, 255, 250], lies3: [225, 210, 255],
                      lies4: [215, 255, 215], lies5: [255, 240, 205], lies6: [255, 220, 235],
+                     born1: [134, 211, 166], born2: [170, 220, 120], born3: [110, 200, 220], born4: [220, 200, 110],
                      wet1: [60, 130, 255], wet2: [70, 190, 240], wet3: [120, 100, 240],
                      wet4: [60, 200, 160], wet5: [235, 170, 60], wet6: [235, 100, 150] };
 
@@ -11288,6 +11392,12 @@ for (const n of [1, 2, 3, 4, 5]) {
     MASK_SAYS["layer" + n] = { on: "Paint the parts of the layers", row: "Layers' parts",
                                clear: "Clear layer " + n + "'s part",
                                cleared: "the layer shows nowhere until it is painted" };
+}
+
+for (const n of [1, 2, 3, 4]) {
+    MASK_SAYS["born" + n] = { on: "Paint what the lights start behind", row: "Lights start behind",
+                              clear: "Clear what pair " + n + " starts behind",
+                              cleared: "its lights start in their box again" };
 }
 
 for (const n of [1, 2, 3, 4, 5, 6]) {
@@ -11412,6 +11522,10 @@ function wakeInEffect() {
 function maskCan() {
 
     const things = {};
+
+    for (const n of [1, 2, 3, 4]) {
+        things["born" + n] = boxesInEffect() && !checking() && pairsCount() >= n;
+    }
 
     for (const n of [1, 2, 3, 4, 5, 6]) {
         things["thing" + n] = thingInEffect(n);
@@ -13812,7 +13926,7 @@ const VIDEO_MASKS = ["strands_mask", "carvings_mask", "echoes_mask"].concat([1, 
     return "snow_object_" + n + "_mask";
 }), [1, 2, 3, 4, 5, 6].map(function (n) {
     return "rain_object_" + n + "_splash_mask";
-}));
+}), ["beats_from_mask", "beats_2_from_mask", "beats_3_from_mask", "beats_4_from_mask"]);
 
 // A mask's setting as the page has it, null for one it cannot take
 function videoMask(text) {
