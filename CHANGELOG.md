@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.50 (2026-12-29)
+
+- Which pull point the beat lights fall from is a choice: `--beats-fall-from`
+  (and one for each other pair), the last unless said; in the GUI in the
+  list beside "Fall from". They go through the points before it in order,
+  and pass those after it as they fall.
+
 ## 1.0.49 (2026-12-29)
 
 - Beat lights and notes that are born behind a painted shape stay small

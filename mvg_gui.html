@@ -8261,13 +8261,13 @@ function pairDests(n) {
              ground: lead + "gravity_ground", via: lead + "via", fromKeys: lead + "from_keys",
              toKeys: lead + "to_keys", fall: lead + "gravity_after_via", onBeat: lead + "on_beat", shape: lead + "shape", tune: lead + "tune_from",
              born: lead + "from_mask", gone: lead + "to_mask",
-             allOver: lead + "mask_all_over" };
+             allOver: lead + "mask_all_over", fallFrom: lead + "fall_from" };
 }
 
 // A pair's settings that are kept as they are written when pairs move up
 // a number, not read as numbers of a box or a point
 const PAIR_AS_IS = ["kinds", "gravity", "ground", "via", "fromKeys", "toKeys", "fall", "onBeat", "shape", "tune", "born",
-                    "gone", "allOver"];
+                    "gone", "allOver", "fallFrom"];
 
 // A number as a setting has it: three decimals at most
 function short3(n) {
@@ -9538,6 +9538,20 @@ function onBeatPullGone(pair, n) {
     } else if (typeof now === "number" && now > n + 1) {
         S.settings[pairDests(pair + 1).onBeat] = String(now - 1);
     }
+
+    // The point they fall from stays the same one; where that is the one
+    // gone, the one before it
+    const dest = pairDests(pair + 1).fallFrom;
+    const from = Number(valueOf(dest)) || 0;
+
+    if (from >= n + 1) {
+
+        if (from > 1) {
+            S.settings[dest] = from - 1;
+        } else {
+            delete S.settings[dest];
+        }
+    }
 }
 
 // The menu of a pull point: its keyframes, as a box's, and taking it away
@@ -10061,10 +10075,13 @@ function drawFlow() {
         const falls = thrown && bend && !!valueOf(pairDests(Math.floor((n - 1) / each) + 1).fall);
 
         if (falls) {
-            // Through the pull points, then thrown from the last one, as
-            // mvg_lights.js has it: the points' way for its share of the
+            // Through the pull points, then thrown from the last one or the
+            // one said, as mvg_lights.js has it: the points' way for its share of the
             // light's life, then on from the last as fast as it came
-            const way = [[sx, sy]].concat(bend.map(function (p) {
+            const own = Number(valueOf(pairDests(Math.floor((n - 1) / each) + 1).fallFrom)) || 0;
+            const climb = bend.slice(0, own >= 1 && own < bend.length ? own : bend.length);
+            const rest = bend.slice(climb.length);
+            const way = [[sx, sy]].concat(climb.map(function (p) {
                 return [p[0], p[1]];
             }));
             const last = way[way.length - 1];
@@ -10072,12 +10089,13 @@ function drawFlow() {
             const share = Math.max(0.2, Math.min(0.8, even.length / (even.length
                                                                    + Math.hypot(tx - last[0], ty - last[1]) + 1e-6)));
             const out = evenAt(even, 1);
-            const centres = bend.map(function (p, k) {
+            const centres = climb.map(function (p, k) {
                 return even.run[24 * (k + 1)] / Math.max(1e-9, even.length);
             });
-            const boosts = bend.map(function (p) {
+            const speedOf = function (p) {
                 return p[3];
-            });
+            };
+            const boosts = climb.map(speedOf);
             const keep = even.length * (1 - share) / share * hard / high / 1.5 * (0.55 + 0.45 * spreadNumber(n, 13))
                 * speedWarp(1, centres, boosts)[1];
             const fx = out[2] * keep;
@@ -10095,10 +10113,25 @@ function drawFlow() {
                 if (u <= share) {
                     [qx, qy] = evenAt(even, speedWarp(u / share, centres, boosts)[0]);
                 } else {
-                    const g = (u - share) / (1 - share);
+                    const g0 = (u - share) / (1 - share);
+                    const g = rest.length ? speedWarp(g0, viaCentresGui(rest), rest.map(speedOf))[0] : g0;
                     const dx = tx - last[0] - fx;
-                    qx = last[0] + fx * g + 2 * dx * g * g - dx * g * g * g;
-                    qy = last[1] + fy * g + (ty - last[1] - fy) * g * g;
+                    const falling = function (g) {
+                        return [last[0] + fx * g + 2 * dx * g * g - dx * g * g * g,
+                                last[1] + fy * g + (ty - last[1] - fy) * g * g];
+                    };
+                    [qx, qy] = falling(g);
+
+                    if (rest.length) {
+                        const off = bendOffset(rest.map(function (p, j) {
+                            const at = falling((j + 1) / (rest.length + 1));
+
+                            return [p[0] - at[0], p[1] - at[1], p[2]];
+                        }), g, 0, 0, 0, 0);
+                        const near = Math.min(1, g * (rest.length + 1));
+                        qx += off[0] * near * near * (3 - 2 * near);
+                        qy += off[1] * near * near * (3 - 2 * near);
+                    }
                 }
 
                 ctx.lineTo(qx, qy);
@@ -10292,7 +10325,12 @@ $("boxesSwap").addEventListener("click", function () {
     values[d.fromAt] = numbersOf(d.toAt, 2).join(",");
     values[d.to] = numbersOf(d.from, 4).join(",");
     values[d.toAt] = numbersOf(d.fromAt, 2).join(",");
-    values[d.via] = viaText(viaOf(d.via).reverse());
+    const points = viaOf(d.via).reverse();
+    const fallFrom = Number(valueOf(d.fallFrom)) || 0;
+    values[d.via] = viaText(points);
+
+    // (the same point, counted from the other end)
+    values[d.fallFrom] = fallFrom >= 1 && fallFrom < points.length ? points.length + 1 - fallFrom : null;
     values[d.fromKeys] = valueOf(d.toKeys) || null;
     values[d.toKeys] = valueOf(d.fromKeys) || null;
     values[d.born] = valueOf(d.gone) || null;
@@ -10332,6 +10370,7 @@ $("boxesAdd").addEventListener("click", function () {
     values[d.born] = null;
     values[d.gone] = null;
     values[d.allOver] = null;
+    values[d.fallFrom] = null;
     LB.at = count;
     pickSet(values);
     showBoxes();
@@ -10818,9 +10857,33 @@ function renderBoxLines() {
         }
 
         if (gravity && E.via.length) {
-            line.append(check("Fall from the last pull point", !!valueOf(d.fall), $("boxesFallLabel").title, function (on) {
-                forward(i, "boxesFall", on);
-            }));
+            const all = E.via.length;
+            const falls = !!valueOf(d.fall);
+            line.append(check("Fall from" + (all > 1 && falls ? "" : " the last pull point"), falls,
+                              $("boxesFallLabel").title, function (on) {
+                                  forward(i, "boxesFall", on);
+                              }));
+
+            // From which of them: those after it pull on the fall
+            if (all > 1 && falls) {
+                const own = Number(valueOf(d.fallFrom)) || 0;
+                const point = h("select", { class: "field", "aria-label": "The pull point pair " + (i + 1) + " falls from",
+                                            title: "The pull point they are thrown from. They go through those before it "
+                                                   + "in order; those after it pull on them as they fall" });
+
+                for (let n = 1; n < all; n++) {
+                    point.append(h("option", { value: String(n), text: "point " + n }));
+                }
+
+                point.append(h("option", { value: "0", text: "the last point" }));
+                point.value = own >= 1 && own < all ? String(own) : "0";
+                point.addEventListener("change", function () {
+                    LB.at = i;
+                    setValue(d.fallFrom, Number(this.value) || null);
+                    showBoxes();
+                });
+                line.append(point);
+            }
         }
 
         if (E.born || E.gone) {

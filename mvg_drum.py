@@ -1850,7 +1850,8 @@ def box_pairs(opts):
     pairs = [{"from": opts.beats_from_box, "fromAt": opts.beats_from_point, "to": opts.beats_to_box,
               "toAt": opts.beats_to_point, "kinds": opts.beats_box_kinds, "gravity": opts.beats_gravity,
               "ground": opts.beats_gravity_ground, "via": opts.beats_via, "fromKeys": opts.beats_from_keys,
-              "toKeys": opts.beats_to_keys, "fall": opts.beats_gravity_after_via, "onBeat": opts.beats_on_beat,
+              "toKeys": opts.beats_to_keys, "fall": opts.beats_gravity_after_via,
+              "fallFrom": opts.beats_fall_from, "onBeat": opts.beats_on_beat,
               "shape": opts.beats_shape, "tuneFrom": opts.beats_tune_from,
               "born": painted_bits(opts.beats_from_mask, "--beats-from-mask", opts),
               "gone": painted_bits(opts.beats_to_mask, "--beats-to-mask", opts),
@@ -1860,11 +1861,12 @@ def box_pairs(opts):
         mine = {what: getattr(opts, "beats_%d_%s" % (n, what))
                 for what in ("from_box", "from_point", "to_box", "to_point", "kinds", "gravity", "gravity_ground",
                              "via", "from_keys", "to_keys", "gravity_after_via", "on_beat", "shape", "tune_from", "from_mask",
-                             "to_mask", "mask_all_over")}
+                             "to_mask", "mask_all_over", "fall_from")}
         pairs.append({"from": mine["from_box"], "fromAt": mine["from_point"], "to": mine["to_box"],
                       "toAt": mine["to_point"], "kinds": mine["kinds"], "gravity": mine["gravity"],
                       "ground": mine["gravity_ground"], "via": mine["via"], "fromKeys": mine["from_keys"],
-                      "toKeys": mine["to_keys"], "fall": mine["gravity_after_via"], "onBeat": mine["on_beat"],
+                      "toKeys": mine["to_keys"], "fall": mine["gravity_after_via"],
+                      "fallFrom": mine["fall_from"], "onBeat": mine["on_beat"],
                       "shape": mine["shape"], "tuneFrom": mine["tune_from"],
                       "born": painted_bits(mine["from_mask"], "--beats-%d-from-mask" % n, opts),
                       "gone": painted_bits(mine["to_mask"], "--beats-%d-to-mask" % n, opts),
@@ -5606,6 +5608,10 @@ def build_parser():
                         "leaving it the way and as fast as they came (times --beats-gravity-throw over 1.5, "
                         "each somewhat less at random), slowed, turned and pulled to their place in the end "
                         "box. Without it the pull points only bend the thrown way")
+    p.add_argument("--beats-fall-from", type=int, default=0, metavar="N",
+                   help="with --beats-gravity-after-via: the pull point the first pair's lights are thrown from, 1 "
+                        "the first; those after it pull on them as they fall. 0 (default): the last. Each other "
+                        "pair has its own (--beats-2-fall-from to -4-fall-from)")
     p.add_argument("--beats-on-beat", type=on_beat, default="start", metavar="start|end|N",
                    help="where the first pair's lights are when their beats are heard: start (default), born "
                         "then; end, at their place in the end box, so they arrive on the beat; or N, passing "
@@ -5705,6 +5711,8 @@ def build_parser():
         p.add_argument("--beats-%d-gravity-after-via" % n, action="store_true",
                        help="pair %d's lights through its pull points first and thrown from the last, as "
                             "--beats-gravity-after-via" % n)
+        p.add_argument("--beats-%d-fall-from" % n, type=int, default=0, metavar="N",
+                       help="the pull point pair %d's lights are thrown from, as --beats-fall-from" % n)
         p.add_argument("--beats-%d-on-beat" % n, type=on_beat, default="start", metavar="start|end|N",
                        help="where pair %d's lights are on their beats, as --beats-on-beat" % n)
         p.add_argument("--beats-%d-via" % n, type=via_points, default=[], metavar="POINTS",

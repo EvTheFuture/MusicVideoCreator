@@ -533,8 +533,9 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
 
             if (pair.gravity && pair.fall && bend) {
 
-                // Through the pull points, then thrown from the last one
-                // (--beats-gravity-after-via): along a smooth way from
+                // Through the pull points, then thrown from the last one, or
+                // from the one said (--beats-fall-from), with those after
+                // it pulling on the fall (--beats-gravity-after-via): along a smooth way from
                 // its start through each point for as much of its life as
                 // that way is of the whole (a fifth to four fifths of it),
                 // at one speed all along it (but by points that speed
@@ -544,7 +545,9 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
                 // ever faster, to its place in the end box
                 const shot = rng(Math.round(beat.t * 1000) * 5 + 17 + lightNumber(beat));
                 const u = since / mine;
-                const way = [[sx, sy]].concat(bend.map(function (p) {
+                const climb = bend.slice(0, fallPoint(pair, bend));
+                const rest = bend.slice(climb.length);
+                const way = [[sx, sy]].concat(climb.map(function (p) {
                     return [p[0], p[1]];
                 }));
                 const last = way[way.length - 1];
@@ -554,10 +557,10 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
 
                 // (faster by the points that speed lights up, as the way
                 // is long, and leaving the last as fast as it is there)
-                const centres = bend.map(function (p, k) {
+                const centres = climb.map(function (p, k) {
                     return even.run[24 * (k + 1)] / Math.max(1e-9, even.length);
                 });
-                const boosts = viaBoosts(bend);
+                const boosts = viaBoosts(climb);
 
                 if (u <= share) {
                     const at = evenAt(even, speedWarp(u / share, centres, boosts)[0]);
@@ -572,7 +575,8 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
                         * speedWarp(1, centres, boosts)[1];
                     const vx = out[2] * keep;
                     const vy = out[3] * keep;
-                    const g = (u - share) / (1 - share);
+                    const g0 = (u - share) / (1 - share);
+                    const g = rest.length ? speedWarp(g0, viaCentres(rest), viaBoosts(rest))[0] : g0;
 
                     // As a thing thrown falls: pulled down only, ever
                     // faster, by as much as lands it at its place; across
@@ -580,8 +584,17 @@ function drawLightsOf(ctx, sec, w, h, tall, rhythmAt, wanted) {
                     // on and then at one pace there, so it drops rather
                     // than being drawn sideways
                     const dx = tx - last[0] - vx;
-                    x = last[0] + vx * g + 2 * dx * g * g - dx * g * g * g;
-                    y = last[1] + vy * g + (ty - last[1] - vy) * g * g;
+                    const falling = function (g) {
+                        return [last[0] + vx * g + 2 * dx * g * g - dx * g * g * g,
+                                last[1] + vy * g + (ty - last[1] - vy) * g * g];
+                    };
+                    [x, y] = falling(g);
+
+                    if (rest.length) {
+                        const off = fallBend(rest, g, falling);
+                        x += off[0];
+                        y += off[1];
+                    }
                 }
             } else if (pair.gravity) {
 
@@ -1024,18 +1037,22 @@ function beatShare(pair, bend, mine, sx, sy, tx, ty, thrown) {
     }
 
     const B = CFG.beats;
-    const boosts = viaBoosts(bend);
+    let boosts = viaBoosts(bend);
     let come;
     let want;
     let scale = 1;
+    let from = 0;
 
     if (pair.gravity && pair.fall) {
-        const way = [[sx, sy]].concat(bend.map(function (p) {
+        const climb = bend.slice(0, fallPoint(pair, bend));
+        const rest = bend.slice(climb.length);
+        boosts = viaBoosts(climb);
+        const way = [[sx, sy]].concat(climb.map(function (p) {
             return [p[0], p[1]];
         }));
         const last = way[way.length - 1];
         const even = evenWay(way);
-        const centres = bend.map(function (p, k) {
+        const centres = climb.map(function (p, k) {
             return even.run[24 * (k + 1)] / Math.max(1e-9, even.length);
         });
         scale = Math.max(0.2, Math.min(0.8, even.length / (even.length + Math.hypot(tx - last[0], ty - last[1]) + 1e-6)));
@@ -1043,6 +1060,16 @@ function beatShare(pair, bend, mine, sx, sy, tx, ty, thrown) {
         come = function (g) {
             return speedWarp(g, centres, boosts)[0];
         };
+
+        // (one that is passed on the way down)
+        if (n > climb.length) {
+            from = scale;
+            scale = 1 - scale;
+            want = viaCentres(rest)[n - climb.length - 1];
+            come = function (g) {
+                return speedWarp(g, viaCentres(rest), viaBoosts(rest))[0];
+            };
+        }
     } else {
         const centres = viaCentres(bend);
         const depth = B.depth * 25 / 6;
@@ -1075,7 +1102,30 @@ function beatShare(pair, bend, mine, sx, sy, tx, ty, thrown) {
         }
     }
 
-    return scale * (lo + hi) / 2;
+    return from + scale * (lo + hi) / 2;
+}
+
+// How many of a pair's pull points its lights go through before they are
+// thrown (--beats-fall-from): all, or as many as said
+function fallPoint(pair, bend) {
+
+    return pair.fallFrom >= 1 && pair.fallFrom < bend.length ? pair.fallFrom : bend.length;
+}
+
+// How far the points after that pull a light off its fall (falling: where
+// that is by itself at each part of it), at part g of it: to pass each in
+// turn, by as much as its pull. Not at first, so it leaves the way it came
+function fallBend(rest, g, falling) {
+
+    const off = bendAt(rest.map(function (p, k) {
+        const at = falling((k + 1) / (rest.length + 1));
+
+        return [p[0] - at[0], p[1] - at[1], p[2]];
+    }), g, 0, 0, 0, 0);
+    const u = Math.min(1, g * (rest.length + 1));
+    const much = u * u * (3 - 2 * u);
+
+    return [off[0] * much, off[1] * much];
 }
 
 // A box where it is at a moment (t, s) by its keys (--beats-from-keys and
