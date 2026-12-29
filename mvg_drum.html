@@ -4713,6 +4713,15 @@ function drawLightning(t) {
         filmWeather(flashG, false);
     }
 
+    // (behind the things that stand in the weather, as far as they are
+    // solid)
+    if (flashDrawn && LIGHTNING.behind && weatherThings) {
+
+        for (const thing of weatherThings.rain) {
+            thingCuts(flashG, thing);
+        }
+    }
+
     return lit;
 }
 

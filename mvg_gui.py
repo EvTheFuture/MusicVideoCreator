@@ -346,17 +346,18 @@ SHOWN["rain_splash_on"] = when([("rain", "gt", 0)])
 
 # The things in the rain and the snow: as many as there are said to be, each
 # with what is of the weather there is
-WEATHER_OBJECTS = [["weather_objects"]] + [
+WEATHER_OBJECTS = [["weather_objects", "lightning_behind_objects"]] + [
     ["weather_object_%d_%s" % (_n, _what) for _what in ("shape", "through", "mask")]
     + ["rain_object_%d_%s" % (_n, _what) for _what in ("front", "splashes", "where", "splash_mask")]
     + ["snow_object_%d_%s" % (_n, _what) for _what in ("front", "stays", "amount", "mask")] for _n in WEATHER_THINGS]
-SHOWN["weather_objects"] = when([("rain", "gt", 0)], [("snow", "gt", 0)])
+SHOWN["weather_objects"] = when([("rain", "gt", 0)], [("snow", "gt", 0)], [("lightning", "gt", 0)])
+SHOWN["lightning_behind_objects"] = when([("lightning", "gt", 0), ("weather_objects", "gt", 0)])
 
 for _n in WEATHER_THINGS:
     _there = ("weather_objects", "gt", _n - 1)
 
     for _dest in WEATHER_OBJECTS[_n]:
-        SHOWN[_dest] = when([("rain", "gt", 0), _there], [("snow", "gt", 0), _there]) \
+        SHOWN[_dest] = when([("rain", "gt", 0), _there], [("snow", "gt", 0), _there], [("lightning", "gt", 0), _there]) \
             if _dest.startswith("weather") else when([(_dest[:4], "gt", 0), _there])
 
     SHOWN["rain_object_%d_where" % _n] = when([("rain", "gt", 0), _there, ("rain_object_%d_splashes" % _n, "gt", 0)])
@@ -1434,6 +1435,7 @@ for _n, (_follow, _does) in mvg_drum.LAYER_KINDS.items():
 
 # The things in the weather, alike for each; their parts of it in percent
 LABELS["weather_objects"] = "How many objects"
+LABELS["lightning_behind_objects"] = "Lightning behind them"
 RANGES["weather_objects"] = (0, mvg_drum.WEATHER_THINGS, 1)
 
 for _n in WEATHER_THINGS:

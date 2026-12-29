@@ -2763,7 +2763,8 @@ def weather_cfg(opts):
                      "bolts": max(0.0, min(1.0, opts.lightning_bolts)), "x": max(0.0, min(1.0, opts.lightning_x)),
                      "spread": max(0.0, min(1.0, opts.lightning_spread)),
                      "reach": max(0.1, min(1.0, opts.lightning_reach)),
-                     "color": list(opts.lightning_color or (220, 228, 255)), "layer": opts.lightning_layer}
+                     "color": list(opts.lightning_color or (220, 228, 255)), "layer": opts.lightning_layer,
+                     "behind": opts.lightning_behind_objects}
 
     snow = None
 
@@ -2790,7 +2791,7 @@ def weather_cfg(opts):
                 "keepOff": painted_bits(opts.snow_keep_off, "--snow-keep-off", opts)}
 
     return {"rain": rain, "lightning": lightning, "snow": snow,
-            "things": weather_things(opts) if rain or snow else []} if rain or lightning or snow else None
+            "things": weather_things(opts) if rain or snow or opts.lightning_behind_objects else []} if rain or lightning or snow else None
 
 
 def struck_on_beats(opts):
@@ -4422,6 +4423,9 @@ def build_parser():
                    help="how far down the bolts reach, 0.1 - 1 of the frame's height (default 0.6)")
     p.add_argument("--lightning-color", type=colour, default="#dce4ff", metavar="COLOUR",
                    help="the light's colour, #rrggbb or #rgb (default #dce4ff, a cold white)")
+    p.add_argument("--lightning-behind-objects", action="store_true",
+                   help="the lightning strikes behind the things that stand in the weather (--weather-objects): "
+                        "neither its bolts nor its light is over them, they stand dark before it")
     p.add_argument("--lightning-layer", choices=["behind", "front", "top"], default="behind",
                    help="what the bolt and its flash lie over: the background, behind the spectrum and the "
                         "cover (default); the cover too, under the title and the lyrics; or everything")

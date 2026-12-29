@@ -11378,7 +11378,9 @@ function layerInEffect(n) {
 function thingInEffect(n) {
 
     return !!S.song && !checking() && !!S.byDest["weather_object_" + n + "_mask"]
-        && (Number(valueOf("rain")) > 0 || Number(valueOf("snow")) > 0) && Number(valueOf("weather_objects")) >= n;
+        && ["rain", "snow", "lightning"].some(function (dest) {
+            return Number(valueOf(dest)) > 0;
+        }) && Number(valueOf("weather_objects")) >= n;
 }
 
 // Whether the rain splashes on it where that is painted

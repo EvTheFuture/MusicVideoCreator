@@ -2,6 +2,13 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.40 (2026-12-29)
+
+- The lightning can strike behind the things that stand in the weather
+  (`--lightning-behind-objects`, in the GUI "Lightning behind them"): they
+  stand dark before its bolts and its light. The things can be painted for
+  it without rain or snow.
+
 ## 1.0.39 (2026-12-29)
 
 - Where a scene fades in the camera goes over from the view it had to the
