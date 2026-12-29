@@ -18,10 +18,12 @@ Scripts, Python stdlib only:
 - `mvg_cost.py`  what each effect of a render costs on this machine: a stretch rendered as it is and
   with one thing left out at a time
 - `mvg_song.py`  fetch a song from its Mureka link: song.json, lyrics.lrc, cover, audio
+- `mvg_stems.py`  split a song into its stems (drums, bass, vocals, guitar, piano, the rest) with a stem
+  separator installed on this computer
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.30, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.31, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -596,6 +598,35 @@ GPU's HEVC parts decoded as garbage after each join ("CABAC_MAX_BIN" errors abou
 3:44 song with 8 workers). Check a file with `ffmpeg -v error -i video.mp4 -f null -`: no output, no
 errors.
 A codec the GPU and the ffmpeg build cannot encode falls back to h264.
+
+## Stems
+
+A song can be split into its stems, the drums, the bass, the vocals, the guitar, the piano and all the rest,
+by a stem separator installed on this computer. They are kept in `stems/` in the song's folder.
+
+- **In the GUI**: Video tab, The music, Stems. Choose the program and its model, press Split into stems. The
+  bar tells how far it is and about how long is left; the page can be closed meanwhile. Each stem has a
+  button to listen to it, and one with next to nothing in it says so.
+- **On the command line**: `python3 mvg_stems.py songs/12345-my-song`, with `--with PROGRAM` and `--model
+  MODEL` for this once. `mvg_stems.py --programs` lists what there is here, `mvg_stems.py --use PROGRAM
+  --model MODEL` chooses for all songs from now on.
+
+| Program | What it is |
+|---|---|
+| `demucs-rs-cpu` | [demucs-rs](https://github.com/nikhilunni/demucs-rs) built with `--features cpu`, as the command `demucs-cpu` |
+| `demucs` | [Demucs](https://pypi.org/project/demucs/), the Python one |
+| `audio-separator` | [audio-separator](https://pypi.org/project/audio-separator/) |
+| `demucs-rs` | demucs-rs as it is, on the graphics card (Vulkan) |
+| `own` | any other: `mvg_stems.py --own "my-separator {in} {out} {model}"` |
+
+`auto`, the default, takes the first of them there is. The models are `htdemucs_6s` (all six stems, the
+default), `htdemucs` (without guitar and piano) and `htdemucs_ft` (the same, better and slower). The choice is
+kept in `~/.config/mvg/stems.json`, where `commands` can say where a program is, for one that is not on the
+PATH or has another name: `{"commands": {"demucs-rs": "/opt/demucs/bin/demucs"}}`.
+
+What a program makes is checked before it is kept: some graphics cards and drivers count wrong and give loud
+noise in place of stems, without an error. The song's old stems stay then. Stems made elsewhere can be put in
+`stems/` by hand, as files with `drums`, `bass`, `vocals`, `guitar`, `piano` or `other` in their names.
 
 ## Effects (all optional, off by default)
 

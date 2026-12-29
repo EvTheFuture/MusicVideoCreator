@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.31 (2026-12-29)
+
+- A song can be split into its stems (drums, bass, vocals, guitar, piano
+  and the rest) with a stem separator installed on this computer:
+  demucs-rs, Demucs, audio-separator or a command of one's own. In the GUI
+  under The music, with the program and the model to choose, how far it is
+  and how long is left, and each stem to listen to; `mvg_stems.py` on the
+  command line. Noise in place of stems, which some graphics cards give,
+  is noticed and not kept.
+
 ## 1.0.30 (2026-12-29)
 
 - Dragging a scene's edge on the timeline holds on to the kicks near it

@@ -175,6 +175,35 @@ h1, h2, h3 {
     transition: width 0.3s;
 }
 
+#musicBox h4 {
+    margin: 16px 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#musicBox .tools label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--dim);
+}
+
+#musicBox .tools select {
+    width: auto;
+}
+
+#stemsJob {
+    margin-bottom: 10px;
+}
+
+#stemsNow {
+    margin-top: 6px;
+}
+
+#stemsHave .faint {
+    opacity: 0.6;
+}
+
 .log {
     margin: 8px 0 0;
     padding: 8px 10px;
@@ -3696,6 +3725,21 @@ dialog p {
                         <button class="btn" id="analyse">Analyse it again</button>
                         <span class="dim" id="analysisState"></span>
                     </div>
+                    <h4>Stems</h4>
+                    <p>The song taken apart into its drums, bass, vocals, guitar, piano and all the rest, by a stem
+                    separator installed on this computer. They are kept in the song's folder.</p>
+                    <div class="tools">
+                        <label>With <select class="field" id="stemsProgram" title="The program that splits a song. Automatic takes the first one there is on this computer, those that count on the processor first"></select></label>
+                        <label id="stemsModelLabel">Model <select class="field" id="stemsModel" title="What the program splits a song by: into six stems, or into four"></select></label>
+                        <button class="btn" id="stemsGo">Split into stems</button>
+                        <button class="btn" id="stemsStop" hidden>Stop</button>
+                    </div>
+                    <div id="stemsJob" hidden>
+                        <div class="bar"><i id="stemsBar"></i></div>
+                        <div class="dim num" id="stemsNow" role="status"></div>
+                    </div>
+                    <p class="dim" id="stemsNote" hidden></p>
+                    <div class="tools" id="stemsHave"></div>
                 </div>
 
                 <div id="backdrop">
@@ -6632,6 +6676,256 @@ function analyse() {
 
 $("analyse").addEventListener("click", analyse);
 
+// ---------------------------------------------------------------- the song's stems
+
+// all: the programs that split a song, and which of them is used; job: the
+// split followed now; sound: the stem listened to
+const STEM = { all: null, job: "", sound: null, name: "" };
+const STEM_NAMES = { drums: "Drums", bass: "Bass", vocals: "Vocals", guitar: "Guitar", piano: "Piano",
+                     other: "The rest" };
+const STEM_MODELS = { htdemucs_6s: "6 stems, guitar and piano too", htdemucs: "4 stems",
+                      htdemucs_ft: "4 stems, better and slower" };
+
+// The program used: the one chosen, or what automatic takes
+function stemsProgram() {
+
+    const all = STEM.all;
+
+    if (!all) {
+        return null;
+    }
+
+    const key = all.program === "auto" ? all.auto : all.program;
+
+    return all.programs.find(function (one) {
+        return one.key === key;
+    }) || null;
+}
+
+function showStems() {
+
+    const stems = S.song ? S.song.stems : null;
+
+    if (!stems) {
+        return;
+    }
+
+    const job = stems.job;
+    const busy = !!job && (job.state === "running" || job.state === "stopping");
+    const all = STEM.all;
+    const used = stemsProgram();
+    const here = !!used && !!used.path;
+
+    if (all) {
+        const auto = all.programs.find(function (one) {
+            return one.key === all.auto;
+        });
+        $("stemsProgram").replaceChildren(h("option", { value: "auto", text: "Automatic"
+            + (auto ? ": " + auto.name : "") }), ...all.programs.map(function (one) {
+            const o = h("option", { value: one.key, text: one.name + (one.path ? "" : ", not here") });
+            o.disabled = !one.path && one.key !== all.program;
+
+            return o;
+        }));
+        $("stemsProgram").value = all.program;
+        const models = used ? used.models : [];
+        const alike = function (name) {
+            return name.split(".")[0];
+        };
+        $("stemsModel").replaceChildren(...models.map(function (name) {
+            return h("option", { value: name, text: STEM_MODELS[alike(name)] || name });
+        }));
+        $("stemsModel").value = models.find(function (name) {
+            return alike(name) === alike(all.model);
+        }) || models[0] || "";
+        $("stemsModelLabel").hidden = models.length < 2;
+    }
+
+    $("stemsNote").hidden = !all || here;
+    $("stemsNote").textContent = used && !here ? used.name + " is not installed here (" + used.about + ")."
+        : "No stem separator found on this computer. demucs-rs (github.com/nikhilunni/demucs-rs) or Demucs "
+          + "(pypi.org/project/demucs) can do it. Stems made elsewhere work too: put them in a folder called stems "
+          + "in the song's folder, named drums, bass, vocals, guitar, piano or other.";
+    $("stemsProgram").disabled = $("stemsModel").disabled = busy;
+    $("stemsGo").hidden = busy;
+    $("stemsGo").disabled = !here;
+    $("stemsGo").textContent = stems.have.length ? "Split it again" : "Split into stems";
+    $("stemsStop").hidden = !busy;
+    $("stemsStop").disabled = !!job && job.state === "stopping";
+    $("stemsJob").hidden = !busy;
+    $("stemsBar").style.width = (job ? job.percent : 0) + "%";
+    const now = job ? job.now || "starting" : "";
+    $("stemsNow").textContent = !job ? "" : job.state === "stopping" ? "Stopping"
+        : job.percent + "%  " + now[0].toUpperCase() + now.slice(1);
+
+    // Those there are, each to listen to
+    $("stemsHave").hidden = !stems.have.length;
+    $("stemsHave").replaceChildren(...stems.have.map(function (stem) {
+        const quiet = stem.level !== null && stem.level < -40;
+        const on = STEM.sound && STEM.name === stem.name;
+        const b = h("button", { class: "btn" + (quiet ? " faint" : ""), type: "button",
+                                text: (on ? "Stop " : "") + (STEM_NAMES[stem.name] || stem.name)
+                                    + (quiet ? " (nearly silent)" : ""),
+                                title: "Listen to this stem alone, from the playhead: " + stem.file
+                                    + (stem.level === null ? "" : ", " + Math.abs(stem.level) + " dB "
+                                       + (stem.level > 0 ? "over" : "under") + " the song") });
+        b.addEventListener("click", function () {
+            stemPlay(stem.name);
+        });
+
+        return b;
+    }));
+
+    if (stems.have.length) {
+        const away = h("button", { class: "btn", type: "button", text: "Delete the stems" });
+        away.disabled = busy;
+
+        // (minutes of work, beside buttons that only play: asked once more)
+        away.addEventListener("click", function () {
+
+            if (away.dataset.sure) {
+                stemsDelete();
+
+                return;
+            }
+
+            away.dataset.sure = "1";
+            away.textContent = "Click again to delete them";
+            setTimeout(function () {
+                delete away.dataset.sure;
+                away.textContent = "Delete the stems";
+            }, 4000);
+        });
+        $("stemsHave").append(away, h("span", { class: "dim", text: stems.program
+            ? "Made with " + stems.program : "" }));
+    }
+}
+
+// One stem alone, from where the song is
+function stemPlay(name) {
+
+    const was = STEM.name;
+
+    if (STEM.sound) {
+        STEM.sound.pause();
+        STEM.sound = null;
+        STEM.name = "";
+    }
+
+    if (name && name !== was) {
+        const sound = new Audio("/stem/" + encodeURIComponent(S.song.id) + "/" + name + "?k=" + KEY);
+        $("player").pause();
+        STEM.sound = sound;
+        STEM.name = name;
+        sound.currentTime = S.time;
+        sound.addEventListener("ended", function () {
+
+            if (STEM.sound === sound) {
+                stemPlay("");
+            }
+        });
+        sound.play().catch(function () {
+
+            if (STEM.sound === sound) {
+                stemPlay("");
+                toast("The stem could not be played", true);
+            }
+        });
+    }
+
+    showStems();
+}
+
+$("player").addEventListener("play", function () {
+
+    if (STEM.sound) {
+        stemPlay("");
+    }
+});
+
+async function stemsDelete() {
+
+    const id = S.song.id;
+
+    try {
+        stemPlay("");
+        const now = await call("/api/stems-delete", { song: id });
+
+        if (S.song && S.song.id === id) {
+            S.song.stems = now;
+            showStems();
+        }
+
+        toast("The stems are gone: split the song again to have them back");
+    } catch (err) {
+        fail(err);
+    }
+}
+
+// The split under way, told until it ends; also one begun before the page
+// was opened
+function stemsFollow(job) {
+
+    const id = job.song;
+
+    if (STEM.job === job.id) {
+        return;
+    }
+
+    STEM.job = job.id;
+    follow(job, function (now) {
+
+        if (S.song && S.song.id === id) {
+            S.song.stems.job = now;
+            showStems();
+        }
+    }, function (end) {
+        STEM.job = "";
+        call("/api/song?id=" + encodeURIComponent(id)).then(function (song) {
+
+            if (S.song && S.song.id === id) {
+                S.song.stems = song.stems;
+                showStems();
+            }
+        }).catch(fail);
+
+        if (end.state === "done") {
+            toast("The song is split into its stems");
+        } else if (end.state === "failed") {
+            toast("The song could not be split:\n" + end.lines.slice(-1).join("\n"), true);
+        }
+    });
+}
+
+$("stemsGo").addEventListener("click", function () {
+
+    if (S.song) {
+        stemPlay("");
+        call("/api/stems", { song: S.song.id }).then(stemsFollow).catch(fail);
+    }
+});
+
+$("stemsStop").addEventListener("click", function () {
+
+    if (S.song && S.song.stems.job) {
+        call("/api/stop", { id: S.song.stems.job.id }).catch(fail);
+    }
+});
+
+for (const id of ["stemsProgram", "stemsModel"]) {
+    $(id).addEventListener("change", function () {
+        call("/api/stems-use", { program: $("stemsProgram").value, model: $("stemsModel").value }).then(function (all) {
+            STEM.all = all;
+            showStems();
+        }).catch(fail);
+    });
+}
+
+call("/api/stems").then(function (all) {
+    STEM.all = all;
+    showStems();
+}).catch(function () {});
+
 // ---------------------------------------------------------------- thumbnail presets
 
 // The thumbnail's look kept under a name, to give to any song's thumbnail:
@@ -7373,6 +7667,12 @@ async function openSong(id) {
         showPicker();
         showVideos();
         showAnalysis();
+        stemPlay("");
+
+        if (song.stems.job) {
+            stemsFollow(song.stems.job);
+        }
+
         showScenes();
 
         // A song opened for the first time has its music analysed at once,

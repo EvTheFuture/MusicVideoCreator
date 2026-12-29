@@ -48,6 +48,7 @@ sys.path.insert(0, HERE)
 import mvg_drum
 import mvg_poster
 import mvg_song
+import mvg_stems
 import mvg_version
 
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "mvg")
@@ -56,7 +57,8 @@ CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.
 # The program's files as they were when it started: the page is read anew
 # each time it is opened, the program is not, and a page newer than its
 # program says so
-PARTS = [os.path.join(HERE, name) for name in ("mvg_gui.py", "mvg_drum.py", "mvg_song.py", "mvg_poster.py")]
+PARTS = [os.path.join(HERE, name) for name in ("mvg_gui.py", "mvg_drum.py", "mvg_song.py", "mvg_poster.py",
+                                            "mvg_stems.py")]
 STARTED = {path: os.path.getmtime(path) for path in PARTS if os.path.exists(path)}
 
 PAGE = os.path.join(HERE, "mvg_gui.html")
@@ -2646,8 +2648,7 @@ class Library:
                 continue
 
             if job.kind != "analyse":
-                raise Fault("%s is being %s: stop that first" % (self.summary(song)["title"],
-                                                                 "rendered" if job.kind == "render" else "fetched"), 409)
+                raise Fault("%s is being %s: stop that first" % (self.summary(song)["title"], DOING[job.kind]), 409)
 
             job.stop()
 
@@ -2710,8 +2711,7 @@ class Library:
                 continue
 
             if job.kind != "analyse":
-                raise Fault("%s is being %s: stop that first" % (self.summary(song)["title"],
-                                                                 "rendered" if job.kind == "render" else "fetched"), 409)
+                raise Fault("%s is being %s: stop that first" % (self.summary(song)["title"], DOING[job.kind]), 409)
 
             job.stop()
 
@@ -2970,7 +2970,7 @@ class Library:
                    creator=mvg_drum.song_info(os.path.join(path, "song.json"))[1],
                    mureka_avatar=os.path.basename(mvg_drum.first_file(path, "avatar")),
                    tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")),
-                   analysis=analysis_state(song, path, audio),
+                   analysis=analysis_state(song, path, audio), stems=stems_state(song, path),
                    found=((mvg_drum.load_analysis(path, audio) if audio else None) or {}).get("sections") or [])
 
         # A cover or background chosen earlier and deleted since is forgotten
@@ -3209,6 +3209,82 @@ def start_analysis(song, path):
         ANALYSES[song] = job
 
     return job
+
+
+# What a song under a job is being, in words
+DOING = {"render": "rendered", "fetch": "fetched", "stems": "split into stems"}
+
+
+def stems_job(song):
+    """The job splitting a song into its stems, if there is one."""
+
+    return next((job for job in list(Job.jobs.values())
+                 if job.song == song and job.kind == "stems" and job.state in ("running", "stopping")), None)
+
+
+def stems_state(song, path):
+    """A song's stems: those there are, each with its file and how loud it
+    is against the song (dB, None where that is not known), what made them,
+    and the job making them now."""
+
+    about = mvg_stems.stems_about(path)
+    levels = about.get("levels") if isinstance(about.get("levels"), dict) else {}
+    made = about.get("files") or []
+    have = [{"name": name, "file": os.path.basename(file),
+             "level": levels.get(name) if os.path.basename(file) in made else None}
+            for name, file in mvg_stems.stem_files(path).items()]
+    known = mvg_stems.PROGRAMS.get(about.get("program"))
+    job = stems_job(song)
+
+    return {"have": have, "program": known["name"] if known and have else "", "model": str(about.get("model") or ""),
+            "job": job.report() if job else None}
+
+
+def start_stems(song, path):
+    """Split a song into its stems with the program chosen for it, unless
+    that runs already. One song at a time, as each takes all there is of
+    the processor or the graphics card."""
+
+    job = stems_job(song)
+
+    if job:
+        return job
+
+    if any(other.kind == "stems" and other.state in ("running", "stopping") for other in list(Job.jobs.values())):
+        raise Fault("Another song is being split into its stems: wait for that, or stop it first", 409)
+
+    return Job("stems", song, [sys.executable, os.path.join(HERE, "mvg_stems.py"), path])
+
+
+def use_stems_program(body):
+    """Keep which program and which model split songs from now on. The
+    command of one's own is set in the file, not from a page."""
+
+    config = mvg_stems.read_config()
+    program = str(body.get("program") or "auto")
+    model = str(body.get("model") or "")
+
+    if program != "auto" and program not in mvg_stems.PROGRAMS:
+        raise Fault("No such program")
+
+    if model and not any(model in known["models"] for known in mvg_stems.PROGRAMS.values()):
+        raise Fault("No such model")
+
+    config.update(program=program, model=model or config["model"])
+    mvg_stems.write_config(config)
+
+    return mvg_stems.programs(config)
+
+
+def remove_stems(song, path):
+    """Take a song's stems away."""
+
+    if stems_job(song):
+        raise Fault("The song is being split into its stems: stop that first", 409)
+
+    shutil.rmtree(os.path.join(path, mvg_stems.FOLDER), ignore_errors=True)
+
+    return stems_state(song, path)
 
 
 def analysis_wait(song):
@@ -3722,6 +3798,15 @@ class Handler(BaseHTTPRequestHandler):
                     raise Fault("No such job", 404)
 
                 self.reply(200, job.report())
+            elif parts == ["api", "stems"]:
+                self.reply(200, mvg_stems.programs())
+            elif len(parts) == 3 and parts[0] == "stem":
+                path = mvg_stems.stem_files(self.library.folder(parts[1])).get(parts[2])
+
+                if not path:
+                    raise Fault("No such stem", 404)
+
+                self.send_file(path)
             elif len(parts) == 3 and parts[0] == "media":
                 self.send_file(self.library.file(parts[1], parts[2]))
             elif len(parts) == 3 and parts[0] == "thumb":
@@ -3798,6 +3883,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, Job("fetch", "", cmd).report())
             elif what == "/api/analyse":
                 self.reply(200, start_analysis(song, lib.folder(song)).report())
+            elif what == "/api/stems":
+                self.reply(200, start_stems(song, lib.folder(song)).report())
+            elif what == "/api/stems-use":
+                self.reply(200, use_stems_program(body))
+            elif what == "/api/stems-delete":
+                self.reply(200, remove_stems(song, lib.folder(song)))
             elif what == "/api/remember":
                 lib.remember(song, body)
                 self.reply(200, {"ok": True})
