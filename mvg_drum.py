@@ -108,6 +108,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import mvg_clean
 import mvg_stems
 import mvg_version
 
@@ -3124,7 +3125,7 @@ def mux_cmd(opts, parts, length, fade_out):
 
     return ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
             "-f", "concat", "-safe", "0", "-i", parts,
-            "-ss", "%.3f" % opts.start, "-t", "%.3f" % length, "-i", opts.audio,
+            "-ss", "%.3f" % opts.start, "-t", "%.3f" % length, "-i", opts.sound_file,
             "-map", "0:v", "-map", "1:a", "-c:v", "copy"] + (
             # HEVC in MP4 tagged hvc1, so Apple players and browsers take it
             ["-tag:v", "hvc1"] if opts.codec == "hevc" else []) + af + [
@@ -5760,6 +5761,9 @@ def build_parser():
     p.add_argument("--analyse", action="store_true",
                    help="only find the music's notes and beats anew and keep them in analysis.json in the song "
                         "folder (otherwise found once, when --panel notes first needs them)")
+    p.add_argument("--sound", choices=["original", "cleaned"], default="original",
+                   help="what is heard: the song as it is (default), or cleaned up (see mvg_clean.py). The picture "
+                        "goes by the song as it is in both")
     p.add_argument("--stem", choices=mvg_stems.STEMS, default="", metavar="STEM",
                    help="with --analyse: go through this stem of the song, in stems/ in the song folder, and keep "
                         "what is found beside it")
@@ -5835,7 +5839,7 @@ SCENE_LOOKS = {
 
 # What is the whole video's, whatever a look says
 SCENE_NOT = {"size", "fps", "codec", "encoder", "quality", "bits", "crf", "qp", "preset", "jobs", "output", "start",
-             "duration", "source", "audio", "song", "lyrics", "lyrics_js", "title", "artist", "avatar", "intro",
+             "duration", "source", "audio", "sound", "song", "lyrics", "lyrics_js", "title", "artist", "avatar", "intro",
              "intro_length", "no_intro", "fade_in", "fade_out", "bpm", "scenes", "scene_looks", "snapshot", "live",
              "layout", "analyse", "refresh", "fetch_only", "chrome", "chrome_flag", "no_sandbox", "no_camera", "gpu"}
 
@@ -6099,6 +6103,18 @@ def song_settings(opts, snap):
 
         if not opts.audio:
             sys.exit("no %s stem in %s" % (opts.stem, os.path.join(folder, mvg_stems.FOLDER)))
+
+    # What is heard in the video. All that goes by the music goes by the
+    # song itself, whichever of the two that is
+    opts.sound_file = opts.audio
+
+    if opts.sound == "cleaned" and opts.audio and not opts.analyse:
+        opts.sound_file = mvg_clean.cleaned_file(folder, opts.audio)
+
+        if not opts.sound_file:
+            opts.sound_file = opts.audio
+            print("no cleaned sound of this song in %s: the video has its own (mvg_clean.py makes it)"
+                  % os.path.join(folder, mvg_clean.FOLDER), file=sys.stderr)
 
     # What the spectrum shows, where that is a stem
     opts.spectrum_audio = ""

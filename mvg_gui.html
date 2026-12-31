@@ -192,11 +192,11 @@ h1, h2, h3 {
     width: auto;
 }
 
-#stemsJob {
+#stemsJob, #cleanJob {
     margin-bottom: 10px;
 }
 
-#stemsNow {
+#stemsNow, #cleanNow {
     margin-top: 6px;
 }
 
@@ -3819,6 +3819,27 @@ dialog p {
                     </div>
                     <p class="dim" id="stemsNote" hidden></p>
                     <div class="tools" id="stemsHave"></div>
+                    <h4>Clean the sound</h4>
+                    <p>Takes away the metallic shimmer and harsh tones that AI made and strongly compressed music can
+                    have, with EasyAudio. The song's own audio is kept, and the lyrics, beats and stems stay as they
+                    are. Tick and untick the cleaned sound while it plays to compare the two.</p>
+                    <div class="tools">
+                        <label>Preset <select class="field" id="cleanPreset" title="What EasyAudio does to the sound. Full Mix Gentle is a light touch for a whole song; Default takes much of the highest treble away"></select></label>
+                        <label title="How much of what the preset does is taken: 100 % all of it, 50 % half way between the song as it is and that">How much <input type="range" id="cleanAmount" min="10" max="100" step="5" value="100"> <output id="cleanAmountNow">100 %</output></label>
+                        <button class="btn" id="cleanGo">Clean the sound</button>
+                        <button class="btn" id="cleanStop" hidden>Stop</button>
+                    </div>
+                    <div id="cleanJob" hidden>
+                        <div class="bar"><i id="cleanBar"></i></div>
+                        <div class="dim num" id="cleanNow" role="status"></div>
+                    </div>
+                    <p class="dim" id="cleanNote" hidden></p>
+                    <div class="tools" id="cleanHave" hidden>
+                        <label title="The video has the cleaned sound, and so has the player here. Off: the song as it is"><input type="checkbox" id="cleanOn"> Use the cleaned sound</label>
+                        <button class="btn" type="button" id="cleanRemoved" title="Listen to what was taken from the song, alone, from the playhead. It is quiet; cymbals or voice in it mean that too much is taken">Hear what was removed</button>
+                        <button class="btn" type="button" id="cleanDelete">Delete it</button>
+                        <span class="dim" id="cleanAbout"></span>
+                    </div>
                 </div>
 
                 <div id="backdrop">
@@ -5144,6 +5165,7 @@ function closeSong() {
 
     $("player").pause();
     $("player").removeAttribute("src");
+    CLEAN.url = "";
     $("player").load();
     S.playing = false;
     S.song = null;
@@ -6771,7 +6793,7 @@ $("analyse").addEventListener("click", analyse);
 // split followed now; sound: the stem listened to
 const STEM = { all: null, job: "", sound: null, name: "" };
 const STEM_NAMES = { drums: "Drums", bass: "Bass", vocals: "Vocals", guitar: "Guitar", piano: "Piano",
-                     other: "The rest" };
+                     other: "The rest", removed: "What was removed" };
 const STEM_MODELS = { htdemucs_6s: "6 stems, guitar and piano too", htdemucs: "4 stems",
                       htdemucs_ft: "4 stems, better and slower" };
 
@@ -6908,8 +6930,8 @@ function stemPlay(name) {
         const stem = S.song.stems.have.find(function (one) {
             return one.name === name;
         });
-        const sound = new Audio("/stem/" + encodeURIComponent(S.song.id) + "/" + name + "?k=" + KEY
-                                + "&v=" + (stem ? stem.version : ""));
+        const sound = new Audio(name === "removed" ? cleanedUrl("removed")
+            : "/stem/" + encodeURIComponent(S.song.id) + "/" + name + "?k=" + KEY + "&v=" + (stem ? stem.version : ""));
         $("player").pause();
         STEM.sound = sound;
         STEM.name = name;
@@ -6937,6 +6959,7 @@ function stemPlay(name) {
     }
 
     showStems();
+    showClean();
 }
 
 $("player").addEventListener("play", function () {
@@ -7034,6 +7057,214 @@ for (const id of ["stemsProgram", "stemsModel"]) {
 call("/api/stems").then(function (all) {
     STEM.all = all;
     showStems();
+}).catch(function () {});
+
+// ---------------------------------------------------------------- the song's sound, cleaned
+
+// all: what a sound can be cleaned with here; job: the cleaning followed
+// now; url: the sound the player has
+const CLEAN = { all: null, job: "", url: "" };
+
+function cleanedUrl(what) {
+
+    return "/cleaned/" + encodeURIComponent(S.song.id) + "/" + what + "?k=" + KEY + "&v=" + S.song.cleaned.version;
+}
+
+// The player given the sound the video has. Where it is another than it
+// has, on from the same place, for the two to be compared while it plays
+function soundNow() {
+
+    if (!S.song) {
+        return;
+    }
+
+    const cleaned = valueOf("sound") === "cleaned" && S.song.cleaned.version;
+    const url = cleaned ? cleanedUrl("cleaned") : S.song.audio ? media(S.song.audio) : "";
+    const player = $("player");
+
+    if (url === CLEAN.url) {
+        return;
+    }
+
+    const on = S.playing && !player.paused;
+    const at = on ? player.currentTime : S.time;
+    CLEAN.url = url;
+    player.pause();
+    S.playing = false;
+    S.time = at;
+    player.src = url;
+
+    if (url) {
+        player.playbackRate = parseFloat($("checkSpeed").value) || 1;
+        player.currentTime = at;
+    }
+
+    if (on) {
+        player.play().catch(fail);
+    }
+}
+
+// What is asked for a picture: which of the two sounds the video has is
+// not seen in it, so none is made anew for that
+function pictureRequest() {
+
+    const body = request();
+    body.settings = Object.assign({}, body.settings);
+    delete body.settings.sound;
+
+    return body;
+}
+
+function showClean() {
+
+    const cleaned = S.song ? S.song.cleaned : null;
+
+    if (!cleaned) {
+        return;
+    }
+
+    const job = cleaned.job;
+    const busy = !!job && (job.state === "running" || job.state === "stopping");
+    const all = CLEAN.all;
+    const here = !!all && !!all.path && all.presets.length > 0;
+
+    if (all && $("cleanPreset").options.length !== all.presets.length) {
+        $("cleanPreset").replaceChildren(...all.presets.map(function (name) {
+            return h("option", { value: name, text: name });
+        }));
+        $("cleanPreset").value = all.presets.includes(all.usual) ? all.usual : all.presets[0] || "";
+    }
+
+    $("cleanNote").hidden = !all || here;
+    $("cleanNote").textContent = "easyaudio-cli is not installed on this computer: the folder extra of this program "
+        + "tells how to build it from EasyAudio (github.com/lichess12345/EasyAudio). Reload the page once it is there.";
+    $("cleanPreset").disabled = $("cleanAmount").disabled = busy || !here;
+    $("cleanAmountNow").textContent = $("cleanAmount").value + " %";
+    $("cleanGo").hidden = busy;
+    $("cleanGo").disabled = !here;
+    $("cleanGo").textContent = cleaned.version ? "Clean it again" : "Clean the sound";
+    $("cleanStop").hidden = !busy;
+    $("cleanStop").disabled = !!job && job.state === "stopping";
+    $("cleanJob").hidden = !busy;
+    $("cleanBar").style.width = (job ? job.percent : 0) + "%";
+    const now = job ? job.now || "starting" : "";
+    $("cleanNow").textContent = !job ? "" : job.state === "stopping" ? "Stopping"
+        : job.percent + "%  " + now[0].toUpperCase() + now.slice(1);
+
+    $("cleanHave").hidden = !cleaned.version;
+    $("cleanOn").checked = valueOf("sound") === "cleaned";
+    $("cleanRemoved").textContent = STEM.sound && STEM.name === "removed" ? "Stop" : "Hear what was removed";
+    $("cleanDelete").disabled = busy;
+    $("cleanAbout").textContent = !cleaned.version ? "" : "Made with " + cleaned.preset
+        + (cleaned.amount < 1 ? ", " + Math.round(cleaned.amount * 100) + " %" : "")
+        + (typeof cleaned.removed === "number" ? "; what was removed is " + Math.round(-cleaned.removed)
+           + " dB under the song" : "");
+}
+
+// Which of the two sounds the video has. No other setting changes with it,
+// and nothing seen
+function useCleaned(on) {
+
+    if (on) {
+        S.settings.sound = "cleaned";
+    } else {
+        delete S.settings.sound;
+    }
+
+    undoNote();
+    remember();
+    showCommand();
+    showPresetNow();
+    soundNow();
+    showClean();
+}
+
+function cleanFollow(job) {
+
+    const id = job.song;
+
+    if (CLEAN.job === job.id) {
+        return;
+    }
+
+    CLEAN.job = job.id;
+    follow(job, function (now) {
+
+        if (S.song && S.song.id === id) {
+            S.song.cleaned.job = now;
+            showClean();
+        }
+    }, function (end) {
+        CLEAN.job = "";
+        call("/api/song?id=" + encodeURIComponent(id)).then(function (song) {
+
+            if (S.song && S.song.id === id) {
+                S.song.cleaned = song.cleaned;
+
+                if (end.state === "done") {
+                    useCleaned(true);
+                } else {
+                    showClean();
+                }
+            }
+        }).catch(fail);
+
+        if (end.state === "done") {
+            toast("The sound is cleaned, and the video has it now. Untick it to compare with the song as it was");
+        } else if (end.state === "failed") {
+            toast("The sound could not be cleaned:\n" + end.lines.slice(-1).join("\n"), true);
+        }
+    });
+}
+
+$("cleanGo").addEventListener("click", function () {
+
+    if (S.song) {
+        stemPlay("");
+        call("/api/clean", { song: S.song.id, preset: $("cleanPreset").value,
+                             amount: Number($("cleanAmount").value) / 100 }).then(cleanFollow).catch(fail);
+    }
+});
+
+$("cleanStop").addEventListener("click", function () {
+
+    if (S.song && S.song.cleaned.job) {
+        call("/api/stop", { id: S.song.cleaned.job.id }).catch(fail);
+    }
+});
+
+$("cleanAmount").addEventListener("input", showClean);
+
+$("cleanOn").addEventListener("change", function () {
+    useCleaned(this.checked);
+});
+
+$("cleanRemoved").addEventListener("click", function () {
+    stemPlay("removed");
+});
+
+$("cleanDelete").addEventListener("click", async function () {
+
+    const id = S.song.id;
+
+    try {
+        stemPlay("");
+        const now = await call("/api/clean-delete", { song: id });
+
+        if (S.song && S.song.id === id) {
+            S.song.cleaned = now;
+            useCleaned(false);
+        }
+
+        toast("The cleaned sound is gone, the song's own is used");
+    } catch (err) {
+        fail(err);
+    }
+});
+
+call("/api/clean").then(function (all) {
+    CLEAN.all = all;
+    showClean();
 }).catch(function () {});
 
 // ---------------------------------------------------------------- thumbnail presets
@@ -7759,7 +7990,8 @@ async function openSong(id) {
         $("song").hidden = false;
         $("songTitle").textContent = song.title;
         $("songArtist").textContent = song.artist;
-        $("player").src = song.audio ? media(song.audio) : "";
+        CLEAN.url = "";
+        soundNow();
         $("lyricsText").value = song.lyrics;
         lyricsSaved();
         $("partAll").checked = !(song.start || song.duration);
@@ -7781,6 +8013,10 @@ async function openSong(id) {
 
         if (song.stems.job) {
             stemsFollow(song.stems.job);
+        }
+
+        if (song.cleaned.job) {
+            cleanFollow(song.cleaned.job);
         }
 
         showScenes();
@@ -8075,6 +8311,8 @@ function changed(replayed) {
     }
 
     remember();
+    soundNow();
+    showClean();
     showCommand();
     showScenes();
     showPicker();
@@ -8137,7 +8375,7 @@ async function preview() {
         const res = await fetch("/api/preview", {
             method: "POST",
             headers: { "X-MVG-Key": KEY, "Content-Type": "application/json" },
-            body: JSON.stringify(Object.assign(request(), {
+            body: JSON.stringify(Object.assign(pictureRequest(), {
                 time: S.time, height: high, still: painted(),
             })),
         });
@@ -12520,7 +12758,7 @@ async function liveAsk() {
     const song = S.song.id;
 
     try {
-        const data = await call("/api/lights", request());
+        const data = await call("/api/lights", pictureRequest());
 
         if (run !== live.run || !S.song || S.song.id !== song) {
             return;
@@ -14223,7 +14461,7 @@ async function videoAsk(fresh) {
     }
 
     const height = parseInt($("previewHeight").value, 10);
-    const body = Object.assign(request(), { height: height });
+    const body = Object.assign(pictureRequest(), { height: height });
     const key = JSON.stringify(body);
 
     if (key === vlive.key && fresh !== true) {
@@ -16869,7 +17107,7 @@ async function pickLiveAsk() {
 
     const tall = $("pickResult").clientHeight * (window.devicePixelRatio || 1);
     const height = Math.max(288, Math.min(720, Math.ceil(tall / 72) * 72));
-    const body = Object.assign(request(), { height: height, picker: true });
+    const body = Object.assign(pictureRequest(), { height: height, picker: true });
     const key = JSON.stringify(body);
 
     if (key === pickLive.key) {

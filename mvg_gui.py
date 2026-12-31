@@ -46,6 +46,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import mvg_clean
 import mvg_drum
 import mvg_poster
 import mvg_song
@@ -59,7 +60,7 @@ CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.
 # each time it is opened, the program is not, and a page newer than its
 # program says so
 PARTS = [os.path.join(HERE, name) for name in ("mvg_gui.py", "mvg_drum.py", "mvg_song.py", "mvg_poster.py",
-                                            "mvg_stems.py")]
+                                            "mvg_stems.py", "mvg_clean.py")]
 STARTED = {path: os.path.getmtime(path) for path in PARTS if os.path.exists(path)}
 
 PAGE = os.path.join(HERE, "mvg_gui.html")
@@ -177,8 +178,10 @@ UNSEEN |= {_of % _n for _n in WEATHER_THINGS for _of in ("weather_object_%d_mask
 PER_SONG |= {_of % _n for _n in WEATHER_THINGS for _of in ("weather_object_%d_mask", "snow_object_%d_mask",
                                                               "rain_object_%d_splash_mask")}
 
-# The scenes and their looks have a place of their own in the page
-UNSEEN |= {"scenes", "scene_looks"}
+# The scenes and their looks have a place of their own in the page, and so
+# has the song's cleaned sound
+UNSEEN |= {"scenes", "scene_looks", "sound"}
+PER_SONG.add("sound")
 
 # The speed of all the moving backgrounds together is not shown: each has
 # its own. Kept settings with it are turned into those (clean_settings)
@@ -847,7 +850,7 @@ GROUP_SETS = [
     ("Stems", None, [["drums_from", "notes_from", "beats_tune_from", "spectrum_from", "glow_from"]]),
     ("Words", panel_is("words"), [["words", "words_every"]]),
     ("Opening and end", None, [["no_intro", "intro", "intro_length"], ["intro_blur", "intro_darken"], ["intro_saturation", "intro_vibrance"],
-                                ["fade_in", "fade_out"]]),
+                                ["fade_in", "fade_out", "sound"]]),
     ("Time", None, [["time", "time_position", "time_size"], ["time_x", "time_y"]]),
     ("Elapsed time", when([("time", "has", "elapsed")]), [["elapsed_position", "elapsed_align"],
                                                            ["elapsed_x", "elapsed_y", "elapsed_size"]]),
@@ -3112,6 +3115,7 @@ class Library:
                    mureka_avatar=os.path.basename(mvg_drum.first_file(path, "avatar")),
                    tempo=mvg_drum.song_bpm(os.path.join(path, "song.json")),
                    analysis=analysis_state(song, path, audio), stems=stems_state(song, path),
+                   cleaned=cleaned_state(song, path, audio),
                    found=((mvg_drum.load_analysis(path, audio) if audio else None) or {}).get("sections") or [])
 
         # A cover or background chosen earlier and deleted since is forgotten
@@ -3353,14 +3357,72 @@ def start_analysis(song, path):
 
 
 # What a song under a job is being, in words
-DOING = {"render": "rendered", "fetch": "fetched", "stems": "split into stems"}
+DOING = {"render": "rendered", "fetch": "fetched", "stems": "split into stems", "clean": "cleaned up"}
+
+
+def job_of(song, kind):
+    """The job of a kind a song is under, if there is one."""
+
+    return next((job for job in list(Job.jobs.values())
+                 if job.song == song and job.kind == kind and job.state in ("running", "stopping")), None)
 
 
 def stems_job(song):
     """The job splitting a song into its stems, if there is one."""
 
-    return next((job for job in list(Job.jobs.values())
-                 if job.song == song and job.kind == "stems" and job.state in ("running", "stopping")), None)
+    return job_of(song, "stems")
+
+
+def cleaned_state(song, path, audio):
+    """A song's cleaned sound: how it was made, version (its address changes
+    with it; "" without one), and the job making it now."""
+
+    file = mvg_clean.cleaned_file(path, audio)
+    about = mvg_clean.about_cleaned(path) if file else {}
+    job = job_of(song, "clean")
+
+    return {"version": str(os.stat(file).st_mtime_ns) if file else "", "preset": str(about.get("preset") or ""),
+            "amount": about.get("amount", 1), "removed": about.get("removed"), "job": job.report() if job else None}
+
+
+# The cleaner's presets, asked for once while it stays the same program
+CLEANER = {"key": None, "presets": []}
+
+
+def cleaner():
+    """What a sound can be cleaned with here: where it is, and its presets."""
+
+    path = mvg_clean.find_command()
+    key = (path, os.stat(path).st_mtime_ns) if path else None
+
+    if key != CLEANER["key"]:
+        CLEANER.update(presets=mvg_clean.presets(path), key=key)
+
+    return {"path": path, "presets": CLEANER["presets"], "usual": mvg_clean.PRESET}
+
+
+def start_clean(song, path, body):
+    """Clean a song's sound, unless that runs already."""
+
+    preset = str(body.get("preset") or mvg_clean.PRESET)
+    amount = max(0.01, min(1.0, float(body.get("amount") or 1)))
+
+    if preset not in cleaner()["presets"]:
+        raise Fault("No such preset")
+
+    return job_of(song, "clean") or Job("clean", song, [sys.executable, os.path.join(HERE, "mvg_clean.py"), path,
+                                                        "--preset=" + preset, "--amount=%.2f" % amount])
+
+
+def remove_cleaned(song, path):
+    """Take a song's cleaned sound away; its own stays."""
+
+    if job_of(song, "clean"):
+        raise Fault("The song's sound is being cleaned: stop that first", 409)
+
+    shutil.rmtree(os.path.join(path, mvg_clean.FOLDER), ignore_errors=True)
+
+    return cleaned_state(song, path, mvg_drum.first_file(path, "audio"))
 
 
 def stems_state(song, path):
@@ -3986,6 +4048,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, job.report())
             elif parts == ["api", "stems"]:
                 self.reply(200, mvg_stems.programs())
+            elif parts == ["api", "clean"]:
+                self.reply(200, cleaner())
+            elif len(parts) == 3 and parts[0] == "cleaned":
+                folder = self.library.folder(parts[1])
+                name = mvg_clean.REMOVED if parts[2] == "removed" else mvg_clean.CLEANED
+                path = mvg_clean.cleaned_file(folder, mvg_drum.first_file(folder, "audio"), name)
+
+                if not path:
+                    raise Fault("No cleaned sound", 404)
+
+                self.send_file(stem_sound(path))
             elif len(parts) == 3 and parts[0] == "stem":
                 path = mvg_stems.stem_files(self.library.folder(parts[1])).get(parts[2])
 
@@ -4071,6 +4144,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, start_analysis(song, lib.folder(song)).report())
             elif what == "/api/stems":
                 self.reply(200, start_stems(song, lib.folder(song)).report())
+            elif what == "/api/clean":
+                self.reply(200, start_clean(song, lib.folder(song), body).report())
+            elif what == "/api/clean-delete":
+                self.reply(200, remove_cleaned(song, lib.folder(song)))
             elif what == "/api/stems-use":
                 self.reply(200, use_stems_program(body))
             elif what == "/api/stems-delete":

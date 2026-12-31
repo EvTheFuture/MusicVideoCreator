@@ -20,10 +20,12 @@ Scripts, Python stdlib only:
 - `mvg_song.py`  fetch a song from its Mureka link: song.json, lyrics.lrc, cover, audio
 - `mvg_stems.py`  split a song into its stems (drums, bass, vocals, guitar, piano, the rest) with a stem
   separator installed on this computer
+- `mvg_clean.py`  clean up a song's sound with EasyAudio, where that is installed on this computer (`extra/`
+  tells how to build the command it takes)
 - `mvg_render.py` fallback lyric video with libass karaoke (no browser needed)
 - `mvg_version.py`  the version, one for all of them: each script tells it with `--version`
 
-Version 1.0.51, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
+Version 1.0.52, see [CHANGELOG.md](CHANGELOG.md). Keep the files together in one folder: the scripts
 find each other there.
 
 ## Alpine
@@ -603,6 +605,25 @@ GPU's HEVC parts decoded as garbage after each join ("CABAC_MAX_BIN" errors abou
 errors.
 A codec the GPU and the ffmpeg build cannot encode falls back to h264.
 
+## Clean the sound
+
+A song's sound can be cleaned of the metallic shimmer and harsh tones that AI made and strongly compressed
+music can have, with [EasyAudio](https://github.com/lichess12345/EasyAudio) as the command `easyaudio-cli`:
+[extra/README.md](extra/README.md) tells how to build it.
+
+- **In the GUI**: Video tab, The music, Clean the sound. Choose a preset and how much of it, press Clean the
+  sound; a song takes less than half a minute. The video and the player have the cleaned sound then. Untick Use
+  the cleaned sound, also while it plays, to compare. Hear what was removed plays only the difference: cymbals
+  or voice in it mean that too much is taken.
+- **On the command line**: `python3 mvg_clean.py songs/12345-my-song`, with `--preset NAME` and `--amount 0.6`
+  for a part of it, then `mvg_drum.py` with `--sound cleaned`. `mvg_clean.py --presets` lists the presets,
+  `mvg_clean.py --use COMMAND` keeps where `easyaudio-cli` is when it is not on the PATH.
+
+The usual preset is Full Mix Gentle, a light touch. The song's own audio stays as it is, the cleaned one is
+kept beside it in `cleaned/`, as long and in time with it. The picture goes by the song's own in both cases:
+the lyrics, the beats and the stems need not be found anew. A song whose audio is replaced has to be cleaned
+again.
+
 ## Stems
 
 A song can be split into its stems, the drums, the bass, the vocals, the guitar, the piano and all the rest,
@@ -922,6 +943,7 @@ sudo apt install python3 ffmpeg chromium fonts-noto-core fonts-thai-tlwg
 | `--notes-no-rhythm` | | no beat lights under the staff |
 | `--beats` | | the beat lights behind the lyrics too, or whatever else is under the title (the record, the spectrum, the words, nothing): the same lights, set by the `--beats-...` options below, from where the lyrics start. In the GUI the Beat lights switch of the Beat lights settings |
 | `--beats-kinds` | kick,snare | the beats that get a light: one or several of `kick` (the bass drum, the largest), `snare`, `hat`, `tune` (the notes of the melody, as an instrument or a voice has them), comma separated; `none` for no lights. Each is found by what its sound is like, not only by its pitch: a kick is a jump deep down (40 - 130 Hz); a snare and a hi-hat a burst of noise in their ranges (500 - 4500 Hz, 6500 - 11000 Hz), a rise that is even over the range, which a voice, a guitar, an organ or a woodblock is not (those rise at their pitches only); the snare's also wide (in all parts of its range, which a woodblock is not) and more than what the song's kicks bring into its range. A beat is a jump against what its range holds between hits (the lower of what it holds in the second and in the five seconds around), about as strong as the strong ones of the seconds around it, so the hits of a roll each count, also in a roll going on for seconds over a wall of guitars, and a soft passage keeps its beats. The hits of a fast roll in a full mix are no even rise (what else sounds rises and falls at its own pitches in the same moment) and are found by what a roll is: quick bursts at an even pace, sixteenths and faster, each making most of the range's pitches louder. They count although uneven, and at half the jump, as a roll's hits are softer than the beat's. A clap is such a burst too and counts as a snare, a tambourine as a hi-hat. A song without a snare gets few snare lights or none. In the GUI "Lights for", the chosen ones lit. (`--beats-leave-out`, which named the kinds without a light, is still taken) |
+| `--sound original\|cleaned` | what is heard: the song as it is (default), or cleaned up by `mvg_clean.py`; the picture goes by the song as it is in both |
 | `--beats-from-mask PICTURE` | A painted shape the beat lights or notes start behind, in the part of it that is in the start box (`--beats-2-from-mask` to `-4-` for the other pairs) |
 | `--beats-from-mask-soft PX` | How soft the edge is they come into sight at, 0 (cut off) - 100 px at 1080p (default 24) |
 | `--beats-to-mask PICTURE` | A painted shape the beat lights or notes go in behind, in the part of it that is in the end box (`--beats-2-to-mask` to `-4-` for the other pairs) |

@@ -2,6 +2,16 @@
 
 Versions: the third number goes up by one with each new feature.
 
+## 1.0.52 (2026-12-31)
+
+- A song's sound can be cleaned of the metallic shimmer and harsh tones of
+  AI made and strongly compressed music with EasyAudio: `mvg_clean.py`, and
+  in the GUI under The music, Clean the sound, with its presets, how much
+  of them, switching between the two sounds while the song plays, and what
+  was removed to listen to. `--sound cleaned` gives it to the video. The
+  song's own audio is kept. `extra/` has what builds the command it takes,
+  `easyaudio-cli`, from EasyAudio's source.
+
 ## 1.0.51 (2026-12-29)
 
 - The beat lights' boxes and pull points on the preview move and grow with
